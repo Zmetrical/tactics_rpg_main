@@ -318,8 +318,23 @@ func update_strip() -> void:
 
 
 func leave_map(scene_name: String) -> void:
+	# A rival / band meet that ends in a fight: fought here, on this map (D20), not in the battle scene.
+	if scene_name == "battle" and RunState.board.away_actor >= 0:
+		view.start_actor_fight()
+		return
 	view.store_positions()
 	RunFlow.go(scene_name)
+
+
+## Back from a fight / room the board way (BoardState.phase AWAY: camp, rival, band, safe room): EXP, room cleared, a lord's
+## Sigil, a key drop, quests, a beaten rival's loot, the band's respawn (turn_director._return_from_away). Returns its notes.
+func finish_away() -> Array[String]:
+	if RunState.board.phase != &"away":
+		return []
+	director._return_from_away()
+	var notes: Array[String] = director._pending_notes.duplicate()
+	director._pending_notes.clear()
+	return notes
 
 
 func on_lock_opened(_lock_id: int) -> void:

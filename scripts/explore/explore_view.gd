@@ -63,6 +63,8 @@ var content: Content                 # E5: props, checks, traps
 var fight := {}                      # the fight being started: {source, depth, node_id, enc_node, space, lair}
 var _deploy_surprise := -1           # DEPLOY -> Battle.surprise_side (ambush: the enemies)
 var _pending_use := {}               # a prop the selected member walks up to, used on arrival
+var actor_figs := {}                 # E7: rival id -> Array[Unit] standing in the location
+var _talked := {}                    # rival id -> true: met this visit
 
 
 func _ready() -> void:
@@ -107,6 +109,18 @@ func _ready() -> void:
 	add_child(content)
 	content.setup(self)
 	content.place()
+	var here := OS.get_environment("EXPLORE_ACTOR_HERE")
+	if here != "" and not RunState.has_meta(&"actor_here_done"):
+		# Debug: EXPLORE_ACTOR_HERE=rival|band moves the first live actor of that kind into this location.
+		RunState.set_meta(&"actor_here_done", true)
+		for a in RunState.board.live_actors(&"rival" if here == "rival" else &"monster"):
+			a.space = loc.id
+			a.meet_player = false
+			break
+	_place_actors()
+	for note in content.finish_away():
+		print("explore: " + note)
+		hud.say(note, 4.0)
 	hud.say(_place_name(loc), 3.0)
 	_refresh_hud()
 	refresh_highlights()
@@ -118,6 +132,13 @@ func _ready() -> void:
 		return
 	if OS.get_environment("EXPLORE_AUTOUSE") != "":
 		_autouse()
+		return
+	if RunState.board.race_over != "":
+		print("explore: race over: " + RunState.board.race_over)
+		RunState.end_reason = RunState.board.race_over
+		RunFlow.go("defeat")
+		return
+	if _actor_arrival():
 		return
 	if fresh and _roll_encounter():
 		return
@@ -372,12 +393,29 @@ func _blocking_for(i: int) -> Dictionary:
 	for e in enemies:
 		if e.is_alive():
 			b[e.cell] = true
+	for id: int in actor_figs:
+		for f: Unit in actor_figs[id]:
+			b[f.cell] = true
 	return b
 
 
 # --- Walking --------------------------------------------------------------------------------------------------------------
 
+var _autocard_t := 0.0
+
 func _process(delta: float) -> void:
+	if OS.get_environment("EXPLORE_AUTOCARD") != "" and content != null and content.card.visible:
+		# Debug: click the card's first enabled option every 0.3 s.
+		_autocard_t += delta
+		if _autocard_t > 0.3:
+			_autocard_t = 0.0
+			if content.card.is_typing():
+				content.card.finish_typing()
+			for b in content.card.find_children("*", "Button", true, false):
+				if b.visible and not b.disabled:
+					print("explore autocard: %s" % b.text)
+					b.pressed.emit()
+					break
 	if mode != Mode.EXPLORE:
 		return
 	_step_t += delta
@@ -435,6 +473,10 @@ func _advance() -> void:
 			if (rec["use"] as Array).has(units[selected].cell):
 				_use(rec)
 				return
+	if moved and mode == Mode.EXPLORE:
+		_check_rival_contact()
+		if mode != Mode.EXPLORE:
+			return
 	if moved and Combat.spotted(grid, enemies, units) != null:
 		hud.say("Spotted!")
 		_start_combat(&"spotted")
@@ -492,6 +534,8 @@ func _try_exit(to: int) -> void:
 func _leave(to: int) -> void:
 	mode = Mode.TRANSITION
 	pending_exit = -1
+	for a in RunState.board.actors_at(loc.id):
+		a.meet_player = false   # you walked away: whoever stood here moves on
 	await hud.fade(1.0, Tune.EXPLORE_FADE)
 	Session.travel(loc.id, to)
 	RunFlow.go("explore")
@@ -712,6 +756,11 @@ func _on_fight_turn_ended(u: Unit) -> void:
 		return
 	mode = Mode.TRANSITION
 	_write_back(false)
+	if fight.has("actor"):
+		var board = RunState.board
+		board.phase = &"end"
+		board.away_actor = -1
+		RunState.encounter_node = null
 	hud.show_explore(true)
 	hud.say("You flee.")
 	await hud.fade(1.0, Tune.EXPLORE_FADE)
@@ -729,10 +778,22 @@ func _on_fight_ended(won: bool) -> void:
 		RunFlow.go("defeat")
 		return
 	var source: StringName = fight["source"]
-	if int(fight["node_id"]) >= 0:
-		RunState.board.cleared_nodes[int(fight["node_id"])] = true
-		RunState.current_node = int(fight["node_id"])
-		RunState.encounter_node = null
+	if int(fight["node_id"]) >= 0 or fight.has("actor"):
+		# Finished on return by turn_director._return_from_away (content.finish_away): EXP, cleared, Sigil, key, quests, rival loot.
+		var board = RunState.board
+		board.phase = &"away"
+		board.away_node = int(fight["node_id"])
+		board.away_space = -1
+		if int(fight["node_id"]) >= 0:
+			board.away_actor = -1
+			RunState.current_node = int(fight["node_id"])
+			RunState.encounter_node = null
+		else:
+			RunState.current_node = null
+		store_positions()
+		print("explore: won at location %d (%s)" % [loc.id, source])
+		RunFlow.go("victory" if source == &"boss" else "reward")
+		return
 	else:
 		RunState.explore.safe_until[loc.id] = RunState.board.round + Tune.SAFE_TICKS
 		if fight["lair"]:
@@ -856,6 +917,8 @@ func _roll_encounter() -> bool:
 	var before := int(st.visits.get(loc.id, 1)) - 1
 	var p := EncounterRoll.chance(loc, board, st, before, board.actors_at(loc.id).size())
 	var r := EncounterRoll.roll(RunState.seed, loc.id, board.round)
+	if OS.get_environment("EXPLORE_NO_ENC") != "":
+		p = 0.0
 	var forced := OS.get_environment("EXPLORE_FORCE_ENC") != "" and p > 0.0
 	print("explore: roll loc=%d p=%.2f r=%.2f hit=%s" % [loc.id, p, r, str(r < p or forced)])
 	if not (r < p or forced):
@@ -945,3 +1008,134 @@ func open_overview() -> void:
 	await hud.fade(1.0, Tune.EXPLORE_FADE)
 	RunState.set_meta(&"overview", true)
 	RunFlow.go("overview")
+
+
+# --- E7: rivals and bands in the location ---------------------------------------------------------------------------------
+
+## A rival's party standing on the location's rival spots (not hostile: they only fight through a meet).
+func _place_actors() -> void:
+	var taken := {}
+	for u in units:
+		taken[u.cell] = true
+	for e in enemies:
+		taken[e.cell] = true
+	var spots: Array[Vector2i] = []
+	spots.append_array(scene.rival_spots)
+	for gname: String in scene.spawns:
+		spots.append_array(scene.spawns[gname])
+	for a in RunState.board.actors_at(loc.id):
+		if a.kind != &"rival":
+			continue
+		var figs: Array[Unit] = []
+		for m in a.living():
+			var cell := Stage3D.NO_CELL
+			for s in spots:
+				if not taken.has(s) and grid.is_walkable(s):
+					cell = s
+					break
+			if cell == Stage3D.NO_CELL:
+				break
+			taken[cell] = true
+			var f := Unit.new(m.unit_data, Unit.Side.ENEMY, cell)
+			f.height = grid.height_at(cell)
+			f.face_toward(units[trail.leader].cell)
+			stage.add_unit(f)
+			figs.append(f)
+		actor_figs[a.id] = figs
+	if not actor_figs.is_empty():
+		print("explore: rivals here: %s" % str(actor_figs.keys()))
+
+
+## On arrival / resume: a band here always attacks; a rival that walked up to you (or a hunter) opens the talk itself (13.3).
+## Returns true when a card or fight took over.
+func _actor_arrival() -> bool:
+	for a in RunState.board.actors_at(loc.id):
+		if a.kind == &"monster":
+			_actor_meet(a, false)
+			return true
+	for a in RunState.board.actors_at(loc.id):
+		if a.kind == &"rival" and (a.meet_player or _is_hunter(a)):
+			_talked[a.id] = true
+			_actor_meet(a, false)
+			return true
+	return false
+
+
+static func _is_hunter(a) -> bool:
+	return a.personality != null and String(a.personality.resource_path).ends_with("hunter.tres")
+
+
+## A member next to a rival figure starts the talk (once per visit).
+func _check_rival_contact() -> void:
+	for id: int in actor_figs:
+		if _talked.has(id):
+			continue
+		for f: Unit in actor_figs[id]:
+			for u in units:
+				if Grid.distance(u.cell, f.cell) <= 1:
+					_talked[id] = true
+					_actor_meet(RunState.board.actor(id), true)
+					return
+
+
+## The board meet on the card (turn_director._meet): a band fights; a rival fights or deals. A fight comes back through
+## content.leave_map -> start_actor_fight().
+func _actor_meet(a, mover: bool) -> void:
+	mode = Mode.CARD
+	orders.clear()
+	hud.show_explore(false)
+	await content.director._meet(a, mover)
+	content.card.hide()
+	a.meet_player = false
+	if mode != Mode.CARD:
+		return   # the fight started (DEPLOY)
+	hud.show_explore(true)
+	mode = Mode.EXPLORE
+	sync_hp()
+	refresh_highlights()
+
+
+## The meet ended in a fight (RunState.encounter_node / board.away_actor set by turn_director._fight_actor): the actor's party
+## (a rival's living members, or a band from the wander roster) spawns on its figures / spots, then deploy and fight here.
+func start_actor_fight() -> void:
+	var board = RunState.board
+	var a = board.actor(board.away_actor)
+	var n = RunState.encounter_node
+	var enc: Dictionary = EncounterBuilder.build(n, RunState.rng)
+	var base = load("res://data/biomes/%s.tres" % loc.biome)
+	var biome = EncounterBuilder.scaled_biome(base, enc["enemy_scale"])
+	var cells: Array[Vector2i] = []
+	for f: Unit in actor_figs.get(a.id, []):
+		cells.append(f.cell)
+		stage.hide_unit(f)
+	actor_figs.erase(a.id)
+	cells.append_array(scene.rival_spots)
+	var groups: Array = scene.spawns.keys()
+	groups.sort()
+	for gname: String in groups:
+		cells.append_array(scene.spawns[gname])
+	var taken := {}
+	for u in units:
+		taken[u.cell] = true
+	for e in enemies:
+		if e.is_alive():
+			taken[e.cell] = true
+	var free: Array[Vector2i] = []
+	for c in cells:
+		if not taken.has(c) and not free.has(c) and grid.is_walkable(c):
+			free.append(c)
+	var count: int = biome.enemy_roster.size() if a.kind == &"rival" else RunState.rng.randi_range(biome.enemy_count_min, maxi(biome.enemy_count_min, biome.enemy_count_max))
+	count = mini(count, mini(free.size(), biome.enemy_roster.size()))
+	for i in count:
+		var e := Unit.new(biome.enemy_roster[i], Unit.Side.ENEMY, free[i])
+		EncounterBuilder.scale_enemy(e, enc["enemy_scale"])
+		e.height = grid.height_at(free[i])
+		e.face_toward(units[trail.leader].cell)
+		enemies.append(e)
+		stage.add_unit(e)
+	fight = {"source": &"actor", "depth": loc.depth, "node_id": -1, "enc_node": n, "space": loc.id, "lair": false, "actor": a.id}
+	hud.show_explore(true)
+	hud.say("%s attacks!" % ("The band" if a.kind == &"monster" else a.name))
+	_start_combat(&"spotted")
+	if OS.get_environment("EXPLORE_AUTOFIGHT") != "":
+		_autofight_after_deploy()

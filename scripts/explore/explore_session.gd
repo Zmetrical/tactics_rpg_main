@@ -9,6 +9,7 @@ const BoardAI = preload("res://scripts/run/board/board_ai.gd")
 const Pipeline = preload("res://scripts/explore/explore_pipeline.gd")
 const World = preload("res://scripts/explore/explore_world.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
+const Tune = preload("res://data/run/explore_tuning.gd")
 
 
 static func ready_now() -> bool:
@@ -56,8 +57,10 @@ static func ensure(tree: SceneTree, on_slow: Callable) -> bool:
 				push_warning("explore: world cache not written (%s)" % error_string(err))
 	RunState.map = g
 	RunState.explore_world = w
+	BoardAI.tick_mode = true
 	if RunState.board == null:
 		var st := BoardState.new()
+		st.ticks_per_round = Tune.ROUNDS_TO_TICKS
 		st.setup(RunState.party.size(), w.hub)
 		BoardAI.spawn_rivals(g, st, seed)
 		BoardAI._respawn_monsters(g, st, seed)
@@ -89,3 +92,17 @@ static func travel(from: int, to: int) -> void:
 	board.space = to
 	RunState.explore.enter(to, from)
 	_reveal(RunState.explore_world, board, to)
+	world_tick()
+
+
+## The world moves (13.1): rivals, then wandering bands, one location each; respawns. Lines go to the log and RunState.board.summary.
+static func world_tick() -> void:
+	var board = RunState.board
+	if board.race_over != "":
+		return
+	var t0 := Time.get_ticks_usec()
+	var moves: Array = BoardAI.run_round(RunState.map, board, RunState.seed)
+	var lines := PackedStringArray()
+	for s: Dictionary in board.summary:
+		lines.append(String(s["text"]))
+	print("explore: tick %d world (%d moves, %.1f ms): %s" % [board.round, moves.size(), (Time.get_ticks_usec() - t0) / 1000.0, " | ".join(lines)])

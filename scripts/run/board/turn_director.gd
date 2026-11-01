@@ -104,7 +104,7 @@ func _return_from_away() -> void:
 						o.belief.mark("rival out")
 			else:
 				a.out = true
-				state.wander_respawns.append(state.round + T.WANDER_RESPAWN_ROUNDS)
+				state.wander_respawns.append(state.clock() + T.WANDER_RESPAWN_ROUNDS)
 				notes.append("The wandering band scatters.")
 			a.meet_player = false
 	state.away_node = -1
@@ -769,7 +769,7 @@ func _meet(a: RefCounted, mover: bool) -> bool:
 		await _notice("Wandering Band", "A band of raiders %s." % ("blocks the road ahead" if mover else "catches up with you"), "Battle", "Fight")
 		var n := RunMap.MapNode.new()
 		n.type = RunMap.NodeType.BATTLE
-		n.board_depth = a.depth + state.round / T.WANDER_SCALE_ROUNDS
+		n.board_depth = a.depth + state.clock() / T.WANDER_SCALE_ROUNDS
 		n.biome = g.spaces[a.space].biome
 		n.area_kind = &"wander"
 		_fight_actor(a, n)
@@ -893,7 +893,7 @@ func _apply_player_deal(a: RefCounted, deal: Dictionary, player_proposed: bool) 
 						RunState.gold += int(deal["item_price"])
 						break
 		Nego.TRUCE:
-			state.truces["%d:%d" % [0, a.id]] = state.round + RivalCfg.TRUCE_ROUNDS
+			state.truces["%d:%d" % [0, a.id]] = state.clock() + RivalCfg.TRUCE_ROUNDS
 			if deal.get("tip", false) and a.belief != null:
 				# Its tip: one lock / shortcut / drop / hidden edge it knows that the party has not seen, revealed on the map.
 				for eid in a.belief.edges:
@@ -909,7 +909,7 @@ func _apply_player_deal(a: RefCounted, deal: Dictionary, player_proposed: bool) 
 var _passed := {}   # actor id -> space: a deal was made there; no new meet while both stay (7.1)
 
 func _truce_with(a: RefCounted) -> bool:
-	return int(state.truces.get("%d:%d" % [0, a.id], -1)) >= state.round
+	return int(state.truces.get("%d:%d" % [0, a.id], -1)) >= state.clock()
 
 func _fight_rival(a: RefCounted) -> bool:
 	var n := RunMap.MapNode.new()

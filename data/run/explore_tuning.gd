@@ -34,6 +34,9 @@ const AMBUSH_DEPLOY_RADIUS := 1
 ## Traps (12.3): a member this close to a hidden plate gives the party one WIS check per visit to notice it.
 const TRAP_NOTICE_DIST := 2
 
+## World time (9.1): one old dice-board round = this many ticks (BoardState.ticks_per_round; abyss, respawns, truces, sightings).
+const ROUNDS_TO_TICKS := 4
+
 ## Seed salts (CORE determinism: seed ^ salt, integer hash).
 const SALT_SCENE := 0xE5C3
 const SALT_ENC := 0xE7C0

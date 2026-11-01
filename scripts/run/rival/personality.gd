@@ -8,6 +8,7 @@ extends Resource
 ## Goal -> weight (recover, power_up, gear_up, recruit, loot, fight_elite, open_route, explore, get_sigil, hunt_rival, win_race).
 @export var goal_weights := {}
 @export var fight_threshold := 0.65      # min win chance to start a fight
+@export var extra_move_chance := 0.0     # exploration ticks: chance to move two locations instead of one
 @export var risk_aversion := 1.0         # danger cost on paths
 @export var gold_value := 1.0            # utility per gold
 @export var time_value := 1.0            # utility per round saved

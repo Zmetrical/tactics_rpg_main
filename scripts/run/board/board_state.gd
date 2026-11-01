@@ -67,14 +67,21 @@ func live_actors(kind := &"") -> Array:
 	return actors.filter(func(a) -> bool: return not a.out and (kind == &"" or a.kind == kind))
 
 ## Live actors on `space_id`.
+## Exploration mode (docs/exploration_mode.md 9.1): `round` counts ticks (one per location entered) and every round-based tuning
+## reads clock() = round / ticks_per_round instead (ROUNDS_TO_TICKS, set by explore_session.gd). The dice board keeps 1.
+var ticks_per_round := 1
+
+func clock() -> int:
+	return round / maxi(ticks_per_round, 1)
+
 func actors_at(space_id: int) -> Array:
 	return actors.filter(func(a) -> bool: return not a.out and a.space == space_id)
 
 ## The boss's Abyss scale (11.3): 0 before ABYSS_START_ROUND, then ABYSS_SCALE_PER_ROUND per round, capped.
 func abyss() -> float:
-	if round < T.ABYSS_START_ROUND:
+	if clock() < T.ABYSS_START_ROUND:
 		return 0.0
-	return minf(float(round - T.ABYSS_START_ROUND + 1) * T.ABYSS_SCALE_PER_ROUND, T.ABYSS_SCALE_MAX)
+	return minf(float(clock() - T.ABYSS_START_ROUND + 1) * T.ABYSS_SCALE_PER_ROUND, T.ABYSS_SCALE_MAX)
 
 func log(line: String) -> void:
 	log_lines.append(line)
@@ -82,13 +89,14 @@ func log(line: String) -> void:
 		log_lines.remove_at(0)
 
 func to_dict() -> Dictionary:
-	return {"round": round, "phase": phase, "space": space, "came_from": came_from, "steps_left": steps_left, "last_roll": last_roll,
+	return {"round": round, "ticks_per_round": ticks_per_round, "phase": phase, "space": space, "came_from": came_from, "steps_left": steps_left, "last_roll": last_roll,
 			"away_node": away_node, "away_space": away_space, "cleared_nodes": cleared_nodes.keys(), "consumed_spaces": consumed_spaces.keys(),
 			"opened_locks": opened_locks, "found_hidden": found_hidden.keys(), "revealed_spaces": revealed_spaces.keys(), "quests": quests,
 			"flask": flask, "log_lines": log_lines}
 
 func from_dict(d: Dictionary) -> void:
 	round = int(d.get("round", 1))
+	ticks_per_round = int(d.get("ticks_per_round", 1))
 	phase = StringName(d.get("phase", PRE))
 	space = int(d.get("space", -1))
 	came_from = int(d.get("came_from", -1))

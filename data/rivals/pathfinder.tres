@@ -9,6 +9,7 @@ color = Color(0.4824, 0.3686, 0.6549, 1)
 party = Array[String](["res://data/units/ranger.tres", "res://data/units/mage.tres"])
 goal_weights = {"hunt_rival": 0.6, "fight_elite": 0.8, "power_up": 1.0, "gear_up": 0.9, "loot": 0.8, "recruit": 0.9, "open_route": 1.6, "explore": 1.4, "get_sigil": 1.5, "win_race": 1.2, "recover": 1.0}
 fight_threshold = 0.65
+extra_move_chance = 0.1
 risk_aversion = 1.0
 gold_value = 1.0
 time_value = 1.5

@@ -35,7 +35,7 @@ static func _xz(g: BoardGraph, sid: int) -> Vector2:
 ## What `a` sees now from where it stands.
 static func observe(g: BoardGraph, st: RefCounted, a: RefCounted) -> void:
 	var b = a.belief
-	b.round = st.round
+	b.round = st.clock()
 	b.abyss = st.abyss()
 	var seen := {a.space: true}
 	var frontier: Array[int] = [a.space]
@@ -54,7 +54,7 @@ static func observe(g: BoardGraph, st: RefCounted, a: RefCounted) -> void:
 		_see_space(g, st, b, sid)
 	# Sightings: anyone on a seen space (the player too, as actor id 0).
 	if st.space >= 0 and seen.has(st.space) and a.kind == &"rival":
-		_sight(b, 0, "You", &"player", st.space, st.round, -1.0, -1, -1, [])
+		_sight(b, 0, "You", &"player", st.space, st.clock(), -1.0, -1, -1, [])
 	for o in st.live_actors():
 		if o == a or not seen.has(o.space):
 			continue
@@ -62,7 +62,7 @@ static func observe(g: BoardGraph, st: RefCounted, a: RefCounted) -> void:
 		var tags: Array[StringName] = []
 		for it in o.items:
 			tags.append(it.board_effect)
-		_sight(b, o.id, o.name, o.kind, o.space, st.round, pw, o.sigils() if o.kind == &"rival" else 0, o.gold, tags)
+		_sight(b, o.id, o.name, o.kind, o.space, st.clock(), pw, o.sigils() if o.kind == &"rival" else 0, o.gold, tags)
 	for sid: int in st.caches:
 		if seen.has(sid) and not b.caches.has(sid):
 			b.caches[sid] = int(st.caches[sid]["gold"]) + 60 * (st.caches[sid]["items"] as Array).size()

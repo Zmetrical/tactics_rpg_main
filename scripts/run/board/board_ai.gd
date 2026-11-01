@@ -9,6 +9,12 @@ const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const Rules = preload("res://scripts/run/board/board_rules.gd")
 const Feed = preload("res://scripts/run/board/belief_feed.gd")
 const Dice = preload("res://scripts/run/board/dice.gd")
+
+## Exploration mode (docs/exploration_mode.md 13, D7, D28): run_round() runs once per tick and every actor moves ONE location (a rival
+## rarely two: Personality.extra_move_chance) and lands on every location it enters. Rivals fight only what stands on the board
+## (camps, ambush lairs, bands, other rivals); random encounters are the player's alone (D28). Round-based timers read
+## BoardState.clock(). Off (false) = the dice board.
+static var tick_mode := false
 const Checks = preload("res://scripts/run/board/checks.gd")
 const Power = preload("res://scripts/run/rival/power.gd")
 const Brain = preload("res://scripts/run/rival/rival_brain.gd")
@@ -132,12 +138,13 @@ static func _rival_turn(g: BoardGraph, st: RefCounted, a: RefCounted) -> Array:
 		m.current_hp = mini(m.max_hp(), m.current_hp + ceili(float(m.max_hp()) * T.FLASK_HEAL))
 		a.flask[int(pr["flask"])] = int(a.flask[int(pr["flask"])]) - 1
 		b.mark("flask")
-	var effect: StringName = pr["dice"]
+	var effect: StringName = pr["dice"] if not tick_mode else &""
 	var fixed := 0
 	if effect != &"":
 		a.take_item(effect)
 		fixed = clampi(int(field.get(a.space, 6.0)), 1, 6)
-	var steps: int = Dice.roll(effect, a.party, a.rng, fixed)["value"]
+	var steps: int = Dice.roll(effect, a.party, a.rng, fixed)["value"] if not tick_mode else \
+			(2 if a.rng.randf() < float(a.personality.get(&"extra_move_chance")) else 1)
 	a.came_from = -1
 	while steps > 0 and not a.out:
 		if g.is_room_space(a.space):
@@ -166,7 +173,7 @@ static func _rival_turn(g: BoardGraph, st: RefCounted, a: RefCounted) -> Array:
 		Feed.observe(g, st, a)
 		_t("observe", t1)
 		if a.spur_exit_round < 0 and not b.spawn_spur.has(next):
-			a.spur_exit_round = st.round
+			a.spur_exit_round = st.clock()
 		# Meets (board 4.2): the player, another rival, a wandering band on the space it steps onto.
 		if st.space == next and st.race_over == "" and not _truce(st, a.id, 0):
 			a.meet_player = true
@@ -478,7 +485,7 @@ static func apply_deal(g: BoardGraph, st: RefCounted, a: RefCounted, b: RefCount
 				b.gold += x
 				a.items.append(make_sigil(StringName(String(deal["item"]).trim_prefix("sigil_"))) if String(deal["item"]).begins_with("sigil_") else make_key(deal["item"]))
 		Nego.TRUCE:
-			st.truces[_pair(a.id, b.id)] = st.round + R.TRUCE_ROUNDS
+			st.truces[_pair(a.id, b.id)] = st.clock() + R.TRUCE_ROUNDS
 			if a.belief != null and b.belief != null:
 				for eid in a.belief.edges:
 					var e: Dictionary = a.belief.edges[eid]
@@ -490,14 +497,14 @@ static func _pair(x: int, y: int) -> String:
 	return "%d:%d" % [mini(x, y), maxi(x, y)]
 
 static func _truce(st: RefCounted, x: int, y: int) -> bool:
-	return int(st.truces.get(_pair(x, y), -1)) >= st.round
+	return int(st.truces.get(_pair(x, y), -1)) >= st.clock()
 
 ## Two actors on one space (a rival onto a rival after a refused deal, or onto a monster group): auto-resolved (6.3). The loser is out; a
 ## winning rival takes a beaten rival's gold, keys and Sigils and up to LOOT_GEAR_PICKS gear (5.3); a group that wins leaves the rival's
 ## things as a cache.
 static func _battle_actors(g: BoardGraph, st: RefCounted, a: RefCounted, b: RefCounted) -> void:
 	var depth: int = g.spaces[a.space].depth
-	var pb := Power.party_power(b.party) if b.kind == BoardActor.RIVAL else Power.enemy_power(b.depth + st.round / T.WANDER_SCALE_ROUNDS, &"wander")
+	var pb := Power.party_power(b.party) if b.kind == BoardActor.RIVAL else Power.enemy_power(b.depth + st.clock() / T.WANDER_SCALE_ROUNDS, &"wander")
 	var res := Power.resolve(a.party, pb, a.rng, a.flask)
 	if res["win"]:
 		if b.kind == BoardActor.RIVAL:
@@ -574,7 +581,7 @@ static func _maybe_open_passages(g: BoardGraph, st: RefCounted, a: RefCounted) -
 		var others := 0.0
 		for id in a.belief.sightings:
 			var sg: Dictionary = a.belief.sightings[id]
-			if sg["kind"] == &"monster" or st.round - int(sg["round"]) > 3:
+			if sg["kind"] == &"monster" or st.clock() - int(sg["round"]) > 3:
 				continue
 			var p: Vector2 = a.belief.pos(int(sg["space"]))
 			for end in [g.room_space[e.a], g.room_space[e.b]]:
@@ -594,7 +601,7 @@ static func _monster_turn(g: BoardGraph, st: RefCounted, m: RefCounted) -> Array
 	var path: Array = [m.space]
 	if m.meet_player:
 		return path
-	var steps: int = m.rng.randi_range(1, 4)
+	var steps: int = m.rng.randi_range(1, 4) if not tick_mode else 1
 	var hunt := _nearest_actor_space(g, st, m)
 	var dist: Dictionary = Rules.distances_to(g, st, hunt, &"monster", 0) if hunt >= 0 else {}
 	while steps > 0:
@@ -648,7 +655,7 @@ static func _nearest_actor_space(g: BoardGraph, st: RefCounted, m: RefCounted) -
 static func _monster_out(st: RefCounted, m: RefCounted) -> void:
 	m.out = true
 	m.meet_player = false
-	st.wander_respawns.append(st.round + T.WANDER_RESPAWN_ROUNDS)
+	st.wander_respawns.append(st.clock() + T.WANDER_RESPAWN_ROUNDS)
 
 ## Keeps WANDER_GROUPS groups on the board (board spec 8): a new one on a road space at depth >= WANDER_MIN_DEPTH, never on a space the player
 ## has revealed, never within WANDER_SPAWN_GAP spaces of any actor. Beaten groups come back after WANDER_RESPAWN_ROUNDS.
@@ -657,12 +664,12 @@ static func _respawn_monsters(g: BoardGraph, st: RefCounted, seed: int) -> void:
 	var due := 0
 	var keep: Array[int] = []
 	for r in st.wander_respawns:
-		if r <= st.round:
+		if r <= st.clock():
 			due += 1
 		else:
 			keep.append(r)
 	st.wander_respawns = keep
-	var want: int = mini(T.WANDER_GROUPS - live, due) if st.round > 1 else T.WANDER_GROUPS - live
+	var want: int = mini(T.WANDER_GROUPS - live, due) if st.round > 1 else T.WANDER_GROUPS - live   # round 1 = the very first call
 	if want <= 0:
 		return
 	var rng := RandomNumberGenerator.new()

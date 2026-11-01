@@ -32,7 +32,7 @@ Grilled with the owner on 2026-11-01. Spec: `docs/exploration_mode.md`. Read thi
 | 25 | 5+ exit path squares | Use a small junction scene (room-style template, slots per side). | E0: rare (1 on seed 1). | — |
 | 26 | Location modifier | Stair / bridge / gate from the road segment cells to each neighbour, placed between the entry and that exit. | E0: TURN / STAIR / BRIDGE / GATE points are walked over, not spaces. | — |
 | 27 | Castle locations | Tagged from the castle plan (zone / hosted wards), region set CASTLE. | E0: no castle region kind in terrain. | — |
-| 28 | Rival landing | Rivals resolve content on every location they enter and roll the player's random-encounter formula (auto-resolved). | Same rules for everyone under 1 move per tick. | sims show too many rival deaths |
+| 28 | Rival landing | Rivals resolve content on every location they enter (camps, ambush lairs, chests, traps...) and meet bands / rivals there. They never roll random encounters: those belong to the player's walk; rivals live on the board map and fight only what stands on it (owner, 2026-11-01: "should feel natural"). | Natural encounters; the E7 sim showed random rolls killing most rivals early. | — |
 
 ## Open / deferred
 - Dice items (double / short / fixed / lucky die): **assumed** sell-only (no movement use, out of shop stock), first option offered; owner said "accept" without picking. Revisit when a new effect is wanted.

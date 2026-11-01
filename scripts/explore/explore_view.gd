@@ -24,6 +24,7 @@ const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Content = preload("res://scripts/explore/explore_content.gd")
 const EncounterRoll = preload("res://scripts/explore/encounter_roll.gd")
+const RunSave = preload("res://scripts/explore/run_save.gd")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
@@ -71,7 +72,9 @@ func _ready() -> void:
 	_ensure_actions()
 	hud.member_picked.connect(_select)
 	if not RunState.active:
-		RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
+		# Debug: EXPLORE_CONTINUE=1 loads the save (as the title's Continue does).
+		if not (OS.get_environment("EXPLORE_CONTINUE") != "" and RunSave.load_run()):
+			RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
 	var ok: bool = await Session.ensure(get_tree(), func() -> void:
 		hud.busy("Building the island for seed %d (first visit of this seed, about 25 s)..." % RunState.seed))
 	if not ok:
@@ -127,6 +130,7 @@ func _ready() -> void:
 	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
 	await hud.fade(0.0, Tune.EXPLORE_FADE)
 	mode = Mode.EXPLORE
+	RunSave.save()   # D22: the location as it stands (a fight starting below is not saved mid-way)
 	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
 		open_overview()
 		return

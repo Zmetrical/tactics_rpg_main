@@ -10,6 +10,7 @@ const Pipeline = preload("res://scripts/explore/explore_pipeline.gd")
 const World = preload("res://scripts/explore/explore_world.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
+const RunSave = preload("res://scripts/explore/run_save.gd")
 
 
 static func ready_now() -> bool:
@@ -58,6 +59,8 @@ static func ensure(tree: SceneTree, on_slow: Callable) -> bool:
 	RunState.map = g
 	RunState.explore_world = w
 	BoardAI.tick_mode = true
+	if RunState.board != null:
+		RunSave.restore_actors(g, RunState.board)   # a loaded save: the rivals get their brains back
 	if RunState.board == null:
 		var st := BoardState.new()
 		st.ticks_per_round = Tune.ROUNDS_TO_TICKS
@@ -106,3 +109,6 @@ static func world_tick() -> void:
 	for s: Dictionary in board.summary:
 		lines.append(String(s["text"]))
 	print("explore: tick %d world (%d moves, %.1f ms): %s" % [board.round, moves.size(), (Time.get_ticks_usec() - t0) / 1000.0, " | ".join(lines)])
+	var err := RunSave.save()
+	if err != OK:
+		push_warning("explore: autosave failed (%s)" % error_string(err))

@@ -35,6 +35,7 @@ Grilled with the owner on 2026-11-01. Spec: `docs/exploration_mode.md`. Read thi
 | 28 | Rival landing | Rivals resolve content on every location they enter (camps, ambush lairs, chests, traps...) and meet bands / rivals there. They never roll random encounters: those belong to the player's walk; rivals live on the board map and fight only what stands on it (owner, 2026-11-01: "should feel natural"). | Natural encounters; the E7 sim showed random rolls killing most rivals early. | — |
 
 ## Open / deferred
+- Save (E8): rivals' plans and sightings are **not** saved; a loaded rival re-plans from what it sees. Revisit if loads change rival behaviour noticeably.
 - Dice items (double / short / fixed / lucky die): **assumed** sell-only (no movement use, out of shop stock), first option offered; owner said "accept" without picking. Revisit when a new effect is wanted.
 - Spoils / shop / campfire screens: **assumed** to stay separate screens via RunFlow, resuming the exploration scene at the stored location and member cells. Revisit when an in-scene overlay is wanted.
 - Roads on the overview: **assumed** revealed = roads you walked + one location ahead along each exit of the current location. Revisit if the map should show less.

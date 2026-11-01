@@ -60,6 +60,9 @@ func place() -> void:
 					{"action": &"passage", "deep": e.open_side == l.room_node, "solid": true})
 		elif at_room and e.kind == BoardGraph.EdgeKind.DROP and e.open_side != l.room_node:
 			_exit_prop(strip, x.dir, "ledge", {"action": &"climb", "solid": true})
+		elif not Rules.can_step(g, st, l.id, x.to, x.edge_id, &"player", director._sigils()):
+			# Into the castle without 2 Sigils (11.2): the gate stays shut for you.
+			_exit_prop(strip, x.dir, "gate", {"action": &"castle"})
 	# The square's content on its slot (D13); a rival's dropped pack anywhere.
 	if l.kind == &"path" and not view.scene.slots.is_empty():
 		var slot: Vector2i = view.scene.slots[0]
@@ -200,6 +203,7 @@ func reason(action: StringName) -> String:
 		&"hidden": return "Nothing there... or is there? Press F next to it."
 		&"passage": return "Shut. Press F next to it."
 		&"climb": return "Too high to climb back up."
+		&"castle": return "The castle gate. Two Sigils open it; press F next to it."
 	return "Blocked."
 
 
@@ -222,6 +226,8 @@ func use(rec: Dictionary) -> void:
 				view.hud.say("Barred from the other side.")
 		&"climb":
 			view.hud.say(reason(&"climb"))
+		&"castle":
+			await director._castle_gate()
 		&"safe":
 			var size_before: int = RunState.party.size()
 			await director._enter_safe(l.room_node)

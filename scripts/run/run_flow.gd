@@ -7,6 +7,8 @@ const SCENES := {
 	"title": "res://scenes/run/title.tscn",
 	"map": "res://scenes/run/run_map.tscn",
 	"explore": "res://scenes/run/explore.tscn",
+	# Exploration overview (read-only board map); run_map_view checks RunState meta "overview".
+	"overview": "res://scenes/run/run_map.tscn",
 	"battle": "res://scenes/battle.tscn",
 	"reward": "res://scenes/run/reward.tscn",
 	"campfire": "res://scenes/run/campfire.tscn",

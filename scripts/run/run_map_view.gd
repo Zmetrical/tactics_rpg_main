@@ -226,6 +226,7 @@ var _follow_tween: Tween
 var _progress = null         # overworld_progress.gd while a build thread runs, null otherwise
 var _build_thread: Thread = null
 func _ready() -> void:
+	_overview = bool(RunState.get_meta(&"overview", false)) if RunState.has_meta(&"overview") else false
 	if not RunState.active:
 		# Scene launched on its own; SEED=<n> in the environment pins the run (debug).
 		RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
@@ -356,6 +357,28 @@ func _finish_ready(terrain: OverworldTerrain.Terrain) -> void:
 	skip_button.pressed.connect(_on_skip_pressed)
 	_update_skip_text()
 	_add_fog_button()
+	if _is_board() and _overview:
+		skip_button.visible = false
+		if fog_button != null:
+			fog_button.visible = false
+		var hint := Label.new()
+		hint.text = "OVERVIEW  -  tick %d  -  M or Esc: back" % RunState.board.round
+		hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		hint.offset_top = -48
+		hint.offset_left = -300
+		hint.offset_right = 300
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		$UI.add_child(hint)
+		focus_token(false)
+		if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "":
+			# Debug: report what the overview shows, then quit.
+			var shown := 0
+			for id: int in _marker_nodes:
+				if (_marker_nodes[id]["root"] as Node3D).visible:
+					shown += 1
+			print("overview: %d rooms shown, %d spaces revealed, token at space %d, tick %d" % [shown, RunState.board.revealed_spaces.size(), RunState.board.space, RunState.board.round])
+			get_tree().quit()
+		return
 	if _is_board():
 		_add_board_strip()
 		focus_token(false)
@@ -1182,6 +1205,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if top_bar.is_window_open():
 		return
+	if _overview and event is InputEventKey and event.pressed and not event.echo \
+			and ((event as InputEventKey).keycode == KEY_M or (event as InputEventKey).keycode == KEY_ESCAPE):
+		RunState.remove_meta(&"overview")
+		get_viewport().set_input_as_handled()
+		RunFlow.go("explore")
+		return
 	# Camera: the battle's keys and wheel, plus pan and Space. Works while the token walks.
 	if event is InputEventKey:
 		var key := event as InputEventKey
@@ -1613,6 +1642,9 @@ const FORK_COLOR := Color("3868d8")   # Palette.ACCENT
 const DOOR_COLOR := Color("c04848")   # a fork arrow onto a closed lock: picking it tries the door
 const SPACE_HOVER_RADIUS := 0.7
 var _director: Node = null
+## Exploration mode overview (docs/exploration_mode.md 14.2): the board map read-only. Set by RunState meta "overview" before
+## RunFlow.go("overview"); no turn director, no space rings, no landmark pins; rooms show only once visited; M / Esc go back.
+var _overview := false
 var _board_markers: Node3D = null
 var _hover_space := -1
 var _hover_fork := -1
@@ -1649,8 +1681,10 @@ func _graph() -> BoardGraph:
 func _setup_board() -> void:
 	var g := _graph()
 	_segments = RoadSegmentsScript.build(layout.roads, layout.rooms, Callable(self, "_path_y"), _forced_cells())
-	for line in BoardSpaces.build(g, _segments, RunState.seed, Callable(self, "_stand_center"), Callable(self, "_cell_y")):
-		push_warning("board: " + line)
+	# Overview: the exploration world already put the spaces on the graph (same pipeline); keep them, ids and all.
+	if not (_overview and g.space_count() > 0):
+		for line in BoardSpaces.build(g, _segments, RunState.seed, Callable(self, "_stand_center"), Callable(self, "_cell_y")):
+			push_warning("board: " + line)
 	if RunState.board == null:
 		RunState.board = BoardState.new()
 		RunState.board.setup(RunState.party.size(), g.room_space[BoardGraph.HUB_ID])
@@ -1677,7 +1711,13 @@ func _setup_board() -> void:
 		_reveal_space(sid, false)
 	for id: int in _marker_nodes:
 		_set_room_shown(id, _fog == null or _fog_nodes.has(id))
-	_pin_landmarks()
+	if _overview:
+		_board_markers.visible = false
+		var visited: Dictionary = RunState.explore.visited if RunState.explore != null else {}
+		for id: int in _marker_nodes:
+			_set_room_shown(id, g.room_space.has(id) and visited.has(g.room_space[id]))
+	else:
+		_pin_landmarks()
 	if _fog_off:
 		_apply_fog_off()
 	for id: int in st.cleared_nodes:
@@ -1704,6 +1744,9 @@ func _setup_board() -> void:
 	_step_label.position = Vector3(0.0, 1.1, 0.0)
 	_step_label.visible = false
 	token.add_child(_step_label)
+	if _overview:
+		_sync_actors()
+		return
 	reveal_around(st.space)
 	_director = TurnDirector.new()
 	_director.name = "TurnDirector"

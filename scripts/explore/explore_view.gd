@@ -113,6 +113,9 @@ func _ready() -> void:
 	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
 	await hud.fade(0.0, Tune.EXPLORE_FADE)
 	mode = Mode.EXPLORE
+	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
+		open_overview()
+		return
 	if OS.get_environment("EXPLORE_AUTOUSE") != "":
 		_autouse()
 		return
@@ -301,7 +304,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.say("Regroup.")
 		_refresh_hud()
 	elif event.is_action_pressed(&"explore_overview"):
-		hud.say("The overview map comes in E6.")
+		open_overview()
 	elif event.is_action_pressed(&"explore_interact"):
 		var rec: Dictionary = content.prop_near(units[selected].cell)
 		if rec.is_empty():
@@ -933,3 +936,12 @@ func _autouse() -> void:
 						break
 	print("explore autouse: done at location %d" % loc.id)
 	_autowalk()
+
+
+## M: the island overview (14.2). The location resumes as it was on return (no tick).
+func open_overview() -> void:
+	mode = Mode.TRANSITION
+	store_positions()
+	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	RunState.set_meta(&"overview", true)
+	RunFlow.go("overview")

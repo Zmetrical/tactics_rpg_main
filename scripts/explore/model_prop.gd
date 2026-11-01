@@ -28,7 +28,11 @@ func _build() -> void:
 	_mesh_node = MeshInstance3D.new()
 	_mesh_node.mesh = mesh
 	_mesh_node.scale = Vector3.ONE * model_scale
+	# As the overworld draws these meshes: light baked into the vertex colours (unshaded), both sides drawn (the voxel mesher's
+	# faces are not all wound the same way; prefab_preview.gd draws them this way too).
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh_node.material_override = mat
 	add_child(_mesh_node)

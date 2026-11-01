@@ -12,6 +12,10 @@ const Voxel = preload("res://data/run/overworld_voxel.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
 
 @export var prefab := "battle_campfire"
+## The island's prefabs are tiny hollow shells with baked-in ruin gaps and window holes; seen up close at battle scale you look
+## through them into nothing. On (default): every column is filled solid from layer 0 up to its highest voxel, each gap taking the
+## material of the voxel above it, so walls, towers and ruins read as solid masses. Off = the prefab exactly as on the island.
+@export var solid_fill := true
 
 var _prefab_data: RefCounted
 var _fitted := false
@@ -27,7 +31,25 @@ func _ready() -> void:
 func _data() -> RefCounted:
 	if _prefab_data == null:
 		_prefab_data = PrefabScript.load_file("%s/%s.txt" % [PrefabCfg.DIR, prefab])
+		if solid_fill and _prefab_data != null and _prefab_data.ok():
+			_fill_columns(_prefab_data)
 	return _prefab_data
+
+
+## Fills every empty voxel of a column between layer 0 and the column's highest voxel with the material of the nearest voxel above
+## it (this prop's own loaded copy; the prefab files and the island are untouched).
+static func _fill_columns(p) -> void:
+	for z in p.depth:
+		for x in p.width:
+			var above := 0
+			for yi in range(p.height - 1, -1, -1):
+				var layer: int = p.y_min + yi
+				var i: int = (yi * p.depth + z) * p.width + x
+				var m: int = p.cells[i]
+				if m != 0:
+					above = m
+				elif above != 0 and layer >= 0:
+					p.cells[i] = above
 
 
 ## Tile offsets of the pivot's tile for every blocking prefab column (before the node's rotation).
@@ -81,7 +103,11 @@ func _build() -> void:
 	_mesh_node.scale = Vector3.ONE * k
 	# build_mesh puts the pivot column's lower corner on the origin; centre that column on this tile.
 	_mesh_node.position = Vector3(-0.5, 0.0, -0.5) * Tune.PREFAB_TILE_PER_VOXEL
+	# As the overworld draws these meshes: light baked into the vertex colours (unshaded), both sides drawn (the voxel mesher's
+	# faces are not all wound the same way; prefab_preview.gd draws them this way too).
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh_node.material_override = mat
 	add_child(_mesh_node)

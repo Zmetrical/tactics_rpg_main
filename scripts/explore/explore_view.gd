@@ -131,6 +131,22 @@ func _ready() -> void:
 	await hud.fade(0.0, Tune.EXPLORE_FADE)
 	mode = Mode.EXPLORE
 	RunSave.save()   # D22: the location as it stands (a fight starting below is not saved mid-way)
+	var gx := OS.get_environment("EXPLORE_GRANT_EXP")
+	if gx.is_valid_int() and not RunState.has_meta(&"grant_done"):
+		# Debug: EXPLORE_GRANT_EXP=n gives every member n EXP (level-up cards) and wounds the first member, then tries the flask.
+		RunState.set_meta(&"grant_done", true)
+		var lv := 0
+		for m in RunState.party:
+			lv += int(m.level)
+		RunState.set_meta(&"levels_seen", lv)
+		print("explore: debug ups %s" % str(Progression.grant(RunState.party, int(gx)).size()))
+		RunState.party[0].current_hp = 1
+		sync_hp()
+	await _level_up(false)
+	if gx.is_valid_int():
+		await _flask()
+		print("explore: debug after flask: %s HP %d, flask %s, points %d" % [RunState.party[0].unit_data.display_name, RunState.party[0].current_hp,
+				str(RunState.board.flask), RunState.party[0].discipline_points + RunState.party[0].stat_points])
 	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
 		open_overview()
 		return
@@ -274,6 +290,7 @@ static func _ensure_actions() -> void:
 	var keys := {
 		&"explore_up": [KEY_W, KEY_UP], &"explore_down": [KEY_S, KEY_DOWN], &"explore_left": [KEY_A, KEY_LEFT], &"explore_right": [KEY_D, KEY_RIGHT],
 		&"explore_regroup": [KEY_G], &"explore_next": [KEY_TAB], &"explore_overview": [KEY_M], &"explore_interact": [KEY_F],
+		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L],
 		&"explore_select_1": [KEY_1], &"explore_select_2": [KEY_2], &"explore_select_3": [KEY_3], &"explore_select_4": [KEY_4], &"explore_select_5": [KEY_5],
 	}
 	for action: StringName in keys:
@@ -330,6 +347,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_hud()
 	elif event.is_action_pressed(&"explore_overview"):
 		open_overview()
+	elif event.is_action_pressed(&"explore_flask"):
+		_flask()
+	elif event.is_action_pressed(&"explore_levelup"):
+		_level_up(true)
 	elif event.is_action_pressed(&"explore_interact"):
 		var rec: Dictionary = content.prop_near(units[selected].cell)
 		if rec.is_empty():
@@ -584,7 +605,11 @@ func _refresh_hud() -> void:
 	var flask := 0
 	for f in board.flask:
 		flask += int(f)
-	var top := "TICK %d   GOLD %d   FLASK %d   %s" % [board.round, RunState.gold, flask, _place_name(loc)]
+	var points := 0
+	for m in RunState.party:
+		points += int(m.discipline_points) + int(m.stat_points)
+	var top := "TICK %d   GOLD %d   FLASK %d (H)%s   %s" % [board.round, RunState.gold, flask,
+			"   LEVEL UP: %d point(s) (L)" % points if points > 0 else "", _place_name(loc)]
 	var exits := []
 	for x in loc.exits:
 		var nb = world.location(x.to)
@@ -1143,3 +1168,44 @@ func start_actor_fight() -> void:
 	_start_combat(&"spotted")
 	if OS.get_environment("EXPLORE_AUTOFIGHT") != "":
 		_autofight_after_deploy()
+
+
+# --- Flask and level-ups --------------------------------------------------------------------------------------------------
+
+## H: drink a flask charge (the board's flask card: who drinks; a rest at a campfire refills every flask).
+func _flask() -> void:
+	var hurt: Array = content.director._flask_targets()
+	if hurt.is_empty():
+		hud.say("Nobody needs a flask (or no charges left).")
+		return
+	set_card_mode(true)
+	await content.director._drink_flask(hurt)
+	content.card.hide()
+	sync_hp()
+	set_card_mode(false)
+
+
+## Level-up cards (rival spec 8.2, the board's): shown by itself after a fight raised a level (once per new level); L opens them
+## any time for banked points.
+func _level_up(asked: bool) -> void:
+	var levels := 0
+	var points := 0
+	for m in RunState.party:
+		levels += int(m.level)
+		points += int(m.discipline_points) + int(m.stat_points)
+	var seen := int(RunState.get_meta(&"levels_seen", levels if not asked else 0))
+	if not RunState.has_meta(&"levels_seen"):
+		RunState.set_meta(&"levels_seen", levels)
+		seen = levels
+	if points == 0:
+		if asked:
+			hud.say("No points to spend.")
+		return
+	if not asked and levels <= seen:
+		return
+	RunState.set_meta(&"levels_seen", levels)
+	set_card_mode(true)
+	await content.director._level_up_cards()
+	content.card.hide()
+	set_card_mode(false)
+	_refresh_hud()

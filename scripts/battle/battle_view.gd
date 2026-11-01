@@ -47,6 +47,11 @@ var biome_name := ""
 ## Run mode only (RunState.active): which Unit stands for which RunState party member, and whether this is the boss fight.
 var _run_members := {}
 var _run_is_boss := false
+## Exploration mode: the exploration scene owns the map and the units; this view only runs the fight (begin_external).
+@export var external := false
+var _external_surprise := -1
+## Exploration mode: the fight is over (after the result banner). The exploration view writes HP back and moves on.
+signal external_ended(player_won: bool)
 ## Seconds the VICTORY / DEFEAT banner stays up before the run moves on.
 const RESULT_HOLD := 2.0
 
@@ -131,6 +136,9 @@ var _aim_spell: Ability = null
 var party_bag: Inventory = Inventory.new()
 
 func _ready() -> void:
+	if external:
+		ui.visible = false   # exploration mode: begin_external() starts the fight on the exploration scene's map
+		return
 	if RunState.active:
 		rng = RunState.rng  # one rng per run, seeded by RunState.seed
 	elif map_seed != 0:
@@ -141,7 +149,7 @@ func _ready() -> void:
 	var run_enc := {}
 	var player_count := PLAYER_UNITS.size()
 	if RunState.active:
-		run_enc = EncounterBuilder.build(RunState.map.nodes[RunState.current_node], rng)
+		run_enc = EncounterBuilder.build(RunState.node_for_encounter(), rng)
 		biome_path = run_enc["biome_path"]
 		map_size = run_enc["map_size"]
 		force_map_path = run_enc["force_map_path"]
@@ -180,6 +188,20 @@ func _ready() -> void:
 			EncounterBuilder.scale_enemy(enemy, run_enc["enemy_scale"])
 		units.append(enemy)
 
+	_start_battle(units, true)
+
+## Exploration mode (docs/exploration_mode.md 10.1): fight on a map and units someone else built and already put on the stage
+## (scripts/explore/combat_switch.gd). `p_units` = party + enemies on `p_grid`. `surprise_side` = Battle.surprise_side.
+## Ends with external_ended(won) after the result banner instead of moving the run on.
+func begin_external(p_grid: Grid, p_units: Array[Unit], p_rng: RandomNumberGenerator, surprise_side := -1) -> void:
+	grid = p_grid
+	rng = p_rng
+	ui.visible = true
+	_external_surprise = surprise_side
+	_start_battle(p_units, false)
+
+## Battle, director, HUD and every signal for `units`; then the first turn. add_to_stage = false when the units are already drawn.
+func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	if grant_sample_spells:
 		for u in units:
 			if u.side == Unit.Side.PLAYER and _is_caster(u):
@@ -196,7 +218,8 @@ func _ready() -> void:
 	battle.tree = get_tree()
 	for u in units:
 		u.height = grid.height_at(u.cell)
-		stage.add_unit(u)
+		if add_to_stage:
+			stage.add_unit(u)
 	_face_opponents(units)
 
 	director = CombatDirector.new()
@@ -261,6 +284,7 @@ func _ready() -> void:
 	battle.cast_resolved.connect(func(_c: Battle.PendingCast) -> void: _queue_refresh())
 	battle.cast_cancelled.connect(func(_c: Battle.PendingCast, _r: String) -> void: _queue_refresh())
 
+	battle.surprise_side = _external_surprise
 	battle.start()
 
 # --- Run ---------------------------------------------------------------------
@@ -270,7 +294,22 @@ func _make_player_unit(i: int, cell: Vector2i) -> Unit:
 	if not RunState.active:
 		return Unit.new(load(PLAYER_UNITS[i % PLAYER_UNITS.size()]), Unit.Side.PLAYER, cell)
 	var member = RunState.party[i]
+	var u := run_unit(member, cell)
+	_run_members[u] = member
+	return u
+
+## A Unit for RunState party member `member` on `cell`: its level-up growth, worn gear and current HP. Shared with the exploration
+## view (scripts/explore/explore_view.gd), which keeps the same Units for walking and fighting.
+static func run_unit(member, cell: Vector2i) -> Unit:
 	var u := Unit.new(member.unit_data, Unit.Side.PLAYER, cell)
+	# Level-up growth (rival spec v2 8.3): HP, stat mods and discipline ranks on top of the shared UnitData.
+	if "hp_bonus" in member:
+		u.max_hp += int(member.hp_bonus)
+		var stats: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
+		for k in stats.size():
+			u.mods[k] += int(member.stat_bonus.get(stats[k], 0))
+		for d in member.rank_bonus:
+			u.discipline_ranks[d] = int(u.discipline_ranks.get(d, 0)) + int(member.rank_bonus[d])
 	for slot in Equipment.ALL_SLOTS:
 		u.equipment.unequip(slot)
 	for slot in Equipment.ALL_SLOTS:
@@ -278,7 +317,6 @@ func _make_player_unit(i: int, cell: Vector2i) -> Unit:
 		if worn != null:
 			u.equipment.try_equip(worn, slot)
 	u.hp = clampi(member.current_hp, 1, u.max_hp)
-	_run_members[u] = member
 	return u
 
 ## Writes HP and worn gear back into RunState.party, then moves the run on after the banner.
@@ -306,7 +344,14 @@ func _leave_battle(player_won: bool) -> void:
 ## Every non-'.' character is a tile; '#' is a wall at Stage3D.WALL_LEVEL; P / E tiles take
 ## their painted height from MapResult.start_heights.
 func _build_grid(generated: MapLoader.MapResult) -> Dictionary:
-	grid = Grid.new()
+	var built := grid_from_map(generated)
+	grid = built["grid"]
+	return built["starts"]
+
+## The Grid of a loaded map (tiles, walls, grid props) and its P / E start cells: {grid, starts: {"P": [...], "E": [...]}}.
+## Static so the exploration view builds its locations the same way.
+static func grid_from_map(generated: MapLoader.MapResult) -> Dictionary:
+	var map_grid := Grid.new()
 	var starts := {"P": [] as Array[Vector2i], "E": [] as Array[Vector2i]}
 	for y in generated.rows.size():
 		var row: String = generated.rows[y]
@@ -316,16 +361,16 @@ func _build_grid(generated: MapLoader.MapResult) -> Dictionary:
 			if ch == ".":
 				continue
 			elif ch == "#":
-				grid.set_tile(cell, Stage3D.WALL_LEVEL, true)
+				map_grid.set_tile(cell, Stage3D.WALL_LEVEL, true)
 			elif ch == "P" or ch == "E":
-				grid.set_tile(cell, int(generated.start_heights.get(cell, 0)))
+				map_grid.set_tile(cell, int(generated.start_heights.get(cell, 0)))
 				starts[ch].append(cell)
 			else:
-				grid.set_tile(cell, int(ch))
+				map_grid.set_tile(cell, int(ch))
 	for rec: Dictionary in generated.grid_props:
-		grid.add_prop(int(rec["id"]), rec["cells"], bool(rec["blocks_movement"]),
+		map_grid.add_prop(int(rec["id"]), rec["cells"], bool(rec["blocks_movement"]),
 			bool(rec["blocks_projectiles"]), bool(rec["targetable"]))
-	return starts
+	return {"grid": map_grid, "starts": starts}
 
 ## Screen position -> tile, through the stage's camera. NO_CELL when the ray hits nothing.
 func _mouse_cell() -> Vector2i:
@@ -754,6 +799,10 @@ func _on_battle_ended(player_won: bool) -> void:
 	banner.show_result(player_won)
 	reaction_prompt.close()
 	_queue_refresh()
+	if external:
+		await get_tree().create_timer(RESULT_HOLD).timeout
+		external_ended.emit(player_won)
+		return
 	if RunState.active:
 		_leave_battle(player_won)
 

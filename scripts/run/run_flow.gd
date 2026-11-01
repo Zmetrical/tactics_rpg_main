@@ -1,9 +1,12 @@
 extends Node
 ## Autoload "RunFlow". Scene switching for the run loop.
 
+const ExploreTuning = preload("res://data/run/explore_tuning.gd")
+
 const SCENES := {
 	"title": "res://scenes/run/title.tscn",
 	"map": "res://scenes/run/run_map.tscn",
+	"explore": "res://scenes/run/explore.tscn",
 	"battle": "res://scenes/battle.tscn",
 	"reward": "res://scenes/run/reward.tscn",
 	"campfire": "res://scenes/run/campfire.tscn",
@@ -13,6 +16,9 @@ const SCENES := {
 }
 
 func go(state_name: String) -> void:
+	# Exploration mode replaces the dice board (docs/exploration_mode.md): every way back to "the map" lands in the exploration scene.
+	if state_name == "map" and ExploreTuning.EXPLORE_MODE:
+		state_name = "explore"
 	if not SCENES.has(state_name):
 		push_error("RunFlow.go: unknown state '%s'" % state_name)
 		return

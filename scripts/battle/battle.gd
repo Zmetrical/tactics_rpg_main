@@ -75,6 +75,10 @@ var player_won := false
 var tree: SceneTree = null
 ## Optional: Callable(reactor, mover) -> bool that answers player reaction prompts synchronously (tests).
 var oa_decider: Callable = Callable()
+## Optional, set before start(): the side that caught the other off guard (Unit.Side; -1 = nobody). Its units act first and the
+## other side's units each skip their first turn (exploration mode: attacking a camp first, or being ambushed).
+var surprise_side := -1
+var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first turn
 
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
@@ -113,6 +117,11 @@ func start() -> void:
 	for u in units:
 		u.height = grid.height_at(u.cell)
 		_face_nearest_enemy(u)
+		if surprise_side >= 0:
+			if u.side == surprise_side:
+				u.ct = maxi(u.ct, 100)
+			else:
+				_skip_first[u] = true
 	_set_state(State.WAIT_INPUT)
 	_next_turn()
 
@@ -160,6 +169,13 @@ func _next_turn() -> void:
 	_begin_turn(u)
 
 func _begin_turn(unit: Unit) -> void:
+	if _skip_first.has(unit):
+		# Surprised: this turn is lost (no AP, no action), the clock moves on.
+		_skip_first.erase(unit)
+		unit.ct -= 100
+		log_message.emit("%s is caught off guard." % unit.data.display_name)
+		_next_turn.call_deferred()
+		return
 	current = unit
 	unit.start_turn()
 	_set_state(State.WAIT_INPUT)

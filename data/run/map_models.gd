@@ -3,16 +3,14 @@ extends RefCounted
 ## kind. If res://art/map/<kind>.glb exists, its first mesh is used. Otherwise a placeholder is built from a box
 ## spec [size, centre, palette colour], all boxes merged into one mesh, flat vertex colours, no texture.
 ## Scale: 1 cell = 1 unit, the base sits on y = 0 and the model is centred on x / z. Draw it with a MultiMesh.
-## Colours are the key colours of map_pixels.gd (gbc_palette.gd shades), nothing else.
+## Colours are the key colours of map_pixels.gd (gbc_palette.gd shades), except leaves and trunks (the castle's tree tones).
 ## Kinds now: pine, tree, spire (props), stones, arch, tower, skull (landmarks, one each per map), boulder and flowers (micro props).
-
+## Step 7b adds blossom, bush, fence, lantern, mushroom (single placeholder models; the seeded variants come with 7a, OverworldDressing scales them by tier).
 const MapPixels = preload("res://data/run/map_pixels.gd")
-
+const CastleCfg = preload("res://data/run/overworld_castle_cfg.gd")
 const GLB_DIR := "res://art/map/"
-
 static var _cache := {}
-
-## The ArrayMesh for `kind` ("pine", "tree", "spire", "stones", "arch", "tower", "skull", "boulder" or "flowers"), cached. null for an unknown kind.
+## The ArrayMesh for `kind` ("pine", "tree", "spire", "stones", "arch", "tower", "skull", "boulder", "flowers", "blossom", "bush", "fence", "lantern" or "mushroom"), cached. null for an unknown kind.
 static func make(kind: String) -> ArrayMesh:
 	if _cache.has(kind):
 		return _cache[kind]
@@ -25,12 +23,13 @@ static func make(kind: String) -> ArrayMesh:
 		mesh = _merge(boxes)
 	_cache[kind] = mesh
 	return mesh
-
 ## Box specs: [size Vector3, centre Vector3 (base of the model at y = 0), Color].
 static func _spec(kind: String) -> Array:
 	var k := MapPixels.key_colors()
-	var leaf: Color = k["g"]
-	var trunk: Color = k["t"]
+	# Leaves and trunks take the castle's tree tones (data/run/overworld_castle_cfg.gd TONES BUSH / WOOD) so every tree on the map matches
+	# the castle's groves (owner). Were the key colours "g" and "t".
+	var leaf: Color = (CastleCfg.TONES[11] as Array)[0]
+	var trunk: Color = (CastleCfg.TONES[7] as Array)[0]
 	var stone: Color = k["r"]
 	var pale: Color = k["w"]
 	var ink: Color = k["o"]
@@ -110,8 +109,46 @@ static func _spec(kind: String) -> Array:
 				[Vector3(0.04, 0.2, 0.04), Vector3(0.28, 0.16, 0.2), leaf],
 				[Vector3(0.12, 0.1, 0.12), Vector3(0.28, 0.31, 0.2), yellow],
 			]
+		"blossom":  # trunk under a chunky cluster of cubes, green like the other trees (owner: no pink trees; was the castle's pink blossom tone)
+			var bl: Color = leaf
+			var lo := bl.darkened(0.08)
+			var hi := bl.lightened(0.12)
+			return [
+				[Vector3(0.2, 0.4, 0.2), Vector3(0.0, 0.2, 0.0), trunk],
+				[Vector3(0.8, 0.5, 0.8), Vector3(0.0, 0.65, 0.0), bl],
+				[Vector3(0.5, 0.4, 0.5), Vector3(0.0, 1.05, 0.0), hi],
+				[Vector3(0.4, 0.35, 0.4), Vector3(-0.38, 0.55, 0.2), lo],
+				[Vector3(0.4, 0.35, 0.4), Vector3(0.36, 0.8, -0.22), hi],
+				[Vector3(0.3, 0.3, 0.3), Vector3(0.1, 0.95, 0.38), lo],
+			]
+		"bush":  # three overlapping leaf cubes
+			return [
+				[Vector3(0.6, 0.35, 0.6), Vector3(0.0, 0.175, 0.0), leaf.darkened(0.1)],
+				[Vector3(0.4, 0.25, 0.4), Vector3(0.1, 0.45, 0.0), leaf],
+				[Vector3(0.3, 0.2, 0.3), Vector3(-0.2, 0.15, 0.25), leaf.lightened(0.1)],
+			]
+		"fence":  # one cell long along x: two posts and two rails
+			return [
+				[Vector3(0.1, 0.5, 0.1), Vector3(-0.45, 0.25, 0.0), trunk],
+				[Vector3(0.1, 0.5, 0.1), Vector3(0.45, 0.25, 0.0), trunk],
+				[Vector3(1.0, 0.08, 0.06), Vector3(0.0, 0.2, 0.0), trunk.lightened(0.15)],
+				[Vector3(1.0, 0.08, 0.06), Vector3(0.0, 0.4, 0.0), trunk.lightened(0.15)],
+			]
+		"lantern":  # post, lit box, dark cap
+			return [
+				[Vector3(0.1, 0.7, 0.1), Vector3(0.0, 0.35, 0.0), trunk],
+				[Vector3(0.22, 0.22, 0.22), Vector3(0.0, 0.81, 0.0), yellow],
+				[Vector3(0.3, 0.06, 0.3), Vector3(0.0, 0.95, 0.0), ink],
+			]
+		"mushroom":  # two red caps on pale stems
+			var red: Color = k["n"]
+			return [
+				[Vector3(0.1, 0.2, 0.1), Vector3(0.0, 0.1, 0.0), pale],
+				[Vector3(0.34, 0.14, 0.34), Vector3(0.0, 0.27, 0.0), red],
+				[Vector3(0.07, 0.12, 0.07), Vector3(0.22, 0.06, 0.15), pale],
+				[Vector3(0.2, 0.09, 0.2), Vector3(0.22, 0.165, 0.15), red],
+			]
 	return []
-
 ## First MeshInstance3D mesh of res://art/map/<kind>.glb, or null when the file is missing or has no mesh.
 static func _from_glb(kind: String) -> ArrayMesh:
 	var path := GLB_DIR + kind + ".glb"
@@ -130,7 +167,6 @@ static func _from_glb(kind: String) -> ArrayMesh:
 		todo.append_array(n.get_children())
 	root.free()
 	return found
-
 ## All boxes in one surface: five faces each (the bottom is never seen), flat vertex colours, lit.
 static func _merge(boxes: Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -152,12 +188,10 @@ static func _merge(boxes: Array) -> ArrayMesh:
 	mat.metallic_specular = 0.0
 	st.set_material(mat)
 	return st.commit()
-
 ## Quad a, b / c, d (rows) facing `outward`; the winding is flipped if needed (Godot front faces are clockwise).
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, col: Color) -> void:
 	_tri(st, a, b, c, outward, col)
 	_tri(st, b, d, c, outward, col)
-
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3, col: Color) -> void:
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var t := b

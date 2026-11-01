@@ -6,6 +6,7 @@ extends RefCounted
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const TerrainTiles = preload("res://scripts/battle/terrain_tiles.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
+const Pal = preload("res://data/run/overworld_palette.gd")   # step 8a: world colours (grass, forest, rock, soil, water, bank) read it; the battle palette is untouched
 ## Noise seed = run seed ^ this. Never the layer index.
 const NOISE_SALT := 0xC0FFEE
 ## Baked slab light, from the top-left of the screen: share of the colour kept by top faces and by wall /
@@ -44,52 +45,6 @@ const SPIRE_CLUMP_FREQ := 0.22   # clump noise: roughly 4-5 cell clumps
 const SPIRE_CLUMP_FROM := 0.50   # clump noise (0..1) where the density starts / is full
 const SPIRE_CLUMP_TO := 0.70
 const SPIRE_LONE_RADIUS := 3     # a spire with no other spire within this many cells (8-way, out to this radius) is dropped
-## --- island mask (scripts/run/overworld/island_mask.gd, step 2a-2) ---
-## Pure outline: knows no rooms, nodes or paths. Grid = ISLAND_NX x ISLAND_NZ cells (x = layer axis, z = column axis),
-## about 2:1. Land = cells inside a distorted ellipse (radii = half the grid * ISLAND_FILL), after a domain warp.
-## The "Island outline" spec in docs/STATE.md was not written yet (step 2a-1 needs reference.png): these are the
-## brief's defaults (2:1, ragged, one landmass); retune here once the spec exists.
-const ISLAND_SALT := 0x15A1D4
-const ISLAND_NX := 96
-const ISLAND_NZ := 48
-const ISLAND_FILL := 0.74            # ellipse radius as a share of the half grid, before lobes and noise
-const ISLAND_BORDER := 2             # cells at the grid edge that are always water
-const ISLAND_WARP_FREQ := 0.035      # domain warp: cycles per cell
-const ISLAND_WARP_OCTAVES := 2
-const ISLAND_WARP_AMP := 0.14        # warp distance as a share of the shorter grid side
-const ISLAND_EAST_WIDEN := 0.14      # east (+x) end wider by this share, west end narrower
-const ISLAND_BEND := 0.10            # banana bend of the long axis (sign from seed), share of the z radius
-const ISLAND_LOBE_SCALE := 1.6       # bays and peninsulas: noise walked around the outline, larger = more lobes
-const ISLAND_LOBE_OCTAVES := 2
-const ISLAND_LOBE_AMP := 0.24        # radius +- this share of the ellipse radius
-const ISLAND_EDGE_FREQ := 0.09       # ragged edge noise: cycles per cell
-const ISLAND_EDGE_OCTAVES := 3
-const ISLAND_EDGE_AMP := 0.07
-const ISLAND_CLEAN_ROUNDS := 6       # cleanup (open, keep biggest body, fill holes, prune tips) repeats until stable, at most this often
-const ISLAND_OPEN_PASSES := 1        # erode + dilate (4-neighbour): removes spurs and strips 1-2 cells wide
-## --- island base height (scripts/run/overworld/island_height.gd, step 2a-4) ---
-## Heights are whole VOXELS (OverworldVoxel.VOXEL_SIZE). Every land cell sits on a "rung" of a seeded ladder that starts
-## at ISLAND_H_FLOOR; the rungs are ISLAND_H_STEP_MIN..MAX voxels apart. Neighbouring land cells differ by 0 or by that
-## many voxels (vertical cliff face, never a slope). Continuous height = floor + coast-distance base + hill noise, then
-## it snaps down to a rung. Mesas (2b) add on top of this.
-const ISLAND_H_SALT := 0x4E1647
-const ISLAND_H_FLOOR := 4            # coast / lowest land height, voxels
-const ISLAND_H_BASE_RISE := 4.0      # low continental base: extra voxels reached inland
-const ISLAND_H_BASE_DIST := 14.0     # cells from the coast over which the base rises (smoothstep)
-const ISLAND_H_HILL_AMP := 16.0      # rolling hills: up to this many voxels on top of the base
-const ISLAND_H_HILL_FREQ := 0.045
-const ISLAND_H_HILL_OCTAVES := 3
-const ISLAND_H_HILL_FROM := 0.42     # hill noise (0..1) below this = no hill, full hill at ISLAND_H_HILL_TO
-const ISLAND_H_HILL_TO := 0.72
-const ISLAND_H_HILL_RAMP_DIST := 8.0 # hills fade in over this many cells from the coast (lowland rim)
-const ISLAND_H_STEP_MIN := 3         # voxels between neighbouring rungs, and so the smallest cliff
-const ISLAND_H_STEP_MAX := 6         # ... and the largest; no two neighbouring land cells differ by more
-const ISLAND_H_MIN_PATCH := 12       # a same-height patch smaller than this (cells) joins its neighbours
-const ISLAND_H_ROUNDS := 4           # patch merge + step limit rounds, at most
-const ISLAND_H_MAX := 40             # hard cap, voxels (OverworldVoxel.MAX_HEIGHT is 64)
-## Debug height ramp, low to high; water is ISLAND_H_WATER_COLOR.
-const ISLAND_H_WATER_COLOR := Color("1b3a5c")
-const ISLAND_H_RAMP: Array[Color] = [Color("2e7d5b"), Color("8fcf8a"), Color("e6d5a8"), Color("e8a060"), Color("b5503a"), Color("ffffff")]
 const GRASSLAND := {
 	# --- heightmap (sampled once per 1x1 block, then quantized to Stage3D.STEP levels) ---
 	"vertex_step": 1.0,         # one sample per block; keep at 1.0
@@ -183,38 +138,69 @@ const GRASSLAND := {
 ## Slab colours, all shades of gbc_palette colours. Top: meadow green. Lip: the same green, darker (side wall,
 ## upper band). Soil: the palette's orange pulled dark to a brown (side wall, lower band).
 static func grass_top_color() -> Color:
-	return Palette.HP_GREEN.darkened(0.25)
+	return Pal.GRASS_MID
 static func grass_lip_color() -> Color:
-	return grass_top_color().darkened(0.25)
-## Ground colour of a cell's top. Meadow alternates two grass tiles (alt = checker parity); forest is a dark
+	return Pal.GRASS_DARK
+## Grass tops (owner): "checker" = the two grass tiles alternate per cell (the tactics grid look, as before); "patches" = soft uneven
+## patches of the two tiles (value noise, GRASS_PATCH_CELLS feature size); "flat" = one grass colour everywhere.
+const GRASS_PATTERN := "patches"
+const GRASS_PATCH_CELLS := 5.0
+const GRASS_PATCH_SALT := 0x6A55
+## Which of the two grass tiles world cell (wx, wz) gets (the `alt` of top_color), by GRASS_PATTERN.
+static func grass_alt(wx: int, wz: int) -> bool:
+	match GRASS_PATTERN:
+		"checker":
+			return posmod(wx + wz, 2) == 1
+		"flat":
+			return false
+		_:
+			var fx := float(wx) / GRASS_PATCH_CELLS
+			var fz := float(wz) / GRASS_PATCH_CELLS
+			var ix := floori(fx)
+			var iz := floori(fz)
+			var tx := fx - float(ix)
+			var tz := fz - float(iz)
+			tx = tx * tx * (3.0 - 2.0 * tx)
+			tz = tz * tz * (3.0 - 2.0 * tz)
+			var a := lerpf(_lattice(ix, iz), _lattice(ix + 1, iz), tx)
+			var b := lerpf(_lattice(ix, iz + 1), _lattice(ix + 1, iz + 1), tx)
+			return lerpf(a, b, tz) > 0.5
+static func _lattice(x: int, z: int) -> float:
+	var h := ((x * 73856093) ^ (z * 19349663) ^ GRASS_PATCH_SALT) & 0xffffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+	h = h ^ (h >> 16)
+	return float(h & 0xffff) / 65535.0
+## Ground colour of a cell's top. Meadow alternates two grass tiles (alt = grass_alt(), GRASS_PATTERN); forest is a dark
 ## green; rock is the palette's gray, lighter than its side.
 static func top_color(biome: int, alt: bool, level: int = 0) -> Color:
 	match biome:
 		FOREST:
-			return Palette.HP_GREEN.darkened(0.55)
+			return Pal.FOLIAGE_LIGHT
 		ROCK:
-			return rock_top_color(level)
+			# Rock tops drawn as meadow grass: the pale grey tops read as white patches on the massif. rock_top_color() kept, unused.
+			return Pal.GRASS_LIGHT if alt else Pal.GRASS_MID
 		_:
-			return grass_top_color().lightened(0.12) if alt else grass_top_color()
+			return Pal.GRASS_LIGHT if alt else Pal.GRASS_MID
 ## Rock top: the palette's gray, lighter the higher the cell stands (massif summits read as pale caps).
 const ROCK_LIGHTEN := 0.4             # at ROCK_LIGHTEN_FROM_LEVEL and below
 const ROCK_LIGHTEN_FROM_LEVEL := 2
 const ROCK_LIGHTEN_PER_LEVEL := 0.1
 const ROCK_LIGHTEN_MAX := 0.8
 static func rock_top_color(level: int) -> Color:
-	var f := ROCK_LIGHTEN + ROCK_LIGHTEN_PER_LEVEL * maxi(level - ROCK_LIGHTEN_FROM_LEVEL, 0)
-	return Palette.INK_LIGHT.lightened(minf(f, ROCK_LIGHTEN_MAX))
+	# 8a: STONE_MID at and below ROCK_LIGHTEN_FROM_LEVEL, towards STONE_LIGHT as the level rises (same steps as the old lightening).
+	var t := clampf(ROCK_LIGHTEN_PER_LEVEL * float(maxi(level - ROCK_LIGHTEN_FROM_LEVEL, 0)) / (ROCK_LIGHTEN_MAX - ROCK_LIGHTEN), 0.0, 1.0)
+	return Pal.STONE_MID.lerp(Pal.STONE_LIGHT, t)
 ## Colour of the cliff face below a cell of that biome (meadow: grass lip, as the slab wall's top band).
 static func face_color(biome: int) -> Color:
 	match biome:
 		FOREST:
-			return Palette.HP_GREEN.darkened(0.55).darkened(0.25)
+			return Pal.FOLIAGE_MID
 		ROCK:
-			return Palette.INK_LIGHT
+			return Pal.STONE_DARK
 		_:
 			return grass_lip_color()
 static func soil_color() -> Color:
-	return Palette.ARMOR_SHRED.darkened(0.6)
+	return Pal.ROCK_DARK
 ## Map background: the palette's PANEL pulled 30% towards ACCENT. A light blue in the family
 ## of the battle backdrop (0.70, 0.80, 0.90), built only from palette colours.
 static func sea_color() -> Color:
@@ -233,12 +219,12 @@ const BANK_LIP_WIDTH := 0.18
 const BANK_LIP_LIFT := 0.005
 ## Flat top colour of a water cell. The terrain draws it unshaded with no baked light and no checker.
 static func water_color() -> Color:
-	return Palette.ACCENT.darkened(WATER_DARKEN)
+	return Palette.ACCENT.darkened(WATER_DARKEN)   # your overworld_palette.gd has no WATER_MID
 static func water_side_color() -> Color:
-	return water_color().darkened(WATER_SIDE_DARKEN)
+	return water_color().darkened(WATER_SIDE_DARKEN)   # no WATER_DARK in your palette
 ## Light shoreline colour of a bank block (the strip on its top edge and its face turned to the water).
 static func bank_lip_color() -> Color:
-	return Palette.PANEL.lerp(Palette.ACCENT, BANK_LIP_TINT)
+	return Palette.PANEL.lerp(Palette.ACCENT, BANK_LIP_TINT)   # no FOAM_DARK in your palette
 ## Road tile colour: the battle's sand block (height_2) top colour.
 static func road_color() -> Color:
 	return TerrainTiles.TILES[2]["color"]
@@ -250,3 +236,100 @@ static func road_option_color() -> Color:
 ## A road already walked: the palette's dark "spent" gray (the battle's movement-preview colour) over the sand.
 static func road_walked_color() -> Color:
 	return road_color().lerp(Palette.SPENT_PREVIEW, 0.6)
+# --- Island mask + base height (step 2a, scripts/run/overworld_island.gd). The generator sees only a grid size and a seed. ---
+## true = OverworldTerrain.build makes the land from OverworldIsland (needs OverworldVoxel.PARITY_VOXEL_TERRAIN); false = old coast + hills.
+const ISLAND_ENABLED := true
+const ISLAND_SALT := 0x15A4D
+## Long axis (X, the layer axis) : short axis (Z) of the island ellipse.
+const ISLAND_ASPECT := 2.0
+## Share of the half grid size the plain ellipse reaches. The rest is room for warp, lobes and ragged coast (no land on the grid border).
+const ISLAND_FILL := 0.74
+## Caller sizing only (OverworldTerrain): ellipse half-width = FIT * half of the extent it must cover.
+const ISLAND_FIT := 1.55
+## Domain warp of the sample position, as a share of the ellipse radius; noise frequency in cells.
+const ISLAND_WARP_AMP := 0.10
+const ISLAND_WARP_FREQ := 0.030
+## Lobes: radius limit = 1 + AMP * noise on the unit circle (RADIUS = how far round the noise field the angle walks, more = more lobes).
+const ISLAND_LOBE_AMP := 0.12
+const ISLAND_LOBE_RADIUS := 1.1
+## Ragged rim: fine noise added to the distance, in ellipse radii; frequency in cells.
+const ISLAND_RAG_AMP := 0.05
+const ISLAND_RAG_FREQ := 0.10
+## Cleanup rounds (thin cells peeled, one piece kept, holes filled) before giving up.
+const ISLAND_CLEAN_ROUNDS := 10
+## Heights are voxels above the level-0 plane. BASE_H = lowland, CONT_RISE = extra inland on the broad continental swell.
+const ISLAND_BASE_H := 4
+const ISLAND_CONT_RISE := 2.0
+const ISLAND_CONT_FALLOFF := 14.0     # cells from the coast over which the swell builds up
+## Rolling hills: fbm noise (0..1) between FROM and TO becomes 0..AMP voxels on top of the base, no hills in the outer COAST_CALM cells.
+const ISLAND_HILL_FREQ := 0.045
+const ISLAND_HILL_OCTAVES := 3
+const ISLAND_HILL_FROM := 0.40
+const ISLAND_HILL_TO := 0.78
+const ISLAND_HILL_AMP := 22.0
+const ISLAND_COAST_CALM := 3.0
+## Terrace steps: every step between two neighbouring terraces is STEP_MIN..STEP_MAX voxels (seeded), TERRACES of them, vertical faces only.
+const ISLAND_STEP_MIN := 3
+const ISLAND_STEP_MAX := 6
+const ISLAND_TERRACES := 5
+const ISLAND_SMOOTH_PASSES := 2       # 3x3 mode filter on the terrace index
+const ISLAND_MIN_TERRACE_CELLS := 14  # a flat patch smaller than this joins its neighbour
+## Debug: true = voxel terrain tops (and walls) coloured by height (blue low, red high) instead of biome colours.
+const ISLAND_DEBUG_RAMP := false
+const ISLAND_RAMP_MAX_H := 30
+
+# --- step 2b: mesas + regions (overworld_mesas.gd) ---
+const MESA_SALT := 0x3E5A7
+const MESA_COUNT_MIN := 2
+const MESA_COUNT_MAX := 4
+const MESA_RISE_MIN := 8              # voxels above the lowland (terrace 0)
+const MESA_RISE_MAX := 14
+const MESA_RX_FRAC := 0.09            # mesa half-width as a share of the island box width
+const MESA_RZ_FRAC := 0.15            # mesa half-depth as a share of the island box depth
+const MESA_MIN_R := 5.0               # cells
+const MESA_WARP_AMP := 0.18
+const MESA_WARP_FREQ := 0.05
+const MESA_RAG_AMP := 0.06
+const MESA_COAST_MARGIN := 3          # cells between a mesa and the sea
+const MESA_GAP := 7                   # cells between two mesas (the river valley)
+const MESA_TRIES := 60                # centre candidates per mesa and attempt
+const MESA_MIN_FILL := 0.6            # share of the nominal ellipse that must survive the clip
+const MESA_VALLEY_R := 5              # ground this close to a mesa is lowland
+const MESA_VALLEY_TERRACE := 0        # terrace index of the lowland
+const MESA_OVER_HILL := 3             # a mesa top is at least this far above the highest hill
+const MESA_LEDGE_W := 2               # ledge width in cells
+const MESA_LEDGE_DROP_MIN := 3
+const MESA_LEDGE_DROP_MAX := 5
+const MESA_LEDGE_ARC := 0.75          # radians
+const MESA_LEDGE_MAX := 2
+const REGION_DEEP_FOREST := 0
+const REGION_CLIFF_TERRACES := 1
+const REGION_RIVER_VALLEY := 2
+const REGION_LAVENDER_GROVE := 3
+const REGION_VILLAGE_BASIN := 4
+const REGION_RUINED_HILL := 5
+const REGION_KEY_NAMES: Array[String] = ["DEEP_FOREST", "CLIFF_TERRACES", "RIVER_VALLEY", "LAVENDER_GROVE", "VILLAGE_BASIN", "RUINED_HILL"]
+const REGION_KIND_NAMES: Array = [
+	["THE DARK WOOD", "HOLLOW PINES", "THE TANGLE"],
+	["THE STEPS", "PEACH TERRACES", "CLAYFALL LEDGES"],
+	["THE WINDING DALE", "BLUE REACH", "SILVERRUN"],
+	["LAVENDER GROVE", "BLOSSOM VEIL", "THE PINK GLADE"],
+	["HEARTHVALE", "THE LOW FIELDS", "MARKET BASIN"],
+	["THE BROKEN KEEP", "FALLEN CROWN", "GREY SPIRES"],
+]
+const REGION_COUNT_MIN := 6
+const REGION_COUNT_MAX := 9
+const REGION_TRIES := 400             # sampled land cells per centre
+const REGION_SPACING_W := 0.6         # score per cell of distance to the nearest centre ...
+const REGION_SPACING_CAP := 40.0      # ... up to this many cells
+const REGION_JITTER := 4.0
+const REGION_WARP_AMP := 4.0          # cells, border wobble
+const REGION_WARP_FREQ := 0.05
+const REGION_BIAS := 8.0
+const REGION_MESA_PENALTY := 40.0     # other kinds on a mesa
+const REGION_RUIN_LOW_PENALTY := 25.0 # RUINED_HILL off a mesa
+## Debug view: terrain top colour = region colour (mesa cells lightened). ISLAND_DEBUG_RAMP wins when both are on.
+const ISLAND_DEBUG_REGIONS := false
+const REGION_COLORS: Array[Color] = [
+	Color("2f7d4f"), Color("e08a4a"), Color("4aa3e0"), Color("b07ad8"), Color("e0c84a"), Color("8a8a95"),
+]

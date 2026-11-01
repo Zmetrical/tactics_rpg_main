@@ -10,6 +10,19 @@ const WATER := [Color("b0e0f4"), Color("80c4ec"), Color("5ca8dc")]
 const COBBLE := [Color("f0e8dc"), Color("dcd4c8")]
 const DIRT := [Color("7c5c3c"), Color("684c30")]
 const SEA := Color("e8f4fc")
+## Named single colours read by overworld_style.gd. Each repeats a step of the ramps above.
+const GRASS_LIGHT := Color("a8dcb0")
+const GRASS_MID := Color("7cc494")
+const GRASS_DARK := Color("54a874")
+const FOLIAGE_LIGHT := Color("3a8460")
+const FOLIAGE_MID := Color("286248")
+const STONE_LIGHT := Color("8c90a0")
+const STONE_MID := Color("6c7288")
+const STONE_DARK := Color("50566c")
+const ROCK_DARK := Color("7c5c3c")
+const WATER_MID := Color("80c4ec")
+const WATER_DARK := Color("5ca8dc")
+const FOAM_DARK := Color("f0e8dc")
 ## Grayscale gate: min luminance gap between path, ground, node and water ramps.
 const MIN_LUMA_GAP := 0.08
 

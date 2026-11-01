@@ -1,0 +1,9 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[resource]
+script = ExtResource("1_item")
+display_name = "Fixed Die"
+item_type = 7
+handedness = 0
+description = "Choose your move, 1 to 6. Weighted, they say, by a cheat long dead."
+board_effect = &"fixed_die"

@@ -3,23 +3,18 @@ extends RefCounted
 ## turns. Pure logic, no nodes. The same (RunMap, seed) always gives the same OverworldLayout; the RunMap
 ## is read-only here. Cells are Vector2i(x, z): x = layer axis, z = column axis. A cell's centre in world
 ## units is Vector2(x, z) (block centres lie on whole numbers).
-
 const RunMap = preload("res://scripts/run/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
-
 ## Id of the start pseudo-room (same as MapLayout.START_ID).
 const START_ID := -1
-
 ## Index = direction; d ^ 1 is the opposite.
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-
 ## Door candidates kept per room end (best first); pairs are tried by combined rank.
 const _DOOR_TRIES := 8
 ## Reachable door pairs routed per edge; the cheapest path wins. Stops early on a path within _GOOD_SLACK of
 ## the straight Manhattan distance between its two exit cells.
 const _PAIR_TRIES := 6
 const _GOOD_SLACK := 3.0
-
 class OverworldLayout extends RefCounted:
 	## node_id -> Vector2: centre of the room's footprint (x = layer axis, y = column axis). Includes the
 	## start pseudo-room, id -1. Half-way between cells for rooms with an even side.
@@ -36,12 +31,26 @@ class OverworldLayout extends RefCounted:
 	var bounds := Rect2()
 	## Layer and column spacing added to the RunTuning values for this layout (0 unless routing had to retry).
 	var spacing_extra := 0.0
-
+	## Step 4c. node_id -> Array[Vector3i(x, z, side)]: the doors (footprint edge cell + side, DIRS index) the routed roads use.
+	var doors := {}
+	## Step 4c, build_from_rooms only. node_id -> Array[{cell, side, exit}]: free door cells of the footprint toward its neighbours,
+	## best first, as the router would rank them on an empty grid. Empty for layouts made by build().
+	var door_candidates := {}
+	## Step 4c, filled by the caller (run_map_view). node_id -> site traits (OverworldFlatten.traits): type, flat height, region, ...
+	var traits := {}
 @warning_ignore("shadowed_global_identifier")
 static func build(map: RunMap, seed: int) -> OverworldLayout:
 	var out: OverworldLayout = null
+	var base_extra := 0.0
+	if map.has_method("is_board"):
+		# Dice board: this first layout only sizes the island (terrain first, then sites by uv anchor). The layered map of the same seed,
+		# with BOARD_SPACING_EXTRA more layer / column spacing, sizes it (a slightly bigger island than the old map's).
+		var sizing := RandomNumberGenerator.new()
+		sizing.seed = seed
+		map = (load("res://scripts/run/map_generator.gd") as GDScript).generate(sizing)
+		base_extra = RunTuning.BOARD_SPACING_EXTRA
 	for attempt in RunTuning.SPACING_RETRIES + 1:
-		out = _build_once(map, seed, attempt * RunTuning.SPACING_RETRY_STEP)
+		out = _build_once(map, seed, base_extra + attempt * RunTuning.SPACING_RETRY_STEP)
 		if out.failed.is_empty():
 			break
 		for e in out.failed:
@@ -50,7 +59,43 @@ static func build(map: RunMap, seed: int) -> OverworldLayout:
 	if "--print-road" in OS.get_cmdline_user_args() and not out.roads.is_empty():
 		print(road_debug(out.roads[0]))
 	return out
-
+## Step 4c: the same layout contract with the rooms given (node id -> Rect2i footprint in whole cells, START_ID included), e.g. the
+## flattened sites. Rooms are not moved or jittered. Edges are routed by the same corridor router as build(), so picking, doors and tokens
+## read it unchanged; terrain-aware routing is step 5. A failed edge is in `failed` (push_warning raised) and has no road.
+@warning_ignore("shadowed_global_identifier")
+static func build_from_rooms(map: RunMap, rooms: Dictionary) -> OverworldLayout:
+	var out := OverworldLayout.new()
+	var ids: Array = rooms.keys()
+	ids.sort()
+	for id in ids:
+		out.rooms[id] = rooms[id]
+	_finish(out, map)
+	for e in out.failed:
+		push_warning("OverworldLayout: no corridor for edge %d -> %d (rooms given)" % [e.x, e.y])
+	# Door candidates per room on an empty grid, toward every room it has an edge with.
+	var grid := _Grid.new(out.rooms)
+	var nbrs := {}   # room id -> Array of neighbour ids, edge order
+	for road in out.roads:
+		var a: int = road["from_id"]
+		var b: int = road["to_id"]
+		var la: Array = nbrs.get(a, [])
+		la.append(b)
+		nbrs[a] = la
+		var lb: Array = nbrs.get(b, [])
+		lb.append(a)
+		nbrs[b] = lb
+	for id in ids:
+		var seen := {}
+		var list: Array = []
+		for oid in nbrs.get(id, []):
+			for d in _door_candidates(grid, out.rooms[id], out.rooms[oid], [], id):
+				var key := Vector3i(d["cell"].x, d["cell"].y, d["side"])
+				if seen.has(key):
+					continue
+				seen[key] = true
+				list.append({"cell": d["cell"], "side": d["side"], "exit": d["exit"]})
+		out.door_candidates[id] = list
+	return out
 ## One line: the road's ids and its straight runs as (x,z)->(x,z), e.g. "road 2 -> 5, 14 cells, 3 runs: ...".
 static func road_debug(road: Dictionary) -> String:
 	var cells: Array[Vector2i] = road["cells"]
@@ -65,16 +110,13 @@ static func road_debug(road: Dictionary) -> String:
 			run_start = i - 1
 		i += 1
 	return "road %d -> %d, %d cells, %d runs: %s" % [road["from_id"], road["to_id"], cells.size(), runs.size(), " ".join(runs)]
-
 # --- one layout attempt ------------------------------------------------------------------
-
 @warning_ignore("integer_division")
 static func _build_once(map: RunMap, seed: int, extra: float) -> OverworldLayout:
 	var out := OverworldLayout.new()
 	out.spacing_extra = extra
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed ^ RunTuning.OVERWORLD_SEED_SALT
-
 	# Rooms: layer -> X, column -> Z, plus whole-cell jitter; centre cell snapped, footprint around it.
 	var layer_sp := RunTuning.LAYER_SPACING + extra
 	var col_sp := RunTuning.COL_SPACING + extra
@@ -92,10 +134,12 @@ static func _build_once(map: RunMap, seed: int, extra: float) -> OverworldLayout
 		placed.append(rect)
 		out.rooms[n.id] = rect
 	_add_start_room(out, map)
+	return _finish(out, map)
+## Everything after the rooms exist: node centres, one road per edge, doors, bounds. Shared by _build_once and build_from_rooms.
+static func _finish(out: OverworldLayout, map: RunMap) -> OverworldLayout:
 	for id in out.rooms:
 		var r: Rect2i = out.rooms[id]
 		out.node_pos[id] = Vector2(r.position) + Vector2(r.size - Vector2i.ONE) * 0.5
-
 	# Edges: one road per RunMap edge plus start -> each layer-0 room. Shortest Manhattan distance first,
 	# ties by (from_id, to_id), so one RunMap always routes in the same order.
 	var edges: Array = []   # [from_id, to_id, distance]
@@ -110,7 +154,6 @@ static func _build_once(map: RunMap, seed: int, extra: float) -> OverworldLayout
 		if a[0] != b[0]:
 			return a[0] < b[0]
 		return a[1] < b[1])
-
 	var grid := _Grid.new(out.rooms)
 	var doors := {}   # room id -> Array[Vector3i(x, z, side)] of doors already used
 	for e in edges:
@@ -119,7 +162,7 @@ static func _build_once(map: RunMap, seed: int, extra: float) -> OverworldLayout
 			out.failed.append(Vector2i(e[0], e[1]))
 		else:
 			out.roads.append(road)
-
+	out.doors = doors
 	# Bounds over room cell centres and corridor cells.
 	var first := true
 	var b := Rect2()
@@ -133,7 +176,6 @@ static func _build_once(map: RunMap, seed: int, extra: float) -> OverworldLayout
 			b = b.expand(p)
 	out.bounds = b
 	return out
-
 ## The starting platform: START_GAP empty cells before the layer-0 rooms on X, centred on their average Z.
 @warning_ignore("integer_division")
 static func _add_start_room(out: OverworldLayout, map: RunMap) -> void:
@@ -147,24 +189,19 @@ static func _add_start_room(out: OverworldLayout, map: RunMap) -> void:
 	var size: Vector2i = RunTuning.START_SIZE
 	out.rooms[START_ID] = Rect2i(Vector2i(min_x - RunTuning.START_GAP - size.x,
 			roundi(sum_cz / ids.size() - size.y * 0.5)), size)
-
 static func _hits(r: Rect2i, placed: Array[Rect2i]) -> bool:
 	var grown := r.grow(RunTuning.ROOM_MARGIN)
 	for p in placed:
 		if grown.intersects(p):
 			return true
 	return false
-
 @warning_ignore("integer_division")
 static func _center_cell(r: Rect2i) -> Vector2i:
 	return r.position + r.size / 2
-
 static func _edge_len(out: OverworldLayout, from_id: int, to_id: int) -> int:
 	var d := _center_cell(out.rooms[from_id]) - _center_cell(out.rooms[to_id])
 	return absi(d.x) + absi(d.y)
-
 # --- corridors ---------------------------------------------------------------------------
-
 ## Routes one edge door to door. {} = no route. Reachable door pairs are tried by combined rank (closest doors
 ## first), up to _PAIR_TRIES of them, and the cheapest path is kept, so a taken door never forces a wrap-around
 ## when another door gives a direct road. A pair whose exit cells are not connected is skipped without A*. The
@@ -190,7 +227,6 @@ static func _route_edge(out: OverworldLayout, grid: _Grid, doors: Dictionary, fr
 			return road
 	grid.allow_cross = false
 	return {}
-
 static func _route_in_boxes(out: OverworldLayout, grid: _Grid, doors: Dictionary, from_id: int, to_id: int,
 		boxes: Array[Rect2i], cand_a: Array[Dictionary], cand_b: Array[Dictionary]) -> Dictionary:
 	for box in boxes:
@@ -246,7 +282,6 @@ static func _route_in_boxes(out: OverworldLayout, grid: _Grid, doors: Dictionary
 			pts.append(Vector2(c))
 		return {"from_id": from_id, "to_id": to_id, "cells": cells, "points": pts}
 	return {}
-
 ## Footprint edge cells of `room` that can be a door toward `other`: [{cell, side, exit}], closest first.
 ## The exit is the cell just outside the footprint in direction DIRS[side]; the road runs from exit to exit.
 ## Doors are (cell, side): a corner cell of a small room can serve two sides, but a (cell, side) is used once, and
@@ -294,7 +329,6 @@ static func _door_candidates(grid: _Grid, room: Rect2i, other: Rect2i, taken: Ar
 			return p["dist"] < q["dist"]
 		return p["i"] < q["i"])
 	return list.slice(0, _DOOR_TRIES)
-
 ## 2D A* over (cell, heading), 4-connected, no reversing. Step 1, a turn +CORRIDOR_TURN_COST, a cell next to
 ## another corridor +CORRIDOR_NEAR_COST, a cell next to another room's border (not one of its two ends)
 ## +CORRIDOR_ROOM_NEAR_COST, a cell of another corridor (only while the grid allows crossing) +CORRIDOR_CROSS_COST.
@@ -372,7 +406,6 @@ static func _astar(grid: _Grid, box: Rect2i, start: Vector2i, start_dir: int, go
 		k = parent[k]
 	cells.reverse()
 	return cells
-
 ## Blocked and costed cells for all edges of one layout: footprints, room borders, finished corridors.
 @warning_ignore("integer_division")
 class _Grid extends RefCounted:
@@ -387,7 +420,6 @@ class _Grid extends RefCounted:
 	var _used := PackedByteArray()    # 1 = cell of a finished corridor
 	var _near := PackedByteArray()    # 1 = 4-adjacent to a cell of a finished corridor
 	var _hug := PackedInt32Array()    # room id + 2 whose border this open cell touches (4-adjacent), 0 = none
-
 	func _init(rooms: Dictionary) -> void:
 		var first := true
 		for id in rooms:
@@ -420,10 +452,8 @@ class _Grid extends RefCounted:
 					var c := Vector2i(x, z)
 					if box.has_point(c) and not ring.has_point(c) and _hug[_i(c)] == 0:
 						_hug[_i(c)] = id + 2
-
 	func _i(c: Vector2i) -> int:
 		return (c.y - box.position.y) * _w + (c.x - box.position.x)
-
 	## Free for any road: inside the grid, not in a footprint, not in a room's border, and not a corridor cell
 	## unless `allow_cross` (no merging).
 	func open(c: Vector2i) -> bool:
@@ -431,21 +461,17 @@ class _Grid extends RefCounted:
 			return false
 		var i := _i(c)
 		return _fp[i] == 0 and (_used[i] == 0 or allow_cross) and _owner[i] == 0
-
 	func is_used(c: Vector2i) -> bool:
 		return _used[_i(c)] == 1
-
 	## A cell of room `room_id`'s own border that no corridor uses yet: where a road may leave that room.
 	func exit_ok(c: Vector2i, room_id: int) -> bool:
 		if not box.has_point(c):
 			return false
 		var i := _i(c)
 		return _fp[i] == 0 and _used[i] == 0 and _owner[i] == room_id + 2
-
 	## Index of cell `c` in an array laid out over `b` (row by row along x).
 	func box_index(b: Rect2i, c: Vector2i) -> int:
 		return (c.y - b.position.y) * b.size.x + (c.x - b.position.x)
-
 	## Label of the 4-connected region of open cells each cell of `b` is in (0 = not open).
 	func components(b: Rect2i) -> PackedInt32Array:
 		var w := b.size.x
@@ -473,14 +499,11 @@ class _Grid extends RefCounted:
 						comp[ni] = label
 						stack.append(ni)
 		return comp
-
 	## Room id + 2 of a room whose border this cell touches, 0 = none.
 	func hugged_room(c: Vector2i) -> int:
 		return _hug[_i(c)]
-
 	func is_near(c: Vector2i) -> bool:
 		return _near[_i(c)] == 1
-
 	func add_corridor(cells: Array[Vector2i]) -> void:
 		for c in cells:
 			_used[_i(c)] = 1
@@ -489,20 +512,16 @@ class _Grid extends RefCounted:
 				var nc: Vector2i = c + DIRS[d]
 				if box.has_point(nc):
 					_near[_i(nc)] = 1
-
 ## Min-heap of int keys by (priority, insertion order): equal priorities pop in push order.
 class _Heap extends RefCounted:
 	var _f: Array[float] = []
 	var _s: Array[int] = []
 	var _k: Array[int] = []
 	var _seq := 0
-
 	func is_empty() -> bool:
 		return _k.is_empty()
-
 	func _less(i: int, j: int) -> bool:
 		return _f[i] < _f[j] or (_f[i] == _f[j] and _s[i] < _s[j])
-
 	func _swap(i: int, j: int) -> void:
 		var f := _f[i]
 		_f[i] = _f[j]
@@ -513,7 +532,6 @@ class _Heap extends RefCounted:
 		var k := _k[i]
 		_k[i] = _k[j]
 		_k[j] = k
-
 	func push(f: float, key: int) -> void:
 		_f.append(f)
 		_s.append(_seq)
@@ -526,7 +544,6 @@ class _Heap extends RefCounted:
 				break
 			_swap(i, p)
 			i = p
-
 	func pop() -> int:
 		var top := _k[0]
 		var n := _k.size() - 1

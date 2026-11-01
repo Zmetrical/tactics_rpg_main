@@ -2,7 +2,8 @@ extends RefCounted
 ## Builds a RunMap from one RandomNumberGenerator. Same rng state in, same map out (only `rng` is used).
 ## Numbers live in run_tuning.gd; the two below are generator-only.
 ## Every layer has one node per column (a layer may drop one column), edges never cross, and each
-## layer branches. Layers 0..LAYERS-1 are regular, the boss layer follows.
+## layer branches. Layers 0..LAYERS-1 are regular, then the castle elite layers (RunTuning.CASTLE_ELITES nodes each, all ELITE),
+## then the boss layer. The last castle layer leads to the boss; one node of the castle layer below it also does (a second route).
 
 const RunMap = preload("res://scripts/run/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
@@ -27,8 +28,6 @@ static func generate(rng: RandomNumberGenerator) -> RunMap:
 	return map
 
 static func _generate_once(rng: RandomNumberGenerator) -> RunMap:
-	var last := RunTuning.LAYERS - 1
-
 	# 1. Columns present in each layer.
 	var layer_cols: Array = []
 	for l in RunTuning.LAYERS:
@@ -39,10 +38,14 @@ static func _generate_once(rng: RandomNumberGenerator) -> RunMap:
 		if not forced_full and rng.randf() >= RunTuning.FULL_LAYER_CHANCE:
 			cols.remove_at(rng.randi() % cols.size())
 		layer_cols.append(cols)
+	# Castle elite layers: n nodes spread over the columns.
+	for n: int in RunTuning.CASTLE_ELITES:
+		layer_cols.append(_castle_cols(n))
+	var top := layer_cols.size() - 1   # last layer before the boss
 
 	# 2. Edges, layer by layer. edges[l] = Array[Vector2i(from_col, to_col)] into layer l+1.
 	var edges: Array = []
-	for l in last:
+	for l in top:
 		edges.append(_edges_between(layer_cols[l], layer_cols[l + 1], rng))
 
 	# 3. Nodes and links.
@@ -67,16 +70,35 @@ static func _generate_once(rng: RandomNumberGenerator) -> RunMap:
 	map.nodes.append(boss)
 	map.layers.append([boss.id] as Array[int])
 	map.boss_id = boss.id
-	for l in last:
+	for l in top:
 		for e: Vector2i in edges[l]:
 			(map.nodes[id_at[Vector2i(l, e.x)]] as RunMap.MapNode).next_ids.append(id_at[Vector2i(l + 1, e.y)])
-	for id in map.layers[last]:
+	for id in map.layers[top]:
 		map.nodes[id].next_ids.append(boss.id)
+	# Second route to the boss: one node of the castle layer below the last one (when there is one).
+	if RunTuning.CASTLE_ELITES.size() >= 2:
+		var below: Array = map.layers[top - 1]
+		map.nodes[below[rng.randi() % below.size()]].next_ids.append(boss.id)
 
 	# 4. Types.
 	for l in RunTuning.LAYERS:
 		_assign_types(map, l, rng)
+	for l in range(RunTuning.LAYERS, top + 1):
+		for id in map.layers[l]:
+			map.nodes[id].type = RunMap.NodeType.ELITE
 	return map
+
+## Columns of a castle elite layer with n nodes: spread from 0 to COLUMNS - 1 (one node: the middle column, like the boss).
+static func _castle_cols(n: int) -> Array[int]:
+	var cols: Array[int] = []
+	if n <= 1:
+		cols.append((RunTuning.COLUMNS - 1) >> 1)
+		return cols
+	for k in n:
+		var c := roundi(float(k) * float(RunTuning.COLUMNS - 1) / float(n - 1))
+		if not cols.has(c):
+			cols.append(c)
+	return cols
 
 # --- edges -------------------------------------------------------------------------------
 
@@ -237,11 +259,11 @@ static func _assign_types(map: RunMap, l: int, rng: RandomNumberGenerator) -> vo
 # --- validation --------------------------------------------------------------------------
 
 static func _validate(map: RunMap) -> bool:
-	var last := RunTuning.LAYERS - 1
+	var top := map.layers.size() - 2   # last layer before the boss
 	var has_in := {}
-	for l in RunTuning.LAYERS:
+	for l in top + 1:
 		var ids: Array = map.layers[l]
-		if ids.size() < 3 or ids.size() > RunTuning.COLUMNS:
+		if l < RunTuning.LAYERS and (ids.size() < 3 or ids.size() > RunTuning.COLUMNS):
 			return false
 		if l == 0 and ids.size() != RunTuning.COLUMNS:
 			return false
@@ -253,17 +275,18 @@ static func _validate(map: RunMap) -> bool:
 			for nid in n.next_ids:
 				has_in[nid] = true
 				var m: RunMap.MapNode = map.nodes[nid]
-				if l == last:
-					if nid != map.boss_id:
+				if nid == map.boss_id:
+					# Only the last layer, and the castle layer below it (the second route), lead to the boss.
+					if l != top and not (l == top - 1 and l >= RunTuning.LAYERS):
 						return false
 					continue
-				if m.layer != l + 1:
+				if l == top or m.layer != l + 1:
 					return false
 				for e in seen:
 					if (n.col - e.x) * (m.col - e.y) < 0:
 						return false
 				seen.append(Vector2i(n.col, m.col))
-	for l in range(1, RunTuning.LAYERS):
+	for l in range(1, top + 1):
 		for id in map.layers[l]:
 			if not has_in.has(id):
 				return false

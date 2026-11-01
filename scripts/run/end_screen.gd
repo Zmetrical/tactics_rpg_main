@@ -17,6 +17,9 @@ func _ready() -> void:
 	var heading := RunUi.label(box, "VICTORY" if victory else "DEFEAT", Palette.ACCENT if victory else Palette.HP_RED)
 	heading.theme_type_variation = &"BannerLabel"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not victory and RunState.end_reason != "":
+		var why := RunUi.label(box, RunState.end_reason, Palette.INK_LIGHT)
+		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(RunUi.divider())
 	var stats := GridContainer.new()
 	stats.columns = 2

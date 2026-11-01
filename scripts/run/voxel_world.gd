@@ -1,7 +1,8 @@
 class_name VoxelWorld
 extends RefCounted
 ## Voxel store, no meshing. Column store + sparse edit Dictionary.
-## Column: bottom-up material runs from y=0, flat [mat, count, mat, count...].
+## Column: bottom-up material runs from y=0, flat [mat, count, mat, count...]. Step 3b: a column may start with an AIR run
+## (the island underside floats above y=0); floor_at() is that run's length, ground_height_at() still counts it.
 ## Edit: Vector3i -> material id. AIR (0) edit = carve. Edits equal to the
 ## column value are erased, so state is canonical.
 
@@ -15,8 +16,10 @@ var max_y: int
 var material_keys: PackedStringArray
 
 var _heights: PackedInt32Array = PackedInt32Array()
+var _floors: PackedInt32Array = PackedInt32Array()   # per column: leading AIR voxels (lowest solid y), derived from the runs
 var _runs: Array = []
 var _edits: Dictionary = {}
+var _complex: Dictionary = {}   # Vector2i -> true: column with an AIR gap above solid voxels (bridge decks); the mesher takes its slow path there
 var _edit_top: Dictionary = {}  # Vector2i -> highest edited y + 1 (upper bound, never lowered)
 
 
@@ -27,6 +30,8 @@ func _init(p_size_x: int, p_size_z: int, p_max_y: int, p_material_keys: PackedSt
 	material_keys = p_material_keys
 	var n := size_x * size_z
 	_heights.resize(n)
+	_floors.resize(n)
+	_floors.fill(0)
 	_runs.resize(n)
 	for i in n:
 		_runs[i] = PackedInt32Array()
@@ -61,12 +66,20 @@ func set_column(x: int, z: int, runs: PackedInt32Array) -> void:
 	var idx := x * size_z + z
 	_runs[idx] = merged
 	_heights[idx] = mini(total, max_y)
+	_floors[idx] = mini(merged[1], total) if merged.size() > 0 and merged[0] == AIR else 0
 
 
 func ground_height_at(x: int, z: int) -> int:
 	if x < 0 or x >= size_x or z < 0 or z >= size_z:
 		return 0
 	return _heights[x * size_z + z]
+
+
+## Lowest solid y of the column (its leading AIR run), 0 for a column that starts on the ground. Edits are not counted.
+func floor_at(x: int, z: int) -> int:
+	if x < 0 or x >= size_x or z < 0 or z >= size_z:
+		return 0
+	return _floors[x * size_z + z]
 
 
 ## Top solid y + 1 including edits. 0 = empty column.
@@ -128,6 +141,27 @@ func column_runs(x: int, z: int) -> PackedInt32Array:
 	return _runs[x * size_z + z]
 
 
+## Marks column (x, z) as complex: its runs hold AIR between solid voxels (a deck over water). The chunk mesher uses the slow path for it
+## and for the columns around it; every other column keeps the fast path. Call after set_column.
+func mark_complex(x: int, z: int) -> void:
+	_complex[Vector2i(x, z)] = true
+
+
+## true when (x, z) or one of its 8 neighbour columns is complex.
+func near_complex(x: int, z: int) -> bool:
+	if _complex.is_empty():
+		return false
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			if _complex.has(Vector2i(x + dx, z + dz)):
+				return true
+	return false
+
+
+func complex_count() -> int:
+	return _complex.size()
+
+
 func edit_count() -> int:
 	return _edits.size()
 
@@ -157,7 +191,8 @@ func hash() -> String:
 		ef.append(k.y)
 		ef.append(k.z)
 		ef.append(_edits[k])
-	ctx.update(ef.to_byte_array())
+	if not ef.is_empty():   # no edits: HashingContext.update() refuses an empty buffer
+		ctx.update(ef.to_byte_array())
 	return ctx.finish().hex_encode()
 
 

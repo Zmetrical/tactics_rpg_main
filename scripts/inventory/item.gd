@@ -4,10 +4,10 @@ extends Resource
 
 const Ability = preload("res://scripts/battle/ability.gd")
 
-enum ItemType { WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE }
+enum ItemType { WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE, KEY }
 enum Handedness { ONE_HANDED, TWO_HANDED, OFF_HAND_ONLY }
 
-const TYPE_NAMES: Array[String] = ["Weapon", "Head", "Torso", "Legs", "Brace", "Ring", "Amulet", "Consumable"]
+const TYPE_NAMES: Array[String] = ["Weapon", "Head", "Torso", "Legs", "Brace", "Ring", "Amulet", "Consumable", "Key"]
 const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 
 @export var display_name: String = ""
@@ -18,6 +18,9 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 ## The attack a weapon grants its wearer (same Ability type the battle code already uses).
 @export var ability: Ability
 @export_multiline var description: String = ""
+## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/run/board/dice.gd): &"double_die", &"short_die",
+## &"fixed_die", &"lucky_die"; empty = not a dice item. KEY items: the key id a lock asks for (&"iron_key_r1", &"sigil_ridge").
+@export var board_effect: StringName = &""
 ## Cells the item covers in the bag (width, height). Leave at 0, 0 to use the default for its type (see bag_size()).
 @export var grid_size: Vector2i = Vector2i.ZERO
 ## Health pools granted while worn: Physical Armor = physical health, Magic Barrier = magic health.

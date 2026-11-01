@@ -36,24 +36,36 @@ const ELITE_DEPTH_BONUS := 3
 ## `rng` is unused for now: every choice here is a function of the node.
 static func build(node: RunMap.MapNode, _rng: RandomNumberGenerator) -> Dictionary:
 	var is_boss := node.type == RunMap.NodeType.BOSS
-	var is_elite := node.type == RunMap.NodeType.ELITE
+	# Dice board: MINIBOSS fights as an elite one step harder; an AMBUSH space (area_kind &"ambush") is always a small map.
+	var is_miniboss := node.type == RunMap.NodeType.MINIBOSS
+	var is_elite := node.type == RunMap.NodeType.ELITE or is_miniboss
+	var layer := node.depth()
 	var biome_name := "plains"
-	if node.layer > FOREST_LAST_LAYER:
+	if node.biome != &"":
+		biome_name = String(node.biome)
+	elif layer > FOREST_LAST_LAYER:
 		biome_name = "ridge"
-	elif node.layer > PLAINS_LAST_LAYER:
+	elif layer > PLAINS_LAST_LAYER:
 		biome_name = "forest"
 
-	var wanted := "small" if node.layer <= SMALL_LAST_LAYER else "medium"
+	var wanted := "small" if layer <= SMALL_LAST_LAYER else "medium"
 	if is_elite or is_boss:
 		wanted = "large"
-	# Not every biome has every size (only ridge has large); fall back to the next smaller one.
+	if node.area_kind == &"ambush":
+		wanted = "small"
+	# Not every biome has every size (only ridge has large, forest has no small); fall back to the next smaller one,
+	# then to the next larger one.
 	var size := wanted
-	for i in range(SIZES.find(wanted), SIZES.size()):
-		if not MapLoader.list_maps(biome_name, SIZES[i]).is_empty():
-			size = SIZES[i]
+	var w := SIZES.find(wanted)
+	var order: Array[String] = SIZES.slice(w)
+	for i in range(w - 1, -1, -1):
+		order.append(SIZES[i])
+	for s in order:
+		if not MapLoader.list_maps(biome_name, s).is_empty():
+			size = s
 			break
 
-	var depth := node.layer + (ELITE_DEPTH_BONUS if is_elite else 0)
+	var depth := layer + (ELITE_DEPTH_BONUS if is_elite else 0) + (1 if is_miniboss else 0)
 	return {
 		"biome_path": BIOMES[biome_name],
 		"map_size": size,
@@ -62,6 +74,8 @@ static func build(node: RunMap.MapNode, _rng: RandomNumberGenerator) -> Dictiona
 			"ac_bonus": floori(float(depth) / LAYERS_PER_AC),
 			"extra_enemies": floori(float(depth) / LAYERS_PER_EXTRA_ENEMY),
 			"boss": is_boss,
+			"roster": node.enemy_roster,
+			"abyss": node.abyss,
 		},
 		"force_map_path": BOSS_MAP if is_boss else "",
 		"is_boss": is_boss,
@@ -73,6 +87,13 @@ static func scaled_biome(biome: BiomeData, enemy_scale: Dictionary) -> BiomeData
 	var b := biome.duplicate() as BiomeData
 	var roster: Array[Resource] = []
 	roster.assign(biome.enemy_roster)
+	if not (enemy_scale.get("roster", []) as Array).is_empty():
+		# A rival party: exactly its members.
+		roster.assign(enemy_scale["roster"])
+		b.enemy_count_min = roster.size()
+		b.enemy_count_max = roster.size()
+		b.enemy_roster = roster
+		return b
 	if enemy_scale["boss"]:
 		roster.insert(0, load(BOSS_UNIT))
 		b.enemy_count_min = 1 + BOSS_ESCORTS
@@ -91,6 +112,11 @@ static func scaled_biome(biome: BiomeData, enemy_scale: Dictionary) -> BiomeData
 ## Scales one freshly built enemy Unit. The warlord is already tuned as the boss.
 static func scale_enemy(u: Unit, enemy_scale: Dictionary) -> void:
 	if u.data.resource_path == BOSS_UNIT:
+		# The Abyss (board spec 11.3): after ABYSS_START_ROUND the boss grows each round.
+		var ab: float = float(enemy_scale.get("abyss", 0.0))
+		if ab > 0.0:
+			u.max_hp = roundi(u.max_hp * (1.0 + ab))
+			u.hp = u.max_hp
 		return
 	u.max_hp = maxi(1, roundi(u.max_hp * float(enemy_scale["hp_mult"])))
 	u.hp = u.max_hp

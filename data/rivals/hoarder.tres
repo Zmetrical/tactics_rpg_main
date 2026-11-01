@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rival/personality.gd" id="1_p"]
+
+[resource]
+script = ExtResource("1_p")
+display_name = "Mira"
+color = Color(0.2471, 0.6039, 0.3529, 1)
+party = Array[String](["res://data/units/ranger.tres", "res://data/units/goblin_archer.tres"])
+goal_weights = {"hunt_rival": 0.5, "fight_elite": 0.7, "power_up": 0.9, "gear_up": 1.5, "loot": 1.6, "recruit": 1.2, "open_route": 0.8, "explore": 0.9, "get_sigil": 0.9, "win_race": 1.0, "recover": 1.2}
+fight_threshold = 0.75
+risk_aversion = 1.4
+gold_value = 1.5
+time_value = 0.8
+rivalry = 1.0
+toll_greed = 1.6
+deal_bias = 0.15
+plan_temperature = 0.1
+stat_prefs = Array[StringName]([&"dex", &"wis"])
+dice_pref = &""

@@ -23,8 +23,8 @@ func _ready() -> void:
 	if not RunState.active:
 		RunState.new_run(randi())  # scene launched on its own
 	var node := RunMap.MapNode.new()  # layer 0 battle, used only when there is no current node
-	if RunState.map != null and RunState.current_node != null:
-		node = RunState.map.nodes[int(RunState.current_node)]
+	if RunState.node_for_encounter() != null:
+		node = RunState.node_for_encounter()
 	_is_boss = node.type == RunMap.NodeType.BOSS
 
 	var gold := Loot.gold_for(node, RunState.rng)
@@ -33,7 +33,7 @@ func _ready() -> void:
 
 	var bonus := Loot.rarity_bonus_for(node)
 	for i in Loot.rolls_for(node):
-		var item := Loot.roll_item(RunState.rng, node.layer, bonus)
+		var item := Loot.roll_item(RunState.rng, node.depth(), bonus)
 		var added := RunState.bag.add(item) != null
 		cards.add_child(_make_card(item, added))
 

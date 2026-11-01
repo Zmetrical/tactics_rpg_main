@@ -20,8 +20,8 @@ func _ready() -> void:
 	if not RunState.active:
 		RunState.new_run(randi())  # scene launched on its own
 	var node := RunMap.MapNode.new()  # no map node: a throwaway shop at layer 0
-	if RunState.map != null and RunState.current_node != null:
-		node = RunState.map.nodes[int(RunState.current_node)]
+	if RunState.node_for_encounter() != null:
+		node = RunState.node_for_encounter()
 	_stock = ShopLogic.stock_for(node, RunState.rng)
 	for entry in _stock:
 		rows.add_child(_make_row(entry))

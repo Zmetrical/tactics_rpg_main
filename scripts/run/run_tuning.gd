@@ -2,8 +2,11 @@ extends RefCounted
 ## Every tunable number of the run loop. Consts only.
 
 # --- Map ---
-const LAYERS := 8              # layers 0-7, plus the boss layer after them
-const BOSS_LAYER := 8
+const LAYERS := 8              # regular layers 0-7, then the castle elite layers, then the boss layer
+## Castle elite layers between the last regular layer (the bonfires) and the boss (overworld_castle.md section 0b): ELITE nodes only,
+## lowest castle layer first. Layers LAYERS .. LAYERS + size - 1. Their sites sit on the castle ward terraces.
+const CASTLE_ELITES: Array[int] = [3, 2, 1]
+const BOSS_LAYER := 11         # LAYERS + CASTLE_ELITES.size()
 const COLUMNS := 4
 ## Chance a layer keeps all COLUMNS nodes; otherwise one random column is dropped.
 ## Layer 0 and the CAMPFIRE_LAYERS are always full.
@@ -30,13 +33,17 @@ const ELITE_GOLD_MULT := 2
 const BOSS_GOLD := 100
 const REWARD_ITEMS := 2
 const SHOP_GEAR_COUNT := 5
-const SHOP_CONSUMABLE_COUNT := 2
+const SHOP_CONSUMABLE_COUNT := 3
 const SHOP_CONSUMABLES: Array[String] = [
 	"res://data/items/health_potion.tres",
 	"res://data/items/mana_potion.tres",
+	"res://data/items/board/double_die.tres",
+	"res://data/items/board/short_die.tres",
+	"res://data/items/board/fixed_die.tres",
+	"res://data/items/board/lucky_die.tres",
 ]
-## Base price by slot, indexed by Item.ItemType (WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE).
-const SLOT_BASE_PRICE: Array[int] = [30, 18, 25, 18, 10, 22, 22, 10]
+## Base price by slot, indexed by Item.ItemType (WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE, KEY). Keys are never sold.
+const SLOT_BASE_PRICE: Array[int] = [30, 18, 25, 18, 10, 22, 22, 10, 0]
 ## Price multiplier by Loot.Rarity (COMMON, UNCOMMON, RARE).
 const RARITY_PRICE_MULT: Array[float] = [1.0, 1.5, 2.2]
 
@@ -52,9 +59,9 @@ const STARTING_PARTY: Array[String] = [
 ]
 
 # --- Map layout (grid cells; see map_layout.gd) ---
-## Footprint by RunMap.NodeType (BATTLE, ELITE, CAMPFIRE, SHOP, BOSS).
+## Footprint by RunMap.NodeType (BATTLE, ELITE, CAMPFIRE, SHOP, BOSS, MINIBOSS, RIVAL_CAMP, CASTLE_GATE).
 const ROOM_SIZES: Array[Vector2i] = [
-	Vector2i(3, 3), Vector2i(4, 4), Vector2i(2, 2), Vector2i(3, 3), Vector2i(6, 6),
+	Vector2i(3, 3), Vector2i(4, 4), Vector2i(2, 2), Vector2i(3, 3), Vector2i(6, 6), Vector2i(4, 4), Vector2i(2, 2), Vector2i(4, 4),
 ]
 ## Layer -> grid X, column -> grid Z.
 const LAYER_STEP := 12
@@ -97,12 +104,15 @@ const CORRIDOR_CROSS_COST := 20.0
 ## SPACING_RETRY_STEP, at most SPACING_RETRIES times.
 const SPACING_RETRY_STEP := 1.0
 const SPACING_RETRIES := 6
+## Dice board: the sizing layout's layer and column spacing get this much more (cells): a slightly bigger island (owner: "just a slight
+## increase"). 0 = the old map's island (~250 x 125 cells).
+const BOARD_SPACING_EXTRA := 2.0
 ## Salt xored into the run seed for the overworld rng.
 const OVERWORLD_SEED_SALT := 0xA11CE
 
 # --- Overworld node markers (see run_map_view.gd) ---
-## Pad radius by RunMap.NodeType (BATTLE, ELITE, CAMPFIRE, SHOP, BOSS); must stay under the terrain's node flat radius (2.0).
-const PAD_RADIUS: Array[float] = [1.2, 1.4, 1.0, 1.2, 1.9]
+## Pad radius by RunMap.NodeType (BATTLE, ELITE, CAMPFIRE, SHOP, BOSS, MINIBOSS, RIVAL_CAMP, CASTLE_GATE); must stay under the terrain's node flat radius (2.0).
+const PAD_RADIUS: Array[float] = [1.2, 1.4, 1.0, 1.2, 1.9, 1.4, 1.0, 1.4]
 const START_PAD_RADIUS := 1.1
 const PAD_HEIGHT := 0.1
 const CAMPFIRE_LIGHT_RANGE := 4.0

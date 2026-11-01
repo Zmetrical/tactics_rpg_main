@@ -1,0 +1,115 @@
+extends SceneTree
+## godot --headless -s res://scripts/tools/rival_unit_test.gd  (rival spec v2 13.2). Expect FAILS 0.
+## Power monotonic in HP / gear, p_win(a, b) + p_win(b, a) = 1, the planner's known simple plan (hurt + campfire known -> travel + rest),
+## deal acceptance moving with HP (a hurt Hoarder accepts, a full-HP Hunter refuses), EXP thresholds, recruit price and cap. Prints the
+## power curve (the starting party against battle / elite / lord rooms by depth) used to tune rival_tuning.gd.
+const Power = preload("res://scripts/run/rival/power.gd")
+const Nego = preload("res://scripts/run/rival/negotiation.gd")
+const Progression = preload("res://scripts/run/progression/progression.gd")
+const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
+const P = preload("res://data/run/progression_tuning.gd")
+const Planner = preload("res://scripts/run/rival/goap/goap_planner.gd")
+const GoapAction = preload("res://scripts/run/rival/goap/goap_action.gd")
+const GoapGoal = preload("res://scripts/run/rival/goap/goap_goal.gd")
+const ActorScript = preload("res://scripts/run/board/board_actor.gd")
+const Equipment = preload("res://scripts/inventory/equipment.gd")
+const RunMap = preload("res://scripts/run/run_map.gd")
+
+var fails := 0
+
+func _check(label: String, ok: bool) -> void:
+	print("%s %s" % ["ok  " if ok else "FAIL", label])
+	if not ok:
+		fails += 1
+
+func _member(path: String) -> Object:
+	var m := ActorScript.Member.new()
+	m.unit_data = load(path)
+	m.current_hp = int(m.unit_data.max_hp)
+	m.equipment = Equipment.new()
+	m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
+	for it in m.unit_data.starting_equipment:
+		m.equipment.try_equip(it)
+	return m
+
+func _pct(a: float, b: float) -> int:
+	return roundi(100.0 * Power.p_win(a, b))
+
+func _init() -> void:
+	var party := [_member("res://data/units/fighter.tres"), _member("res://data/units/mage.tres"), _member("res://data/units/ranger.tres")]
+	var full := Power.party_power(party)
+	party[0].current_hp -= 10
+	var hurt_power := Power.party_power(party)
+	_check("power drops with HP (%.0f -> %.0f)" % [full, hurt_power], hurt_power < full)
+	party[0].current_hp += 10
+	var bare = _member("res://data/units/fighter.tres")
+	var p0 := Power.party_power([bare])
+	bare.equipment = Equipment.new()
+	_check("power drops without gear (%.0f -> %.0f)" % [p0, Power.party_power([bare])], Power.party_power([bare]) <= p0)
+	_check("p_win(a, b) + p_win(b, a) = 1", absf(Power.p_win(1000.0, 1600.0) + Power.p_win(1600.0, 1000.0) - 1.0) < 0.0001)
+	var line := PackedStringArray()
+	for d in [0, 2, 4, 6, 8]:
+		line.append("d%d battle %d%% elite %d%% lord %d%%" % [d, _pct(full, Power.enemy_power(d, &"battle")), _pct(full, Power.enemy_power(d, &"elite")),
+				_pct(full, Power.enemy_power(d, &"miniboss"))])
+	print("  starting party %.0f: %s" % [full, " | ".join(line)])
+	var duo := [_member("res://data/units/fighter.tres"), _member("res://data/units/orc.tres")]
+	var dp := Power.party_power(duo)
+	print("  rival duo (fighter + orc) %.0f: battle d0 %d%%, d3 %d%%, elite d3 %d%%, lord d5 %d%%" % [dp, _pct(dp, Power.enemy_power(0, &"battle")),
+			_pct(dp, Power.enemy_power(3, &"battle")), _pct(dp, Power.enemy_power(3, &"elite")), _pct(dp, Power.enemy_power(5, &"miniboss"))])
+	_check("a depth-0 battle room favours the starting party", Power.p_win(full, Power.enemy_power(0, &"battle")) > 0.7)
+	# Planner: hurt, a campfire known -> travel_to + rest.
+	var go := GoapAction.new()
+	go.name = &"travel_to"
+	go.target = 5
+	go.cost = 2.0
+	go.valid = func(s: Dictionary) -> bool: return int(s["at"]) != 5
+	go.apply = func(s: Dictionary) -> Dictionary:
+		var n := s.duplicate()
+		n["at"] = 5
+		return n
+	var rest := GoapAction.new()
+	rest.name = &"rest"
+	rest.target = 5
+	rest.cost = 0.5
+	rest.valid = func(s: Dictionary) -> bool: return int(s["at"]) == 5 and int(s["hp"]) < 2
+	rest.apply = func(s: Dictionary) -> Dictionary:
+		var n := s.duplicate()
+		n["hp"] = 2
+		return n
+	var goal := GoapGoal.new()
+	goal.name = &"recover"
+	goal.satisfied = func(s: Dictionary) -> bool: return int(s["hp"]) >= 2
+	var start := {"at": 1, "hp": 0, "flask": 0, "gold": 0, "sigils": 0, "cleared": [], "bought": 0, "recruited": 0, "looted": 0, "opened": 0,
+			"explored": 0, "beaten": 0}
+	var res := Planner.plan(start, goal, [rest, go])
+	var names: Array = (res["plan"] as Array).map(func(x) -> StringName: return x.name)
+	_check("planner: hurt + campfire known -> travel_to, rest (%s)" % str(names), names == [&"travel_to", &"rest"])
+	# Deals move with HP.
+	var hunter = load("res://data/rivals/hunter.tres")
+	var hoarder = load("res://data/rivals/hoarder.tres")
+	var other := {"power": 900.0, "gold": 60, "sigils": 0, "keys": [], "hp_ratio": 1.0, "flask": 2, "campfire_near": true, "pers": null, "level": 1.0}
+	var hurt := {"power": 300.0, "gold": 60, "sigils": 0, "keys": [], "hp_ratio": 0.25, "flask": 0, "campfire_near": false, "pers": hoarder, "level": 1.0}
+	var strong := {"power": 2600.0, "gold": 60, "sigils": 0, "keys": [], "hp_ratio": 1.0, "flask": 2, "campfire_near": true, "pers": hunter, "level": 1.0}
+	var truce := {"kind": Nego.TRUCE, "tip": false, "proposer": false}
+	_check("hurt Hoarder accepts a truce", Nego.accepts(hurt, other, truce))
+	_check("full-HP Hunter refuses a truce", not Nego.accepts(strong, other, truce))
+	# EXP thresholds.
+	var m = _member("res://data/units/ranger.tres")
+	Progression.grant([m], P.LEVEL_EXP[1] - 1)
+	_check("level 1 just under 20 EXP", m.level == 1)
+	Progression.grant([m], 1)
+	_check("level 2 at 20 EXP, +1 point, +%d HP" % P.LEVEL_HP, m.level == 2 and m.discipline_points == 1 and m.hp_bonus == P.LEVEL_HP)
+	Progression.grant([m], P.LEVEL_EXP[2] - m.exp)
+	_check("level 3 gives a stat point", m.level == 3 and m.stat_points == 1)
+	_check("BATTLE EXP at depth 4 = %d" % Progression.exp_for(&"battle", 4), Progression.exp_for(&"battle", 4) == roundi(10 * 1.25))
+	# Recruit price and cap.
+	var node := RunMap.MapNode.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var offers := Recruit.offers_for(node, 4, rng)
+	_check("%d offers, level 2 at depth 4, price %d" % [offers.size(), int(offers[0]["price"])], offers.size() == P.RECRUIT_OFFERS
+			and int(offers[0]["level"]) == 2 and int(offers[0]["price"]) == P.RECRUIT_BASE_PRICE + 2 * P.RECRUIT_PRICE_PER_LEVEL)
+	_check("no recruit at the party cap", not Recruit.can_recruit(offers[0], 999, P.PARTY_CAP))
+	_check("offers persist", Recruit.offers_for(node, 4, rng) == offers)
+	print("FAILS: ", fails)
+	quit(1 if fails > 0 else 0)

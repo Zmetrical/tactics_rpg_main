@@ -41,6 +41,8 @@ class MapResult:
 static func list_maps(biome_name: String, size_name: String) -> Array[String]:
 	var dir := "%s/%s/%s" % [MAPS_ROOT, biome_name, size_name]
 	var out: Array[String] = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return out   # not every biome has every size (dice board: forest / plains elites ask for large)
 	for f in DirAccess.get_files_at(dir):
 		# Exported builds list scenes as <name>.tscn.remap.
 		var file := f.trim_suffix(".remap")

@@ -32,14 +32,12 @@ extends RefCounted
 ## The returned node carries meta "levels" (PackedInt32Array, one per cell), "x0", "z0", "nx", "nz" for
 ## OverworldDecor.height_fn_from_terrain, and "min" / "max" (Vector3, the slab's outer box including the wall)
 ## for the camera framing. Same (layout, seed) gives the same slab.
-
 const Layout = preload("res://scripts/run/overworld_layout.gd")
 const Style = preload("res://data/run/overworld_style.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
-
+const UndersideScript = preload("res://scripts/run/overworld_underside.gd")
 ## The four sides of a cell as (dx, 0, dz).
 const DIRS: Array[Vector3i] = [Vector3i(0, 0, -1), Vector3i(0, 0, 1), Vector3i(-1, 0, 0), Vector3i(1, 0, 0)]
-
 ## Region names (these belong in overworld_style.gd by the project rule; that file is not part of this step).
 ## Only these are ever shown: no name is generated.
 const REGION_COARSE := 2
@@ -48,7 +46,6 @@ const REGION_NAMES_MEADOW: Array[String] = ["THE FARMLANDS", "GREENMERE", "THE O
 const REGION_NAMES_FOREST: Array[String] = ["THE DARK WOOD", "GLOOMWOOD"]
 const REGION_NAMES_ROCK: Array[String] = ["THE HIGH PEAKS", "THE IRON SPINE"]
 const REGION_SALT := 0x9E61
-
 ## River numbers (these belong in overworld_style.gd by the project rule; that file is not part of this step).
 const RIVER_WIDTH_SOURCE := 1        # cells wide in the upper half
 const RIVER_WIDTH_LOWER := 2         # cells wide in the lower half
@@ -62,7 +59,6 @@ const RIVER_NOISE_OFFSET := 1200.0   # noise sample offset for the meander
 const RIVER_MOUTH_TRIES := 12        # shoreline cells tried, nearest to the old mouth point first, when a route is blocked
 const SQRT2 := 1.4142
 const LAND_MAX_ROUNDS := 8           # smoothing rounds (peel necks, keep the main piece, fill holes) before giving up
-
 ## The node build() returns: the slab plus the biome of every cell.
 class Terrain extends Node3D:
 	var biomes := PackedByteArray()
@@ -70,13 +66,23 @@ class Terrain extends Node3D:
 	var ridge := PackedByteArray()   # 1 = massif cell (any massif), same layout as biomes
 	var land := PackedByteArray()    # 1 = land (has a block), same layout as biomes; 0 = plain background
 	var levels := PackedInt32Array() # height level per cell, same layout as biomes (also in meta "levels")
+	var heights_vox := PackedInt32Array()   # island mode only (step 2a): exact top height in voxels per cell, -1 off land; levels = ceil(this / 2)
+	var region_kinds := PackedByteArray()   # island mode (step 2b): Style.REGION_* kind per cell, 255 off land
+	var mesa_ids := PackedByteArray()       # island mode (step 2b): 0 = no mesa, 1.. = mesa number
+	var surface := PackedByteArray()        # island mode (step 2c): OverworldVoxel material of the top voxel per cell (GRASS / STONE / WATER), 0 off land
+	var water_kind := PackedByteArray()     # island mode (step 2c): 0 none, 1 river, 2 pond
+	var flat_region := PackedByteArray()    # step 4c (OverworldFlatten): per cell 0 untouched, 1 site footprint, 2 apron; empty before 4c
+	var flat_wall := PackedByteArray()      # step 4c: 1 = cell cut by more than 1 voxel (higher neighbours show a stone retaining wall)
+	var flat_no_ledge := PackedByteArray()  # step 4c: 1 = no ledge strip may be carved on the cell
+	var underside = null                    # island mode (step 3b): overworld_underside.gd profile; its base_vox sets meta min.y and the voxel plane
+	var rivers: Array[Dictionary] = []      # island mode (step 2c): OverworldIsland.rivers
+	var ponds: Array[Dictionary] = []       # island mode (step 2c): OverworldIsland.ponds
 	var region_ids := PackedInt32Array()   # per cell: index into region_names, -1 = no named region
 	var region_names: Array[String] = []   # one entry per named region
 	var x0 := 0
 	var z0 := 0
 	var nx := 1
 	var nz := 1
-
 	## true when the cell is land (has a block). Cells outside the grid are not land.
 	func is_land(cell: Vector2i) -> bool:
 		var ix := cell.x - x0
@@ -84,7 +90,6 @@ class Terrain extends Node3D:
 		if ix < 0 or iz < 0 or ix >= nx or iz >= nz or land.size() != nx * nz:
 			return false
 		return land[iz * nx + ix] == 1
-
 	## Style.MEADOW, Style.FOREST or Style.ROCK (an int) for a land cell, "" (a String) outside the land mask.
 	func biome_at(cell: Vector2i) -> Variant:
 		if not is_land(cell):
@@ -92,7 +97,6 @@ class Terrain extends Node3D:
 		var ix := clampi(cell.x - x0, 0, nx - 1)
 		var iz := clampi(cell.y - z0, 0, nz - 1)
 		return biomes[iz * nx + ix]
-
 	## Name of the named region the cell lies in ("THE DARK WOOD"), or "" when its area is under REGION_MIN_CELLS
 	## cells or the cell is outside the slab.
 	func region_name_at(cell: Vector2i) -> String:
@@ -102,13 +106,11 @@ class Terrain extends Node3D:
 			return ""
 		var r := region_ids[iz * nx + ix]
 		return "" if r < 0 else region_names[r]
-
 	## Height level of the cell's block (cells outside the slab read as the nearest edge cell).
 	func level_at(cell: Vector2i) -> int:
 		var ix := clampi(cell.x - x0, 0, nx - 1)
 		var iz := clampi(cell.y - z0, 0, nz - 1)
 		return levels[iz * nx + ix]
-
 	## true when the cell belongs to a massif (false outside the slab). The array is named "ridge" for the sampler.
 	func is_ridge_at(cell: Vector2i) -> bool:
 		var ix := cell.x - x0
@@ -116,7 +118,6 @@ class Terrain extends Node3D:
 		if ix < 0 or iz < 0 or ix >= nx or iz >= nz:
 			return false
 		return ridge[iz * nx + ix] == 1
-
 	## true when the cell holds river water (cells outside the slab are not water).
 	func is_water(cell: Vector2i) -> bool:
 		var ix := cell.x - x0
@@ -124,13 +125,13 @@ class Terrain extends Node3D:
 		if ix < 0 or iz < 0 or ix >= nx or iz >= nz:
 			return false
 		return water[iz * nx + ix] == 1
-
 ## `style` defaults to Style.GRASSLAND. Returns a Node3D "OverworldTerrain" with the MeshInstance3D "Slab".
 @warning_ignore("shadowed_global_identifier")
 static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary = {}) -> Terrain:
 	var s: Dictionary = style if not style.is_empty() else Style.GRASSLAND
+	if Style.ISLAND_ENABLED and OverworldVoxel.PARITY_VOXEL_TERRAIN:
+		return _build_island(layout, seed, s)
 	var step := Stage3D.STEP
-
 	# Whole cells over bounds + margin. Cell (x, z) covers x +- 0.5, z +- 0.5.
 	# The old rectangle (bounds + slab_margin + slab_extra_east), kept only to report the land as a share of it.
 	var old_area := layout.bounds.grow(s["slab_margin"])
@@ -142,7 +143,6 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	var z0 := int(floorf(area.position.y))
 	var nx := int(ceilf(area.end.x)) - x0 + 1
 	var nz := int(ceilf(area.end.y)) - z0 + 1
-
 	# Flat cells: every room footprint cell and every corridor cell. d_flat = distance to the nearest one.
 	var blend: float = s["flat_blend"]
 	var reach := ceili(blend)
@@ -159,7 +159,6 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	for road in layout.roads:
 		for c: Vector2i in road["cells"]:
 			_mark_flat(is_flat, d_flat, nx, nz, x0, z0, c, reach)
-
 	# Land mask over the grid (silhouette). Everything below works on land cells only.
 	var coast := _build_land(layout, nx, nz, x0, z0, is_flat, seed)
 	var land: PackedByteArray = coast["land"]
@@ -169,7 +168,6 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	for i in nx * nz:
 		if land[i] == 1:
 			land_idx.append(i)
-
 	# Heights: level 1 .. roll_level_max from noise, blended down to level 1 towards flat cells. Colour is not read.
 	var lv_min := int(s["slab_level"])
 	var lv_max := int(s["roll_level_max"])
@@ -199,11 +197,9 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	rng.seed = seed ^ Style.NOISE_SALT
 	var massif := _raise_massifs(s, nx, nz, x0, z0, d_flat, heights, biomes, is_ridge, rng, seed, land, coast)
 	var rock_cells: int = massif["rock_cells"]
-
 	# Neighbours (4-way) differ by at most 1 level: lower the higher cell. Flat cells are never raised; massif cells are
 	# exempt (their flanks may break the 1-level rule).
 	_relax(heights, is_ridge, land, nx, nz)
-
 	# Forests: ground colour on meadow, grown from random centres to fill what the massifs leave of the
 	# non-meadow share. Regions are connected and never within forest_clear of a room or corridor cell.
 	var meadow_share := rng.randf_range(s["meadow_share_min"], s["meadow_share_max"])
@@ -237,11 +233,9 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 				break
 			for i in got:
 				biomes[i] = Style.MEADOW
-
 	# No forest border runs straight for more than border_max_run cells: bite notches into the long ones.
 	var max_run := int(s["border_max_run"])
 	_bite_straight(biomes, nx, nz, Style.FOREST, Style.MEADOW, max_run, land)
-
 	# River: carved after the forests (it takes no forest cells and does not disturb their rng), then the banks are
 	# lowered to it by the same 1-level rule.
 	var water := PackedByteArray()
@@ -274,7 +268,6 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 				max_delta = maxi(max_delta, absi(heights[i] - heights[i + 1]))
 			if iz + 1 < nz and is_ridge[i] + is_ridge[i + nx] == 0 and land[i] + land[i + nx] == 2:
 				max_delta = maxi(max_delta, absi(heights[i] - heights[i + nx]))
-
 	var depth: float = s["slab_depth"]
 	var lip: float = s["slab_lip"]
 	var soil_col := Style.soil_color()
@@ -282,15 +275,11 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	# Screen-right of the map's first view: faces turned towards it get the dark (right) light.
 	var yaw := deg_to_rad(Stage3D.CAM_START_YAW + Style.VIEW_YAW_OFFSET)
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Water tops are their own surface with a flat unshaded material: no vertex light, no checker.
 	var st_water := SurfaceTool.new()
 	st_water.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bank_col := Style.bank_lip_color()
-	var lip_w: float = Style.BANK_LIP_WIDTH
-	var lip_up: float = Style.BANK_LIP_LIFT
 	for iz in nz:
 		for ix in nx:
 			if land[iz * nx + ix] == 0:
@@ -308,27 +297,7 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 						Vector3.UP, Style.water_color())
 			else:
 				_quad(st, Vector3(xa, y, za), Vector3(xb, y, za), Vector3(xa, y, zb), Vector3(xb, y, zb),
-						Vector3.UP, _lit(Style.top_color(bi, posmod(x0 + ix + z0 + iz, 2) == 1, heights[iz * nx + ix]), Style.LIGHT_TOP))
-				# Bank: a light strip along each top edge that faces water, so the shoreline reads as an outline.
-				var yl := y + lip_up
-				var lip_lit := _lit(bank_col, Style.LIGHT_TOP)
-				for d in DIRS:
-					if not _wet_at(water, nx, nz, ix + d.x, iz + d.z):
-						continue
-					var sx0 := xa
-					var sx1 := xb
-					var sz0 := za
-					var sz1 := zb
-					if d.x < 0:
-						sx1 = xa + lip_w
-					elif d.x > 0:
-						sx0 = xb - lip_w
-					elif d.z < 0:
-						sz1 = za + lip_w
-					else:
-						sz0 = zb - lip_w
-					_quad(st, Vector3(sx0, yl, sz0), Vector3(sx1, yl, sz0), Vector3(sx0, yl, sz1), Vector3(sx1, yl, sz1),
-							Vector3.UP, lip_lit)
+						Vector3.UP, _lit(Style.top_color(bi, Style.grass_alt(x0 + ix, z0 + iz), heights[iz * nx + ix]), Style.LIGHT_TOP))
 			# Faces on the 4 sides: the slab's edge gets the two-band wall, a lower neighbour a one-band step.
 			for dir in DIRS:
 				var jx: int = ix + dir.x
@@ -354,30 +323,24 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 				else:
 					var ny := heights[jz * nx + jx] * step
 					if ny < y:
-						# A bank's face turned to the water takes the light shoreline colour.
-						var shore := not wet and water[jz * nx + jx] == 1
 						_quad(st, Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), Vector3(a.x, ny, a.z), Vector3(b.x, ny, b.z),
-								out, _lit(bank_col if shore else face_c, f))
-
+								out, _lit(face_c, f))
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # the light is baked into the vertex colours
 	st.set_material(mat)
-
 	# Water: flat, unshaded, one colour. No vertex colours, so the baked light never touches it.
 	var water_mat := StandardMaterial3D.new()
 	water_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	water_mat.albedo_color = Style.water_color()
 	water_mat.vertex_color_use_as_albedo = false
 	st_water.set_material(water_mat)
-
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.name = "Slab"
 	var slab_mesh := st.commit()
 	if water.has(1):
 		st_water.commit(slab_mesh)   # appended as the last surface; skipped when the map has no river
 	mesh_node.mesh = slab_mesh
-
 	var heights_max := 0
 	var n_meadow := 0
 	var n_water := 0
@@ -386,7 +349,6 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 		heights_max = maxi(heights_max, heights[i])
 		if biomes[i] == Style.MEADOW:
 			n_meadow += 1
-
 	var root := Terrain.new()
 	root.name = "OverworldTerrain"
 	root.biomes = biomes
@@ -431,9 +393,93 @@ static func build(layout: Layout.OverworldLayout, seed: int, style: Dictionary =
 	print("water: %d cells, top rgb (%d, %d, %d) = #%s" % [n_water, roundi(wc.r * 255.0), roundi(wc.g * 255.0), roundi(wc.b * 255.0), wc.to_html(false)])
 	print("touches room: %s" % str(touches).to_lower())
 	return root
-
+## Step 2a: land and heights from OverworldIsland (island mask + terraces). The island sees only a grid size and the seed;
+## `layout.bounds` is used here, and only here, to size and place the grid so the old rooms still lie on land. No Slab mesh
+## (needs the voxel terrain), no massifs, forests, river or flattening yet: one biome, no water, heights as generated.
+## Same contract as build(): biomes, water, ridge, land, levels, region_ids, meta levels / x0 / z0 / nx / nz / slab_level /
+## bridge_cells / river_crossings / land / min / max. Extra: Terrain.heights_vox.
+@warning_ignore("shadowed_global_identifier", "integer_division")
+static func _build_island(layout: Layout.OverworldLayout, seed: int, s: Dictionary) -> Terrain:
+	var half := layout.bounds.size * 0.5
+	var a := maxf(Style.ISLAND_FIT * half.x, Style.ISLAND_FIT * half.y * Style.ISLAND_ASPECT)
+	var gx := maxi(ceili(2.0 * a / Style.ISLAND_FILL), 16)
+	var gz := maxi(ceili(float(gx) / Style.ISLAND_ASPECT), 16)
+	var centre := layout.bounds.get_center()
+	var gx0 := roundi(centre.x - (gx - 1) * 0.5)
+	var gz0 := roundi(centre.y - (gz - 1) * 0.5)
+	var isl := OverworldIsland.build(gx, gz, seed)
+	var nx := isl.nx
+	var nz := isl.nz
+	var x0 := gx0 + isl.crop_origin.x
+	var z0 := gz0 + isl.crop_origin.y
+	var total := nx * nz
+	var step := Stage3D.STEP
+	var level_vox := roundi(step / OverworldVoxel.VOXEL_SIZE)
+	var levels := PackedInt32Array()
+	levels.resize(total)
+	var biomes := PackedByteArray()
+	biomes.resize(total)
+	var max_level := 0
+	for i in total:
+		if isl.land[i] == 1:
+			levels[i] = (isl.heights_vox[i] + level_vox - 1) / level_vox   # ceil: tokens never sink into the ground
+			biomes[i] = Style.MEADOW
+			max_level = maxi(max_level, levels[i])
+		else:
+			levels[i] = -1
+			biomes[i] = Style.NONE
+	var root := Terrain.new()
+	root.name = "OverworldTerrain"
+	root.biomes = biomes
+	root.water = isl.water if isl.water.size() == total else PackedByteArray()
+	if root.water.size() != total:
+		root.water.resize(total)
+	root.surface = isl.surface_mat
+	root.water_kind = isl.water_kind
+	root.rivers = isl.rivers
+	root.ponds = isl.ponds
+	root.ridge = PackedByteArray()
+	root.ridge.resize(total)
+	root.land = isl.land
+	root.levels = levels
+	root.heights_vox = isl.heights_vox
+	root.x0 = x0
+	root.z0 = z0
+	root.nx = nx
+	root.nz = nz
+	root.set_meta("levels", levels)
+	root.set_meta("x0", x0)
+	root.set_meta("z0", z0)
+	root.set_meta("nx", nx)
+	root.set_meta("nz", nz)
+	root.set_meta("slab_level", int(s["slab_level"]))
+	# Corridor cells under water (old layout, still placed first): the decor spans them with plank bridges.
+	var bridge_cells := {}
+	for road in layout.roads:
+		for c: Vector2i in road["cells"]:
+			var wx := c.x - x0
+			var wz := c.y - z0
+			if wx >= 0 and wz >= 0 and wx < nx and wz < nz and root.water[wz * nx + wx] == 1:
+				bridge_cells[c] = true
+	root.set_meta("bridge_cells", bridge_cells)
+	root.set_meta("river_crossings", count_groups(bridge_cells))
+	root.set_meta("land", isl.land)
+	# Step 3b: the underside hangs below the old slab bottom; min.y covers its lowest strand so the camera frames it.
+	var und = UndersideScript.build(isl.land, nx, nz, roundi(1.0 / OverworldVoxel.VOXEL_SIZE), roundi(float(s["slab_depth"]) / OverworldVoxel.VOXEL_SIZE))
+	und.print_summary()
+	root.underside = und
+	root.set_meta("min", Vector3(x0 + isl.box.position.x - 0.5, -float(und.base_vox) * OverworldVoxel.VOXEL_SIZE, z0 + isl.box.position.y - 0.5))
+	root.set_meta("max", Vector3(x0 + isl.box.end.x - 0.5, float(max_level) * step, z0 + isl.box.end.y - 0.5))
+	root.mesa_ids = isl.mesa_ids
+	root.region_kinds = isl.region_kinds
+	root.region_ids = isl.region_ids
+	for n in isl.region_names:
+		root.region_names.append(n)
+	root.set_meta("mesa_ids", isl.mesa_ids)
+	root.set_meta("region_kinds", isl.region_kinds)
+	isl.print_summary()
+	return root
 ## --- massifs ---------------------------------------------------------------------------------------
-
 ## Raises the massifs into `heights` / `biomes` / `is_ridge` and returns {rock_cells, comps (Array of PackedInt32Array
 ## cell indices, one per massif), peaks (Array[int]), main (index into comps), dmax, max_delta}.
 ## One main range: a band 8-12 cells deep along the boss (east) edge of the slab, tapering at both ends. Plus 2-3 smaller
@@ -472,12 +518,10 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 			edge_n[i] = (clampf(ridged.get_noise_2d(px, pz) * 0.5 + 0.5, 0.0, 1.0) - 0.5) * 2.0
 			lvl_n[i] = (clampf(ridged.get_noise_2d(px + 400.0, pz) * 0.5 + 0.5, 0.0, 1.0) - 0.5) * 2.0
 			cap_n[i] = (clampf(ridged.get_noise_2d(px, pz + 700.0) * 0.5 + 0.5, 0.0, 1.0) - 0.5) * 2.0
-
 	var clear: float = s["massif_clear"]
 	var amp: float = s["massif_edge_amp"]
 	var depth := float(rng.randi_range(int(s["massif_depth_min"]), int(s["massif_depth_max"])))
 	var zc := float(z0 + box.position.y) + float(box.size.y - 1) * 0.5 + rng.randf_range(-3.0, 3.0)
-
 	# Smaller massifs: discs placed west of the main range, away from each other, mostly outside the blend zone.
 	var want := rng.randi_range(int(s["massif_small_min"]), int(s["massif_small_max"]))
 	var smalls: Array[Vector3] = []   # (x, z, r)
@@ -509,11 +553,9 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 		if inside == 0 or float(free) / inside < 0.6:
 			continue
 		smalls.append(Vector3(c.x, c.y, r))
-
 	var mp := {"nx": nx, "nz": nz, "x0": x0, "z0": z0, "d_flat": d_flat, "edge_n": edge_n, "amp": amp, "clear": clear,
 			"depth": depth, "zc": zc, "taper": float(s["massif_taper"]), "smalls": smalls, "max_run": int(s["border_max_run"]),
 			"land": land, "east_ix": east_ix, "half_base": float(box.size.y - 1) * 0.5 - 1.0}
-
 	# Fit the footprint to the rock share. The main range keeps at least massif_len_min of the edge: when that much plus
 	# the small massifs is too much, the small ones give way first (the last one is dropped down to the minimum count,
 	# then they shrink down to massif_small_scale_min). What is left over is bisected on the main range's length.
@@ -539,7 +581,6 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 				lo = mid
 		len_scale = lo
 	var mask := _massif_mask(mp, len_scale, small_scale)
-
 	# Massifs = 4-way connected patches; patches under massif_min_cells are dropped.
 	var comp := PackedInt32Array()
 	comp.resize(total)
@@ -572,7 +613,6 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 		for i in cells:
 			comp[i] = comps.size()
 		comps.append(cells)
-
 	# Depth inside the footprint (cells to the nearest non-massif cell; the slab edge counts as inside): chamfer pass.
 	var dist := PackedFloat32Array()
 	dist.resize(total)
@@ -608,7 +648,6 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 				if ix > 0:
 					best = minf(best, dist[i + nx - 1] + 1.4142)
 			dist[i] = best
-
 	var peak_lo := int(s["massif_peak_min"])
 	var peak_hi := int(s["massif_peak_max"])
 	var lvl_amp: float = s["massif_level_noise"]
@@ -658,7 +697,6 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 		for k in comps.size():
 			if comps[k].size() > comps[main].size():
 				main = k
-
 	# Largest height step between 4-way neighbours that are both massif cells.
 	var max_delta := 0
 	for iz in nz:
@@ -672,13 +710,11 @@ static func _raise_massifs(s: Dictionary, nx: int, nz: int, x0: int, z0: int, d_
 				max_delta = maxi(max_delta, absi(heights[i] - heights[i + nx]))
 	return {"rock_cells": rock_cells, "comps": comps, "peaks": peaks, "main": main, "max_delta": max_delta,
 			"len_scale": len_scale, "small_scale": small_scale, "depth": depth, "dropped": dropped}
-
 static func _mask_count(mask: PackedByteArray) -> int:
 	var n := 0
 	for v in mask:
 		n += v
 	return n
-
 ## Footprint of the main range (length scaled by `len_scale`) and the small massifs (radius scaled by `small_scale`),
 ## minus the blend zone, with the long straight outline stretches bitten out.
 static func _massif_mask(mp: Dictionary, len_scale: float, small_scale: float) -> PackedByteArray:
@@ -722,7 +758,6 @@ static func _massif_mask(mp: Dictionary, len_scale: float, small_scale: float) -
 				mask[i] = 1
 	_bite_straight(mask, nx, nz, 1, 0, int(mp["max_run"]), land)
 	return mask
-
 ## Straight stretches of a border between two different values of `cls`, as dictionaries {horiz, line, start, len,
 ## first_is_target}: a stretch is a run of 4-way neighbour pairs along one row (horiz) or column that are all the same
 ## pair of values, `len` pairs long, `first` being the lower-index cell of each pair. With target >= 0 only pairs that
@@ -755,14 +790,12 @@ static func _border_runs(cls: PackedByteArray, nx: int, nz: int, target: int, mi
 			if run > min_len:
 				out.append({"horiz": horiz, "line": line, "start": span - run, "len": run, "first_is_target": pa == target})
 	return out
-
 ## Longest straight border between any two values of `cls` (the slab edge is not a border).
 static func longest_border(cls: PackedByteArray, nx: int, nz: int, land := PackedByteArray()) -> int:
 	var best := 0
 	for r: Dictionary in _border_runs(cls, nx, nz, -1, 0, land):
 		best = maxi(best, r["len"])
 	return best
-
 ## Bites notches out of every border stretch of the `target` value longer than `max_run`: at the middle of the stretch the
 ## 3 border cells and the one behind the centre one change to `fallback`. Repeats until no stretch is too long.
 static func _bite_straight(cls: PackedByteArray, nx: int, nz: int, target: int, fallback: int, max_run: int, land := PackedByteArray()) -> void:
@@ -785,7 +818,6 @@ static func _bite_straight(cls: PackedByteArray, nx: int, nz: int, target: int, 
 				var cj := inner * nx + m if r["horiz"] else m * nx + inner
 				if cls[cj] == target:
 					cls[cj] = fallback
-
 ## Prints the massif report: count, cells and peak of each, rock share, the longest straight border, and one row of
 ## heights through the main range, cell by cell.
 static func _print_massifs(info: Dictionary, heights: PackedInt32Array, nx: int, nz: int, x0: int, z0: int, total: int,
@@ -809,7 +841,6 @@ static func _print_massifs(info: Dictionary, heights: PackedInt32Array, nx: int,
 		for ix in nx:
 			parts.append(str(heights[row * nx + ix]))
 		print("main range row z=%d, heights cell by cell from x=%d to x=%d: %s" % [z0 + row, x0, x0 + nx - 1, " ".join(parts)])
-
 static func _noise(noise_seed: int, freq: float, octaves: int) -> FastNoiseLite:
 	var n := FastNoiseLite.new()
 	n.seed = noise_seed
@@ -818,7 +849,6 @@ static func _noise(noise_seed: int, freq: float, octaves: int) -> FastNoiseLite:
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM if octaves > 1 else FastNoiseLite.FRACTAL_NONE
 	n.fractal_octaves = octaves
 	return n
-
 ## Marks cell `c` flat and lowers d_flat to the distance to it for every cell within `reach`.
 static func _mark_flat(is_flat: PackedByteArray, d_flat: PackedFloat32Array, nx: int, nz: int, x0: int, z0: int,
 		c: Vector2i, reach: int) -> void:
@@ -833,7 +863,6 @@ static func _mark_flat(is_flat: PackedByteArray, d_flat: PackedFloat32Array, nx:
 			var i := iz * nx + ix
 			if d < d_flat[i]:
 				d_flat[i] = d
-
 ## Lowers the higher of two neighbouring cells until every 4-way pair differs by at most 1 level (ridge cells are
 ## never lowered; flat cells sit at level 1 already and are only ever lowered by the river). Non-land cells are ignored.
 static func _relax(heights: PackedInt32Array, is_ridge: PackedByteArray, land: PackedByteArray, nx: int, nz: int) -> void:
@@ -854,7 +883,6 @@ static func _relax(heights: PackedInt32Array, is_ridge: PackedByteArray, land: P
 					if heights[i] > nb + 1:
 						heights[i] = nb + 1
 						changed = true
-
 ## Number of 4-way connected groups among the cells (Vector2i keys) of `cells`.
 static func count_groups(cells: Dictionary) -> int:
 	var seen := {}
@@ -873,11 +901,9 @@ static func count_groups(cells: Dictionary) -> int:
 					seen[nb] = true
 					stack.append(nb)
 	return groups
-
 ## true when (ix, iz) is inside the slab and holds river water.
 static func _wet_at(water: PackedByteArray, nx: int, nz: int, ix: int, iz: int) -> bool:
 	return ix >= 0 and iz >= 0 and ix < nx and iz < nz and water[iz * nx + ix] == 1
-
 ## Carves the river into `heights`, `biomes` (water reads as meadow) and `water` (1 = river cell). The centre line is
 ## an A* path over grid indices from the ridge foot (the west-most ridge cell of a row, one cell further west) to the
 ## north or south slab edge, costing: 1 per step, extra on corridors and rock, extra for distance from a wandering
@@ -892,7 +918,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 	var total := nx * nz
 	var east_ix: PackedInt32Array = coast["east_ix"]
 	var box: Rect2i = coast["box"]
-
 	# Blocked: near a room footprint, ridge, or not land. Corridor cells are open but costly.
 	var blocked := PackedByteArray()
 	blocked.resize(total)
@@ -912,7 +937,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 	for i in total:
 		if is_ridge[i] == 1 or land[i] == 0:
 			blocked[i] = 1
-
 	# Source: rows from the middle of the layout outwards; the cell just west of the main range's foot in that row (the
 	# range runs to the east shoreline). Without a main range, 3 cells in from the east shoreline of the row.
 	var zc := clampi(roundi(layout.bounds.get_center().y) - z0 + rng.randi_range(-3, 3), 2, nz - 3)
@@ -945,7 +969,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 	if sx < 0:
 		push_warning("OverworldTerrain: no river source found")
 		return out
-
 	# Mouth: the shoreline cell nearest to the point where the old river would have left the slab: the north or south
 	# edge row of the land, RIVER_REACH of the land's width west of the source. Nearest first; the next one is tried when
 	# a route is blocked.
@@ -969,7 +992,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 			shore.append([(ix - mx) * (ix - mx) + (iz - mz) * (iz - mz), i])
 	shore.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-
 	var path: Array[Vector2i] = []
 	var gdir := Vector2.ZERO
 	for k in mini(shore.size(), RIVER_MOUTH_TRIES):
@@ -984,7 +1006,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 	if path.is_empty():
 		push_warning("OverworldTerrain: no river route found")
 		return out
-
 	# Cells per step: the centre line, plus one beside it in the lower half (always the same side if it is free).
 	var side := 1 if rng.randf() < 0.5 else -1
 	var half := path.size() / 2
@@ -1008,7 +1029,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 				marked[qi] = true
 				break
 		step_cells.append(cells_k)
-
 	# Levels from the ground as it was before carving: lowest ground beside the step, minus 1, never above upstream.
 	var levels: Array[int] = []
 	var prev := 1 << 20
@@ -1028,7 +1048,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 					low = mini(low, heights[j])
 		prev = mini(prev, maxi(low - 1, 0))
 		levels.append(prev)
-
 	var cells_out: Array[Vector2i] = []
 	for k in step_cells.size():
 		for i: int in step_cells[k]:
@@ -1045,7 +1064,6 @@ static func _carve_river(layout: Layout.OverworldLayout, nx: int, nz: int, x0: i
 	out["level_first"] = levels[0]
 	out["level_last"] = levels[levels.size() - 1]
 	return out
-
 ## A* over grid indices from `start` (sx, sz) to the cell `target`, 4-way, never through a blocked cell or the outermost
 ## columns. Costs: 1 per step, extra on corridors and rock, extra for distance from a wandering line around the straight
 ## guide `gdir` from the start. Returns the cells from start to target (grid coordinates), empty when no route exists.
@@ -1115,9 +1133,7 @@ static func _river_path(nx: int, nz: int, sx: int, sz: int, target: int, gdir: V
 		at = came[at]
 	path.reverse()
 	return path
-
 ## --- land mask -------------------------------------------------------------------------------------
-
 ## Builds the land mask (see the header). `is_flat` marks every room footprint and corridor cell. Returns {land
 ## (PackedByteArray, 1 = land), count, box (Rect2i of grid indices around the land), east_ix (per row: grid x of the
 ## east-most land cell, -1 for an empty row), components, min_coast (exact distance from a room / corridor cell centre to the
@@ -1158,7 +1174,6 @@ static func _build_land(layout: Layout.OverworldLayout, nx: int, nz: int, x0: in
 				if ix > 0:
 					best = minf(best, d[i + nx - 1] + SQRT2)
 			d[i] = best
-
 	# Land if d < R0 + n * A. Cells nearer than COAST_FORCE_D are land whatever the noise says.
 	var cn := _noise(seed ^ Style.NOISE_SALT, Style.COAST_NOISE_FREQ, Style.COAST_OCTAVES)
 	var mid_x := layout.bounds.get_center().x
@@ -1173,7 +1188,6 @@ static func _build_land(layout: Layout.OverworldLayout, nx: int, nz: int, x0: in
 			var radius := Style.COAST_R0 + n * Style.COAST_A + Style.COAST_EAST_BONUS * smoothstep(mid_x, east_x, wx)
 			if d[i] < radius or d[i] < Style.COAST_FORCE_D:
 				land[i] = 1
-
 	var anchor := -1
 	for i in total:
 		if is_flat[i] == 1:
@@ -1219,11 +1233,9 @@ static func _build_land(layout: Layout.OverworldLayout, nx: int, nz: int, x0: in
 		changed = changed or filled > 0
 		if not changed:
 			break
-
 	var neck_cells := {}   # Vector2i (grid x, z) -> true
 	for i: int in thin:
 		neck_cells[Vector2i(i % nx, i / nx)] = true
-
 	var count := 0
 	var border_land := 0
 	var east_ix := PackedInt32Array()
@@ -1244,7 +1256,6 @@ static func _build_land(layout: Layout.OverworldLayout, nx: int, nz: int, x0: in
 	if border_land > 0:
 		push_warning("OverworldTerrain: the land mask touches the grid border")
 	var box := Rect2i(lo, hi - lo + Vector2i.ONE) if count > 0 else Rect2i(0, 0, 1, 1)
-
 	# Exact distance, room / corridor cell centre to the nearest non-land cell centre (only non-land cells beside land can
 	# be the nearest one).
 	var shore: Array[Vector2i] = []
@@ -1265,11 +1276,9 @@ static func _build_land(layout: Layout.OverworldLayout, nx: int, nz: int, x0: in
 		var p := Vector2i(i % nx, i / nx)
 		for q in shore:
 			min_sq = minf(min_sq, float((p - q).length_squared()))
-
 	return {"land": land, "count": count, "box": box, "east_ix": east_ix, "components": _land_components(land, nx, nz),
 			"min_coast": sqrt(min_sq) if min_sq != INF else INF, "necks": count_groups(neck_cells), "neck_cells": neck_cells.size(),
 			"specks": specks, "speck_cells": speck_cells, "holes": holes, "border_land": border_land}
-
 ## Turns every non-land cell the sea cannot reach into land: flood fill (4-way) from the non-land cells on the grid border
 ## through non-land cells; what is left is a hole. Returns the number of cells filled.
 static func _fill_holes(land: PackedByteArray, nx: int, nz: int) -> int:
@@ -1301,7 +1310,6 @@ static func _fill_holes(land: PackedByteArray, nx: int, nz: int) -> int:
 			land[i] = 1
 			filled += 1
 	return filled
-
 ## Keeps only the 4-way connected land piece that holds cell `anchor`; every other land piece is cleared. Returns
 ## Vector2i(pieces cleared, cells cleared).
 static func _keep_piece(land: PackedByteArray, nx: int, nz: int, anchor: int) -> Vector2i:
@@ -1349,7 +1357,6 @@ static func _keep_piece(land: PackedByteArray, nx: int, nz: int, anchor: int) ->
 					cells += 1
 					stack.append(j)
 	return Vector2i(pieces, cells)
-
 ## Number of 4-way connected land pieces.
 static func _land_components(land: PackedByteArray, nx: int, nz: int) -> int:
 	var seen := PackedByteArray()
@@ -1376,7 +1383,6 @@ static func _land_components(land: PackedByteArray, nx: int, nz: int) -> int:
 					seen[j] = 1
 					stack.append(j)
 	return pieces
-
 ## Names the regions of `t` (see the header): reads t.biome_at() on a REGION_COARSE x REGION_COARSE grid (the biome
 ## most of a block's cells have), flood-fills equal biomes, names the areas of at least REGION_MIN_CELLS cells
 ## (biggest first, so the names a biome has go to its biggest areas), fills t.region_ids / t.region_names and prints
@@ -1440,7 +1446,6 @@ static func _name_regions(t: Terrain, region_seed: int) -> void:
 			order.append(id)
 	order.sort_custom(func(a: int, b: int) -> bool:
 		return areas[a]["cells"] > areas[b]["cells"] or (areas[a]["cells"] == areas[b]["cells"] and a < b))
-
 	# Names: each biome's list shuffled once, handed out to its areas biggest first.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = region_seed
@@ -1473,11 +1478,9 @@ static func _name_regions(t: Terrain, region_seed: int) -> void:
 						t.region_ids[fz * t.nx + fx] = r
 		print("region: %s (%s), %d cells" % [region_name, Style.BIOME_NAMES[biome], areas[id]["cells"]])
 	print("regions: %d named, %d areas under %d cells unnamed" % [order.size(), areas.size() - order.size(), REGION_MIN_CELLS])
-
 ## `col` with its brightness scaled by `f` (alpha kept).
 static func _lit(col: Color, f: float) -> Color:
 	return Color(col.r * f, col.g * f, col.b * f, col.a)
-
 ## Grows one forest region from cell `start`: always the cheapest frontier cell next, cost = distance from the
 ## start plus edge noise, over meadow cells at least forest_clear from every room and corridor cell. Marks the
 ## cells forest and returns their indices (fewer than `target` if the room runs out).
@@ -1520,19 +1523,16 @@ static func _grow_forest(biomes: PackedByteArray, d_flat: PackedFloat32Array, no
 			front.append(j)
 			cost.append(p.distance_to(origin) + noise.get_noise_2d(p.x * freq_scale + 700.0, p.y * freq_scale) * amp)
 	return got
-
 ## One vertical wall cell from `a` to `b` (x/z used, y ignored): lip band from `top` to `mid`, soil from `mid` to `bottom`.
 static func _wall(st: SurfaceTool, a: Vector3, b: Vector3, top: float, mid: float, bottom: float,
 		outward: Vector3, lip_col: Color, soil_col: Color) -> void:
 	_quad(st, Vector3(a.x, top, a.z), Vector3(b.x, top, b.z), Vector3(a.x, mid, a.z), Vector3(b.x, mid, b.z), outward, lip_col)
 	if mid > bottom:
 		_quad(st, Vector3(a.x, mid, a.z), Vector3(b.x, mid, b.z), Vector3(a.x, bottom, a.z), Vector3(b.x, bottom, b.z), outward, soil_col)
-
 ## Quad a, b / c, d (rows) facing `outward`, wound clockwise seen from outside (Godot's front face).
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, col: Color) -> void:
 	_tri(st, a, b, c, outward, col)
 	_tri(st, b, d, c, outward, col)
-
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3, col: Color) -> void:
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var t := b

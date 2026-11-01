@@ -17,9 +17,10 @@ static func stock_for(node: RunMap.MapNode, rng: RandomNumberGenerator) -> Array
 	if not node.shop_stock.is_empty():
 		return node.shop_stock
 	for i in RunTuning.SHOP_GEAR_COUNT:
-		_add(node, Loot.roll_item(rng, node.layer))
+		_add(node, Loot.roll_item(rng, node.depth()))
 	for i in RunTuning.SHOP_CONSUMABLE_COUNT:
-		var path: String = RunTuning.SHOP_CONSUMABLES[i % RunTuning.SHOP_CONSUMABLES.size()]
+		# The first slot is always a potion; the rest are drawn (dice board: the dice items sit on the same list).
+		var path: String = RunTuning.SHOP_CONSUMABLES[0 if i == 0 else rng.randi() % RunTuning.SHOP_CONSUMABLES.size()]
 		_add(node, (load(path) as Item).duplicate() as Item)
 	return node.shop_stock
 

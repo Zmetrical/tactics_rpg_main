@@ -1,0 +1,9 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[resource]
+script = ExtResource("1_item")
+display_name = "Double Die"
+item_type = 7
+handedness = 0
+description = "Roll 2d6 this turn. Two dice, twice the road."
+board_effect = &"double_die"

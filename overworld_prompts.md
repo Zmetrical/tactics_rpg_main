@@ -217,7 +217,7 @@ Done when: tokens walk every edge over stairs; roads vs trails distinct and both
 
 ### 5c. Bridges, tunnels, headroom **[attach image]**
 ```
-STEP 5c: Roads cross water on small wooden bridges with railings; trails use ford stones. Ridge: tunnel if cheaper, else switchbacks. 2 voxels headroom above every path. Update bridge_cells meta.
+STEP 5c: All paths are trails and cross water on small wooden bridges with railings (no ford stones). Ridge: tunnel if cheaper, else switchbacks. 2 voxels headroom above every path. Update bridge_cells meta.
 Debug: stair/bridge/tunnel overlay.
 Done when: no unbridged water crossing; tokens traverse bridges.
 ```
@@ -283,75 +283,6 @@ Done when: lowlands look densely forested like reference with clean clearings; n
 
 ### 7c. Animation
 ```
-STEP 7c: Cheap shader animation: water shimmer, waterfall flow, flag sway. Smoke from chimneys/campfires. Adapt mist in map_furniture.gd to new bounds.
+STEP 7c: Cheap shader animation: water shimmer, waterfall flow. Smoke from chimneys/campfires. Adapt mist in map_furniture.gd to new bounds.
 Done when: interactive; draw calls reported. Run Image gate.
 ```
-
----
-
-## Phase 8: Look and lighting (bake into vertex colours, no SSAO)
-
-### 8a. Palette file **[attach image]**
-```
-STEP 8a: data/run/overworld_palette.gd. Sample colours from reference.png. 3 value tiers (light/mid/dark) per material: grass, peach clay, stone, road tan (light), trail tan (darker), water, wood, roof, blossom foliage, green foliage, dark rock underside, drip/root. Overworld only, battle palette untouched.
-Done when: every material reads from this file; swatch debug view.
-```
-
-### 8b. Baked AO
-```
-STEP 8b: Per-vertex AO from neighbouring voxel heights in the mesher. Darken concave corners, cliff bases, overhangs, inside stairs, tree/ruin bases.
-Done when: visible contact shading; chunk rebuild still fast.
-```
-
-### 8c. Baked sun shadow
-```
-STEP 8c: March fixed sun direction over heightfield + edits, soft 2-3 voxel falloff, stored in vertex colour. Mesa shadows fall into valleys. Props use per-instance ground-shadow value. Keep directional face shading (top lightest, left mid, right darkest).
-Done when: shadows consistent from all four yaws.
-```
-
-### 8d. Post effect + grayscale **[attach image]**
-```
-STEP 8d: Soft beige background colour from reference. Distance haze with slight desaturation. Tilt-shift: subtle blur + soft vignette band at top and bottom, reusing the Ps1Post pattern. PS1 effect becomes an option, off for this map. Debug key: grayscale.
-Done when: path, ground, node, water, cliff separable by value alone. Run Image gate.
-```
-
----
-
-## Phase 9: Robustness
-
-### 9a. Validator + retry
-```
-STEP 9a: Full-build validator: every edge has a path, all nodes reachable from START, nodes on land outside water, no diagonal, no unbridged water path, stairs within rise limit, no overlapping footprints, no floating voxels, at least 2 mesas present. Retry with seed ^ ATTEMPT_SALT up to N attempts, deterministic. Print failed rule.
-Done when: 20 seeds validate.
-```
-
-### 9b. Overrides
-```
-STEP 9b: Resource or JSON keyed by seed: pin node to cell, force river start, carve/forbid path cell, stamp prefab at cell, change region tag, force mesa centre. Runs inside the pipeline so validation applies.
-Done when: each override type has a working example and still validates.
-```
-
-### 9c. Threading + tests
-```
-STEP 9c: Generate on a WorkerThread with loading state; rebuild only dirty chunks. Print timing per stage + total, triangles, draw calls. scripts/tools/ test: 3 seeds built twice, assert equal hashes of voxels, node sites, paths. Keep seed plate and region plate working.
-Done when: test passes; timing meets Phase 0 budget.
-```
-
----
-
-## Image gate (after 3c, 6c, 7c, 8d)
-
-Attach `reference.png` and your screenshot at default camera. Answer yes/no for each; paste any "no" back as the next prompt.
-
-1. Are there 2+ tall flat-topped mesas (8-14 voxels) with vertical peach faces?
-2. Is strata subtle (low contrast), with a thin grass lip on top?
-3. Do mesa tops carry ruined castles, towers or walls?
-4. Does a river wind between mesas and fall off the rim at least once?
-5. Are roads and trails tan (not grey), roads wider and lighter?
-6. Are paths axis-aligned with stairs on slopes and at least one bridge?
-7. Are lowlands densely forested with 4+ tree variants and clearings, mesa tops mostly bare?
-8. Is there a village of small pitched-roof houses on flat lowland?
-9. Is the underside a shallow, ragged taper with dark drips, finished from all four angles?
-10. Is the background soft beige with gentle tilt-shift?
-11. In grayscale, can you separate path, ground, water, cliff?
-12. Does it read as the reference grown larger, not a different game?

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rival/personality.gd" id="1_p"]
+
+[resource]
+script = ExtResource("1_p")
+display_name = "Sable"
+color = Color(0.4824, 0.3686, 0.6549, 1)
+party = Array[String](["res://data/units/ranger.tres", "res://data/units/mage.tres"])
+goal_weights = {"hunt_rival": 0.6, "fight_elite": 0.8, "power_up": 1.0, "gear_up": 0.9, "loot": 0.8, "recruit": 0.9, "open_route": 1.6, "explore": 1.4, "get_sigil": 1.5, "win_race": 1.2, "recover": 1.0}
+fight_threshold = 0.65
+risk_aversion = 1.0
+gold_value = 1.0
+time_value = 1.5
+rivalry = 0.6
+toll_greed = 1.0
+deal_bias = 0.05
+plan_temperature = 0.12
+stat_prefs = Array[StringName]([&"int", &"dex"])
+dice_pref = &"fixed_die"

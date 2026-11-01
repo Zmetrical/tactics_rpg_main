@@ -25,6 +25,9 @@ func _on_rest() -> void:
 	rest_button.disabled = true
 	for row in CampfireLogic.rest(RunState.party):
 		report.add_child(_make_row(row))
+	# Dice board: resting refills every flask (overworld-board-design-v5.md 11.1).
+	if RunState.board != null:
+		CampfireLogic.refill_flasks(RunState.board)
 
 ## Name + the HUD's HP bar, filling from the old value to the healed one.
 func _make_row(row: Dictionary) -> HBoxContainer:

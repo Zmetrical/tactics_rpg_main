@@ -1,0 +1,45 @@
+// Step 6a sample prefab: small timber hut with a stone chimney and a door step.
+// One character per voxel. Rows = z (north at the top), columns = x. "." = air.
+// "layer N" = voxels N above the footprint floor (0 = first voxel over the ground, negative = foundation below it).
+// Missing layers are air. All layers need the same number of rows and the same row length (that rectangle is the footprint).
+// pivot = footprint cell that lands on the placement point (default: centre). entrance = N / E / S / W / none.
+// door = footprint cell on the entrance side (default: middle of that side).
+palette: W=wood S=stone R=roof
+pivot: 2,2
+entrance: S
+layer 0
+WWWWW
+WS..W
+W...W
+WW.WW
+..S..
+layer 1
+WWWWW
+WS..W
+W...W
+WW.WW
+.....
+layer 2
+WWWWW
+WS..W
+W...W
+WWWWW
+.....
+layer 3
+RRRRR
+RSRRR
+RRRRR
+RRRRR
+.....
+layer 4
+.....
+.SRR.
+.RRR.
+.....
+.....
+layer 5
+.....
+.S...
+.....
+.....
+.....

@@ -20,12 +20,17 @@ static func ready_now() -> bool:
 ## Builds whatever is missing. `on_slow` is called (and two frames awaited) before the pipeline runs, so the view can show a notice.
 static func ensure(tree: SceneTree, on_slow: Callable) -> bool:
 	if ready_now():
+		BoardAI.tick_mode = true
+		RunState.board.ticks_per_round = Tune.ROUNDS_TO_TICKS
+		RunSave.restore_actors(RunState.map, RunState.board)   # a loaded save whose world the prebuild made
 		return true
 	var seed: int = RunState.seed
 	var t0 := Time.get_ticks_msec()
-	var w = World.load_cache(seed)
-	var g = null
-	if w != null:
+	var w = RunState.explore_world
+	var g = RunState.map if w != null else null   # the prebuild (run_map_view) made both from the island it keeps for M
+	if w == null:
+		w = World.load_cache(seed)
+	if w != null and g == null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed
 		g = BoardGen.generate(rng)
@@ -63,11 +68,11 @@ static func ensure(tree: SceneTree, on_slow: Callable) -> bool:
 		RunSave.restore_actors(g, RunState.board)   # a loaded save: the rivals get their brains back
 	if RunState.board == null:
 		var st := BoardState.new()
-		st.ticks_per_round = Tune.ROUNDS_TO_TICKS
 		st.setup(RunState.party.size(), w.hub)
 		BoardAI.spawn_rivals(g, st, seed)
 		BoardAI._respawn_monsters(g, st, seed)
 		RunState.board = st
+	RunState.board.ticks_per_round = Tune.ROUNDS_TO_TICKS   # also when the prebuild's map scene made the board
 	if RunState.explore == null:
 		var ex := ExploreState.new()
 		ex.setup(w.hub, RunState.party.size())

@@ -11,6 +11,7 @@ const BoardState = preload("res://scripts/run/board/board_state.gd")
 const BoardSpaces = preload("res://scripts/run/board/board_spaces.gd")
 const BoardSpaceMarkers = preload("res://scripts/run/board/board_space_markers.gd")
 const TurnDirector = preload("res://scripts/run/board/turn_director.gd")
+const ExploreWorldScript = preload("res://scripts/explore/explore_world.gd")
 const BoardTuning = preload("res://data/run/board_tuning.gd")
 const BoardAI = preload("res://scripts/run/board/board_ai.gd")
 const BoardRules = preload("res://scripts/run/board/board_rules.gd")
@@ -227,6 +228,7 @@ var _progress = null         # overworld_progress.gd while a build thread runs, 
 var _build_thread: Thread = null
 func _ready() -> void:
 	_overview = bool(RunState.get_meta(&"overview", false)) if RunState.has_meta(&"overview") else false
+	_prebuild = _overview and RunState.has_meta(&"prebuild")
 	if not RunState.active:
 		# Scene launched on its own; SEED=<n> in the environment pins the run (debug).
 		RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
@@ -357,6 +359,9 @@ func _finish_ready(terrain: OverworldTerrain.Terrain) -> void:
 	skip_button.pressed.connect(_on_skip_pressed)
 	_update_skip_text()
 	_add_fog_button()
+	if _is_board() and _prebuild:
+		_finish_prebuild()
+		return
 	if _is_board() and _overview:
 		skip_button.visible = false
 		if fog_button != null:
@@ -1209,6 +1214,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and ((event as InputEventKey).keycode == KEY_M or (event as InputEventKey).keycode == KEY_ESCAPE):
 		RunState.remove_meta(&"overview")
 		get_viewport().set_input_as_handled()
+		_detach_terrain()   # keep the built island in the overworld cache: the next M opens it at once
 		RunFlow.go("explore")
 		return
 	# Camera: the battle's keys and wheel, plus pan and Space. Works while the token walks.
@@ -1645,6 +1651,10 @@ var _director: Node = null
 ## Exploration mode overview (docs/exploration_mode.md 14.2): the board map read-only. Set by RunState meta "overview" before
 ## RunFlow.go("overview"); no turn director, no space rings, no landmark pins; rooms show only once visited; M / Esc go back.
 var _overview := false
+## Prebuild (RunState meta "prebuild", with "overview"): the game start builds the island here once, behind the loading screen, makes
+## the exploration world from the same data (or keeps the cached one), keeps the island in the overworld cache for M, and goes on
+## to the exploration scene without showing the map.
+var _prebuild := false
 var _board_markers: Node3D = null
 var _hover_space := -1
 var _hover_fork := -1
@@ -2336,3 +2346,36 @@ func show_summary(lines: Array) -> void:
 	_summary_panel.position = Vector2(get_viewport().get_visible_rect().size.x - SUMMARY_WIDTH - 40.0, top_bar.position.y + top_bar.size.y + 56.0)
 	_summary_panel.reset_size()
 	_summary_panel.position.x = get_viewport().get_visible_rect().size.x - _summary_panel.size.x - 16.0
+
+
+
+## Prebuild: the exploration world from this build (the board spaces _setup_board made or kept, the routed roads, the castle, the
+## regions), unless one is already loaded / cached for the seed; then back to the exploration scene, the island kept for M.
+func _finish_prebuild() -> void:
+	RunState.remove_meta(&"prebuild")
+	RunState.remove_meta(&"overview")
+	var compare := OS.get_environment("EXPLORE_PREBUILD_COMPARE") != "" and RunState.explore_world != null
+	if RunState.explore_world == null or compare:
+		var by_key := {}
+		for road in _paths.roads:
+			by_key[Vector2i(int(road["from_id"]), int(road["to_id"]))] = road
+		var pipe := {"graph": map, "terrain": _terrain, "castle": _castle, "roads": by_key,
+				"gates": RoadSegmentsScript.castle_forced(_castle, _terrain.x0, _terrain.z0)}
+		var w = ExploreWorldScript.build(pipe, RunState.seed)
+		if compare:
+			# Debug: the world from this island must equal the cached (explore_pipeline.gd) one, location for location.
+			print("explore: prebuild compare: %s" % ("SAME" if w.content_hash() == RunState.explore_world.content_hash() else "DIFFERENT"))
+			_detach_terrain()
+			RunFlow.go("explore")
+			return
+		var broken := 0
+		for line: String in w.problems:
+			print(line)
+			if not line.begins_with("explore: fallback"):
+				broken += 1
+		if broken == 0:
+			w.save_cache()
+		RunState.explore_world = w
+		print("explore: world built from the island for seed %d (%d locations)" % [RunState.seed, w.locations.size()])
+	_detach_terrain()
+	RunFlow.go("explore")

@@ -25,6 +25,9 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Content = preload("res://scripts/explore/explore_content.gd")
 const EncounterRoll = preload("res://scripts/explore/encounter_roll.gd")
 const RunSave = preload("res://scripts/explore/run_save.gd")
+const OverworldCacheScript = preload("res://scripts/run/overworld/overworld_cache.gd")
+const BoardGenScript = preload("res://scripts/run/board/board_generator.gd")
+const WorldScript = preload("res://scripts/explore/explore_world.gd")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
@@ -75,6 +78,8 @@ func _ready() -> void:
 		# Debug: EXPLORE_CONTINUE=1 loads the save (as the title's Continue does).
 		if not (OS.get_environment("EXPLORE_CONTINUE") != "" and RunSave.load_run()):
 			RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
+	if _needs_prebuild():
+		return
 	var ok: bool = await Session.ensure(get_tree(), func() -> void:
 		hud.busy("Building the island for seed %d (first visit of this seed, about 25 s)..." % RunState.seed))
 	if not ok:
@@ -1209,3 +1214,29 @@ func _level_up(asked: bool) -> void:
 	content.card.hide()
 	set_card_mode(false)
 	_refresh_hud()
+
+
+
+## Build the island once per session (owner): when the overworld cache has no island for this seed, open the map scene in prebuild
+## mode (its loading screen, threaded) and come back. The exploration world comes from that same build (or the seed's world cache),
+## and M reuses the island. Headless runs (tests) skip it and use explore_pipeline.gd unless EXPLORE_PREBUILD=1.
+func _needs_prebuild() -> bool:
+	var headless := DisplayServer.get_name() == "headless"
+	if headless and OS.get_environment("EXPLORE_PREBUILD") == "":
+		return false
+	var c = OverworldCacheScript.get_seed(RunState.seed)
+	if c is Dictionary and is_instance_valid(c["terrain"]) and c["map"] == RunState.map and RunState.map != null:
+		return false
+	if RunState.map == null or RunState.explore_world == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = RunState.seed
+		RunState.map = BoardGenScript.generate(rng)
+		var cached = WorldScript.load_cache(RunState.seed)
+		if cached != null and cached.restore_spaces(RunState.map):
+			RunState.explore_world = cached
+		else:
+			RunState.explore_world = null
+	RunState.set_meta(&"overview", true)
+	RunState.set_meta(&"prebuild", true)
+	RunFlow.go("overview")
+	return true

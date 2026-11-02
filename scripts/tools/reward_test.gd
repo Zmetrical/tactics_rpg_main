@@ -1,10 +1,16 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tools/reward_test.gd  (roadmap Phase 6). Expect FAILS 0.
 ## Gear stats, the item pool, the 1-of-3 offer. Never touches the run save.
+const Ability = preload("res://scripts/battle/ability.gd")
 const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const Loot = preload("res://scripts/run/loot.gd")
+const RunMap = preload("res://scripts/run/run_map.gd")
+const ShopLogic = preload("res://scripts/run/shop_logic.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
@@ -19,6 +25,8 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_stats()
+	_test_pool()
+	_test_offer()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -69,9 +77,11 @@ func _test_stats() -> void:
 	low.hp = 3
 	low.equipment.try_equip(_gear({"hp_bonus": -100}))
 	_check("hp_penalty_never_kills", low.hp >= 1 and low.max_hp >= 1)
-	_check("hp returns when removed", true)
+	var penalised_slot := Equipment.Slot.RING_1
+	low.equipment.unequip(penalised_slot)
+	_check("hp returns when removed", low.max_hp == int(low.data.max_hp))
 	var fast := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	var a := preload("res://scripts/battle/ability.gd").new()
+	var a := Ability.new()
 	a.charge_speed = 10
 	_check("charge without gear is unchanged", fast.charge_ticks_for(a) == 10)
 	fast.equipment.try_equip(_gear({"charge_bonus": 0.25}))
@@ -87,3 +97,102 @@ func _test_stats() -> void:
 	var c := _gear({"cursed": true, "ac_bonus": -2, "damage_flat": 4})
 	_check("cursed_is_labelled_in_the_summary", c.stat_summary().contains("Cursed") and c.stat_summary().contains("-2 AC") and c.stat_summary().contains("+4 damage"))
 	_check("plain gear has no summary", Item.new().stat_summary() == "")
+
+func _all_items() -> Array[Item]:
+	var out: Array[Item] = []
+	for f in DirAccess.get_files_at("res://data/items"):
+		var it := load("res://data/items/" + f.trim_suffix(".remap")) as Item
+		if it != null and it.item_type != Item.ItemType.CONSUMABLE:
+			out.append(it)
+	return out
+
+func _test_pool() -> void:
+	var items := _all_items()
+	var cursed := items.filter(func(i: Item) -> bool: return i.cursed)
+	var plain := items.size() - cursed.size()
+	print("note  %d items, %d cursed" % [plain, cursed.size()])
+	_check("about_40_items", plain >= 38 and plain <= 46)
+	_check("six cursed items", cursed.size() == 6)
+	var families := {}
+	for it in items:
+		if it.is_weapon() and it.weapon_type != Weapons.Type.NONE:
+			families[it.weapon_type] = int(families.get(it.weapon_type, 0)) + 1
+	for t in range(Weapons.Type.SWORD, Weapons.Type.STAFF + 1):
+		_check("every_family_has_variants: %s" % Weapons.type_name(t), int(families.get(t, 0)) >= 2)
+	var word := RegEx.create_from_string("(?i)\\b(when|if|instead)\\b")
+	for it in items:
+		_check("no_item_uses_rule_text: %s" % it.display_name, word.search(it.description) == null)
+		if it.cursed:
+			_check("every_cursed_item_has_upside_and_cost: %s" % it.display_name, (it.stat_summary() + it.defense_summary()).contains("+") and it.stat_summary().contains("-"))
+	for f: String in ["bastard_sword", "rapier", "halberd", "javelin_spear", "war_hammer", "cudgel", "hatchet", "stiletto", "longbow", "hunting_bow", "arbalest", "hand_crossbow"]:
+		var a: Ability = _item(f).ability
+		var parts := a.damage_dice.split("d")
+		var e: float = (parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + a.damage_bonus + floori(3 * Tuning.grade_multiplier(a.scaling_grade))) * a.accuracy / 100.0
+		_check("wide_band_holds: %s %.1f" % [f, e], e >= 5.0 and e <= 7.5)
+	_check("swift staff charges faster", _item("swift_staff").charge_bonus > 0.0)
+
+func _item(file: String) -> Item:
+	return load("res://data/items/%s.tres" % file)
+
+func _node(type: int = RunMap.NodeType.BATTLE) -> RunMap.MapNode:
+	var n := RunMap.MapNode.new()
+	n.type = type
+	return n
+
+func _test_offer() -> void:
+	var party: Array = [_member("fighter"), _member("ranger"), _member("mage")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var cursed := 0
+	var total := 0
+	var all_three := true
+	var two_usable := true
+	var distinct := true
+	for i in 200:
+		var offer: Array[Item] = Loot.offer(rng, _node(), party)
+		all_three = all_three and offer.size() == 3
+		var names := {}
+		var usable := 0
+		for it in offer:
+			names[it.display_name] = true
+			total += 1
+			cursed += 1 if it.cursed else 0
+			usable += 1 if Loot.usable_by(it, party) else 0
+		distinct = distinct and names.size() == 3
+		two_usable = two_usable and usable >= Loot.USABLE_MIN
+	_check("offer_has_three_items", all_three)
+	_check("offer_has_three_different_items", distinct)
+	_check("at_least_two_usable", two_usable)
+	print("note  %d of %d cards cursed" % [cursed, total])
+	_check("about_one_in_six_cursed", cursed >= total * 0.12 and cursed <= total * 0.22)
+	var lone: Array = [_member("mage")]
+	var fills := true
+	for i in 100:
+		var offer := Loot.offer(rng, _node(), lone)
+		fills = fills and offer.size() == 3 and offer.filter(func(it: Item) -> bool: return Loot.usable_by(it, lone)).size() >= Loot.USABLE_MIN
+	_check("offer_always_fills", fills)
+	_check("offer with no one left still fills", Loot.offer(rng, _node(), []).size() == 3)
+	var r1 := RandomNumberGenerator.new()
+	var r2 := RandomNumberGenerator.new()
+	r1.seed = 5
+	r2.seed = 5
+	var a := Loot.offer(r1, _node(), party)
+	var b := Loot.offer(r2, _node(), party)
+	_check("offer_uses_the_passed_rng", a.map(func(i: Item) -> String: return i.display_name) == b.map(func(i: Item) -> String: return i.display_name))
+	var no_cursed := true
+	for i in 200:
+		no_cursed = no_cursed and not Loot.roll_item(rng, 3).cursed
+	_check("shops_stock_no_cursed", no_cursed)
+	var dead := _member("fighter")
+	dead.current_hp = 0
+	_check("usable_by reads the living only", not Loot.usable_by(_item("quarterstaff"), [dead]))
+	_check("rings suit everyone", Loot.usable_by(_item("copper_ring"), [_member("mage")]))
+	_check("skip_gold is positive and below the fight's gold", Loot.skip_gold(_node()) > 0 and Loot.skip_gold(_node()) <= 15)
+	var bag := Inventory.new()
+	var filled := 0
+	while bag.add(_item("greataxe").duplicate()) != null:
+		filled += 1
+	var big := _item("greataxe").duplicate()
+	_check("full_bag_keeps_the_offer", not Loot.take(big, bag))
+	var empty := Inventory.new()
+	_check("take_adds_to_the_bag", Loot.take(_item("copper_ring"), empty) and empty.placements().size() == 1)

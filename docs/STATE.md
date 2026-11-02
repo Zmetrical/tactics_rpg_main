@@ -112,3 +112,7 @@ Sim after Phase 4 (win % at levels 4 and 7, 30 fights per case; its party also u
 `scripts/battle/battlefield.gd` holds surfaces, reactions and burning props; `Battle.field` owns it, and it ages on the charge timeline. Skills change it through `SkillDef.ground`. Magic gets Advantage when the target stands on its school's ground (`Rules.weapon_condition`, `Weapons.SCHOOL_GROUND`). Materials and opportunities come from scene names (`Battlefield.MATERIAL_WORDS`, `scripts/battle/opportunities.gd`), not from tags in the scene files. Mend and Cleanse are Verdant skills. Test: `scripts/tools/surface_test.gd`.
 
 Sim after Phase 5 (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 100/100, d3 43/57, d6 13/40, d8 13/20, elite 33/47, miniboss 30/50, boss 3/13. Fights ran 15 to 37 unit turns.
+
+## Rewards and gear stats (roadmap Phase 6)
+
+`Item` moves numbers beyond damage and armor (`stat_summary`), and `Unit._sync_gear_stats` applies them. `Loot.offer` rolls three different cards, at least two usable and about 1 in 6 cursed; `reward_screen.gd` takes one or skips for gold, and the boss still gives everything. Shops never stock cursed items. Rule-changing gear is out. Test: `scripts/tools/reward_test.gd`.

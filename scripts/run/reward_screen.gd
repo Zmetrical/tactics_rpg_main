@@ -32,10 +32,13 @@ func _ready() -> void:
 	gold_label.text = "Gold +%d   (total %d)" % [gold, RunState.gold]
 
 	var bonus := Loot.rarity_bonus_for(node)
-	for i in Loot.rolls_for(node):
-		var item := Loot.roll_item(RunState.rng, node.depth(), bonus)
-		var added := RunState.bag.add(item) != null
-		cards.add_child(_make_card(item, added))
+	if _is_boss:   # the boss keeps its bigger reward: everything, no choice
+		for i in Loot.rolls_for(node):
+			var item := Loot.roll_item(RunState.rng, node.depth(), bonus)
+			var added := RunState.bag.add(item) != null
+			cards.add_child(_make_card(item, added))
+	elif Loot.rolls_for(node) > 0:
+		_offer(node)
 
 	for member in RunState.party:
 		_units.append(_make_unit(member))
@@ -47,11 +50,46 @@ func _ready() -> void:
 	equip_button.pressed.connect(func() -> void: _open_unit(_units[0]))
 	continue_button.pressed.connect(_on_continue)
 
-func _make_card(item: Item, added: bool) -> PanelContainer:
+## Take 1 of 3, or skip for a little gold. Continue stays locked until then, so a stray click can't lose a reward.
+func _offer(node: RunMap.MapNode) -> void:
+	continue_button.disabled = true
+	var take_buttons: Array[Button] = []
+	var skip := Button.new()
+	skip.text = "Skip (+%d gold)" % Loot.skip_gold(node)
+	var finish := func() -> void:
+		for b in take_buttons:
+			b.disabled = true
+		skip.disabled = true
+		continue_button.disabled = false
+	for item: Item in Loot.offer(RunState.rng, node, RunState.party):
+		var card := _make_card(item, true, false)
+		var box := card.get_child(0)
+		var button := Button.new()
+		button.text = "Take"
+		var note := Label.new()
+		button.pressed.connect(func() -> void:
+			if Loot.take(item, RunState.bag):
+				note.text = "Added to bag"
+				finish.call()
+			else:
+				note.text = "Bag full: free room in Equip, then take")
+		box.add_child(button)
+		box.add_child(note)
+		take_buttons.append(button)
+		cards.add_child(card)
+	skip.pressed.connect(func() -> void:
+		RunState.gold += Loot.skip_gold(node)
+		gold_label.text = "Gold total %d" % RunState.gold
+		finish.call())
+	cards.add_child(skip)
+
+func _make_card(item: Item, added: bool, show_bag := true) -> PanelContainer:
 	var panel := RunUi.card()
 	var box := VBoxContainer.new()
 	panel.add_child(box)
-	RunUi.label(box, item.display_name, RunUi.RARITY_COLORS[int(item.get_meta("rarity", 0))])
+	RunUi.label(box, item.display_name, Palette.HP_RED if item.cursed else RunUi.RARITY_COLORS[int(item.get_meta("rarity", 0))])
+	if not item.stat_summary().is_empty():
+		RunUi.label(box, item.stat_summary(), Palette.HP_RED if item.cursed else Palette.ACCENT)
 	RunUi.label(box, "Slot: %s" % item.kind_label(), Palette.INK_LIGHT)
 	if not item.defense_summary().is_empty():
 		RunUi.label(box, item.defense_summary(), Palette.INK_LIGHT)
@@ -59,9 +97,9 @@ func _make_card(item: Item, added: bool) -> PanelContainer:
 		RunUi.label(box, "Damage: %s%+d" % [item.ability.damage_dice, item.ability.damage_bonus], Palette.INK_LIGHT)
 	var reqs := item.requirement_summary()
 	RunUi.label(box, "Requires: %s" % (reqs if not reqs.is_empty() else "nothing"), Palette.INK_LIGHT)
-	if added:
+	if show_bag and added:
 		RunUi.label(box, "Added to bag", Palette.ACCENT)
-	else:
+	elif show_bag:
 		RunUi.label(box, "Bag full - Discard", Palette.HP_RED)
 	return panel
 

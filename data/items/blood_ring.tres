@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[resource]
+script = ExtResource("1_item")
+display_name = "Blood Ring"
+item_type = 5
+description = "Hits harder and guards less."
+cursed = true
+damage_flat = 4
+ac_bonus = -2

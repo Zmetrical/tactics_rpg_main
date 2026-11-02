@@ -96,7 +96,7 @@ static func fixed_slot_for(item_type: int) -> int:
 func requirement_error(item: Item) -> String:
 	if item == null:
 		return ""
-	var class_error := _class_error(item)
+	var class_error := class_error(item)
 	if class_error != "":
 		return class_error
 	if mods.is_empty():
@@ -108,7 +108,7 @@ func requirement_error(item: Item) -> String:
 	return ""
 
 ## "" when the wearer's class allows the item (or there is no class), else why not ("Knight can't use Crossbows.").
-func _class_error(item: Item) -> String:
+func class_error(item: Item) -> String:
 	if limit_label == "":
 		return ""
 	if item.is_weapon():

@@ -5,6 +5,8 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
+const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
 const SpellResult = preload("res://scripts/spells/spell_result.gd")
@@ -657,69 +659,40 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 
 # --- Enemy AI ----------------------------------------------------------------
 
-## Move into range of the nearest player, use the first usable damaging Ability, End Turn.
+## Carries out what AiBrain scores best: move, act, and again if it can pay. Every way out ends the turn.
 func _run_ai(unit: Unit) -> void:
 	await _pace(AI_DELAY)
 	if state == State.ENDED or current != unit:
 		return
-	var target := _nearest_hostile(unit)
-	if target == null:
-		end_turn()
-		return
-	var ability := _first_damaging(unit)
-	var want_range := 1
-	if ability != null:
-		want_range = ability.range_tiles
-	var dist := reachable_cells(unit)
-	var best_cell := unit.cell
-	var best_score := _ai_score(unit.cell, target.cell, want_range, 0)
-	for c: Vector2i in dist.keys():
-		var steps: int = dist[c]
-		var score := _ai_score(c, target.cell, want_range, steps)
-		if score < best_score:
-			best_score = score
-			best_cell = c
-	if best_cell != unit.cell:
-		await move_unit(unit, best_cell)
-	if state == State.ENDED or current != unit or not unit.is_alive():
-		return
-	if ability != null and unit.can_use(ability) and Grid.distance(unit.cell, target.cell) <= ability.range_tiles:
-		attack_lineup.emit(unit, target)
+	for i in Tuning.AI_MAX_ACTIONS:
+		if is_charging(unit):
+			break
+		var plan := AiBrain.plan_turn(self, unit)
+		if plan["cell"] != unit.cell:
+			await move_unit(unit, plan["cell"])
+		if state == State.ENDED or current != unit or not unit.is_alive():
+			return
+		var ability: Ability = plan["ability"]
+		if ability == null or not unit.can_use(ability) or Grid.distance(unit.cell, plan["aim"]) > ability.range_tiles:
+			break
+		var target := unit_at(plan["aim"])
+		attack_lineup.emit(unit, target if target != null else unit)
 		await _pace(AI_LINEUP_PAUSE)   # the camera glides over before the strike
 		if state == State.ENDED or current != unit:
 			attack_lineup_ended.emit()
 			return
-		use_ability(unit, ability, target.cell)
+		use_ability(unit, ability, plan["aim"])
 		if not presenting:
 			attack_lineup_ended.emit()
-	if presenting:
-		await presentation_finished
-	while log_gate.is_valid() and log_gate.call() and tree != null and state != State.ENDED:
-		await tree.process_frame
+		if presenting:
+			await presentation_finished
+		while log_gate.is_valid() and log_gate.call() and tree != null and state != State.ENDED:
+			await tree.process_frame
+		if state == State.ENDED or current != unit or not unit.is_alive():
+			return
 	await _pace(AI_DELAY * 0.5)
 	if state != State.ENDED and current == unit:
 		end_turn()
-
-## Cells already in range score by travel cost only; others by how far out of range they are.
-func _ai_score(cell: Vector2i, target_cell: Vector2i, want_range: int, steps: int) -> int:
-	return maxi(0, Grid.distance(cell, target_cell) - want_range) * 100 + steps
-
-func _nearest_hostile(unit: Unit) -> Unit:
-	var best: Unit = null
-	var best_d := 1 << 30
-	for u in units:
-		if u.is_alive() and u.side != unit.side:
-			var d := Grid.distance(u.cell, unit.cell)
-			if d < best_d:
-				best_d = d
-				best = u
-	return best
-
-func _first_damaging(unit: Unit) -> Ability:
-	for a in unit.abilities:
-		if a.damage_dice != "" and not (a is SpellDef) and unit.can_use(a):
-			return a
-	return null
 
 ## 1.5 -> "1.5", 3.0 -> "3" (AP are always multiples of 0.5).
 static func ap_str(v: float) -> String:

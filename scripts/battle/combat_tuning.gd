@@ -33,6 +33,7 @@ const STATUS_OBSCURED := &"obscured"
 ## Attacking a target with any of these = Advantage. stun / silence come from Overload.
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
+const AI_MAX_ACTIONS := 2   # move-and-act rounds an AI unit takes per turn, if it can pay
 const HIT_BONUS_BEHIND := 10
 const HIT_BONUS_HIGH_GROUND := 5
 ## A d12 can't step up a size, so Advantage adds this instead.

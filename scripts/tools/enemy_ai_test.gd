@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tools/enemy_ai_test.gd  (roadmap Phase 4). Expect FAILS 0.
 ## The scoring brain, enemy turns, the human roster, range display and the Warlord's horn. Never touches the run save.
+const Ability = preload("res://scripts/battle/ability.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const AiRoles = preload("res://scripts/battle/ai_roles.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
@@ -22,6 +23,7 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_brain()
+	_test_turns()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -125,3 +127,67 @@ func _test_brain() -> void:
 	var ms := (Time.get_ticks_usec() - start) / 1000.0
 	print("note  plan_turn took %.1f ms" % ms)
 	_check("plan_turn_is_fast", ms < 50.0)
+
+## Runs `u`'s AI turn; a human player's turn after it stops the chain. -> {ended, actions}
+func _run_turn(b: Battle, u: Unit) -> Dictionary:
+	var out := {"ended": false, "actions": 0}
+	b.turn_ended.connect(func(who: Unit) -> void:
+		if who == u:
+			out["ended"] = true)
+	b.action_executed.connect(func(user: Unit, _a: Ability, _c: Vector2i, _r: Array, _t: String) -> void:
+		if user == u:
+			out["actions"] += 1)
+	b.current = u
+	b._run_ai(u)
+	return out
+
+func _test_turns() -> void:
+	var E := Unit.Side.ENEMY
+	var P := Unit.Side.PLAYER
+	var a := _unit("goblin", E, Vector2i(2, 2), &"brawler")
+	a.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	var foe := _unit("fighter", P, Vector2i(9, 9))
+	var r := _run_turn(_battle([a, foe]), a)
+	_check("no_ability_ends_turn: turn ended", r["ended"])
+	_check("no_ability_ends_turn: closes in", Grid.distance(a.cell, foe.cell) < 14)
+	a = _unit("goblin", E, Vector2i(2, 2), &"caster")
+	a.set_discipline_rank(&"tempest", 1)
+	var lance := SkillCatalog.by_id(&"gale_lance")
+	a.learn(lance)
+	foe = _unit("fighter", P, Vector2i(6, 2))
+	var b := _battle([a, foe])
+	b.current = a
+	b.use_ability(a, lance, foe.cell)
+	var cell := a.cell
+	r = _run_turn(b, a)
+	_check("charging_unit_ends_turn: turn ended", r["ended"])
+	_check("charging_unit_ends_turn: stayed put", a.cell == cell)
+	a = _unit("orc", E, Vector2i(5, 5), &"brawler")
+	var box: Array = [a]
+	for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		box.append(_unit("fighter", P, a.cell + d))
+	r = _run_turn(_battle(box), a)
+	_check("boxed_in_unit_still_attacks", r["actions"] >= 1 and a.cell == Vector2i(5, 5) and r["ended"])
+	a = _unit("orc", E, Vector2i(5, 5), &"brawler")
+	a.ap = a.max_ap
+	foe = _unit("fighter", P, Vector2i(5, 6))
+	foe.max_hp = 999
+	foe.hp = 999
+	r = _run_turn(_battle([a, foe]), a)
+	_check("enemy_acts_twice_when_it_can_pay", r["actions"] == 2)
+	var fight: Array = []
+	for i in 3:
+		fight.append(_unit("fighter", P, Vector2i(1, 2 + i), &"brawler"))
+		fight.append(_unit("goblin", E, Vector2i(10, 2 + i), &"hunter"))
+	b = _battle(fight)
+	b.oa_decider = func(_reactor: Unit, _mover: Unit) -> bool: return true
+	var turns := [0]
+	b.turn_started.connect(func(u: Unit) -> void:
+		turns[0] += 1
+		if turns[0] >= 200:
+			b._finish(false)
+		elif u.side == P:
+			b._run_ai(u))
+	b.start()
+	print("note  whole fight took %d unit turns" % turns[0])
+	_check("whole_fight_finishes", b.state == Battle.State.ENDED and turns[0] < 200)

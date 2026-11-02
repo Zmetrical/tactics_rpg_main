@@ -4,6 +4,7 @@ extends SceneTree
 const Ability = preload("res://scripts/battle/ability.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
 const SoundScript = preload("res://scripts/audio/sound.gd")
 const SoundCatalog = preload("res://scripts/audio/sound_catalog.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
@@ -72,6 +73,10 @@ func _test_settings() -> void:
 func _test_buses(_s) -> void:
 	_check("buses_exist: Music", AudioServer.get_bus_index("Music") >= 0)
 	_check("buses_exist: SFX", AudioServer.get_bus_index("SFX") >= 0)
+	_check("buses_exist: UI", AudioServer.get_bus_index("UI") >= 0)
+	_check("buses_exist: Ambience", AudioServer.get_bus_index("Ambience") >= 0)
+	var master := AudioServer.get_bus_index("Master")
+	_check("master_has_one_limiter", AudioServer.get_bus_effect_count(master) == 1 and AudioServer.get_bus_effect(master, 0) is AudioEffectHardLimiter)
 
 func _test_missing(s) -> void:
 	_check("missing_stream_warns_not_crashes: first", s.play(&"no_such_cue") == false)
@@ -127,11 +132,34 @@ func _test_volume(s) -> void:
 
 func _test_late_button(s) -> void:
 	s.streams[&"ui_click"] = [_wav()]
+	s.streams[&"ui_back"] = [_wav()]
+	s.streams[&"ui_hover"] = [_wav()]
 	played.clear()
 	var b := Button.new()
 	root.add_child(b)
 	b.pressed.emit()
 	_check("late_button_clicks: click plays", played.has(&"ui_click"))
+	var wired := b.pressed.get_connections().size()
+	root.remove_child(b)
+	root.add_child(b)
+	_check("late_button_clicks: re-entering the tree does not wire twice", b.pressed.get_connections().size() == wired)
+	played.clear()
+	await create_timer(0.3, true, false, true).timeout
+	b.pressed.emit()
+	_check("late_button_clicks: re-entered button still plays", played.count(&"ui_click") == 1)
+	var ui_player: AudioStreamPlayer = s._pool.filter(func(p: AudioStreamPlayer) -> bool: return p.playing and p.stream == s.streams[&"ui_click"][0])[0]
+	_check("ui_cues_use_ui_bus", ui_player.bus == &"UI")
+	b.text = "Close"
+	played.clear()
+	b.pressed.emit()
+	_check("back_labels_sound_like_back", played == [&"ui_back"])
+	played.clear()
+	b.disabled = true
+	b.mouse_entered.emit()
+	_check("disabled_button_hover_is_silent", played.is_empty())
+	b.disabled = false
+	b.mouse_entered.emit()
+	_check("button_hover_plays", played == [&"ui_hover"])
 	b.free()
 	await process_frame
 	_check("late_button_clicks: freed without error", true)
@@ -182,8 +210,8 @@ func _result(side: int, amount: int, info: Dictionary, died := false) -> Diction
 	var u := Unit.new(load("res://data/units/fighter.tres"), side, Vector2i.ZERO)
 	return {"unit": u, "amount": amount, "info": info, "died": died, "hp_after": 1, "report": {}}
 
-func _cues(label: String, r: Dictionary, magic: bool, want: Array) -> void:
-	var got: Array = Array(CombatDirector.sound_cues(r, _ability(magic)))
+func _cues(label: String, r: Dictionary, magic: bool, want: Array, weapon: int = Weapons.Type.NONE, range_tiles := 1) -> void:
+	var got: Array = Array(CombatDirector.sound_cues(r, _ability(magic, range_tiles), weapon))
 	_check("combat_cues_match_results: %s (%s)" % [label, got], got == want)
 
 func _test_combat_cues() -> void:
@@ -198,16 +226,32 @@ func _test_combat_cues() -> void:
 	_cues("saved, no damage", _result(E, 0, {"success": true}), false, [&"miss"])
 	_cues("failed save", _result(E, 4, {"success": false}), false, [&"hit"])
 	_cues("no roll", _result(E, 4, {}), false, [&"hit"])
-	_cues("kill", _result(E, 5, hit, true), false, [&"kill"])
-	_cues("crit kill", _result(E, 9, crit, true), false, [&"kill"])
-	_cues("ally hit", _result(P, 5, hit), false, [&"hit", &"hurt_ally"])
-	_cues("ally killed", _result(P, 5, hit, true), false, [&"kill", &"hurt_ally"])
+	_cues("kill", _result(E, 5, hit, true), false, [&"crit", &"kill"])
+	_cues("crit kill", _result(E, 9, crit, true), false, [&"crit", &"kill"])
+	_cues("ally hit", _result(P, 5, hit), false, [&"hit"])
+	_cues("ally killed", _result(P, 5, hit, true), false, [&"crit", &"kill"])
 	_cues("ally missed", _result(P, 0, miss), false, [&"miss"])
 	_cues("spell hit", _result(E, 5, hit), true, [&"hit", &"spell_impact"])
 	_cues("spell miss", _result(E, 0, miss), true, [&"miss"])
+	_cues("sword hit", _result(E, 5, hit), false, [&"impact_blade", &"hit"], Weapons.Type.SWORD)
+	_cues("dagger hit", _result(E, 5, hit), false, [&"impact_blade", &"hit"], Weapons.Type.DAGGER)
+	_cues("axe crit", _result(E, 9, crit), false, [&"impact_axe", &"crit"], Weapons.Type.AXE)
+	_cues("mace kill", _result(E, 5, hit, true), false, [&"impact_blunt", &"crit", &"kill"], Weapons.Type.MACE)
+	_cues("spear hit", _result(E, 5, hit), false, [&"impact_spear", &"hit"], Weapons.Type.SPEAR)
+	_cues("sword miss", _result(E, 0, miss), false, [&"miss"], Weapons.Type.SWORD)
+	_cues("arrow hit", _result(E, 5, hit), false, [&"impact_arrow", &"hit"], Weapons.Type.BOW, 6)
+	_cues("staff spell", _result(E, 5, hit), true, [&"hit", &"spell_impact"], Weapons.Type.STAFF)
 
 func _test_windup_cues() -> void:
 	_check("windup_cues_match_kinds: melee", CombatDirector.windup_cue(_ability(false)) == &"swing")
 	_check("windup_cues_match_kinds: bow", CombatDirector.windup_cue(_ability(false, 6)) == &"arrow_release")
 	_check("windup_cues_match_kinds: bolt", CombatDirector.windup_cue(_ability(true, 6)) == &"spell_cast")
 	_check("windup_cues_match_kinds: burst", CombatDirector.windup_cue(_ability(true, 6, 2)) == &"spell_cast")
+	_check("windup_cues_match_weapons: sword", CombatDirector.windup_cue(_ability(false), Weapons.Type.SWORD) == &"swing_blade")
+	_check("windup_cues_match_weapons: axe", CombatDirector.windup_cue(_ability(false), Weapons.Type.AXE) == &"swing_heavy")
+	_check("windup_cues_match_weapons: spear", CombatDirector.windup_cue(_ability(false), Weapons.Type.SPEAR) == &"swing_spear")
+	_check("windup_cues_match_weapons: crossbow", CombatDirector.windup_cue(_ability(false, 6), Weapons.Type.CROSSBOW) == &"crossbow_release")
+	_check("windup_cues_match_weapons: bow in melee", CombatDirector.windup_cue(_ability(false), Weapons.Type.BOW) == &"swing")
+	for cues: Dictionary in [CombatDirector.SWING_CUES, CombatDirector.IMPACT_CUES]:
+		for type: int in cues:
+			_check("weapon_cues_are_in_catalog: %s" % cues[type], SoundCatalog.SFX.has(cues[type]))

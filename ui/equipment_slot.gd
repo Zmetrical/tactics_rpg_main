@@ -123,6 +123,7 @@ func _selected_style() -> StyleBoxFlat:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
+		Sound.play(&"ui_click")
 		clicked.emit(slot, event.button_index)
 		accept_event()
 

@@ -59,6 +59,7 @@ func _details(item: Item) -> String:
 
 func _on_buy(entry: Dictionary) -> void:
 	RunState.gold = ShopLogic.buy(entry, RunState.gold, RunState.bag)
+	Sound.play(&"ui_gold")
 	_refresh()
 
 func _refresh() -> void:

@@ -92,6 +92,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		var p := _bag.placement_at(_cell_at(event.position))
 		if p != null:
+			Sound.play(&"ui_click")
 			right_clicked.emit(p)
 			accept_event()
 
@@ -102,6 +103,7 @@ func _get_drag_data(at_position: Vector2) -> Variant:
 	if p == null:
 		return null
 	_dragging = p
+	Sound.play(&"ui_pickup")
 	drag_started.emit(p)
 	set_drag_preview(_make_preview(p.item))
 	queue_redraw()

@@ -295,6 +295,8 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	#   log_message -> combat log; reaction_prompt -> reaction modal; battle_ended -> banner
 	battle.state_changed.connect(_on_battle_state_changed)
 	battle.turn_started.connect(func(u: Unit) -> void:
+		if u.side == Unit.Side.PLAYER:
+			Sound.play(&"ui_turn")
 		_center_on(u)
 		_queue_refresh())
 	battle.turn_ended.connect(func(_u: Unit) -> void: _queue_refresh())

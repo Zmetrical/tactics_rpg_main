@@ -195,6 +195,7 @@ func _on_chip_input(event: InputEvent, unit: Unit) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if unit.is_alive():
+		Sound.play(&"ui_click")
 		_on_tab_pressed(unit)
 
 func _on_tab_pressed(unit: Unit) -> void:
@@ -630,7 +631,9 @@ func _on_grid_drop(payload: Dictionary, pos: Vector2i) -> void:
 func _on_equip_attempted(item: Item, result) -> void:
 	if not result.ok:
 		_status.text = "Can't equip %s: %s" % [item.display_name, result.reason]
+		Sound.play(&"ui_error")
 		return
+	Sound.play(&"ui_equip")
 	# The item leaves the bag, then whatever it pushed off a slot takes its place (the gate checked it fits).
 	var source := _source_for(item)
 	if source != null:
@@ -647,6 +650,7 @@ func _on_equip_attempted(item: Item, result) -> void:
 	_after_change()
 
 func _on_unequipped(item: Item, slot: int) -> void:
+	Sound.play(&"ui_equip")
 	if _bag.add(item) == null:
 		push_warning("Bag full: %s was lost" % item.display_name)
 	_status.text = "%s removed from %s." % [item.display_name, Equipment.slot_label(slot)]

@@ -7,7 +7,7 @@ const LAYER := 100
 const STEP := 0.05
 const SLIDER_WIDTH := 320.0
 ## Slider name -> Sound.set_volume key.
-const SLIDERS := {"Master": "master", "Music": "music", "SFX": "sfx"}
+const SLIDERS := {"Master": "master", "Music": "music", "SFX": "sfx", "UI": "ui", "Ambience": "ambience"}
 
 ## `sound` is the Sound autoload, passed in so this script compiles under -s tests.
 func setup(sound: Node) -> void:

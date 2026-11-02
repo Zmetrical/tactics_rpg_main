@@ -3,7 +3,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const SECTION := "audio"
-const DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0}
+const DEFAULTS := {"master": 1.0, "music": 0.7, "sfx": 1.0, "ui": 1.0, "ambience": 1.0}
 
 ## A missing or corrupt file gives the defaults; a value out of range is clamped.
 static func load_volumes(path := PATH) -> Dictionary:

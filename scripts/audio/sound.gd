@@ -13,11 +13,14 @@ const SoundPanel = preload("res://ui/sound_panel.gd")
 const POOL_SIZE := 12
 const COOLDOWN_MSEC := 50          # a burst hitting six units in a frame plays one hit, not six
 const PITCH_SPREAD := 0.05
-const UI_CUES: Array[StringName] = [&"ui_click", &"ui_hover"]
+const UI_CUES: Array[StringName] = [&"ui_click", &"ui_hover", &"ui_back", &"ui_error", &"ui_equip", &"ui_pickup", &"ui_gold", &"ui_turn"]
+## A button with one of these labels sounds like going back, not like a click.
+const BACK_LABELS: Array[String] = ["back", "close", "cancel", "leave"]
 const FADE_TIME := 0.8
 const SILENT := 0.0001             # volume_linear at the bottom of a fade (0 would be -inf dB)
 const MUTE_BELOW := 0.001
-const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX"}
+const LIMITER_CEILING_DB := -0.3   # overlapping hits peak near 0 dB on their own
+const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ui": "UI", "ambience": "Ambience"}
 
 signal cue_played(cue: StringName)
 
@@ -57,12 +60,19 @@ func _ready() -> void:
 	set_music(&"explore")
 
 func _ensure_buses() -> void:
-	for bus_name: String in ["Music", "SFX"]:
+	for bus_name: String in ["Music", "SFX", "UI", "Ambience"]:
 		if AudioServer.get_bus_index(bus_name) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus_name)
 			AudioServer.set_bus_send(i, "Master")
+	var master := AudioServer.get_bus_index("Master")
+	for i in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, i) is AudioEffectHardLimiter:
+			return
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = LIMITER_CEILING_DB
+	AudioServer.add_bus_effect(master, limiter)
 
 func _load_catalog() -> void:
 	for cue: StringName in SoundCatalog.SFX:
@@ -89,8 +99,11 @@ func play(cue: StringName) -> bool:
 		return false
 	for p in _pool:
 		if not p.playing:
+			var is_ui := UI_CUES.has(cue)
 			p.stream = list[_rng.randi() % list.size()]
-			p.pitch_scale = 1.0 if UI_CUES.has(cue) else _rng.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
+			p.bus = "UI" if is_ui else "SFX"
+			p.volume_db = SoundCatalog.GAIN_DB.get(cue, 0.0)
+			p.pitch_scale = 1.0 if is_ui else _rng.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
 			p.play()
 			_last_played[cue] = now
 			cue_played.emit(cue)
@@ -120,7 +133,7 @@ func set_ambience(id: StringName) -> bool:
 	current_ambience = id
 	if _ambience_tween != null:
 		_ambience_tween.kill()
-	_ambience_tween = _crossfade(ambience_players, ambience_streams, id, "SFX")
+	_ambience_tween = _crossfade(ambience_players, ambience_streams, id, "Ambience")
 	return true
 
 ## `bus_key` is a SoundSettings.DEFAULTS key. Applies and saves.
@@ -187,10 +200,18 @@ func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		var b := node as BaseButton
 		# A button that re-enters the tree comes through here again.
-		var click := play.bind(&"ui_click")
+		var click := _on_button_pressed.bind(b)
 		if not b.pressed.is_connected(click):
 			b.pressed.connect(click)
-			b.mouse_entered.connect(play.bind(&"ui_hover"))
+			b.mouse_entered.connect(_on_button_hovered.bind(b))
+
+func _on_button_pressed(b: BaseButton) -> void:
+	var label := (b as Button).text.strip_edges().to_lower() if b is Button else ""
+	play(&"ui_back" if BACK_LABELS.has(label) else &"ui_click")
+
+func _on_button_hovered(b: BaseButton) -> void:
+	if not b.disabled:
+		play(&"ui_hover")
 
 func _warn_once(id: StringName) -> void:
 	if not _warned.has(id):

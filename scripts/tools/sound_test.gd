@@ -9,8 +9,8 @@ const SoundCatalog = preload("res://scripts/audio/sound_catalog.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
 
 const TEST_CFG := "user://sound_test.cfg"
-## Silent until the Kenney packs arrive: Kenney refuses downloads from outside a browser. Empty this when they do.
-const AWAITING_FILES: Array[StringName] = [&"swing", &"arrow_release", &"hit", &"crit", &"miss", &"kill", &"hurt_ally", &"footstep", &"ui_click", &"ui_hover"]
+## Cues allowed to have no file yet.
+const AWAITING_FILES: Array[StringName] = []
 
 var fails := 0
 var played: Array[StringName] = []
@@ -157,7 +157,7 @@ func _test_catalog() -> void:
 	for cue: StringName in SoundCatalog.SFX:
 		var paths: Array = SoundCatalog.SFX[cue]
 		if AWAITING_FILES.has(cue):
-			print("note  %s still has no file (Kenney packs, Phase 2)" % cue)
+			print("note  %s still has no file " % cue)
 		else:
 			_check("catalog_files_exist: %s has a file" % cue, not paths.is_empty())
 		for path: String in paths:

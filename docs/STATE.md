@@ -93,7 +93,7 @@ Known gaps: same-layer angle spreads often under spec (lowest ledge does not wra
 
 ## Sound (roadmap Phase 2)
 
-`scripts/audio/sound.gd` is the `Sound` autoload: buses, SFX pool, music, ambience and volumes saved in `user://settings.cfg`. `scripts/audio/sound_catalog.gd` lists every file, and `audio/CREDITS.md` lists sources. F10 opens the sliders on any screen. Hits, crits, misses, kills, swings, arrows, footsteps and UI have no files yet (see `docs/roadmap.md`). Test: `scripts/tools/sound_test.gd`.
+`scripts/audio/sound.gd` is the `Sound` autoload: buses, SFX pool, music, ambience and volumes saved in `user://settings.cfg`. `scripts/audio/sound_catalog.gd` lists every file, and `audio/CREDITS.md` lists sources. F10 opens the sliders on any screen. Test: `scripts/tools/sound_test.gd`.
 
 ## Weapons and classes (roadmap Phase 3)
 

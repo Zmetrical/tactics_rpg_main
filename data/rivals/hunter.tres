@@ -6,7 +6,7 @@
 script = ExtResource("1_p")
 display_name = "Kael"
 color = Color(0.7529, 0.2824, 0.2824, 1)
-party = Array[String](["res://data/units/fighter.tres", "res://data/units/orc.tres"])
+party = Array[String](["res://data/units/fighter.tres", "res://data/units/fighter.tres"])
 goal_weights = {"hunt_rival": 1.6, "fight_elite": 1.5, "power_up": 1.3, "gear_up": 1.0, "loot": 0.8, "recruit": 1.0, "open_route": 0.7, "explore": 0.8, "get_sigil": 1.0, "win_race": 1.0, "recover": 0.8}
 fight_threshold = 0.55
 risk_aversion = 0.6

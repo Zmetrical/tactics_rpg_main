@@ -9,6 +9,7 @@ extends RefCounted
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
 
 const P := Ability.DamageType.PHYSICAL
 const M := Ability.DamageType.MAGICAL
@@ -21,42 +22,48 @@ const CON := Ability.Stat.CON
 const INT := Ability.Stat.INT
 const WIS := Ability.Stat.WIS
 
+## Weapons a physical skill can be used with (extras "weapons"). Magical skills need none.
+const MELEE: Array[int] = [Weapons.Type.SWORD, Weapons.Type.SPEAR, Weapons.Type.AXE, Weapons.Type.MACE]
+const BLADES: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD]
+const LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.BOW, Weapons.Type.CROSSBOW]
+const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
+
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
-## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1)
+## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
 static func _rows() -> Array:
 	return [
 		# --- Warrior / Vanguard (STR) ---
 		[&"leaping_strike", "Leaping Strike", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 4, 3, 0, 0, 1, 1.5,
-			{"effect": "Strikes an enemy up to 3 tiles away for {dmg}. Builds Armor Shred."}],
+			{"weapons": MELEE, "effect": "Strikes an enemy up to 3 tiles away for {dmg}. Builds Armor Shred."}],
 		[&"shockwave_slam", "Shockwave Slam", &"warrior", &"vanguard", 2, SAVE, STR, DEX, P, "2d6", 3, 2, 1, 0, 2, 2.5,
-			{"mem": 2, "effect": "Deals {dmg} to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn.",
+			{"weapons": MELEE, "mem": 2, "effect": "Deals {dmg} to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
 		# --- Warrior / Sentinel (STR, scales CON) ---
 		[&"iron_rebuke", "Iron Rebuke", &"warrior", &"sentinel", 1, ATK, CON, DEX, P, "1d6", 5, 1, 0, 0, 0, 1.5,
-			{"effect": "A retaliating blow for {dmg}. Damage scales with CON."}],
+			{"weapons": MELEE, "effect": "A retaliating blow for {dmg}. Damage scales with CON."}],
 		[&"anchor_smash", "Anchor Smash", &"warrior", &"sentinel", 2, ATK, STR, DEX, P, "1d10", 4, 1, 0, 0, 2, 2.0,
-			{"mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
+			{"weapons": MELEE, "mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
 		# --- Rogue / Assassin (DEX) ---
 		[&"backstab", "Backstab", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "2d6", 4, 1, 0, 0, 1, 1.5,
-			{"effect": "A precise strike for {dmg}. Flanking gives it Advantage."}],
+			{"weapons": BLADES, "effect": "A precise strike for {dmg}. Your weapon's Advantage condition applies."}],
 		[&"death_mark", "Death Mark", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d4", 2, 4, 0, 0, 2, 1.0,
-			{"mem": 2, "effect": "Marks an enemy up to 4 tiles away for {dmg}. The target is Exposed for 2 turns, so attacks against it have Advantage.",
+			{"weapons": LIGHT, "mem": 2, "effect": "Marks an enemy up to 4 tiles away for {dmg}. The target is Exposed for 2 turns, so attacks against it have Advantage.",
 			 "status": &"exposed", "turns": 2}],
 		# --- Rogue / Skirmisher (DEX) ---
 		[&"skirmish_cut", "Skirmish Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 0, 1.0,
-			{"effect": "A quick cut for {dmg}. Cheap enough to use twice a turn."}],
+			{"weapons": BLADES, "effect": "A quick cut for {dmg}. Cheap enough to use twice a turn."}],
 		[&"sidearm_shot", "Sidearm Shot", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 4, 0, 0, 0, 1.0,
-			{"mem": 2, "effect": "A mid-range shot for {dmg}.", "accuracy": 70}],
+			{"weapons": LIGHT, "mem": 2, "effect": "A mid-range shot for {dmg}.", "accuracy": 70}],
 		# --- Ranger / Deadeye (DEX) ---
 		[&"aimed_shot", "Aimed Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d10", 5, 8, 0, 0, 1, 2.0,
-			{"effect": "A steady shot up to 8 tiles for {dmg}. High ground gives it Advantage."}],
+			{"weapons": SHOTS, "effect": "A steady shot up to 8 tiles for {dmg}. Your weapon's Advantage condition applies."}],
 		[&"headshot", "Headshot", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "2d8", 5, 7, 0, 0, 2, 3.0,
-			{"mem": 3, "effect": "A devastating shot for {dmg}.", "accuracy": 65}],
+			{"weapons": SHOTS, "mem": 3, "effect": "A devastating shot for {dmg}.", "accuracy": 65}],
 		# --- Ranger / Pathfinder (DEX) ---
 		[&"snare_shot", "Snare Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d4", 2, 6, 0, 0, 1, 1.5,
-			{"effect": "A pinning shot for {dmg}. The target is Restrained for 1 turn.", "status": &"restrained", "turns": 1}],
+			{"weapons": SHOTS, "effect": "A pinning shot for {dmg}. The target is Restrained for 1 turn.", "status": &"restrained", "turns": 1}],
 		[&"briar_trap", "Briar Trap", &"ranger", &"pathfinder", 2, SAVE, DEX, DEX, P, "1d8", 3, 5, 1, 25, 2, 2.0,
-			{"mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained for 1 turn.",
+			{"weapons": LIGHT, "mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
 		# --- Tempest (INT) ---
 		[&"gale_lance", "Gale Lance", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 0, 1.5,
@@ -96,7 +103,7 @@ static func _rows() -> Array:
 			{"mem": 2, "effect": "Earth and water: a surge of mud dealing {dmg} to every unit within 1 tile. Enemies hit are Restrained for 1 turn.",
 			 "req": {&"tremor": 2, &"torrent": 1}, "status": &"restrained", "turns": 1}],
 		[&"thorn_volley", "Thorn Volley", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 4, 6, 0, 0, 1, 2.0,
-			{"mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained for 1 turn.",
+			{"weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained for 1 turn.",
 			 "req": {&"ranger": 2, &"verdant": 1}, "status": &"restrained", "turns": 1}],
 	]
 
@@ -157,6 +164,7 @@ static func _build(r: Array) -> SkillDef:
 	s.cooldown_turns = r[14]
 	s.ap_cost = r[15]
 	s.slot_level = 0
+	s.required_weapons.assign(extras.get("weapons", []))
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)
 	s.accuracy = int(extras.get("accuracy", 75))
 	s.effect_text = String(extras.get("effect", ""))

@@ -6,6 +6,7 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -24,6 +25,7 @@ func _init() -> void:
 	_test_matchups()
 	_test_scaling()
 	_test_edges()
+	_test_skill_weapons()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -225,3 +227,26 @@ func _test_edges() -> void:
 	_check("staff_spell_condition applies to a save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.DIS)
 	w[1].statuses.erase(&"wet")
 	_check("no condition, normal save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.NORMAL)
+
+func _test_skill_weapons() -> void:
+	for skill in SkillCatalog.all():
+		if skill.damage_type == Ability.DamageType.PHYSICAL:
+			_check("every_physical_skill_has_a_requirement: %s" % skill.skill_id, not skill.required_weapons.is_empty())
+		else:
+			_check("spells_need_no_weapon: %s" % skill.skill_id, skill.required_weapons.is_empty())
+	var aimed := SkillCatalog.by_id(&"aimed_shot")
+	_check("aimed shot takes a bow or crossbow", aimed.required_weapons == [Weapons.Type.BOW, Weapons.Type.CROSSBOW])
+	var u := _unit("ranger")
+	_check("ranger learns aimed shot", u.learn(aimed))
+	_check("skill_returns_with_weapon: usable with a bow", u.has_weapon_for(aimed) and u.abilities.has(aimed))
+	var bow := u.equipment.get_item(Equipment.Slot.MAIN_HAND)
+	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	_check("skill_returns_with_weapon: gone without it", not u.has_weapon_for(aimed) and not u.abilities.has(aimed))
+	_check("skill_returns_with_weapon: stays memorized", u.is_memorized(aimed))
+	u.equipment.try_equip(bow, Equipment.Slot.MAIN_HAND)
+	_check("skill_returns_with_weapon: back on re-equip", u.abilities.has(aimed))
+	var caster := _unit("mage")
+	var arc := SkillCatalog.by_id(&"flame_arc")
+	caster.learn(arc)
+	caster.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	_check("casting works with no weapon", caster.abilities.has(arc))

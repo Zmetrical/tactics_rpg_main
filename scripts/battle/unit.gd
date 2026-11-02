@@ -214,13 +214,21 @@ func weapon_for(a: Ability) -> Item:
 		return off
 	return null
 
+## False when `a` is a skill that needs a weapon type this unit isn't holding. It stays memorized.
+func has_weapon_for(a: Ability) -> bool:
+	var needs: Variant = a.get("required_weapons")
+	if needs == null or (needs as Array).is_empty():
+		return true
+	var weapon := weapon_for(a)
+	return weapon != null and (needs as Array).has(weapon.weapon_type)
+
 func _rebuild_abilities() -> void:
 	abilities.clear()
 	for a in equipment.granted_abilities():
 		if not abilities.has(a):
 			abilities.append(a)
 	for a in _memorized:
-		if not abilities.has(a):
+		if not abilities.has(a) and has_weapon_for(a):
 			abilities.append(a)
 
 func _on_equipment_changed(_slot: int) -> void:

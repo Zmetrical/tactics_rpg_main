@@ -100,3 +100,9 @@ Known gaps: same-layer angle spreads often under spec (lowest ledge does not wra
 Decisions: `docs/decisions/2026-11-02-weapons-and-classes.md`. `scripts/battle/weapons.gd` holds families, armor and matchups. `data/run/class_table.gd` holds the 12 classes, and `scripts/run/progression/classes.gd` their rules. `Rules.weapon_condition` is the only source of weapon Advantage, and `Rules.explain` feeds the forecast. Physical skills need a weapon (`SkillDef.required_weapons`). Test: `scripts/tools/class_weapon_test.gd`.
 
 Sim after Phase 3 (win % at levels 4 and 7, 30 fights per case): d0 93/100, d3 37/50, d6 7/23, d8 3/13, elite 37/33, miniboss 23/23, boss 0/0. Fights ran 18 to 42 unit turns.
+
+## Enemy AI (roadmap Phase 4)
+
+`scripts/battle/ai_brain.gd` scores every move and attack and returns the best; `Battle._run_ai` carries it out, up to two actions a turn. `scripts/battle/ai_roles.gd` holds the weights per `UnitData.ai_role`. The brain never uses a battle rng, and it skips `SpellDef` spells, so enemy casters use catalog skills (`UnitData.skill_ids`). Hovering an enemy shows its move and attack tiles, and holding V shows every enemy attack tile. `UnitData.horn_unit` is the Warlord mechanic. Human enemies are recolors from `tools/make_human_recolors.py`. Test: `scripts/tools/enemy_ai_test.gd`.
+
+Sim after Phase 4 (win % at levels 4 and 7, 30 fights per case; its party also uses the brain, so this cannot be compared with Phase 3): d0 100/100, d3 57/60, d6 3/37, d8 3/27, elite 47/50, miniboss 47/47, boss 0/10. Fights ran 15 to 38 unit turns.

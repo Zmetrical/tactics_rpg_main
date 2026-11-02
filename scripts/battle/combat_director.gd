@@ -32,6 +32,8 @@ enum Kind {
 signal finished
 ## A victim's HP has just visibly changed (hit landed or miss resolved): the HUD refreshes its panel.
 signal unit_hit(unit: Unit)
+## A sound to play now, in step with what is on screen (scripts/audio/sound_catalog.gd lists the cues).
+signal sound_cue(cue: StringName)
 signal _impacts_done
 
 # --- Feel switches (editable on the node, or set from code) -------------------
@@ -163,6 +165,32 @@ static func describe_result(result: Dictionary) -> Dictionary:
 		return {"kind": "save_fail", "text": str(amount), "color": Color(1.0, 0.72, 0.4), "size": 1.1}
 	return {"kind": "hit", "text": str(amount), "color": Color.WHITE, "size": 1.0}
 
+## What an impact sounds like. A kill replaces hit and crit; a player unit taking damage adds hurt_ally.
+static func sound_cues(result: Dictionary, ability: Ability) -> Array[StringName]:
+	if not landed(result):
+		return [&"miss"]
+	var cues: Array[StringName] = []
+	if result["died"]:
+		cues.append(&"kill")
+	elif describe_result(result)["kind"] == "crit":
+		cues.append(&"crit")
+	else:
+		cues.append(&"hit")
+	if (result["unit"] as Unit).side == Unit.Side.PLAYER:
+		cues.append(&"hurt_ally")
+	if is_magic(ability):
+		cues.append(&"spell_impact")
+	return cues
+
+## What the start of an attack sounds like.
+static func windup_cue(ability: Ability) -> StringName:
+	match classify(ability):
+		Kind.MELEE:
+			return &"swing"
+		Kind.ARROW:
+			return &"arrow_release"
+	return &"spell_cast"
+
 # =============================================================================
 # Queue
 # =============================================================================
@@ -255,6 +283,7 @@ func _play_action(ev: Dictionary) -> void:
 	stage.face_toward(user, center)
 
 	var dir := _flat_dir(origin, center)
+	sound_cue.emit(windup_cue(ability))
 	match kind:
 		Kind.MELEE:
 			await _stage_melee(user, origin, center, dir, cell)
@@ -356,6 +385,7 @@ func _play_fizzle(ev: Dictionary) -> void:
 	if camera_focus_enabled:
 		stage.camera_focus(center, lerpf(focus_zoom, 1.0, 0.4), CAMERA_IN_TIME / _spd())
 	await _wait(CAMERA_SETTLE_WAIT)
+	sound_cue.emit(&"spell_fizzle")
 	for c in _area_cells(cell, ability.area_radius):
 		_flash_tile(c, COLOR_MISS, 0.5, 0.4)
 	_float_text(center + Vector3(0.0, 0.4, 0.0), {"text": "FIZZLE", "color": COLOR_MISS, "size": 1.0})
@@ -397,6 +427,8 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 	var push := _knock_dir(ctx, u)
 	var color: Color = ctx["color"]
 	var kind: int = ctx["kind"]
+	for cue in sound_cues(r, ctx["ability"]):
+		sound_cue.emit(cue)
 
 	if not landed(r):
 		stage.update_hp(u, int(r["hp_after"]))

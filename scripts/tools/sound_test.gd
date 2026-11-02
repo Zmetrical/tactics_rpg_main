@@ -1,6 +1,9 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tools/sound_test.gd  (roadmap Phase 2). Expect FAILS 0.
 ## Never touches user://settings.cfg or the run save: volumes go to TEST_CFG.
+const Ability = preload("res://scripts/battle/ability.gd")
+const CombatDirector = preload("res://scripts/battle/combat_director.gd")
+const Unit = preload("res://scripts/battle/unit.gd")
 const SoundScript = preload("res://scripts/audio/sound.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
 
@@ -32,6 +35,8 @@ func _run() -> void:
 	_test_ambience(s)
 	_test_volume(s)
 	await _test_late_button(s)
+	_test_combat_cues()
+	_test_windup_cues()
 	DirAccess.remove_absolute(TEST_CFG)
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -126,3 +131,44 @@ func _test_late_button(s) -> void:
 	await process_frame
 	_check("late_button_clicks: freed without error", true)
 
+func _ability(magic: bool, range_tiles := 1, radius := 0) -> Ability:
+	var a := Ability.new()
+	a.roll = Ability.Roll.ATTACK
+	a.stat = Ability.Stat.INT if magic else Ability.Stat.STR
+	a.range_tiles = range_tiles
+	a.area_radius = radius
+	return a
+
+func _result(side: int, amount: int, info: Dictionary, died := false) -> Dictionary:
+	var u := Unit.new(load("res://data/units/fighter.tres"), side, Vector2i.ZERO)
+	return {"unit": u, "amount": amount, "info": info, "died": died, "hp_after": 1, "report": {}}
+
+func _cues(label: String, r: Dictionary, magic: bool, want: Array) -> void:
+	var got: Array = Array(CombatDirector.sound_cues(r, _ability(magic)))
+	_check("combat_cues_match_results: %s (%s)" % [label, got], got == want)
+
+func _test_combat_cues() -> void:
+	var E := Unit.Side.ENEMY
+	var P := Unit.Side.PLAYER
+	var hit := {"hit": true, "crit": false}
+	var crit := {"hit": true, "crit": true}
+	var miss := {"hit": false, "crit": false}
+	_cues("hit", _result(E, 5, hit), false, [&"hit"])
+	_cues("crit", _result(E, 9, crit), false, [&"crit"])
+	_cues("miss", _result(E, 0, miss), false, [&"miss"])
+	_cues("saved, no damage", _result(E, 0, {"success": true}), false, [&"miss"])
+	_cues("failed save", _result(E, 4, {"success": false}), false, [&"hit"])
+	_cues("no roll", _result(E, 4, {}), false, [&"hit"])
+	_cues("kill", _result(E, 5, hit, true), false, [&"kill"])
+	_cues("crit kill", _result(E, 9, crit, true), false, [&"kill"])
+	_cues("ally hit", _result(P, 5, hit), false, [&"hit", &"hurt_ally"])
+	_cues("ally killed", _result(P, 5, hit, true), false, [&"kill", &"hurt_ally"])
+	_cues("ally missed", _result(P, 0, miss), false, [&"miss"])
+	_cues("spell hit", _result(E, 5, hit), true, [&"hit", &"spell_impact"])
+	_cues("spell miss", _result(E, 0, miss), true, [&"miss"])
+
+func _test_windup_cues() -> void:
+	_check("windup_cues_match_kinds: melee", CombatDirector.windup_cue(_ability(false)) == &"swing")
+	_check("windup_cues_match_kinds: bow", CombatDirector.windup_cue(_ability(false, 6)) == &"arrow_release")
+	_check("windup_cues_match_kinds: bolt", CombatDirector.windup_cue(_ability(true, 6)) == &"spell_cast")
+	_check("windup_cues_match_kinds: burst", CombatDirector.windup_cue(_ability(true, 6, 2)) == &"spell_cast")

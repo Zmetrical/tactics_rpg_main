@@ -162,6 +162,7 @@ func _ready() -> void:
 		biome = EncounterBuilder.scaled_biome(biome, run_enc["enemy_scale"])
 	var biome_folder := biome_path.get_file().get_basename()
 	biome_name = biome_folder.capitalize()
+	Sound.set_ambience(StringName(biome_folder))
 	var generated: MapLoader.MapResult
 	if force_map_path.is_empty():
 		generated = MapLoader.load_map(biome_folder, map_size, biome, rng, player_count)
@@ -227,6 +228,10 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	director.name = "CombatDirector"
 	add_child(director)
 	director.setup(stage, battle)
+	director.sound_cue.connect(Sound.play)
+	battle.unit_stepped.connect(func(_u: Unit, _cell: Vector2i) -> void: Sound.play(&"footstep"))
+	battle.cast_started.connect(func(_cast: Battle.PendingCast) -> void: Sound.play(&"spell_charge"))
+	Sound.set_music(&"combat")
 	director.finished.connect(_queue_refresh)
 	director.unit_hit.connect(func(u: Unit) -> void: hud.unit_stats_changed.emit(u))
 	director.finished.connect(hud.unlock_victim)

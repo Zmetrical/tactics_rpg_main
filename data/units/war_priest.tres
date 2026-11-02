@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="i0"]
+[ext_resource type="Resource" path="res://data/items/iron_helm.tres" id="i1"]
+[resource]
+script = ExtResource("1_data")
+display_name = "War Priest"
+max_hp = 26
+ac = 14
+prof = 2
+str_mod = 0
+dex_mod = 0
+con_mod = 1
+int_mod = 0
+wis_mod = 2
+armor_type = 2
+ai_role = &"caster"
+spd = 10
+move = 3
+jump = 1
+skill_ids = Array[StringName]([&"thorn_lash", &"seismic_jolt"])
+discipline_ranks = { &"verdant": 1, &"tremor": 1 }
+starting_equipment = [ExtResource("i0"), ExtResource("i1")]

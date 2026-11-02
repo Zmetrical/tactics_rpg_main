@@ -22,6 +22,9 @@ const SHEET_GOBLIN_GREEN := "res://art/units/Adv_Adv_demo_goblin_green.png"
 ## Same sheet block for the orc, hue-shifted dark red (tools/make_orc_red.py).
 const SHEET_ORC_RED := "res://art/units/Adv_Adv_demo_orc_red.png"
 
+## Human enemies, recolored (tools/make_human_recolors.py).
+const SHEET_HUMANS := "res://art/units/Adv_Adv_demo_humans.png"
+
 ## Not used by any unit yet: the pink-hat mushroom monster at block (3, 4).
 const CHARACTERS := {
 	"fighter": {"sheet": SHEET, "block": Vector2i(0, 4)},        # armored knight (helm, red cape)
@@ -32,6 +35,12 @@ const CHARACTERS := {
 	"goblin": {"sheet": SHEET, "block": Vector2i(6, 4)},         # gold goblin
 	"goblin_archer": {"sheet": SHEET_GOBLIN_GREEN, "block": Vector2i(0, 0)},
 	"orc_warlord": {"sheet": SHEET_ORC_RED, "block": Vector2i(0, 0)},
+	"bandit": {"sheet": SHEET_HUMANS, "block": Vector2i(0, 0)},
+	"deserter": {"sheet": SHEET_HUMANS, "block": Vector2i(3, 0)},
+	"crossbowman": {"sheet": SHEET_HUMANS, "block": Vector2i(6, 0)},
+	"knight": {"sheet": SHEET_HUMANS, "block": Vector2i(9, 0)},
+	"hedge_mage": {"sheet": SHEET_HUMANS, "block": Vector2i(12, 0)},
+	"war_priest": {"sheet": SHEET_HUMANS, "block": Vector2i(15, 0)},
 }
 
 ## sheet path -> Texture2D, and (sheet path + block) -> visible height in pixels.

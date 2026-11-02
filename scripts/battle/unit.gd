@@ -4,6 +4,7 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
 
@@ -102,6 +103,8 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 		if a.memory_cost <= skill_slots_free():
 			_memorized.append(a)
 	discipline_ranks = p_data.discipline_ranks.duplicate()
+	for id in p_data.skill_ids:
+		learn(SkillCatalog.by_id(id))
 	equipment.mods = mods
 	for item in p_data.starting_equipment:
 		equipment.try_equip(item)

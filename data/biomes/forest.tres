@@ -1,10 +1,14 @@
-[gd_resource type="Resource" load_steps=5 format=3]
+[gd_resource type="Resource" format=3]
 [ext_resource type="Script" path="res://scripts/battle/biome_data.gd" id="1_biome"]
 [ext_resource type="Resource" path="res://data/units/goblin.tres" id="3"]
 [ext_resource type="Resource" path="res://data/units/goblin_archer.tres" id="4"]
 [ext_resource type="Resource" path="res://data/units/orc.tres" id="5"]
+[ext_resource type="Resource" path="res://data/units/bandit.tres" id="u_bandit"]
+[ext_resource type="Resource" path="res://data/units/hedge_mage.tres" id="u_hedge_mage"]
+[ext_resource type="Resource" path="res://data/units/deserter.tres" id="u_deserter"]
+[ext_resource type="Resource" path="res://data/units/war_priest.tres" id="u_war_priest"]
 [resource]
 script = ExtResource("1_biome")
-enemy_roster = Array[Resource]([ExtResource("3"), ExtResource("3"), ExtResource("4"), ExtResource("3"), ExtResource("5")])
+enemy_roster = Array[Resource]([ExtResource("3"), ExtResource("u_bandit"), ExtResource("4"), ExtResource("u_hedge_mage"), ExtResource("u_deserter"), ExtResource("u_war_priest")])
 enemy_count_min = 3
 enemy_count_max = 5

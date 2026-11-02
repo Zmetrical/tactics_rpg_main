@@ -9,6 +9,7 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
 const W := 12
@@ -24,6 +25,7 @@ func _check(label: String, ok: bool) -> void:
 func _init() -> void:
 	_test_brain()
 	_test_turns()
+	_test_roster()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -191,3 +193,22 @@ func _test_turns() -> void:
 	b.start()
 	print("note  whole fight took %d unit turns" % turns[0])
 	_check("whole_fight_finishes", b.state == Battle.State.ENDED and turns[0] < 200)
+
+func _test_roster() -> void:
+	var roles := {"bandit": &"hunter", "deserter": &"coward", "crossbowman": &"marksman", "knight": &"guard", "hedge_mage": &"caster", "war_priest": &"caster"}
+	for file: String in roles:
+		var u := Unit.new(load("res://data/units/%s.tres" % file), Unit.Side.ENEMY, Vector2i.ZERO)
+		_check("six_humans_load_with_role: %s" % file, u.data.ai_role == roles[file])
+		_check("six_humans_load_with_sprite: %s" % file, UnitSprites.has_character(file) and UnitSprites.sheet_for(file) != null)
+		_check("human has a weapon: %s" % file, u.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
+	_check("knight wears plate and a shield", knight.armor_type == 2 and knight.equipment.get_item(Equipment.Slot.OFF_HAND) != null and knight.equipment.get_item(Equipment.Slot.TORSO) != null)
+	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
+	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"gale_lance")))
+	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
+	_check("bandit can backstab with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"backstab")))
+	_check("archer is a marksman", load("res://data/units/goblin_archer.tres").ai_role == &"marksman")
+	for biome: String in ["plains", "forest", "ridge"]:
+		var names: Array = load("res://data/biomes/%s.tres" % biome).enemy_roster.map(func(d) -> String: return d.resource_path.get_file().get_basename())
+		_check("rosters_mix_humans: %s %s" % [biome, names], names.size() == 6 and names.any(func(n: String) -> bool: return roles.has(n)))
+	_check("no_recruit_pool_change", (load("res://data/run/progression_tuning.gd") as GDScript).get_script_constant_map()["RECRUIT_POOL"].size() == 4)

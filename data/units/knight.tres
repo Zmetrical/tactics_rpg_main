@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="i0"]
+[ext_resource type="Resource" path="res://data/items/tower_shield.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/steel_plate.tres" id="i2"]
+[resource]
+script = ExtResource("1_data")
+display_name = "Knight"
+max_hp = 32
+ac = 16
+prof = 2
+str_mod = 2
+dex_mod = 0
+con_mod = 2
+int_mod = 0
+wis_mod = 0
+armor_type = 2
+ai_role = &"guard"
+spd = 10
+move = 3
+jump = 1
+skill_ids = Array[StringName]([&"anchor_smash"])
+discipline_ranks = { &"warrior": 2 }
+starting_equipment = [ExtResource("i0"), ExtResource("i1"), ExtResource("i2")]

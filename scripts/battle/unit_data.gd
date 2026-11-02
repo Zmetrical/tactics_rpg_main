@@ -30,6 +30,8 @@ const Item = preload("res://scripts/inventory/item.gd")
 @export var abilities: Array[Ability] = []
 ## Max learned skills / spells at once (weapon attacks and gear use none). -1 = CombatTuning.DEFAULT_SKILL_SLOTS.
 @export var skill_slots: int = -1
+## Catalog skills this unit knows from the start (scripts/skills/skill_catalog.gd). It needs the discipline ranks below.
+@export var skill_ids: Array[StringName] = []
 ## Ranks in each skill discipline: id (&"rogue", &"cinder", ...) -> rank. Missing = 0. A SkillDef needs a rank
 ## here ("Requires 2 Rogue"). Attributes are not checked. See scripts/skills/discipline.gd.
 @export var discipline_ranks: Dictionary = {}

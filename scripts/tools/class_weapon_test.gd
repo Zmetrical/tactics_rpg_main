@@ -18,6 +18,7 @@ const Progression = preload("res://scripts/run/progression/progression.gd")
 const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const AttackForecast = preload("res://ui/attack_forecast.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -41,6 +42,7 @@ func _init() -> void:
 	_test_recruits_and_rivals()
 	_test_old_saves()
 	_test_forecast()
+	_test_weapon_band()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -412,15 +414,32 @@ func _test_forecast() -> void:
 	plain[1].armor_type = Weapons.Armor.UNARMORED
 	var mace: Ability = _item("mace").ability
 	var row := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.NORMAL, [plain[0], plain[1]])
-	_check("forecast damage is the plain dice", row["dmg_min"] == 1 and row["dmg_max"] == 8)
+	_check("forecast damage is the plain dice", row["dmg_min"] == 3 and row["dmg_max"] == 10)
 	var adv := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.ADV, [plain[0], plain[1]])
-	_check("forecast_damage_includes_step", adv["dmg_min"] == 1 and adv["dmg_max"] == 10)
+	_check("forecast_damage_includes_step", adv["dmg_min"] == 3 and adv["dmg_max"] == 12)
 	plain[1].armor_type = Weapons.Armor.MAIL
 	var strong := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.NORMAL, [plain[0], plain[1]])
-	_check("forecast_damage_includes_matchup", strong["dmg_max"] == 10)
+	_check("forecast_damage_includes_matchup", strong["dmg_max"] == 13)
 	var f := _member("fighter")
 	_check("offered_disciplines shows every discipline at first", Classes.offered_disciplines(f).size() == P.DISCIPLINES.size())
 	f.rank_bonus[&"rogue"] = 1
 	_check("offered_disciplines_hides_capped_ones", not Classes.offered_disciplines(f).has(&"rogue") and Classes.offered_disciplines(f).has(&"warrior"))
 	var u := PartyUnit.build(_member("ranger"), Vector2i.ZERO)
 	_check("a party unit is named by its class", u.unit_name == "Scout")
+
+## Weapons sit close together, so matchups and conditions decide the choice. Expected damage at +3 in the weapon's stat, against AC 10.
+func _expected_at_3(a: Ability) -> float:
+	var parts := a.damage_dice.split("d")
+	var average: float = parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + a.damage_bonus + floori(3 * Tuning.grade_multiplier(a.scaling_grade))
+	return average * a.accuracy / 100.0
+
+func _test_weapon_band() -> void:
+	var E := {}
+	for f: String in ["longsword", "shortsword", "greataxe", "spear", "mace", "dagger", "shortbow", "crossbow"]:
+		E[f] = _expected_at_3(_item(f).ability)
+		print("note  %s expects %.1f" % [f, E[f]])
+		_check("weapon_band: %s within 5.5 to 7.0" % f, E[f] >= 5.5 and E[f] <= 7.0)
+	_check("two-handed Greataxe tops the band", E["greataxe"] >= E["longsword"])
+	_check("ranged sits below the best melee", E["shortbow"] < E["longsword"] and E["crossbow"] < E["longsword"])
+	for f: String in ["quarterstaff", "ember_staff", "storm_staff", "thorn_staff", "stone_staff"]:
+		_check("staffs_cast_alike: %s is grade C" % f, _item(f).ability.scaling_grade == Ability.Grade.C)

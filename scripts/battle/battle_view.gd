@@ -13,6 +13,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const MapLoader = preload("res://scripts/battle/map_loader.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const ElectricSpells = preload("res://scripts/spells/aeromancy/electric_spells.gd")
@@ -301,23 +302,7 @@ func _make_player_unit(i: int, cell: Vector2i) -> Unit:
 ## A Unit for RunState party member `member` on `cell`: its level-up growth, worn gear and current HP. Shared with the exploration
 ## view (scripts/explore/explore_view.gd), which keeps the same Units for walking and fighting.
 static func run_unit(member, cell: Vector2i) -> Unit:
-	var u := Unit.new(member.unit_data, Unit.Side.PLAYER, cell)
-	# Level-up growth (rival spec v2 8.3): HP, stat mods and discipline ranks on top of the shared UnitData.
-	if "hp_bonus" in member:
-		u.max_hp += int(member.hp_bonus)
-		var stats: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
-		for k in stats.size():
-			u.mods[k] += int(member.stat_bonus.get(stats[k], 0))
-		for d in member.rank_bonus:
-			u.discipline_ranks[d] = int(u.discipline_ranks.get(d, 0)) + int(member.rank_bonus[d])
-	for slot in Equipment.ALL_SLOTS:
-		u.equipment.unequip(slot)
-	for slot in Equipment.ALL_SLOTS:
-		var worn: Item = member.equipment.get_item(slot)
-		if worn != null:
-			u.equipment.try_equip(worn, slot)
-	u.hp = clampi(member.current_hp, 1, u.max_hp)
-	return u
+	return PartyUnit.build(member, cell)
 
 ## Writes HP and worn gear back into RunState.party, then moves the run on after the banner.
 func _leave_battle(player_won: bool) -> void:

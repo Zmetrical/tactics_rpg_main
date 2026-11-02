@@ -43,7 +43,7 @@ The catalog only uses what exists, and tooltips only describe what the skill rea
 
 ## Adding a skill
 Append a row to `SkillCatalog._rows()`. Everything else (school label, requirement line, learning gate) follows.
-`BattleView.grant_class_skills` (default on) gives each player unit every catalog skill it qualifies for until its slots fill.
+`PartyUnit.build` (`scripts/run/progression/party_unit.gd`) gives each party unit every catalog skill its ranks allow, so this covers exploration fights too. `BattleView.grant_class_skills` (default on) does the same for standalone battles. Skills past the memory slots stay learned, not memorized.
 
 ## Inventory window UI
 The stats panel of the equipment window (`ui/equipment_window.gd`) has two tabs.

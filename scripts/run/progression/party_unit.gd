@@ -1,0 +1,28 @@
+extends RefCounted
+## Builds the battle Unit for a party member: level-up growth, worn gear and current HP. Static, pure, no RunState, so headless tools can use it.
+## Shared by battle_view and explore_view (through BattleView.run_unit).
+const Equipment = preload("res://scripts/inventory/equipment.gd")
+const Item = preload("res://scripts/inventory/item.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const Unit = preload("res://scripts/battle/unit.gd")
+
+static func build(member, cell: Vector2i) -> Unit:
+	var u := Unit.new(member.unit_data, Unit.Side.PLAYER, cell)
+	# Level-up growth (rival spec v2 8.3): HP, stat mods and discipline ranks on top of the shared UnitData.
+	if "hp_bonus" in member:
+		u.max_hp += int(member.hp_bonus)
+		var stats: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
+		for k in stats.size():
+			u.mods[k] += int(member.stat_bonus.get(stats[k], 0))
+		for d in member.rank_bonus:
+			u.discipline_ranks[d] = int(u.discipline_ranks.get(d, 0)) + int(member.rank_bonus[d])
+	for slot in Equipment.ALL_SLOTS:
+		u.equipment.unequip(slot)
+	for slot in Equipment.ALL_SLOTS:
+		var worn: Item = member.equipment.get_item(slot)
+		if worn != null:
+			u.equipment.try_equip(worn, slot)
+	u.hp = clampi(member.current_hp, 1, u.max_hp)
+	for skill in SkillCatalog.all():
+		u.learn(skill)  # silently skipped when requirements say no; past the memory slots it stays learned, not memorized
+	return u

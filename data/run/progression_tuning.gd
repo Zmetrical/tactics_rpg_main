@@ -18,5 +18,5 @@ const RECRUIT_POOL: Array[String] = [
 	"res://data/units/fighter.tres", "res://data/units/mage.tres", "res://data/units/ranger.tres",
 	"res://data/units/goblin.tres", "res://data/units/goblin_archer.tres", "res://data/units/orc.tres",
 ]
-## Disciplines a level-up point can go to (the project's: warrior, ranger, cinder, torrent).
-const DISCIPLINES: Array[StringName] = [&"warrior", &"ranger", &"cinder", &"torrent"]
+## Disciplines a level-up point can go to: all eight in Discipline.DEFS.
+const DISCIPLINES: Array[StringName] = [&"warrior", &"rogue", &"ranger", &"tempest", &"torrent", &"cinder", &"verdant", &"tremor"]

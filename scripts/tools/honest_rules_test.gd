@@ -7,6 +7,12 @@ const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitView = preload("res://ui/hud/unit_view.gd")
+const ActorScript = preload("res://scripts/run/board/board_actor.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const Discipline = preload("res://scripts/skills/discipline.gd")
+const Equipment = preload("res://scripts/inventory/equipment.gd")
+const P = preload("res://data/run/progression_tuning.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 
 var fails := 0
 
@@ -18,6 +24,7 @@ func _check(label: String, ok: bool) -> void:
 func _init() -> void:
 	_test_ac()
 	_test_resistance()
+	_test_skills_reachable()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -38,6 +45,33 @@ func _test_resistance() -> void:
 	spell.damage_type = Ability.DamageType.MAGICAL
 	var split: Dictionary = UnitView._soak(d, spell, 10)
 	_check("forecast matches real damage at the floor", int(split["armor"]) + int(split["barrier"]) + int(split["hp"]) == 15)
+
+func _member(path: String) -> Object:
+	var m := ActorScript.Member.new()
+	m.unit_data = load(path)
+	m.current_hp = int(m.unit_data.max_hp)
+	m.equipment = Equipment.new()
+	return m
+
+func _test_skills_reachable() -> void:
+	_check("8 disciplines", P.DISCIPLINES.size() == 8)
+	for id in Discipline.ids():
+		_check("%s offered" % id, P.DISCIPLINES.has(id))
+	var m := _member("res://data/units/fighter.tres")
+	m.rank_bonus[&"rogue"] = 1
+	var u: Unit = PartyUnit.build(m, Vector2i.ZERO)
+	var names := u.learned_skills().map(func(a): return a.display_name)
+	_check("rank reaches a skill", names.has("Backstab"))
+	_check("rank 2 stays locked", not names.has("Death Mark"))
+	var before := u.learned_skills().size()
+	for s in SkillCatalog.all():
+		u.learn(s)
+	_check("no duplicates", u.learned_skills().size() == before)
+	m.rank_bonus[&"warrior"] = 5
+	m.rank_bonus[&"rogue"] = 5
+	m.rank_bonus[&"ranger"] = 5
+	var full: Unit = PartyUnit.build(m, Vector2i.ZERO)
+	_check("full memory loses nothing", full.learned_skills().size() > full.memorized_skills().size())
 
 func _test_ac() -> void:
 	var attacker := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)

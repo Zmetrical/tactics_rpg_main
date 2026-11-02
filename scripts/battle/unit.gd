@@ -137,11 +137,11 @@ func set_discipline_rank(id: StringName, rank: int) -> void:
 func learn_block_reason(a: Ability) -> String:
 	if _innate_abilities.has(a):
 		return ""
-	if a.get("discipline") != null and a.get("req_rank") != null:
-		var d: StringName = a.get("discipline")
-		var need_rank: int = a.get("req_rank")
-		if discipline_rank(d) < need_rank:
-			return "%s needs %d %s (has %d)." % [a.display_name, need_rank, Discipline.display_name(d), discipline_rank(d)]
+	if a.has_method("all_requirements"):
+		var reqs: Dictionary = a.call("all_requirements")
+		for d: StringName in reqs:
+			if discipline_rank(d) < int(reqs[d]):
+				return "%s needs %d %s (has %d)." % [a.display_name, int(reqs[d]), Discipline.display_name(d), discipline_rank(d)]
 	return ""
 
 func can_learn(a: Ability) -> bool:

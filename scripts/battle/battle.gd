@@ -510,7 +510,7 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 	cast.caster = user
 	cast.ability = ability
 	cast.cell = cell
-	cast.ticks_left = ability.charge_ticks()
+	cast.ticks_left = user.charge_ticks_for(ability)
 	_cast_counter += 1
 	cast.order = _cast_counter
 	cast.target = locked_unit

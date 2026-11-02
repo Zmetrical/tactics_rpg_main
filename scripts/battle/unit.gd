@@ -51,6 +51,18 @@ var statuses: Dictionary = {}
 var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
 var _scene_actions: Array[Ability] = []
 var ac: int
+const GEAR_STATS: Array[StringName] = [&"move_bonus", &"jump_bonus", &"spd_bonus", &"memory_bonus", &"ac_bonus", &"hp_bonus", &"damage_flat",
+		&"ap_regen_bonus", &"charge_bonus", &"physical_resist", &"magic_resist"]
+const MIN_MOVE := 1
+const MIN_SPD := 1
+var _gear_stats := {}
+var _uncapped_move := 0     # before the floor, so a cursed -Move comes back exactly
+var _uncapped_spd := 0
+var _uncapped_hp := 0
+var _track_gear_caps := false
+var gear_damage := 0
+var gear_ap_regen := 0.0
+var gear_charge := 0.0
 var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
 var prof: int
 var spd: int
@@ -96,6 +108,10 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 	spd = p_data.spd
 	move_range = p_data.move
 	jump = p_data.jump
+	_uncapped_move = move_range
+	_uncapped_spd = spd
+	_uncapped_hp = max_hp
+	_track_gear_caps = true
 	if p_data.skill_slots >= 0:
 		skill_slots = p_data.skill_slots
 	mods = [p_data.str_mod, p_data.dex_mod, p_data.con_mod, p_data.int_mod, p_data.wis_mod]
@@ -112,6 +128,7 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 		equipment.try_equip(item)
 	equipment.slot_changed.connect(_on_equipment_changed)
 	_sync_gear_defense(true)
+	_sync_gear_stats()
 	_rebuild_abilities()
 
 ## Adds a spell or skill that stays no matter what is equipped. Returns false (and learns nothing)
@@ -245,6 +262,41 @@ func _rebuild_abilities() -> void:
 func _on_equipment_changed(_slot: int) -> void:
 	_rebuild_abilities()
 	_sync_gear_defense()
+	_sync_gear_stats()
+
+## Moves stats by what changed in worn gear, as _sync_gear_defense does, so class and level values underneath stay put.
+func _sync_gear_stats() -> void:
+	var now := {}
+	for field: StringName in GEAR_STATS:
+		now[field] = equipment.total_defense(field)
+	var old := _gear_stats
+	_gear_stats = now
+	var delta := func(field: StringName) -> float: return float(now[field]) - float(old.get(field, 0.0))
+	_uncapped_move += roundi(delta.call(&"move_bonus"))
+	_uncapped_spd += roundi(delta.call(&"spd_bonus"))
+	_uncapped_hp += roundi(delta.call(&"hp_bonus"))
+	if _track_gear_caps:
+		move_range = maxi(_uncapped_move, MIN_MOVE)
+		spd = maxi(_uncapped_spd, MIN_SPD)
+		max_hp = maxi(_uncapped_hp, 1)
+		hp = clampi(hp, mini(hp, 1), max_hp)
+	jump = maxi(jump + roundi(delta.call(&"jump_bonus")), 0)
+	ac += roundi(delta.call(&"ac_bonus"))
+	skill_slots = maxi(skill_slots + roundi(delta.call(&"memory_bonus")), 0)
+	physical_resistance += delta.call(&"physical_resist")
+	magic_resistance += delta.call(&"magic_resist")
+	gear_damage = roundi(now[&"damage_flat"])
+	gear_ap_regen = now[&"ap_regen_bonus"]
+	gear_charge = now[&"charge_bonus"]
+
+## Sets class move underneath worn gear (Classes.apply_to_unit).
+func set_base_move(value: int) -> void:
+	_uncapped_move = value + roundi(float(_gear_stats.get(&"move_bonus", 0.0)))
+	move_range = maxi(_uncapped_move, MIN_MOVE)
+
+## Ticks a charged ability takes for this unit: its gear can shorten the wait.
+func charge_ticks_for(a: Ability) -> int:
+	return maxi(ceili(a.charge_ticks() * (1.0 - gear_charge)), 1) if a.is_charged() else 0
 
 ## Gear moves the Physical Armor/Magic Barrier CEILING; the current value is only clamped to it, never raised
 ## (except `refill`, used once at spawn), so unequip/re-equip can't be used to heal the pools.
@@ -408,7 +460,7 @@ func start_turn() -> void:
 	# into the unit's own turn. Earned stacks are kept.
 	physical_impact_pool = 0.0
 	magic_impact_pool = 0.0
-	ap = minf(ap + Tuning.AP_REGEN, max_ap)
+	ap = minf(ap + Tuning.AP_REGEN + gear_ap_regen, max_ap)
 	movement = move_range
 	_tick_cooldowns()
 	_tick_statuses()

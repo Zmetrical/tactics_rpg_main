@@ -77,11 +77,11 @@ static func scaling_bonus(attacker: Unit, ability: Ability) -> int:
 		return 0
 	var weapon := attacker.weapon_for(ability)
 	if weapon == null or weapon.ability == null:
-		return 0
+		return attacker.gear_damage
 	var grade := weapon.ability.scaling_grade
 	if weapon.weapon_type == Weapons.Type.STAFF and ability.damage_type == Ability.DamageType.MAGICAL and weapon.school == _school_of(ability, weapon):
 		grade = maxi(grade, Weapons.OWN_SCHOOL_GRADE)
-	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(grade))
+	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(grade)) + attacker.gear_damage
 
 ## A skill's discipline, else the school of the staff behind it.
 static func _school_of(ability: Ability, weapon) -> StringName:

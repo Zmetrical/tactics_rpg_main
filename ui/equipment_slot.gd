@@ -105,6 +105,8 @@ func _tooltip() -> String:
 	var text := "%s\n%s" % [_item.display_name, _item.kind_label()]
 	if _item.defense_summary() != "":
 		text += "\n" + _item.defense_summary()
+	if _item.stat_summary() != "":
+		text += "\n" + _item.stat_summary()
 	if _item.requirement_summary() != "":
 		text += "\nRequires " + _item.requirement_summary()
 	if _item.description != "":

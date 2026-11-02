@@ -37,6 +37,24 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var physical_armor: int = 0
 @export var magic_barrier: int = 0
 
+## Numbers this item moves while worn. Every effect fits on a stat line: rule-changing gear is out (docs/decisions/2026-11-02-rewards-and-builds.md).
+@export_group("Stats")
+@export var move_bonus: int = 0
+@export var jump_bonus: int = 0
+@export var spd_bonus: int = 0
+@export var memory_bonus: int = 0
+@export var ac_bonus: int = 0
+@export var hp_bonus: int = 0
+## Flat bonus damage on everything the wearer does.
+@export var damage_flat: int = 0
+@export var ap_regen_bonus: float = 0.0
+## Charged abilities land this fraction sooner (0.25 = 25% fewer ticks' wait).
+@export var charge_bonus: float = 0.0
+@export var physical_resist: float = 0.0
+@export var magic_resist: float = 0.0
+## A labelled trade-off: a big upside and a real cost, always removable, nothing hidden.
+@export var cursed: bool = false
+
 ## Minimum stat MODS (STR, DEX, CON, INT, WIS) the wearer needs to equip this. 0 = no requirement.
 @export_group("Requirements")
 @export var req_str: int = 0
@@ -91,6 +109,23 @@ func kind_label() -> String:
 	if is_weapon():
 		return "%s weapon" % HAND_NAMES[handedness]
 	return TYPE_NAMES[item_type]
+
+## "Cursed: +4 damage, -2 AC" for tooltips; empty when the item moves none of these.
+func stat_summary() -> String:
+	var parts: Array[String] = []
+	for row: Array in [[move_bonus, "Move"], [jump_bonus, "Jump"], [spd_bonus, "SPD"], [ac_bonus, "AC"], [hp_bonus, "HP"], [memory_bonus, "memory"], [damage_flat, "damage"]]:
+		if row[0] != 0:
+			parts.append("%+d %s" % [row[0], row[1]])
+	if ap_regen_bonus != 0.0:
+		parts.append("%+.2f AP regen" % ap_regen_bonus)
+	if charge_bonus != 0.0:
+		parts.append("%+d%% charge speed" % roundi(charge_bonus * 100.0))
+	if physical_resist != 0.0:
+		parts.append("%+d%% physical resist" % roundi(physical_resist * 100.0))
+	if magic_resist != 0.0:
+		parts.append("%+d%% magic resist" % roundi(magic_resist * 100.0))
+	var text := ", ".join(parts)
+	return "Cursed: " + text if cursed else text
 
 ## "+8 Physical Armor" for tooltips; empty when the item grants no defense.
 func defense_summary() -> String:

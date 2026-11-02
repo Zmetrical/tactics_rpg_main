@@ -42,7 +42,7 @@ static func apply_limits(equipment: Object, id: StringName) -> void:
 static func apply_to_unit(u: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]
 	u.unit_name = String(c["name"])
-	u.move_range = int(c["move"])
+	u.set_base_move(int(c["move"]))
 	u.armor_type = int(c["armor"])
 	apply_limits(u.equipment, id)
 

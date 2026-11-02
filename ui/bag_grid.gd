@@ -171,6 +171,8 @@ static func tip_for(item: Item) -> Dictionary:
 	var sections: Array[Dictionary] = []
 	if item.defense_summary() != "":
 		sections.append({"heading": "PROPERTIES", "marker": Palette.INK_LIGHT, "lines": [item.defense_summary()]})
+	if item.stat_summary() != "":
+		sections.append({"heading": "STATS", "marker": Palette.INK_LIGHT, "lines": [item.stat_summary()]})
 	if item.requirement_summary() != "":
 		sections.append({"heading": "REQUIRES", "marker": Palette.INK_LIGHT, "lines": [item.requirement_summary()]})
 	if item.ability != null:

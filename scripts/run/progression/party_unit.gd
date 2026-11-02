@@ -12,6 +12,7 @@ static func build(member, cell: Vector2i) -> Unit:
 	# Level-up growth (rival spec v2 8.3): HP, stat mods and discipline ranks on top of the shared UnitData.
 	if "hp_bonus" in member:
 		u.max_hp += int(member.hp_bonus)
+		u._uncapped_hp = u.max_hp
 		var stats: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
 		for k in stats.size():
 			u.mods[k] += int(member.stat_bonus.get(stats[k], 0))

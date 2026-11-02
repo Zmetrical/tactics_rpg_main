@@ -2,7 +2,7 @@
 
 Owner's direction, 2026-11-02: mechanics must grow out of the game's own systems, feel deep, and never feel shoved in. Parent: `docs/roadmap.md`. Evidence: `docs/game_review_2026-11.md`.
 
-All numbers here are starting values for playtesting. Ideas borrowed from other games come from memory, not from checking them.
+**Approved by the owner, 2026-11-02.** All numbers here are starting values for playtesting. Ideas borrowed from other games come from memory, not from checking them.
 
 ## Decisions
 
@@ -52,12 +52,14 @@ Seven surfaces, enough to combine and few enough to read at the game's camera di
 | Surface | Comes from | Effect on a unit | Lasts |
 |---|---|---|---|
 | **Water** | Torrent | Applies `wet` (exists) | 3 rounds |
-| **Oil** | Rogue, Ranger | +1 move cost | 4 rounds |
+| **Oil** | Ranger (a new rank 1 skill that throws oil) | +1 move cost | 4 rounds |
 | **Fire** | Cinder | 1d6 magic damage on entry and at turn start | 2 rounds |
 | **Ice** | Torrent on water | +1 move cost; a unit that stops here is Exposed | 2 rounds |
 | **Smoke** | Fire meeting water | Applies `obscured` (exists in the rules, so attacks get Disadvantage) | 2 rounds |
 | **Brambles** | Verdant | Restrained on entry for 1 turn | 3 rounds |
 | **Rubble** | Tremor | +1 move cost | Until the fight ends |
+
+**The clock:** combat has no rounds, so surfaces and burning props age on the charge timeline, beside `_tick_casts`, whoever is acting. A "round" in this design means a fixed number of ticks, set in tuning.
 
 ### Reactions
 
@@ -79,6 +81,20 @@ Existing skills gain a rider in the `skill_catalog.gd` extras, so no new skill s
 - Drench leaves water. Flame Arc and Pyre Burst leave fire.
 - Glacial Spike freezes water, and Static Field shocks it.
 - Vine Snare leaves brambles. Rending Quake leaves rubble.
+
+One new catalog row is needed: a rank 1 Ranger skill that throws oil, so the Scout and the Mage's fire can combine from the first fight.
+
+**Who has what:** the starting Mage has fire, water, ice and smoke. Lightning on water needs Static Field, a rank 2 Tempest skill, so it's the Stormcaller's signature and arrives at level 4 at the earliest.
+
+**Staff Advantage:** each staff has one school and gains Advantage when the target stands on a matching surface. Staffs have no armor matchup.
+
+| Staff school | Matching surfaces |
+|---|---|
+| Cinder | Oil, fire |
+| Torrent | Water, ice |
+| Tempest | Water, smoke |
+| Verdant | Brambles |
+| Tremor | Rubble |
 
 **Your charged spells gain depth for free.** A spell locks onto a tile and lands later, so the ground may have changed by then. You can soak a tile now and have the lightning arrive later, and enemies can walk off it or set it alight first.
 
@@ -130,7 +146,7 @@ Inspired by Final Fantasy Tactics' countdown, as decided.
 
 **In a fight:**
 1. A unit at 0 HP is **Down**, with a counter of 3 of its own turns.
-2. **Rescue:** a unit next to it spends 2 AP and **one flask charge**. The Down unit stands at 25% HP. Flasks already heal in exploration and refill at campfires, so saving someone costs tomorrow's healing.
+2. **Rescue:** a unit next to it spends 2 AP and **one charge of its own flask**. The Down unit stands at 25% HP. Flasks already heal in exploration and refill at campfires, so saving someone costs tomorrow's healing.
 3. Enemies can hit a Down unit to remove one from the counter. A smart enemy may go for this, which is the risk you take by ignoring them.
 4. At 0, the unit becomes a **crystal** on that tile, and is gone for good.
 5. **Win while someone is still Down:** they survive at 1 HP. This replaces today's `REVIVE_HP`, where every fallen unit comes back after a win.
@@ -141,8 +157,8 @@ So every Down unit asks a question: spend a flask, rush the win, or abandon them
 - The crystal holds the unit's worn gear. It stays at that location, in `loc_state`, and it is saved.
 - Win the fight, and you walk over and collect it.
 - **Flee, and it's left behind.** It stays until someone comes.
-- **Rivals collect it when they reach that location.** `BoardActor.Member` already has equipment, so they wear it. The hoarder personality goes out of its way for crystals.
-- Beat that rival and the gear comes back to you.
+- **Rivals collect it when they reach that location.** `BoardActor.Member` already has equipment, so they wear what their class allows and carry the rest. The hoarder personality goes out of its way for crystals.
+- Beat that rival and all of the gear comes back to you.
 
 **Limit worth knowing:** rivals only get a crystal when you flee, so a stolen crystal will be rare. I think that's right, because it will feel big when it happens. If it's too rare in playtesting, make the hoarder seek them from further away.
 
@@ -152,13 +168,14 @@ So every Down unit asks a question: spend a flask, rush the win, or abandon them
 
 Extra options when your party has the right class, needing no dice roll. This makes classes matter outside fights.
 
-- `board_events.gd` options gain a key such as `"class": &"knight"`. `checks.gd` already has hard requirements as a concept.
-- The option appears only if a living member has that class, and it's labelled: "[Knight] Order the deserters to stand down."
+- `board_events.gd` options gain a key such as `"class": &"fighter"`. `checks.gd` already has hard requirements as a concept.
+- **Most options tag a base class line:** `fighter` matches a Fighter, Knight or Champion, so class choice matters before promotion at level 4. A few options are promoted-only, as a reward.
+- The option appears only if a living member qualifies, and it's labelled: "[Fighter] Order the deserters to stand down."
 - **It costs something by being tied to who's alive:** lose your only Knight, and those options disappear.
 - **It should also connect to scenes:** the mill's Knight option may differ from the keep's.
 - Target: most of the planned 40 events have one or two class options.
 
-**Depends on classes**, which have their own design in roadmap Phase 3. All this needs from them is a `class_id` on `UnitData`.
+**Depends on classes**, decided in `docs/decisions/2026-11-02-weapons-and-classes.md`. All this needs from them is a `class_id` on `PartyMember` and `BoardActor.Member`. It can't live on `UnitData`, a shared resource, because promotion changes one unit.
 
 ## 7. What each mechanic does with the others
 

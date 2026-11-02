@@ -9,14 +9,15 @@ Fixes the findings of `docs/game_review_2026-11.md`. Written 2026-11-02. Each ph
 **Read in this order:** this file, `docs/superpowers/specs/2026-11-02-living-battlefield-design.md`, `docs/game_review_2026-11.md` (its own roadmap section is replaced by this file), `docs/set_dressing_rules.md` for scenery.
 
 **Where things stand:**
-- Nothing in this roadmap is built. The living battlefield design is written, and the owner hasn't approved it yet, so don't write its implementation plan until they do.
-- Next decision, waiting on the owner: which to design first. Recommended: **weapons and classes**. Others: exploring the road squares, attachment without bonds, or scope first.
+- Nothing in this roadmap is built. The living battlefield design is approved by the owner.
+- **Weapons and classes are decided:** `docs/decisions/2026-11-02-weapons-and-classes.md`. It replaces this file's Advantage proposal and weapon table where they differ, and its open list needs answers before the Phase 3 plan.
+- Next step: plan and build Phase 1.
 
-**This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps have no design yet:
+**This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.
 2. **Attachment without bonds.** Permadeath only hurts if players care about the unit.
 3. **Loot's hook.** Rule-changing gear was rejected and nothing replaced it, so what makes 1 of 3 choices feel different?
-4. **Weapons and classes.** Half the combat identity; should come before surfaces.
+4. **Weapons and classes.** Half the combat identity; should come before surfaces. Decided, see `docs/decisions/2026-11-02-weapons-and-classes.md`.
 5. **Production plan.** Who makes sprites, portraits, animation, effects and music.
 6. **Length targets.** Target run length and fight length.
 

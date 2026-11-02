@@ -85,8 +85,8 @@ static func _sheet(out: Dictionary, key: String, unit: Unit) -> void:
 			if live:
 				out["stats"] = str(unit.ac)
 			lines = [
-				"The unit's armor rating.",
-				"A strike's hit chance is the ability's accuracy plus DEX. AC is not part of it.",
+				"Strikes against this unit lose %d%% hit chance per AC above %d." % [Tuning.HIT_PENALTY_PER_AC, Tuning.AC_BASE],
+				"Spells that use a saving throw ignore AC.",
 			]
 		"PROF":
 			if live:

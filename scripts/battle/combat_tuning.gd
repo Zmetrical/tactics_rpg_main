@@ -16,9 +16,11 @@ const MAX_STACKS := 7
 const IMPACT_RESIST_WHILE_DEFENDED := 0.30
 
 # --- Hit chance / Advantage ---------------------------------------------------
-## Hit chance is accuracy, not armor penetration: Ability.accuracy + DEX mod * ACCURACY_PER_DEX, in percent.
-## A miss deals 0 damage and adds 0 Armor Shred / Fracture. Armor never changes hit chance.
+## Hit chance: Ability.accuracy + DEX mod * ACCURACY_PER_DEX - (target AC above AC_BASE) * HIT_PENALTY_PER_AC, in percent.
+## A miss deals 0 damage and adds 0 Armor Shred / Fracture. Physical Armor never changes hit chance; AC does.
 const ACCURACY_PER_DEX := 2
+const AC_BASE := 10
+const HIT_PENALTY_PER_AC := 3
 const HIT_CHANCE_MIN := 5
 const HIT_CHANCE_MAX := 95
 ## A hit whose d100 is at or under this is a critical hit (doubles the dice).

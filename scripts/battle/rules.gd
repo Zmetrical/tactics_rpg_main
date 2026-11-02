@@ -47,9 +47,10 @@ static func scaling_bonus(attacker: Unit, ability: Ability) -> int:
 		return 0
 	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(ability.scaling_grade))
 
-## Percent chance to land one strike: accuracy + DEX. Armor and resistances are not part of it.
-static func hit_chance(attacker: Unit, ability: Ability) -> int:
+## Percent chance to land one strike: accuracy + DEX, minus the target's AC above AC_BASE. Resistances are not part of it.
+static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
 	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX
+	raw -= maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
 	return clampi(raw, Tuning.HIT_CHANCE_MIN, Tuning.HIT_CHANCE_MAX)
 
 ## Chance after Advantage (two rolls, keep the success: 75 -> 94) or Disadvantage (keep the failure: 75 -> 56).
@@ -110,8 +111,8 @@ static func attack_roll(rng: RandomNumberGenerator, attacker: Unit, target: Unit
 	return resolve_attack(rng, roll, attacker, target, ability)
 
 ## d100 <= hit chance hits. A miss rolls no damage. Roll <= CRIT_ROLL on a hit doubles the dice.
-static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit, _target: Unit, ability: Ability) -> Dictionary:
-	var chance := hit_chance(attacker, ability)
+static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit, target: Unit, ability: Ability) -> Dictionary:
+	var chance := hit_chance(attacker, target, ability)
 	var hit := roll <= chance
 	var crit := hit and roll <= Tuning.CRIT_ROLL
 	var damage := 0

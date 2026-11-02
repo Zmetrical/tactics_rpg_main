@@ -1,15 +1,13 @@
 extends RefCounted
 ## Fire Emblem-style forecast numbers for one attacker -> defender pair. Pure maths, no state.
-## Mirrors Rules.resolve_attack / resolve_save (d20 + mod + PROF vs AC / DC; nat 20 always hits
-## and crits, nat 1 always misses; advantage = best of two d20s, disadvantage = worst of two).
-## Rules has no probability API and may not be edited, so the formulas are repeated here.
+## Mirrors Rules.resolve_attack / resolve_save. Attacks read Rules.hit_chance; saves are worked out here (d20 + mod + PROF vs DC).
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 
-## Phase 2: ATTACK rolls no longer use d20 vs AC. Hit % = Rules.hit_chance (accuracy + DEX), then
+## ATTACK rolls: hit % = Rules.hit_chance (accuracy + DEX - target AC above AC_BASE), then
 ## Rules.chance_with_mode for Advantage / Disadvantage. SAVE rolls are unchanged.
 const NOT_APPLICABLE := -1
 
@@ -27,7 +25,7 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int) -
 	var note := "Damage %d-%d" % [dmg_min, dmg_max]
 	match ability.roll:
 		Ability.Roll.ATTACK:
-			var chance := Rules.hit_chance(attacker, ability)
+			var chance := Rules.hit_chance(attacker, defender, ability)
 			hit = Rules.chance_with_mode(chance, mode)
 			crit = Rules.chance_with_mode(mini(chance, Tuning.CRIT_ROLL), mode)
 		Ability.Roll.SAVE:

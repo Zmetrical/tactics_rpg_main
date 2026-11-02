@@ -43,6 +43,8 @@ Only positive mods count.
 
 Pierced damage goes straight to Core Health but still feeds the impact pools. DEX also sets hit chance.
 
+AC lowers the hit chance of strikes against a unit: `HIT_PENALTY_PER_AC` (3%) per point above `AC_BASE` (10). Spells that use a saving throw ignore AC.
+
 ## Gear requirements
 
 - `Item.req_str`, `req_dex`, `req_con`, `req_int`, `req_wis` are minimum stat mods. 0 = none.

@@ -111,7 +111,7 @@ Sim after Phase 4 (win % at levels 4 and 7, 30 fights per case; its party also u
 
 `scripts/battle/battlefield.gd` holds surfaces, reactions and burning props; `Battle.field` owns it, and it ages on the charge timeline. Skills change it through `SkillDef.ground`. Magic gets Advantage when the target stands on its school's ground (`Rules.weapon_condition`, `Weapons.SCHOOL_GROUND`). Materials and opportunities come from scene names (`Battlefield.MATERIAL_WORDS`, `scripts/battle/opportunities.gd`), not from tags in the scene files. Mend and Cleanse are Verdant skills. Test: `scripts/tools/surface_test.gd`.
 
-Sim after the Phase 6 fixes (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 100/100, d3 60/67, d6 27/27, d8 23/27, elite 37/57, miniboss 33/43, boss 0/13. Fights ran 16 to 38 unit turns. Earlier sims had the Mage fighting with no staff, because `requirement_error` refused every item to a unit with a negative stat, so they aren't comparable.
+Sim after the Phase 6 fixes (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 97/100, d3 67/63, d6 30/43, d8 20/50, elite 47/57, miniboss 37/60, boss 3/17. Fights ran 17 to 38 unit turns. Earlier sims aren't comparable: the Mage had no staff, because `requirement_error` refused every item to a unit with a negative stat, and party units started every fight with 0 armor.
 
 ## Rewards and gear stats (roadmap Phase 6)
 

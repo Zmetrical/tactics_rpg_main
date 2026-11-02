@@ -298,6 +298,10 @@ func set_base_move(value: int) -> void:
 func charge_ticks_for(a: Ability) -> int:
 	return maxi(ceili(a.charge_ticks() * (1.0 - gear_charge)), 1) if a.is_charged() else 0
 
+## Armor and barrier back to full: a new fight.
+func refill_defense() -> void:
+	_sync_gear_defense(true)
+
 ## Gear moves the Physical Armor/Magic Barrier CEILING; the current value is only clamped to it, never raised
 ## (except `refill`, used once at spawn), so unequip/re-equip can't be used to heal the pools.
 func _sync_gear_defense(refill: bool = false) -> void:

@@ -201,6 +201,10 @@ func _test_offer() -> void:
 	_check("take_adds_to_the_bag", Loot.take(_item("copper_ring"), empty) and empty.placements().size() == 1)
 
 func _test_gaps() -> void:
+	var armored := _member("fighter")
+	armored.equipment.try_equip(_item("iron_cuirass"))
+	var built := PartyUnit.build(armored, Vector2i.ZERO)
+	_check("party_units_start_fights_with_full_armor", built.max_physical_armor > 0 and built.physical_armor == built.max_physical_armor)
 	var mage_unit := Unit.new(load("res://data/units/mage.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
 	_check("negative_stat_can_still_equip: the Mage holds its staff", mage_unit.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
 	var checker := Equipment.new()
@@ -210,9 +214,9 @@ func _test_gaps() -> void:
 	var m := _member("fighter")
 	var full: int = m.unit_data.max_hp
 	m.equipment.try_equip(_item("glass_charm"))
-	_check("member_max_hp_counts_gear: progression", Progression.max_hp(m) == full - 8)
-	_check("member_max_hp_counts_gear: member", m.max_hp() == full - 8)
-	_check("member_max_hp_counts_gear: checks", Checks.max_hp(m) == full - 8)
+	_check("member_max_hp_counts_gear: progression", Progression.max_hp(m) == full - 6)
+	_check("member_max_hp_counts_gear: member", m.max_hp() == full - 6)
+	_check("member_max_hp_counts_gear: checks", Checks.max_hp(m) == full - 6)
 	m.equipment.unequip(Equipment.Slot.AMULET)
 	_check("member_max_hp_returns", Progression.max_hp(m) == full)
 	var weak := _member("mage")

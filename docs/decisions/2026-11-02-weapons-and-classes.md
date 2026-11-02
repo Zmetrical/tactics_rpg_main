@@ -58,11 +58,18 @@ Fighter has one home discipline, because Combat has only Warrior. Its promotions
 
 Spell damage does not read the wielded weapon. `Rules.scaling_bonus` uses the ability's own `stat` and `scaling_grade`, so the Scaling decision is new work. The code was traced, and the game was not run.
 
+## Second round of answers
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Spell scaling with a non-staff weapon | The spell uses the wielded weapon's grade | One scaling rule for everything; a staff stays the better casting choice through its own higher grade | Battlemages out-damage Mages |
+| Flat hit bonuses | +10% from behind, +5% from high ground | Small next to Advantage; high ground is easier to hold for several turns | Forecasts show position is ignored |
+| One damage step | Each die goes up one size (d4, d6, d8, d10, d12). A d12 stays and adds +2. 2d6 becomes 2d8 | Works for every dice size and is easy to forecast | Advantage dominates damage |
+| Skill weapon requirements | Drafted in the Phase 3 plan from each skill's discipline and description, for the owner to review. Skill dice are retuned with the sim | Saves the owner a table of choices | A requirement feels wrong in play |
+| Off-hand items | Tower Shield: Fighter line and War Priest. Spellbook: Mage and Acolyte lines | Fits each class's role | A class needs a new off-hand |
+| Enemy armor | Goblins and goblin archers unarmored, orcs mail, Warlord plate | Every enemy has a weapon that counters it | Phase 4's human roster |
+| Old saves | Classes are assigned on load: fighter to Fighter, ranger to Scout, mage to Mage, goblin or orc recruits to Fighter. Tested on a copy, never on `run_save.dat` | The owner's run stays playable | Never expected |
+| Hybrid rank cap | Settled by reading `skill_catalog.gd`: all four hybrid spells need rank 1 in the second discipline, so the rank 1 cap works | | A hybrid needs rank 2 in its second discipline |
+
 ## Open / deferred
-- Scaling for a caster holding a non-staff weapon, such as a Battlemage's Sword: which grade a spell then uses. Needs an answer before the Phase 3 plan.
-- Size of the flat hit bonuses, and what "one damage step" means for each dice size.
-- Each physical skill's weapon requirement, and retuning skill dice after they lose their grades.
-- Which classes can use off-hand items such as Tower Shield and Spellbook.
-- Armor types for today's goblins and orcs.
-- Rank requirements of Storm Surge, Mudslide and Thorn Volley against the rank 1 cap; only Steam Burst was checked.
-- Promotion level depends on the owner's stopwatch run, which hasn't happened yet.
+- Promotion level depends on the owner's stopwatch run, which hasn't happened yet. It stays at level 4 as a data value until then.

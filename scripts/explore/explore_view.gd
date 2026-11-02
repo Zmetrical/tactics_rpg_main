@@ -25,6 +25,9 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Content = preload("res://scripts/explore/explore_content.gd")
 const EncounterRoll = preload("res://scripts/explore/encounter_roll.gd")
 const RunSave = preload("res://scripts/explore/run_save.gd")
+const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
+const Dress = preload("res://scripts/explore/location_dress.gd")
+const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
 const OverworldCacheScript = preload("res://scripts/run/overworld/overworld_cache.gd")
 const BoardGenScript = preload("res://scripts/run/board/board_generator.gd")
 const WorldScript = preload("res://scripts/explore/explore_world.gd")
@@ -99,6 +102,10 @@ func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([RunState.seed, loc.id])
 	var t0 := Time.get_ticks_msec()
+	if OS.get_environment("EXPLORE_SCENE_FILE") != "":
+		# Debug (screenshots): look at another scene of the same shape on this location.
+		loc.scene_path = OS.get_environment("EXPLORE_SCENE_FILE")
+		loc.region = StringName(OS.get_environment("EXPLORE_REGION"))
 	camp = Combat.camp_of(loc, RunState.map, RunState.board, rng)
 	scene = Loader.load_location(loc, RunState.party.size(), rng, camp.get("biome"))
 	if not scene.valid:
@@ -107,6 +114,12 @@ func _ready() -> void:
 		return
 	var fresh: bool = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
 	_build_location()
+	var paint := GroundPaint.new()
+	paint.name = "GroundPaint"
+	stage.add_child(paint)
+	var used_road := Dress.used_road(scene, loc.kind == &"room")
+	paint.paint(stage, grid, loc.region, used_road, hash([RunState.seed, loc.id]), scene.mood, Vector2i(scene.map.width, scene.map.height))
+	Dress.grow_over_lanes(stage, grid, scene, loc.region, used_road, exit_to, hash([RunState.seed, loc.id]))
 	_place_party()
 	_place_camp()
 	if not camp.is_empty():
@@ -129,12 +142,20 @@ func _ready() -> void:
 	for note in content.finish_away():
 		print("explore: " + note)
 		hud.say(note, 4.0)
-	hud.say(_place_name(loc), 3.0)
+	hud.say(scene.title if scene.title != "" else _place_name(loc), 3.0)
 	_refresh_hud()
+	var fade := ForegroundFade.new()
+	fade.name = "ForegroundFade"
+	stage.add_child(fade)
+	fade.setup(stage, grid)
 	refresh_highlights()
 	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
 	await hud.fade(0.0, Tune.EXPLORE_FADE)
+	await _opening_shot()
 	mode = Mode.EXPLORE
+	if OS.get_environment("EXPLORE_SHOT") != "":
+		_shot(OS.get_environment("EXPLORE_SHOT"))
+		return
 	RunSave.save()   # D22: the location as it stands (a fight starting below is not saved mid-way)
 	var gx := OS.get_environment("EXPLORE_GRANT_EXP")
 	if gx.is_valid_int() and not RunState.has_meta(&"grant_done"):
@@ -210,18 +231,7 @@ func _build_location() -> void:
 	if not loc.mirror and loc.rot == 0:
 		stage.build_tile_layers(loc.scene_path)
 	var next_id: int = scene.map.grid_props.size() + 1
-	# Room exit strips no board link uses: closed with rocks (they are border road ends).
-	var rock := load(Tune.CLOSED_EXIT_PROP) as PackedScene
-	for strip: Array in scene.closed:
-		var cells: Array[Vector2i] = []
-		for c: Vector2i in strip:
-			if grid.has_tile(c):
-				cells.append(c)
-				var n := rock.instantiate() as Node3D
-				n.position = Stage3D.cell_to_world(c, grid.height_at(c))
-				stage.add_child(n)
-		grid.add_prop(next_id, cells, true, true, false)
-		next_id += 1
+	Dress.close_exits(stage, grid, scene, loc.region, next_id)
 	# Exits: every strip leads on; explore_content.gd puts lock / hidden / passage props on the shut ones (and fills `locked`).
 	for x in loc.exits:
 		for c: Vector2i in scene.exits.get(x.to, []):
@@ -1224,6 +1234,8 @@ func _needs_prebuild() -> bool:
 	var headless := DisplayServer.get_name() == "headless"
 	if headless and OS.get_environment("EXPLORE_PREBUILD") == "":
 		return false
+	if OS.get_environment("EXPLORE_SHOT") != "":
+		return false
 	var c = OverworldCacheScript.get_seed(RunState.seed)
 	if c is Dictionary and is_instance_valid(c["terrain"]) and c["map"] == RunState.map and RunState.map != null:
 		return false
@@ -1240,3 +1252,35 @@ func _needs_prebuild() -> bool:
 	RunState.set_meta(&"prebuild", true)
 	RunFlow.go("overview")
 	return true
+
+
+## First visit of a run to an important room: the camera sweeps the scene, then settles on the party. Any input skips it (rules 12).
+func _opening_shot() -> void:
+	if loc.kind != &"room" or not Tune.OPENING_SHOT_ROOMS.has(String(loc.room_type)) or int(RunState.explore.visits.get(loc.id, 0)) != 1:
+		return
+	# Debug: EXPLORE_SWEEP=1 plays it before an EXPLORE_SHOT.
+	if DisplayServer.get_name() == "headless" or (OS.get_environment("EXPLORE_SHOT") != "" and OS.get_environment("EXPLORE_SWEEP") == ""):
+		return
+	var yaw: float = stage.yaw_degrees
+	var home: Vector3 = stage.cell_top(units[trail.leader].cell)
+	stage.set_camera_home(stage.map_center(), true, 0.01)
+	stage.yaw_degrees = yaw - Tune.OPENING_SHOT_TURN
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(stage, "yaw_degrees", yaw, Tune.OPENING_SHOT_TIME)
+	while tween.is_running() and not Input.is_anything_pressed():
+		await get_tree().process_frame
+	tween.kill()
+	stage.yaw_degrees = yaw
+	stage.set_camera_home(home, true, 0.35)
+
+
+## Debug: EXPLORE_SHOT=<png> frames the whole location, saves a screenshot and quits (with EXPLORE_START=<location>; needs a window).
+func _shot(path: String) -> void:
+	hud.show_explore(false)
+	stage.set_camera_home(stage.map_center(), true, 0.01)
+	for i in 30:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(path)
+	print("explore: shot %s" % path)
+	get_tree().quit()

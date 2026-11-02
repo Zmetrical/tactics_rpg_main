@@ -31,7 +31,7 @@ const ARRIVE_GRACE := 0.12   # after the last hop, how long before the unit goes
 const BLOB_SIZE := 0.8
 const BLOB_LIFT := 0.015
 const HIGHLIGHT_SIZE := 0.94
-const HIGHLIGHT_LIFT := 0.01
+const HIGHLIGHT_LIFT := 0.05
 
 # --- Camera ------------------------------------------------------------------
 const CAM_FOV := 30.0

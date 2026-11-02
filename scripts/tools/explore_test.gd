@@ -7,6 +7,8 @@ extends SceneTree
 ## match links, no side / slot used twice, every exit has a way back (DROP excepted), fits found, deterministic build, cache round
 ## trip, and every location loaded through location_loader.gd (mirrored / turned) still has its exits on the right border side,
 ## connected, with entries and markers reachable. ~25 s pipeline per seed.
+## Dressing rules (docs/set_dressing_rules.md): scenes use only the owner's models (syn_*) and interactables, nothing banned, and every
+## region dresses each category with at least 3 models (tools/make_scenes.py prints the table it was built from).
 ## Run: godot --headless -s res://scripts/tools/explore_test.gd           (seed 1; SEEDS=1,2,3; ONLY=scenes|world|path|room|castle)
 const MapLoader = preload("res://scripts/battle/map_loader.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
@@ -24,6 +26,9 @@ const MIN_ENTRY := 4
 const MIN_DEPLOY := 8
 const MIN_SPAWNS := 6
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## Rules section 2: no model whose kind or file name contains one of these.
+const BANNED: Array[String] = ["street_lamp", "statue", "sculpture", "plinth", "vase", "planter", "sword_stone", "runes", "crystal", "portal", "glowing", "sunflower", "cactus",
+		"palm", "coral", "mushroomhouse", "pipe", "turbine", "solar", "bottle"]
 
 var fails := 0
 var checked := 0
@@ -38,6 +43,7 @@ func _initialize() -> void:
 		for path in _scenes("%s/%s" % [ROOT, set_name]):
 			_check_scene(path)
 	print("explore test: %d scenes in %d ms" % [checked, Time.get_ticks_msec() - t0])
+	_check_manifest()
 	if only == "" or only == "world":
 		var seeds: Array[int] = [1]
 		if OS.get_environment("SEEDS") != "":
@@ -183,6 +189,35 @@ func _scenes(dir_path: String) -> Array[String]:
 	return out
 
 
+## Rules 2: nothing banned in the pick list.
+func _check_manifest() -> void:
+	var resolved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/synty_resolved.json"))["models"]
+	for kind: String in resolved:
+		for word: String in BANNED:
+			if kind.to_lower().contains(word) or String(resolved[kind]["model"]).get_file().to_lower().contains(word):
+				_fail("manifest", "banned model %s" % kind)
+
+
+## Rules 2: every prop the scene instances is one of the owner's models or an interactable, none banned.
+func _check_dressing(path: String) -> void:
+	var text := FileAccess.get_file_as_string(path)
+	# Every scene has a story (docs/set_dressing_rules.md 4): a title and a mood the light knows.
+	if not text.contains('metadata/title = "') or text.contains('metadata/title = ""'):
+		_fail(path, "no story title")
+	if not Regions.MOODS.has(text.get_slice('metadata/mood = "', 1).get_slice('"', 0)):
+		_fail(path, "unknown mood")
+	for line in text.split("
+"):
+		if not line.begins_with("[ext_resource") or not line.contains("/props/"):
+			continue
+		var file := line.get_slice("path=\"", 1).get_slice("\"", 0).get_file()
+		if file.begins_with("model_") or file.begins_with("prefab_"):
+			_fail(path, "placeholder prop %s" % file)
+		for word: String in BANNED:
+			if file.to_lower().contains(word):
+				_fail(path, "banned prop %s" % file)
+
+
 ## Grid as battle_view._build_grid, plus every blocking prop and interactable.
 static func _grid_from(r: MapLoader.MapResult, extra: Array) -> Grid:
 	var grid := Grid.new()
@@ -223,6 +258,7 @@ func _check_scene(path: String) -> void:
 	if packed == null:
 		_fail(path, "cannot load")
 		return
+	_check_dressing(path)
 	var root := packed.instantiate()
 	var region := StringName(String(root.get_meta("region", "")).to_upper())
 	var kind := String(root.get_meta("location_kind", ""))

@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/explore/synty_prop.gd" id="1_s"]
+[node name="GrassTall03" type="Node3D"]
+script = ExtResource("1_s")
+kind = 2
+footprint = Array[Vector2i]([Vector2i(0, 0)])
+model = "res://art/explore/synty/pnb_meadow_forest/SM_Env_Grass_Tall_Clump_03.fbx"
+height = 0.8
+surfaces = {"SM_Env_Grass_Tall_Clump_03_LOD0": [["res://art/explore/synty/pnb_meadow_forest/Grass_01.tga", "scissor"]]}
+fallback_texture = "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png"
+metadata/hand_edited = false

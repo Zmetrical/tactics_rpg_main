@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/explore/synty_prop.gd" id="1_s"]
+[node name="Fern01" type="Node3D"]
+script = ExtResource("1_s")
+kind = 2
+footprint = Array[Vector2i]([Vector2i(0, 0)])
+model = "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Fern_01.fbx"
+height = 0.56
+surfaces = {"SM_Env_Fern_01_LOD0": [["res://art/explore/synty/pnb_enchanted_forest/Fern_2_TGA.tga", "scissor"]]}
+fallback_texture = "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png"
+metadata/hand_edited = false

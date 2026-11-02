@@ -10,7 +10,10 @@ const EXPLORE_FADE := 0.25
 ## Leaving a location waits until every member is within this many tiles of the leader (split members are called back).
 const TRAIL_GATHER_DIST := 6
 ## Prop dropped on room exit strips no board link uses.
-const CLOSED_EXIT_PROP := "res://scenes/explore/props/model_boulder.tscn"
+## Opening camera shot (docs/set_dressing_rules.md 12): rooms that play it on the first visit of a run, degrees it turns, seconds.
+const OPENING_SHOT_ROOMS: Array[String] = ["elite", "miniboss", "hub", "shop", "castle_gate", "keep"]
+const OPENING_SHOT_TURN := 75.0
+const OPENING_SHOT_TIME := 2.6
 
 ## Combat switch (10): camp enemies spot a member within this many tiles with line of sight.
 const AGGRO_RADIUS := 4
@@ -40,11 +43,6 @@ const ROUNDS_TO_TICKS := 4
 ## Seed salts (CORE determinism: seed ^ salt, integer hash).
 const SALT_SCENE := 0xE5C3
 const SALT_ENC := 0xE7C0
-
-## Overworld prefab voxels (data/run/prefabs, 0.25 units each on the island) drawn at this many battle tiles per voxel in scenes.
-const PREFAB_TILE_PER_VOXEL := 0.5
-## A prefab column blocks its tile when at least this many voxels of it stand on layer >= 0.
-const PREFAB_BLOCK_MIN_VOXELS := 1
 
 ## Interactable placeholder looks (scripts/explore/interactable.gd): kind -> [[size, centre, colour], ...] in tile units, base on y = 0.
 ## Swap for real art later; only the look changes.

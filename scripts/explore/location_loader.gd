@@ -21,6 +21,9 @@ class LocationScene extends RefCounted:
 	var spawns := {}                  # EnemyStarts group ("camp", "near_N", ...; sides already turned) -> Array[Vector2i]
 	var slots: Array[Vector2i] = []   # content slots (path squares)
 	var rival_spots: Array[Vector2i] = []
+	var road: Array[Vector2i] = []    # road cells (ground paint)
+	var title := ""                   # the story's short title, shown on arrival
+	var mood := "noon"                # light (Regions.MOODS)
 	var interact: Array[Dictionary] = []   # {scene: PackedScene, xform: Transform3D, kind: StringName}
 
 
@@ -60,6 +63,9 @@ static func load_location(l, party_count: int, rng: RandomNumberGenerator, biome
 			if n is Node3D and not (n as Node3D).scene_file_path.is_empty():
 				inter_recs.append({"scene": load(n.scene_file_path), "xform": (n as Node3D).transform, "kind": n.get(&"interact_kind")})
 	var rivals := _cells(root.get_node_or_null("RivalSpots"))
+	var road_points: PackedVector2Array = root.get_meta("road", PackedVector2Array())
+	out.title = String(root.get_meta("title", ""))
+	out.mood = String(root.get_meta("mood", "noon"))
 	root.free()
 
 	var fit := _Fit.new(r.width, r.height, l.mirror, l.rot)
@@ -82,6 +88,8 @@ static func load_location(l, party_count: int, rng: RandomNumberGenerator, biome
 		out.spawns[turned] = fit.cells(groups[gname])
 	out.slots = fit.cells(slot_cells)
 	out.rival_spots = fit.cells(rivals)
+	for rp in road_points:
+		out.road.append(fit.cell(Vector2i(rp)))
 	for rec in inter_recs:
 		out.interact.append({"scene": rec["scene"], "xform": fit.xform * (rec["xform"] as Transform3D), "kind": rec["kind"]})
 	out.valid = true

@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/explore/synty_prop.gd" id="1_s"]
+[node name="Bush05" type="Node3D"]
+script = ExtResource("1_s")
+kind = 1
+footprint = Array[Vector2i]([Vector2i(0, 0)])
+model = "res://art/explore/synty/fantasykingdom/SM_Env_Bush_05.fbx"
+height = 0.9
+surfaces = {"SM_Env_Bush_05": [["res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png", "none"]]}
+fallback_texture = "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png"
+metadata/hand_edited = false

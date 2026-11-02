@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/explore/synty_prop.gd" id="1_s"]
+[node name="WallLong01" type="Node3D"]
+script = ExtResource("1_s")
+kind = 0
+footprint = Array[Vector2i]([Vector2i(-2, 0), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)])
+model = "res://art/explore/synty/pnb_meadow_forest/SM_Prop_Stonewall_Long_01.fbx"
+height = 1.0
+surfaces = {"SM_Prop_Stonewall_Long_01_LOD0": [["res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png", "none"]]}
+fallback_texture = "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png"
+metadata/hand_edited = false

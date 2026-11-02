@@ -9,9 +9,9 @@ Fixes the findings of `docs/game_review_2026-11.md`. Written 2026-11-02. Each ph
 **Read in this order:** this file, `docs/superpowers/specs/2026-11-02-living-battlefield-design.md`, `docs/game_review_2026-11.md` (its own roadmap section is replaced by this file), `docs/set_dressing_rules.md` for scenery.
 
 **Where things stand:**
-- Nothing in this roadmap is built. The living battlefield design is approved by the owner.
+- **Phase 1 is built except the export test,** because no 4.7.2 export templates are installed. Its playtest hasn't happened. AC now lowers hit chance and resistance is on. Plan: `docs/superpowers/plans/2026-11-02-phase-1-honest-rules.md`. Everything after Phase 1 is unbuilt. The living battlefield design is approved by the owner.
 - **Weapons and classes are decided:** `docs/decisions/2026-11-02-weapons-and-classes.md`. It replaces this file's Advantage proposal and weapon table where they differ, and its open list needs answers before the Phase 3 plan.
-- Next step: plan and build Phase 1.
+- Next step: install export templates and test the export, have the owner play Phase 1, then start Phase 2 (sound).
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.

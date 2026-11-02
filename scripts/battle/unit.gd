@@ -50,6 +50,8 @@ var fracture_stacks: int = 0
 var statuses: Dictionary = {}
 var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
 var _scene_actions: Array[Ability] = []
+var down_turns := 0
+var is_crystal := false
 var ac: int
 const GEAR_STATS: Array[StringName] = [&"move_bonus", &"jump_bonus", &"spd_bonus", &"memory_bonus", &"ac_bonus", &"hp_bonus", &"damage_flat",
 		&"ap_regen_bonus", &"charge_bonus", &"physical_resist", &"magic_resist"]
@@ -326,6 +328,17 @@ func has_status(id: StringName) -> bool:
 
 func is_alive() -> bool:
 	return hp > 0
+
+## Fallen but not gone: holds its tile and counts down. Can't act.
+func is_down() -> bool:
+	return down_turns > 0
+
+func go_down(turns: int) -> void:
+	down_turns = turns
+
+func stand_up(new_hp: int) -> void:
+	down_turns = 0
+	hp = new_hp
 
 func mod(stat: int) -> int:
 	return mods[stat]

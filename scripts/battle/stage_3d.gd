@@ -190,7 +190,9 @@ var _silhouettes: Dictionary = {}  # Texture2D -> ImageTexture (all opaque pixel
 var _ps1_mat: ShaderMaterial
 var _last_cam_z := Vector3.INF
 const SURFACE_LOOK := {&"water": [Color(0.15, 0.45, 0.95), 0], &"fire": [Color(1.0, 0.45, 0.05), 1], &"oil": [Color(0.3, 0.1, 0.4), 2],
-		&"ice": [Color(0.7, 0.95, 1.0), 3], &"smoke": [Color(0.75, 0.75, 0.75), 4], &"brambles": [Color(0.2, 0.6, 0.15), 5], &"rubble": [Color(0.5, 0.38, 0.25), 6]}
+		&"ice": [Color(0.7, 0.95, 1.0), 3], &"smoke": [Color(0.75, 0.75, 0.75), 4], &"brambles": [Color(0.2, 0.6, 0.15), 5], &"rubble": [Color(0.5, 0.38, 0.25), 6], &"crystal": [Color(0.55, 0.9, 1.0), 3]}
+const DOWN_TINT := Color(0.45, 0.45, 0.55)
+var _down := {}
 var _surface_root: Node3D
 var _surface_pool: Array[MeshInstance3D] = []
 var _surface_materials := {}
@@ -531,6 +533,16 @@ func _stand(u: Unit) -> void:
 	_step_frame[u] = UnitSprites.IDLE_FRAME
 	_apply_frame(u)
 
+## A Down unit stays drawn, greyed. Off again on rescue.
+func set_unit_down(u: Unit, down: bool) -> void:
+	if not _sprites.has(u):
+		return
+	if down:
+		_down[u] = true
+	else:
+		_down.erase(u)
+	(_sprites[u] as Sprite3D).modulate = DOWN_TINT if down else Color.WHITE
+
 func hide_unit(u: Unit) -> void:
 	_kill_tween(u)
 	var holder: Node3D = _holders[u]
@@ -620,7 +632,7 @@ func settle_unit(u: Unit) -> void:
 	_holders[u].position = unit_rest(u)
 	var sprite: Sprite3D = _sprites[u]
 	sprite.position.y = sprite_rest_y(u)
-	sprite.modulate = Color.WHITE
+	sprite.modulate = DOWN_TINT if _down.has(u) else Color.WHITE
 	sprite.shaded = true
 	_stand(u)
 

@@ -36,6 +36,10 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence"]
+## Permanent death (docs/decisions/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
+const DOWN_TURNS := 3
+const RESCUE_AP := 2.0
+const RESCUE_HP_RATIO := 0.25
 const FIRE_DICE := "1d6"
 const GROUND_STATUS_TURNS := 1
 const AI_MAX_ACTIONS := 2   # move-and-act rounds an AI unit takes per turn, if it can pay

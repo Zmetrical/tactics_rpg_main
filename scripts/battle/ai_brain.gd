@@ -18,6 +18,8 @@ const GROUND_STAND := {&"fire": 8.0, &"brambles": 3.0, &"ice": 2.0, &"water": 1.
 const LIT_HOSTILE := 3.0        # per hostile a skill's fire would catch through oil or brambles
 const LIT_ALLY := 6.0           # per ally it would catch
 const SCENE_ACTION_VALUE := 7.0 # per hostile a scene object's action would hit
+const DOWN_HIT_VALUE := 6.0     # a hit on a Down unit: moderate, below a typical attack on someone who can fight back
+const RESCUE_VALUE := 25.0      # standing an ally back up
 const HEAL_LOW_BONUS := 8.0     # healing someone below half HP is worth this much more
 const HURT_SAFETY_MULT := 2.0   # below half HP, a unit with a ranged ability cares this much more about safety
 const APPROACH := 2.0           # per tile from the nearest hostile, when not acting
@@ -47,6 +49,10 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 				var value := action_value(battle, unit, cell, a, aim, w)
 				if value > 0.0 and value + pos > best["score"]:
 					best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
+		if battle.rescue_flask.is_valid() and unit.can_afford(battle.Tuning.RESCUE_AP) and battle.rescue_flask.call(unit, false):
+			var fallen: Unit = battle.rescue_target_from(unit, cell)
+			if fallen != null and RESCUE_VALUE + pos > best["score"]:
+				best = {"cell": cell, "ability": &"rescue", "aim": fallen.cell, "score": RESCUE_VALUE + pos}
 		if battle.beside_opportunity(cell) and unit.can_afford(Opportunities.AP_COST):
 			var scene := _scene_action_plan(battle, unit, cell, hostiles)
 			if not scene.is_empty() and float(scene["value"]) + pos > best["score"]:
@@ -132,6 +138,9 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		_restore(unit, saved)
 		return total
 	for v: Unit in battle.victims_at(unit, ability, aim):
+		if v.is_down():
+			total += DOWN_HIT_VALUE * Rules.hit_chance(unit, v, ability) / 100.0
+			continue
 		var dmg := _expected(unit, v, ability, battle.units)
 		if v.side == unit.side:
 			total -= ALLY_HIT_COST * dmg
@@ -234,6 +243,10 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 			if u.is_alive() and u.side == unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
 				out.append(u.cell)
 		return out
+	if ability.area_radius <= 0:
+		for u: Unit in battle.units:
+			if u.is_down() and u.side != unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
+				out.append(u.cell)
 	for h in hostiles:
 		if Grid.distance(cell, h.cell) <= ability.range_tiles:
 			out.append(h.cell)

@@ -27,7 +27,7 @@ const Palette = preload("res://ui/theme/gbc_palette.gd")
 ## Everything the unit panel, hover preview and target panel draw.
 static func build(u: Unit) -> Dictionary:
 	var view := {
-		"name": "%s, %s" % [u.unit_name, Weapons.armor_name(u.armor_type)],
+		"name": "%s, DOWN %d" % [u.unit_name, u.down_turns] if u.is_down() else "%s, %s" % [u.unit_name, Weapons.armor_name(u.armor_type)],
 		"team": SideTint.side_name(u.side).to_upper(),
 		"accent": SideTint.color_for(u.side),
 		"letter": u.unit_name.substr(0, 1).to_upper(),

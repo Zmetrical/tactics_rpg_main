@@ -239,6 +239,14 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	battle.ground_changed.connect(_on_ground_changed)
 	battle.prop_destroyed.connect(func(cells: Array) -> void: stage.hide_props_at(cells))
 	battle.ground_hurt.connect(director.apply_results)
+	battle.unit_downed.connect(func(u: Unit) -> void:
+		stage.set_unit_down(u, true)
+		hud.unit_stats_changed.emit(u))
+	battle.unit_rescued.connect(func(u: Unit) -> void:
+		stage.set_unit_down(u, false)
+		stage.update_hp(u, u.hp)
+		hud.unit_stats_changed.emit(u))
+	battle.unit_crystal.connect(func(u: Unit) -> void: stage.hide_unit(u))
 	battle.setup_scene(prop_records, opportunity_spent)
 	battle.unit_joined.connect(_on_unit_joined)
 	battle.unit_stepped.connect(func(_u: Unit, _cell: Vector2i) -> void: Sound.play(&"footstep"))
@@ -969,6 +977,8 @@ func _on_ground_changed() -> void:
 		drawn[c] = battle.field.tiles[c]["id"]
 	for c: Vector2i in battle.field.burning_cells():
 		drawn[c] = &"fire"
+	for c: Vector2i in battle.crystal_cells():
+		drawn[c] = &"crystal"
 	stage.set_surfaces(drawn)
 	_update_ground_label()
 	_update_highlights()

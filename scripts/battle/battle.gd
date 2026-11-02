@@ -67,6 +67,10 @@ var log_gate := Callable()
 signal unit_died(unit: Unit)
 ## The ground changed: redraw it. prop_destroyed: these cells' prop is gone (burnt or toppled).
 signal ground_changed
+## Permanent death: a player unit fell, its counter hit 0, or an ally stood it back up.
+signal unit_downed(unit: Unit)
+signal unit_crystal(unit: Unit)
+signal unit_rescued(unit: Unit)
 signal opportunity_used(op: StringName)
 signal prop_destroyed(cells: Array)
 ## The ground hurt someone, outside any action: results as in action_executed.
@@ -95,6 +99,9 @@ var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first tu
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
 var field: Battlefield
+## (unit, spend) -> has a flask charge, spending one when `spend`. Set by whoever owns the flasks; unset = no rescues.
+var rescue_flask: Callable = Callable()
+var _rescue_action: Opportunities.Action
 var opportunity := {}   # Opportunities.find: this scene's one single-use action, or {}
 var _horn_blown := {}   # Unit -> true: its horn has sounded this fight
 
@@ -156,14 +163,15 @@ func pick_next() -> Unit:
 	for _i in 1000:
 		var best: Unit = null
 		for u in units:
-			if u.is_alive() and u.ct >= 100 and not is_charging(u) and (best == null or _goes_before(u, best)):
+			if (u.is_alive() or u.is_down()) and u.ct >= 100 and not is_charging(u) and (best == null or _goes_before(u, best)):
 				best = u
 		if best != null:
 			return best
 		var any_alive := false
 		for u in units:
-			if u.is_alive():
+			if u.is_alive() or u.is_down():
 				u.ct += u.spd
+			if u.is_alive():
 				any_alive = true
 		if not any_alive:
 			return null
@@ -192,6 +200,11 @@ func _begin_turn(unit: Unit) -> void:
 		unit.ct -= 100
 		log_message.emit("%s is caught off guard." % unit.data.display_name)
 		_next_turn.call_deferred()
+		return
+	if unit.is_down():
+		_begin_turn_for_down(unit)
+		if state != State.ENDED:
+			_next_turn()
 		return
 	current = unit
 	unit.start_turn()
@@ -291,7 +304,7 @@ func unit_at(cell: Vector2i) -> Unit:
 func occupied(except: Unit = null) -> Dictionary:
 	var out: Dictionary = {}
 	for u in units:
-		if u.is_alive() and u != except:
+		if (u.is_alive() or u.is_down()) and u != except:
 			out[u.cell] = true
 	return out
 
@@ -337,6 +350,8 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		return out
 	if ability.area_radius <= 0:
 		var u := unit_at(cell)
+		if u == null:
+			u = down_at(cell)
 		if u != null and u.side != user.side:
 			out.append(u)
 	elif grid.has_tile(cell):
@@ -344,6 +359,13 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 			if u.is_alive() and Grid.distance(u.cell, cell) <= ability.area_radius:
 				out.append(u)
 	return out
+
+## A Down unit on this tile, if any.
+func down_at(cell: Vector2i) -> Unit:
+	for u in units:
+		if u.is_down() and u.cell == cell:
+			return u
+	return null
 
 ## Rows of {"unit", "mode"} for the targeting preview.
 func preview(user: Unit, ability: Ability, cell: Vector2i) -> Array:
@@ -468,13 +490,13 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if user == null or ability == null or is_charging(user):
 		log_message.emit("Can't use that ability right now")
 		return false
-	if not user.can_use(ability):
+	if not (ability is Opportunities.Action) and not user.can_use(ability):
 		log_message.emit("Not enough AP: %s needs %s, %s has %s" % [ability.display_name, ap_str(ability.ap_cost), user.unit_name, ap_str(user.ap)])
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
 	if ability is Opportunities.Action:
-		return _use_opportunity(user, ability, cell)
+		return _use_rescue(user, ability, cell) if ability.op == &"rescue" else _use_opportunity(user, ability, cell)
 	if Grid.distance(user.cell, cell) > ability.range_tiles:
 		log_message.emit("Out of range")
 		return false
@@ -594,6 +616,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		shared = Rules.roll_damage(rng, ability, false, user)
 	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
 	for v: Unit in victims:
+		if v.is_down():
+			results.append(_hit_down(user, v, ability))
+			continue
 		if not v.is_alive():
 			continue
 		if ability.get("heals") == true:
@@ -660,12 +685,19 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		log_message.emit("%s takes %s" % [who, dmg_text])
 	if victim.is_alive():
 		_check_horn(victim)
+	var downed := false
 	if not victim.is_alive():
 		_cancel_casts_of(victim)
 		_cancel_casts_targeting(victim)
-		unit_died.emit(victim)
-		log_message.emit("%s falls" % victim.unit_name)
-	return {"unit": victim, "amount": amount, "info": info, "died": not victim.is_alive(), "hp_after": victim.hp, "report": report}
+		if victim.side == Unit.Side.PLAYER:
+			downed = true
+			victim.go_down(Tuning.DOWN_TURNS)
+			unit_downed.emit(victim)
+			log_message.emit("%s is Down: %d turns" % [victim.unit_name, victim.down_turns])
+		else:
+			unit_died.emit(victim)
+			log_message.emit("%s falls" % victim.unit_name)
+	return {"unit": victim, "amount": amount, "info": info, "died": not victim.is_alive() and not downed, "downed": downed, "hp_after": victim.hp, "report": report}
 
 ## The first time a unit with a horn falls to half HP and survives, its reinforcements arrive.
 func _check_horn(u: Unit) -> void:
@@ -736,6 +768,85 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 	check_end()
 	return true
 
+# --- Down, rescue, crystal -----------------------------------------------------
+
+## A Down unit's turn comes round on the clock: one off the counter, and nothing else.
+func _begin_turn_for_down(unit: Unit) -> void:
+	unit.ct -= 100
+	unit.down_turns -= 1
+	if unit.down_turns <= 0:
+		_become_crystal(unit)
+	else:
+		log_message.emit("%s is Down: %d turns" % [unit.unit_name, unit.down_turns])
+		unit_downed.emit(unit)
+
+func _become_crystal(unit: Unit) -> void:
+	unit.down_turns = 0
+	unit.is_crystal = true
+	log_message.emit("%s is lost to the crystal" % unit.unit_name)
+	unit_crystal.emit(unit)
+	ground_changed.emit()
+
+func crystal_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for u in units:
+		if u.is_crystal:
+			out.append(u.cell)
+	return out
+
+## A hostile attack on a Down unit: a landed hit takes one off its counter, and that is all it can do.
+func _hit_down(user: Unit, v: Unit, ability: Ability) -> Dictionary:
+	var info := {}
+	var landed := true
+	if ability.roll == Ability.Roll.ATTACK:
+		info = Rules.attack_roll(rng, user, v, ability, Rules.Mode.NORMAL)
+		landed = info["hit"]
+	if landed:
+		v.down_turns -= 1
+		log_message.emit("%s strikes the fallen %s: %d turns" % [user.unit_name, v.unit_name, v.down_turns])
+		if v.down_turns <= 0:
+			_become_crystal(v)
+		else:
+			unit_downed.emit(v)
+	return {"unit": v, "amount": 0, "info": info, "died": false, "downed": true, "hp_after": 0, "report": {}}
+
+## The Rescue action, when `unit` can pay for it and stands beside a Down ally. Else null.
+func rescue_action_for(unit: Unit) -> Ability:
+	if not rescue_flask.is_valid() or not unit.is_alive() or not unit.can_afford(Tuning.RESCUE_AP) or not rescue_flask.call(unit, false):
+		return null
+	if rescue_target_from(unit, unit.cell) == null:
+		return null
+	if _rescue_action == null:
+		_rescue_action = Opportunities.Action.new()
+		_rescue_action.op = &"rescue"
+		_rescue_action.display_name = "Rescue"
+		_rescue_action.effect_text = "Spends a flask charge to stand a Down ally beside you back up at a quarter of their HP."
+		_rescue_action.ap_cost = Tuning.RESCUE_AP
+		_rescue_action.roll = Ability.Roll.AUTO
+		_rescue_action.range_tiles = 1
+	return _rescue_action
+
+func rescue_target_from(unit: Unit, cell: Vector2i) -> Unit:
+	for u in units:
+		if u.is_down() and u.side == unit.side and Grid.distance(u.cell, cell) == 1:
+			return u
+	return null
+
+func _use_rescue(user: Unit, action: Ability, cell: Vector2i) -> bool:
+	var ally := down_at(cell)
+	if ally == null or ally.side != user.side or Grid.distance(user.cell, cell) != 1 or not user.can_afford(action.ap_cost):
+		return false
+	if not rescue_flask.is_valid() or not rescue_flask.call(user, true):
+		return false
+	user.spend(action)
+	ally.stand_up(ceili(ally.max_hp * Tuning.RESCUE_HP_RATIO))
+	ally.standing_on = field.surface_at(ally.cell)
+	log_message.emit("%s rescues %s" % [user.unit_name, ally.unit_name])
+	unit_rescued.emit(ally)
+	_refresh_scene_action(user)
+	resources_changed.emit()
+	return true
+
 func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	var gain := mini(amount, v.max_hp - v.hp)
 	v.hp += gain
@@ -769,6 +880,9 @@ func _refresh_scene_action(unit: Unit) -> void:
 	var action: Array[Ability] = []
 	if beside_opportunity(unit.cell):
 		action.append(opportunity["ability"])
+	var rescue := rescue_action_for(unit)
+	if rescue != null:
+		action.append(rescue)
 	unit.set_scene_actions(action)
 
 func _remove_opportunity_prop() -> void:
@@ -777,7 +891,7 @@ func _remove_opportunity_prop() -> void:
 	prop_destroyed.emit(cells if not cells.is_empty() else opportunity["cells"])
 
 func _use_opportunity(user: Unit, action: Ability, cell: Vector2i) -> bool:
-	if not beside_opportunity(user.cell):
+	if not beside_opportunity(user.cell) or not user.can_afford(action.ap_cost):
 		return false
 	var prop: Vector2i = opportunity["cells"][0]
 	var hurt: Array[Unit] = []
@@ -880,6 +994,8 @@ func _tick_ground() -> void:
 
 ## Fire hurts; the rest set a status. `standing` = a turn starting here rather than a step onto it.
 func _enter_ground(unit: Unit, standing := false) -> void:
+	if not unit.is_alive():
+		return
 	unit.standing_on = field.surface_at(unit.cell)
 	match unit.standing_on:
 		&"fire":
@@ -915,8 +1031,13 @@ func _run_ai(unit: Unit) -> void:
 			await move_unit(unit, plan["cell"])
 		if state == State.ENDED or current != unit or not unit.is_alive():
 			return
+		if plan["ability"] is StringName:   # &"rescue": the action exists only once the unit stands beside the ally
+			var rescue := rescue_action_for(unit)
+			if rescue != null:
+				use_ability(unit, rescue, plan["aim"])
+			continue
 		var ability: Ability = plan["ability"]
-		if ability == null or not unit.can_use(ability) or Grid.distance(unit.cell, plan["aim"]) > ability.range_tiles:
+		if ability == null or not (unit.can_use(ability) or ability is Opportunities.Action) or Grid.distance(unit.cell, plan["aim"]) > ability.range_tiles:
 			break
 		var target := unit_at(plan["aim"])
 		attack_lineup.emit(unit, target if target != null else unit)

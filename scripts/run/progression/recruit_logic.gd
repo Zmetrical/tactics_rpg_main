@@ -21,9 +21,9 @@ static func can_recruit(offer: Dictionary, gold: int, party_size: int) -> bool:
 	return not bool(offer["taken"]) and gold >= int(offer["price"]) and party_size < P.PARTY_CAP
 
 ## Fills `member` (a fresh PartyMember / BoardActor.Member) from the offer: unit, level (points pre-spent), full HP. Marks it taken.
-static func fill(member: Object, offer: Dictionary, used_names: Array = []) -> void:
+static func fill(member: Object, offer: Dictionary, used_names: Array = [], with_extra := false) -> void:
 	member.unit_data = load(String(offer["unit"]))
-	var person := Recruits.next_for(String(offer["unit"]), used_names)
+	var person := Recruits.next_for(String(offer["unit"]), used_names, with_extra)
 	member.member_name = person["name"] if not person.is_empty() else Recruits.spare_name(used_names.size())
 	if member.equipment != null:
 		Classes.apply_limits(member.equipment, Classes.id_of(member))

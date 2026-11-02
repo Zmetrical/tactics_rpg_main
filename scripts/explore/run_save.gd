@@ -9,6 +9,7 @@ const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const BoardAI = preload("res://scripts/run/board/board_ai.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
@@ -67,7 +68,7 @@ static func save() -> Error:
 	for a in st.actors:
 		actors.append(_actor(a))
 	var d := {
-		"version": VERSION, "seed": RunState.seed, "rng": RunState.rng.state, "gold": RunState.gold, "end_reason": RunState.end_reason,
+		"version": VERSION, "seed": RunState.seed, "rng": RunState.rng.state, "gold": RunState.gold, "difficulty": RunState.difficulty, "end_reason": RunState.end_reason,
 		"party": party, "bag": bag,
 		"board": st.to_dict(),
 		"board_extra": {"quests_taken": st.quests_taken, "quests_done": st.quests_done, "caches": caches, "crystals": crystals, "truces": st.truces,
@@ -141,6 +142,8 @@ static func load_run() -> bool:
 	RunState.new_run(int(d["seed"]))
 	RunState.rng.state = int(d["rng"])
 	RunState.gold = int(d["gold"])
+	RunState.difficulty = int(d.get("difficulty", 0))
+	EncounterBuilder.difficulty = RunState.difficulty
 	RunState.end_reason = String(d["end_reason"])
 	RunState.party.clear()
 	var refused: Array = []

@@ -37,6 +37,13 @@ const LINES: Array[String] = [
 	"A gate post, no gate. Fresh rope on it, tied in a mourner's knot.",
 ]
 
+## The choices at the end of a run: id -> [label, the one line of result]. Nothing explains them.
+const ENDINGS := {
+	&"take": ["Take the crown", "It fits. It has always fit."],
+	&"break": ["Break it", "It breaks easily. Across the island, the pale stones crack."],
+	&"leave": ["Leave it", "The gate shuts behind you. Someone else is already on the road."],
+}
+
 ## The line for this place, or "" for most places.
 static func line_for(run_seed: int, location: int) -> String:
 	var h := absi(hash([run_seed, location, "found"]))

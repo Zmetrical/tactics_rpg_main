@@ -10,6 +10,7 @@ extends Node
 ## player, the rivals (greedy stub) and wandering groups move (board_ai.gd); meets with the player are fights (negotiation is spec 2).
 ## Every prompt goes through the encounter card (show_choice / tumble); the view draws tokens, rings, arrows and the top bar strip.
 const Crystals = preload("res://scripts/run/progression/crystals.gd")
+const Profile = preload("res://scripts/run/profile.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
@@ -958,7 +959,7 @@ func _recruit(id: int) -> void:
 	var m := RunState.PartyMember.new()
 	m.equipment = Equipment.new()
 	RunState.gold -= int(o["price"])
-	Recruit.fill(m, o, RunState.party.map(func(p) -> String: return p.member_name))
+	Recruit.fill(m, o, RunState.party.map(func(p) -> String: return p.member_name), Profile.has_unlock(&"recruits"))
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	RunState.party.append(m)

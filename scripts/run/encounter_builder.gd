@@ -26,6 +26,10 @@ const BOSS_ESCORTS := 3
 
 ## Enemy stats grow per layer of depth.
 const HP_PER_LAYER := 0.05
+## A harder run (Profile unlock): read once when a run starts, and saved with it.
+const DIFFICULTY_HP := 0.2
+const DIFFICULTY_AC := 1
+static var difficulty := 0
 const LAYERS_PER_AC := 3
 const LAYERS_PER_EXTRA_ENEMY := 3
 ## Bodies multiply incoming damage faster than levels answer it, so depth stops adding them here.
@@ -72,8 +76,8 @@ static func build(node: RunMap.MapNode, _rng: RandomNumberGenerator) -> Dictiona
 		"biome_path": BIOMES[biome_name],
 		"map_size": size,
 		"enemy_scale": {
-			"hp_mult": 1.0 + HP_PER_LAYER * depth,
-			"ac_bonus": floori(float(depth) / LAYERS_PER_AC),
+			"hp_mult": (1.0 + HP_PER_LAYER * depth) * (1.0 + DIFFICULTY_HP * difficulty),
+			"ac_bonus": floori(float(depth) / LAYERS_PER_AC) + DIFFICULTY_AC * difficulty,
 			"extra_enemies": mini(floori(float(depth) / LAYERS_PER_EXTRA_ENEMY), MAX_EXTRA_ENEMIES),
 			"boss": is_boss,
 			"roster": node.enemy_roster,
@@ -118,6 +122,9 @@ static func scale_enemy(u: Unit, enemy_scale: Dictionary) -> void:
 		var ab: float = float(enemy_scale.get("abyss", 0.0))
 		if ab > 0.0:
 			u.max_hp = roundi(u.max_hp * (1.0 + ab))
+			u.hp = u.max_hp
+		if difficulty > 0:
+			u.max_hp = roundi(u.max_hp * (1.0 + DIFFICULTY_HP * difficulty))
 			u.hp = u.max_hp
 		return
 	u.max_hp = maxi(1, roundi(u.max_hp * float(enemy_scale["hp_mult"])))

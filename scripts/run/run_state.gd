@@ -7,6 +7,7 @@ const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 
 class PartyMember extends RefCounted:
@@ -47,8 +48,13 @@ var encounter_node = null
 ## Why the run ended in a defeat other than a wipe (board: "Rival Kael claimed the throne."), "" = none.
 var end_reason := ""
 var active := false
+var difficulty := 0            # fixed for the run; saved with it
+var next_difficulty := 0       # the title screen's choice for the next run
+var next_start_item := ""      # the title screen's starting gear for the next run
 
 func new_run(p_seed: int) -> void:
+	difficulty = next_difficulty
+	EncounterBuilder.difficulty = difficulty
 	seed = p_seed
 	rng = RandomNumberGenerator.new()
 	rng.seed = seed
@@ -72,6 +78,8 @@ func new_run(p_seed: int) -> void:
 		for item in member.unit_data.starting_equipment:
 			member.equipment.try_equip(item)
 		party.append(member)
+	if next_start_item != "":
+		bag.add((load(next_start_item) as Resource).duplicate())
 	active = true
 
 ## The node the current fight / shop is about: encounter_node when set (board AMBUSH), else the room at current_node, else null.

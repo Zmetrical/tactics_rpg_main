@@ -5,6 +5,11 @@ const Classes = preload("res://scripts/run/progression/classes.gd")
 const BoardTuning = preload("res://data/run/board_tuning.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const Events = preload("res://data/run/board_events.gd")
+const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
+const Profile = preload("res://scripts/run/profile.gd")
+const RunMap = preload("res://scripts/run/run_map.gd")
+const Recruits = preload("res://data/run/recruits.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const FoundText = preload("res://data/run/found_text.gd")
 const Item = preload("res://scripts/inventory/item.gd")
@@ -21,6 +26,7 @@ func _init() -> void:
 	_test_rivals()
 	_test_found()
 	_test_events()
+	_test_profile()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -89,3 +95,37 @@ func _test_events() -> void:
 		for w: int in band:
 			total += w
 		_check("road_squares_get_events: %d of %d" % [band[2], total], float(band[2]) / total >= 0.15)
+
+func _test_profile() -> void:
+	var path := "user://profile_test.cfg"
+	DirAccess.remove_absolute(path)
+	_check("no_profile_means_nothing_unlocked", (Profile.load_data(path)["unlocks"] as Array).is_empty())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("%%% not a config [[[")
+	f.close()
+	_check("corrupt_profile_falls_back", (Profile.load_data(path)["endings"] as Array).is_empty())
+	DirAccess.remove_absolute(path)
+	_check("each_new_ending_unlocks_one: first", Profile.record_ending(&"take", path) == &"recruits")
+	_check("same_ending_unlocks_once", Profile.record_ending(&"take", path) == &"")
+	_check("each_new_ending_unlocks_one: second", Profile.record_ending(&"break", path) == &"starting_gear")
+	_check("each_new_ending_unlocks_one: third", Profile.record_ending(&"leave", path) == &"hard")
+	_check("unlocks_are_read_back", Profile.has_unlock(&"hard", path) and Profile.has_unlock(&"recruits", path))
+	DirAccess.remove_absolute(path)
+	var node := RunMap.MapNode.new()
+	node.type = RunMap.NodeType.BATTLE
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	EncounterBuilder.difficulty = 0
+	var normal: Dictionary = EncounterBuilder.build(node, rng)["enemy_scale"]
+	rng.seed = 1
+	EncounterBuilder.difficulty = 1
+	var hard: Dictionary = EncounterBuilder.build(node, rng)["enemy_scale"]
+	EncounterBuilder.difficulty = 0
+	_check("difficulty_raises_enemy_stats", hard["hp_mult"] > normal["hp_mult"] and hard["ac_bonus"] > normal["ac_bonus"])
+	_check("extra_recruits_only_when_unlocked", Recruits.next_for("res://data/units/fighter.tres", ["Bram", "Hild"]).is_empty() and not Recruits.next_for("res://data/units/fighter.tres", ["Bram", "Hild"], true).is_empty())
+	for row: Dictionary in Recruits.EXTRA:
+		_check("extra_recruit_has_a_skill: %s" % row["name"], SkillCatalog.by_id(row["skill"]) != null and SkillCatalog.by_id(row["skill"]).personal_to == row["name"])
+	for ending: StringName in FoundText.ENDINGS:
+		_check("ending_has_one_line: %s" % ending, String(FoundText.ENDINGS[ending][1]).length() < 120)
+	for p: String in Profile.START_GEAR:
+		_check("start_gear_loads: %s" % p, p == "" or load(p) != null)

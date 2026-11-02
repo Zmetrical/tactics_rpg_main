@@ -6,6 +6,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const AiRoles = preload("res://scripts/battle/ai_roles.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -13,6 +14,11 @@ const Unit = preload("res://scripts/battle/unit.gd")
 const KEEP_AWAY_CAP := 5
 const CHARGED_VALUE := 0.6      # a charged ability lands later, and the target can walk away
 const ALLY_HIT_COST := 2.0      # an ally caught in an area counts against it at this much per damage
+const GROUND_STAND := {&"fire": 8.0, &"brambles": 3.0, &"ice": 2.0, &"water": 1.0, &"oil": 1.0}   # what standing on it costs
+const LIT_HOSTILE := 3.0        # per hostile a skill's fire would catch through oil or brambles
+const LIT_ALLY := 6.0           # per ally it would catch
+const SCENE_ACTION_VALUE := 7.0 # per hostile a scene object's action would hit
+const HEAL_LOW_BONUS := 8.0     # healing someone below half HP is worth this much more
 const HURT_SAFETY_MULT := 2.0   # below half HP, a unit with a ranged ability cares this much more about safety
 const APPROACH := 2.0           # per tile from the nearest hostile, when not acting
 
@@ -26,7 +32,7 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 				cells.append(c)
 	var abilities: Array[Ability] = []
 	for a: Ability in unit.abilities:
-		if a.damage_dice != "" and not (a is SpellDef) and unit.can_use(a):
+		if a.damage_dice != "" and not (a is SpellDef) and not (a is Opportunities.Action) and unit.can_use(a):
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
@@ -36,11 +42,47 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 		if idle > best["score"]:
 			best = {"cell": cell, "ability": null, "aim": cell, "score": idle}
 		for a in abilities:
-			for aim in _aims(battle, a, cell, hostiles):
+			for aim in _aims(battle, unit, a, cell, hostiles):
 				var value := action_value(battle, unit, cell, a, aim, w)
 				if value > 0.0 and value + pos > best["score"]:
 					best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
+		if battle.beside_opportunity(cell) and unit.can_afford(Opportunities.AP_COST):
+			var scene := _scene_action_plan(battle, unit, cell, hostiles)
+			if not scene.is_empty() and float(scene["value"]) + pos > best["score"]:
+				best = {"cell": cell, "ability": battle.opportunity["ability"], "aim": scene["aim"], "score": float(scene["value"]) + pos}
 	return best
+
+## The scene object's best aim from `cell`, if it would hit someone. Oil and water only set up other skills, so the AI leaves them.
+static func _scene_action_plan(battle: Object, unit: Unit, cell: Vector2i, hostiles: Array[Unit]) -> Dictionary:
+	var op: StringName = battle.opportunity["op"]
+	var prop: Vector2i = battle.opportunity["cells"][0]
+	if op == &"fire_engine":
+		var aim := Vector2i.ZERO
+		var best := 0
+		for h in hostiles:
+			if Grid.distance(cell, h.cell) > Opportunities.ENGINE_RANGE:
+				continue
+			var near := 0
+			for u: Unit in battle.units:
+				if u.is_alive() and Grid.distance(u.cell, h.cell) <= 1:
+					near += 1 if u.side != unit.side else -1
+			if near > best:
+				best = near
+				aim = h.cell
+		return {"aim": aim, "value": best * SCENE_ACTION_VALUE} if best > 0 else {}
+	if op == &"topple_wall":
+		var away := (prop - cell).clampi(-1, 1)
+		var count := 0
+		for h in hostiles:
+			for i in Opportunities.TOPPLE_LENGTH:
+				if h.cell == prop + away * (i + 1):
+					count += 1
+		return {"aim": prop, "value": count * SCENE_ACTION_VALUE} if count > 0 else {}
+	if op == &"fire_stacks":
+		for h in hostiles:
+			if Grid.distance(h.cell, prop) <= 1:
+				return {"aim": prop, "value": SCENE_ACTION_VALUE}
+	return {}
 
 ## Every tile `unit` can walk to on a full turn, and every tile it can then hit: what the player may check at any time.
 ## -> {move: {cell: true}, attack: {cell: true}}. Spells don't count, because the AI doesn't cast them.
@@ -51,7 +93,7 @@ static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dict
 	var attack := {}
 	var ranges := {}
 	for a: Ability in unit.abilities:
-		if a.damage_dice != "" and not (a is SpellDef):
+		if a.damage_dice != "" and not (a is SpellDef) and a.get("heals") != true and not (a is Opportunities.Action):
 			ranges[a.range_tiles + a.area_radius] = true
 	for r: int in ranges:
 		for from: Vector2i in move:
@@ -67,6 +109,15 @@ static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dict
 static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ability, aim: Vector2i, w: Dictionary) -> float:
 	var saved := _stand(battle, unit, cell)
 	var total := 0.0
+	if ability.get("heals") == true:
+		for v: Unit in battle.victims_at(unit, ability, aim):
+			var missing := v.max_hp - v.hp
+			if missing > 0:
+				total += float(w["damage"]) * minf(_average(unit, v, ability, []), missing)
+				if v.hp * 2 < v.max_hp:
+					total += HEAL_LOW_BONUS
+		_restore(unit, saved)
+		return total
 	for v: Unit in battle.victims_at(unit, ability, aim):
 		var dmg := _expected(unit, v, ability, battle.units)
 		if v.side == unit.side:
@@ -78,8 +129,24 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		total += float(w["wounded"]) * (1.0 - float(v.hp) / float(maxi(v.max_hp, 1)))
 		if _is_caster(v):
 			total += float(w["caster"])
+	total += _ground_value(battle, unit, ability, aim)
 	_restore(unit, saved)
 	return total * (CHARGED_VALUE if ability.is_charged() else 1.0)
+
+## What a skill's fire would do through the oil or brambles under it. Surfaces don't care whose side you are on.
+static func _ground_value(battle: Object, unit: Unit, ability: Ability, aim: Vector2i) -> float:
+	if ability.get("ground") != &"fire":
+		return 0.0
+	var lit := {}
+	for c: Vector2i in battle._ground_cells(ability, aim):
+		for id: StringName in [&"oil", &"brambles"]:
+			for t: Vector2i in battle.field.connected(c, id):
+				lit[t] = true
+	var value := 0.0
+	for u: Unit in battle.units:
+		if u.is_alive() and lit.has(u.cell):
+			value += LIT_HOSTILE if u.side != unit.side else -LIT_ALLY
+	return value
 
 ## What standing on `cell` is worth, before any attack.
 static func position_value(battle: Object, unit: Unit, cell: Vector2i, w: Dictionary) -> float:
@@ -88,6 +155,7 @@ static func position_value(battle: Object, unit: Unit, cell: Vector2i, w: Dictio
 	if unit.hp * 2 < unit.max_hp and _has_ranged(unit):
 		safety *= HURT_SAFETY_MULT
 	var value: float = float(w["height"]) * battle.grid.height_at(cell)
+	value -= float(GROUND_STAND.get(battle.field.surface_at(cell), 0.0))
 	value -= safety * threat_at(battle, unit, cell)
 	value += float(w["keep_away"]) * mini(_nearest_distance(hostiles, cell), KEEP_AWAY_CAP)
 	var near := 0
@@ -138,7 +206,7 @@ static func _average(attacker: Unit, target: Unit, ability: Ability, units: Arra
 static func _power(h: Unit, target: Unit) -> float:
 	var best := 0.0
 	for a: Ability in h.abilities:
-		if a.damage_dice == "" or a is SpellDef:
+		if a.damage_dice == "" or a is SpellDef or a.get("heals") == true or a is Opportunities.Action:
 			continue
 		var avg := _average(h, target, a, [])
 		var chance := Rules.hit_chance(h, target, a) if a.roll == Ability.Roll.ATTACK else 100
@@ -146,8 +214,13 @@ static func _power(h: Unit, target: Unit) -> float:
 	return best
 
 ## Tiles worth aiming at from `cell`: each hostile in range; an area also tries the tiles beside it, to spare allies.
-static func _aims(battle: Object, ability: Ability, cell: Vector2i, hostiles: Array[Unit]) -> Array[Vector2i]:
+static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, hostiles: Array[Unit]) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	if ability.get("heals") == true:
+		for u: Unit in battle.units:
+			if u.is_alive() and u.side == unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
+				out.append(u.cell)
+		return out
 	for h in hostiles:
 		if Grid.distance(cell, h.cell) <= ability.range_tiles:
 			out.append(h.cell)
@@ -174,7 +247,7 @@ static func _nearest_distance(hostiles: Array[Unit], cell: Vector2i) -> int:
 static func _best_range(u: Unit) -> int:
 	var best := 1
 	for a: Ability in u.abilities:
-		if a.damage_dice != "" and not (a is SpellDef):
+		if a.damage_dice != "" and not (a is SpellDef) and a.get("heals") != true and not (a is Opportunities.Action):
 			best = maxi(best, a.range_tiles)
 	return best
 

@@ -9,6 +9,7 @@ const Battlefield = preload("res://scripts/battle/battlefield.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -29,6 +30,9 @@ func _init() -> void:
 	_test_props()
 	_test_magic_condition()
 	_test_battle_ground()
+	_test_ai_ground()
+	_test_opportunities()
+	_test_healing()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -248,3 +252,128 @@ func _test_battle_ground() -> void:
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:
 	b.state = Battle.State.WAIT_INPUT
 	b.move_unit(u, cell)
+
+func _test_ai_ground() -> void:
+	var E := Unit.Side.ENEMY
+	var P := Unit.Side.PLAYER
+	var a := _unit("orc", E, Vector2i(5, 5))
+	var t := _unit("fighter", P, Vector2i(5, 7))
+	var b := _battle([a, t])
+	b.field.apply(&"fire", [Vector2i(5, 6)])
+	b._ground_changed()
+	var plan := AiBrain.plan_turn(b, a)
+	_check("ai_avoids_standing_in_fire", plan["cell"] != Vector2i(5, 6) and b.field.surface_at(plan["cell"]) != &"fire")
+	var c := _unit("hedge_mage", E, Vector2i(1, 5))
+	var x := _unit("fighter", P, Vector2i(3, 5))
+	var y := _unit("fighter", P, Vector2i(5, 5))
+	b = _battle([c, x, y])
+	var w := AiRoles.of(c)
+	var arc := SkillCatalog.by_id(&"flame_arc")
+	var bare := AiBrain.action_value(b, c, c.cell, arc, x.cell, w)
+	b.field.apply(&"oil", _line(Vector2i(3, 5), 3))
+	b._ground_changed()
+	_check("ai_values_lighting_oil_under_a_group", AiBrain.action_value(b, c, c.cell, arc, x.cell, w) > bare)
+	var s := _unit("hedge_mage", E, Vector2i(1, 5))
+	var o := _unit("fighter", P, Vector2i(3, 5))
+	var friend := _unit("goblin", E, Vector2i(5, 5))
+	b = _battle([s, o, friend])
+	b.field.apply(&"oil", _line(Vector2i(3, 5), 3))
+	b._ground_changed()
+	var with_friend := AiBrain.action_value(b, s, s.cell, arc, o.cell, AiRoles.of(s))
+	b.units.erase(friend)
+	_check("ai_spares_allies_on_the_oil", with_friend < AiBrain.action_value(b, s, s.cell, arc, o.cell, AiRoles.of(s)))
+
+func _op_records(scene: String, cell: Vector2i) -> Array:
+	return [{"id": 1, "cells": [cell], "targetable": true, "scene_path": "res://%s.tscn" % scene}]
+
+func _op_battle(scene: String, units: Array, cell: Vector2i) -> Battle:
+	var g := _grid()
+	g.add_prop(1, [cell], true, true, true)
+	var b := _battle(units, g)
+	b.setup_scene(_op_records(scene, cell), false)
+	return b
+
+func _test_opportunities() -> void:
+	var E := Unit.Side.ENEMY
+	var P := Unit.Side.PLAYER
+	_check("scene_opportunity_from_name", Opportunities.op_for("syn_ballista.tscn") == &"fire_engine" and Opportunities.op_for("syn_barrel_stack_01.tscn") == &"spill_barrels" and Opportunities.op_for("syn_fence_01.tscn") == &"")
+	_check("at_most_one_per_scene", Opportunities.find(_op_records("syn_ballista", Vector2i.ZERO) + _op_records("syn_hay_bale_01", Vector2i.ONE))["op"] == &"fire_engine")
+	var a := _unit("fighter", P, Vector2i(4, 5))
+	var far := _unit("orc", E, Vector2i(9, 2))
+	var b := _op_battle("syn_ballista", [a, far], Vector2i(5, 5))
+	var action: Ability = b.opportunity["ability"]
+	b.current = a
+	b._refresh_scene_action(a)
+	_check("beside_the_object_offers_it", a.abilities.has(action))
+	var away := _unit("fighter", P, Vector2i(0, 0))
+	b._refresh_scene_action(away)
+	_check("away_from_the_object_doesnt", not away.abilities.has(action))
+	var ap := a.ap
+	var hp := far.hp
+	_check("engine_fires", b.use_ability(a, action, far.cell))
+	_check("engine_costs_2_ap", is_equal_approx(a.ap, ap - 2.0))
+	_check("engine_leaves_fire_and_hurts", b.field.surface_at(far.cell) == &"fire" and far.hp + far.physical_armor + far.magic_barrier <= hp + far.max_physical_armor + far.max_magic_barrier)
+	_check("single_use", b.opportunity["used"] and not a.abilities.has(action))
+	var u := _unit("fighter", P, Vector2i(4, 5))
+	var near := _unit("orc", E, Vector2i(6, 5))
+	b = _op_battle("syn_broken_wall_01", [u, near], Vector2i(5, 5))
+	b.current = u
+	b._refresh_scene_action(u)
+	var gone := []
+	b.prop_destroyed.connect(func(cells: Array) -> void: gone.append(cells))
+	b.use_ability(u, b.opportunity["ability"], Vector2i(5, 5))
+	_check("topple_removes_cover", b.grid.is_open(Vector2i(5, 5)) and gone.size() == 1)
+	_check("topple_leaves_rubble_in_a_line", b.field.surface_at(Vector2i(6, 5)) == &"rubble" and b.field.surface_at(Vector2i(8, 5)) == &"rubble")
+	u = _unit("fighter", P, Vector2i(4, 5))
+	b = _op_battle("syn_barrel_stack_01", [u, _unit("orc", E, Vector2i(9, 9))], Vector2i(5, 5))
+	b.current = u
+	b._refresh_scene_action(u)
+	b.use_ability(u, b.opportunity["ability"], Vector2i(5, 5))
+	_check("spill_leaves_oil", b.field.surface_at(Vector2i(6, 5)) == &"oil" and b.field.surface_at(Vector2i(5, 3)) == &"oil")
+	var g2 := _grid()
+	g2.add_prop(1, [Vector2i(5, 5)], true, true, true)
+	var b2 := _battle([_unit("fighter", P, Vector2i(4, 5)), _unit("orc", E, Vector2i(9, 9))], g2)
+	b2.setup_scene(_op_records("syn_broken_wall_01", Vector2i(5, 5)), true)
+	_check("used_state_keeps_a_toppled_wall_down", b2.grid.is_open(Vector2i(5, 5)) and b2.opportunity["used"])
+	var e := _unit("orc", E, Vector2i(4, 5))
+	var hero := _unit("fighter", P, Vector2i(10, 8))
+	b = _op_battle("syn_ballista", [e, hero], Vector2i(5, 5))
+	b.current = e
+	b._refresh_scene_action(e)
+	var plan := AiBrain.plan_turn(b, e)
+	_check("enemies_use_it_too", plan["ability"] == b.opportunity["ability"] and plan["aim"] == hero.cell)
+
+func _test_healing() -> void:
+	var E := Unit.Side.ENEMY
+	var P := Unit.Side.PLAYER
+	var mend := SkillCatalog.by_id(&"mend")
+	var cleanse := SkillCatalog.by_id(&"cleanse")
+	_check("mend_is_rank_1_verdant", mend != null and mend.requirements.get(&"verdant") == 1 and mend.heals)
+	_check("cleanse_is_rank_2_verdant", cleanse != null and cleanse.requirements.get(&"verdant") == 2 and cleanse.cleanses)
+	var h := _unit("acolyte", P, Vector2i(2, 2))
+	h.learn(mend)
+	h.learn(cleanse)
+	h.ap = h.max_ap
+	var w := _unit("fighter", P, Vector2i(3, 2))
+	w.hp = 5
+	var foe := _unit("orc", E, Vector2i(9, 9))
+	var b := _battle([h, w, foe])
+	_check("heals_target_allies", b.victims_at(h, mend, w.cell) == [w] and b.victims_at(h, mend, foe.cell).is_empty())
+	b.current = h
+	b.use_ability(h, mend, w.cell)
+	_check("mend_restores_hp", w.hp > 5 and w.hp <= w.max_hp)
+	w.hp = w.max_hp - 1
+	h.ap = h.max_ap
+	h.cooldowns.clear()
+	b.use_ability(h, mend, w.cell)
+	_check("healing_stops_at_max", w.hp <= w.max_hp)
+	w.statuses[&"restrained"] = 2
+	w.statuses[&"wet"] = 2
+	h.ap = h.max_ap
+	b.use_ability(h, cleanse, w.cell)
+	_check("cleanse_removes_bad_statuses", not w.has_status(&"restrained") and not w.has_status(&"wet"))
+	var p := _unit("war_priest", E, Vector2i(2, 2))
+	var hurt := _unit("orc", E, Vector2i(3, 2))
+	hurt.hp = 2
+	var plan := AiBrain.plan_turn(_battle([p, hurt, _unit("fighter", P, Vector2i(11, 9))]), p)
+	_check("priest_heals_a_hurt_ally", plan["ability"] == mend and plan["aim"] == hurt.cell)

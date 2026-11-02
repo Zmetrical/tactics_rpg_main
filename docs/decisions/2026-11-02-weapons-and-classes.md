@@ -58,6 +58,8 @@ Fighter has one home discipline, because Combat has only Warrior. Its promotions
 
 Spell damage does not read the wielded weapon. `Rules.scaling_bonus` uses the ability's own `stat` and `scaling_grade`, so the Scaling decision is new work. The code was traced, and the game was not run.
 
+**Changed later:** magic's condition moved from the staff to the spell's school, and statuses no longer give it Advantage. See `docs/decisions/2026-11-02-magic-reads-the-ground.md`.
+
 ## Second round of answers
 
 | Decision | Choice | Why | Revisit when |

@@ -14,7 +14,8 @@ Fixes the findings of `docs/game_review_2026-11.md`. Written 2026-11-02. Each ph
 - **Phase 2 (sound) is built and awaits the owner's ear test.** Every cue has a CC0 file (`audio/CREDITS.md`). The files were picked by name, without being heard, so some may need swapping in `scripts/audio/sound_catalog.gd`.
 - **Phase 3 (weapons and classes) is built and awaits the owner's test.** Plan: `docs/superpowers/plans/2026-11-02-phase-3-weapons-and-classes.md`. 
 - **Phase 4 (enemies that think) is built and awaits the owner's test.** Plan: `docs/superpowers/plans/2026-11-02-phase-4-enemies-that-think.md`. Decisions: `docs/decisions/2026-11-02-enemies-that-think.md`.
-- Next step: the owner plays Phases 1 to 4. Phase 5 (surfaces) follows. Install export templates and test the export when a shareable build is wanted.
+- **Phase 5 (surfaces and the battlefield) is built and awaits the owner's test.** Physical attacks read the weapon's condition; magic reads the ground: `docs/decisions/2026-11-02-magic-reads-the-ground.md`. How surfaces look at the game's camera has not been checked by anyone.
+- Next step: the owner plays Phases 1 to 5. Phase 6 (rewards and builds) follows. Install export templates and test the export when a shareable build is wanted.
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.

@@ -86,7 +86,7 @@ One new catalog row is needed: a rank 1 Ranger skill that throws oil, so the Sco
 
 **Who has what:** the starting Mage has fire, water, ice and smoke. Lightning on water needs Static Field, a rank 2 Tempest skill, so it's the Stormcaller's signature and arrives at level 4 at the earliest.
 
-**Staff Advantage:** each staff has one school and gains Advantage when the target stands on a matching surface. Staffs have no armor matchup.
+**Magic's Advantage (changed by the owner, see `docs/decisions/2026-11-02-magic-reads-the-ground.md`):** a spell gains Advantage when the target stands on its school's ground, whatever the caster holds. A staff casts its own school at grade B or better.
 
 | Staff school | Matching surfaces |
 |---|---|

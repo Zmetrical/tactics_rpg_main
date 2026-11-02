@@ -49,6 +49,7 @@ var fracture_stacks: int = 0
 ## Tier 2/3 effects currently on this unit: effect id (StringName) -> turns remaining.
 var statuses: Dictionary = {}
 var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
+var _scene_actions: Array[Ability] = []
 var ac: int
 var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
 var prof: int
@@ -226,8 +227,14 @@ func has_weapon_for(a: Ability) -> bool:
 	var weapon := weapon_for(a)
 	return weapon != null and (needs as Array).has(weapon.weapon_type)
 
+## A scene object's action while this unit stands beside it (Battle._refresh_scene_action).
+func set_scene_actions(list: Array[Ability]) -> void:
+	_scene_actions = list
+	_rebuild_abilities()
+
 func _rebuild_abilities() -> void:
 	abilities.clear()
+	abilities.append_array(_scene_actions)
 	for a in equipment.granted_abilities():
 		if not abilities.has(a):
 			abilities.append(a)

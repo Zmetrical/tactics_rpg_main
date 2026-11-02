@@ -79,6 +79,7 @@ const PLAYER_UNITS: Array[String] = [
 ]
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const DANGER_KEY := KEY_V
+const HL_OPPORTUNITY := Color(1.0, 0.85, 0.2, 0.5)   # gold: a scene object this unit can use
 const HL_REACH := Color(0.2, 0.5, 1.0, 0.35)    # blue: where the current unit can walk
 const HL_RANGE := Color(1.0, 0.3, 0.2, 0.25)    # red: ability range
 const HL_AREA := Color(1.0, 0.75, 0.1, 0.5)    # orange: area under the cursor
@@ -125,6 +126,9 @@ var director: CombatDirector
 var grid: Grid
 var rng := RandomNumberGenerator.new()
 var hover_cell := Vector2i(-99, -99)
+## Set before the fight: this scene's grid prop records, and whether its opportunity was used on an earlier visit.
+var prop_records: Array = []
+var opportunity_spent := false
 var _danger_held := false   # V: every enemy's attack tiles
 var _highlights_queued := false
 var _refresh_queued := false
@@ -232,6 +236,10 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	add_child(director)
 	director.setup(stage, battle)
 	director.sound_cue.connect(Sound.play)
+	battle.ground_changed.connect(_on_ground_changed)
+	battle.prop_destroyed.connect(func(cells: Array) -> void: stage.hide_props_at(cells))
+	battle.ground_hurt.connect(director.apply_results)
+	battle.setup_scene(prop_records, opportunity_spent)
 	battle.unit_joined.connect(_on_unit_joined)
 	battle.unit_stepped.connect(func(_u: Unit, _cell: Vector2i) -> void: Sound.play(&"footstep"))
 	battle.cast_started.connect(func(_cast: Battle.PendingCast) -> void: Sound.play(&"spell_charge"))
@@ -340,6 +348,7 @@ func _leave_battle(player_won: bool) -> void:
 func _build_grid(generated: MapLoader.MapResult) -> Dictionary:
 	var built := grid_from_map(generated)
 	grid = built["grid"]
+	prop_records = generated.grid_props
 	return built["starts"]
 
 ## The Grid of a loaded map (tiles, walls, grid props) and its P / E start cells: {grid, starts: {"P": [...], "E": [...]}}.
@@ -710,8 +719,12 @@ func _open_confirm(cur: Unit, a: Ability, cell: Vector2i, rows: Array[Dictionary
 		primary = null
 	var foot := ""   # the Tile / Unit lock line is the forecast box's own; only a warning goes here
 	for r: Dictionary in rows:
-		if (r["defender"] as Unit).side == cur.side:
+		if (r["defender"] as Unit).side == cur.side and a.get("heals") != true:
 			foot = "FRIENDLY FIRE"
+	if a.get("ground") == &"lightning":
+		var extra := battle.victims_at(cur, a, cell).size() - battle._base_victims(cur, a, cell).size()
+		if extra > 0:
+			foot = "Lightning: also hits %d in water" % extra if foot == "" else foot + "\nLightning: also hits %d in water" % extra
 	if not row.is_empty() and not row["explain"].is_empty():
 		foot = "\n".join(PackedStringArray(row["explain"]) + (PackedStringArray([foot]) if foot != "" else PackedStringArray()))
 	var forecast := UnitView.forecast(row, a, tier, rows.size() - 1, foot) if not row.is_empty() else UnitView.forecast_empty(a, tier, foot)
@@ -863,6 +876,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				spell_session.hover(c)
 			_update_highlights()
 			_update_move_preview()
+			_update_ground_label()
 			hud.set_hover_unit(_unit_at(c))
 			if aiming:
 				_frame_aim(_unit_at(c))
@@ -918,6 +932,9 @@ func _rebuild_highlights() -> void:
 	var colors := {}
 	if battle != null:
 		_threat_tint(colors)
+		if battle.current != null and _player_turn() and battle.beside_opportunity(battle.current.cell):
+			for c: Vector2i in battle.opportunity["cells"]:
+				colors[c] = HL_OPPORTUNITY
 		for cast: Battle.PendingCast in battle.pending_casts:
 			for c: Vector2i in battle.cast_cells(cast):
 				colors[c] = HL_PENDING
@@ -945,6 +962,37 @@ func _rebuild_highlights() -> void:
 								colors[c] = HL_AREA
 		colors[cur.cell] = HL_CURRENT
 	stage.set_highlights(colors)
+
+func _on_ground_changed() -> void:
+	var drawn := {}
+	for c: Vector2i in battle.field.tiles:
+		drawn[c] = battle.field.tiles[c]["id"]
+	for c: Vector2i in battle.field.burning_cells():
+		drawn[c] = &"fire"
+	stage.set_surfaces(drawn)
+	_update_ground_label()
+	_update_highlights()
+
+## Hovering a tile says what is on it and how long it lasts; a walk there warns what it crosses.
+func _update_ground_label() -> void:
+	if battle == null:
+		return
+	var text := ""
+	var id := battle.field.surface_at(hover_cell)
+	if id != &"":
+		var left := battle.field.rounds_left(hover_cell)
+		text = String(id).capitalize() if left < 0 else "%s, %d round%s" % [String(id).capitalize(), left, "" if left == 1 else "s"]
+	var cur := battle.current
+	if cur != null and _player_turn() and battle.state == Battle.State.WAIT_INPUT:
+		var info := grid.reach(cur.cell, cur.movement, cur.jump, battle.occupied(cur), battle.field.move_costs())
+		if info["dist"].has(hover_cell) and hover_cell != cur.cell:
+			var burns := 0
+			for c: Vector2i in grid.path_to(info["prev"], cur.cell, hover_cell):
+				if battle.field.surface_at(c) == &"fire":
+					burns += 1
+			if burns > 0:
+				text = "Path crosses fire: about %d damage" % roundi(burns * 3.5)
+	stage.set_ground_label(hover_cell, text)
 
 func _on_unit_joined(u: Unit) -> void:
 	stage.add_unit(u)

@@ -34,6 +34,8 @@ const STATUS_OBSCURED := &"obscured"
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
+## What Cleanse removes.
+const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence"]
 const FIRE_DICE := "1d6"
 const GROUND_STATUS_TURNS := 1
 const AI_MAX_ACTIONS := 2   # move-and-act rounds an AI unit takes per turn, if it can pay

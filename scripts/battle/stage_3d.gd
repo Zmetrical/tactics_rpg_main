@@ -189,6 +189,12 @@ var _proxies: Dictionary = {}      # Unit -> white silhouette Sprite3D on the ma
 var _silhouettes: Dictionary = {}  # Texture2D -> ImageTexture (all opaque pixels white)
 var _ps1_mat: ShaderMaterial
 var _last_cam_z := Vector3.INF
+const SURFACE_LOOK := {&"water": [Color(0.15, 0.45, 0.95), 0], &"fire": [Color(1.0, 0.45, 0.05), 1], &"oil": [Color(0.3, 0.1, 0.4), 2],
+		&"ice": [Color(0.7, 0.95, 1.0), 3], &"smoke": [Color(0.75, 0.75, 0.75), 4], &"brambles": [Color(0.2, 0.6, 0.15), 5], &"rubble": [Color(0.5, 0.38, 0.25), 6]}
+var _surface_root: Node3D
+var _surface_pool: Array[MeshInstance3D] = []
+var _surface_materials := {}
+var _ground_label: Label3D
 var _highlight_mesh: PlaneMesh
 var _highlight_root: Node3D
 var _highlight_pool: Array[MeshInstance3D] = []
@@ -720,6 +726,80 @@ func set_highlights(colors: Dictionary) -> void:
 			quad.visible = true
 	for i in range(used, _highlight_pool.size()):
 		_highlight_pool[i].visible = false
+
+## cell -> surface id (Battlefield), drawn as one tile overlay each, under the highlights. A distinct colour AND shape, for the 340 px image.
+func set_surfaces(surfaces: Dictionary) -> void:
+	if _surface_root == null:
+		_surface_root = Node3D.new()
+		_surface_root.name = "Surfaces"
+		add_child(_surface_root)
+	var used := 0
+	for cell: Vector2i in surfaces.keys():
+		if _grid == null or not _grid.has_tile(cell):
+			continue
+		if used >= _surface_pool.size():
+			var q := MeshInstance3D.new()
+			q.mesh = _highlight_mesh
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_surface_root.add_child(q)
+			_surface_pool.append(q)
+		var quad := _surface_pool[used]
+		used += 1
+		quad.material_override = _surface_material(surfaces[cell])
+		quad.position = cell_to_world(cell, surface_level(_grid, cell)) + Vector3(0.0, HIGHLIGHT_LIFT * 0.5, 0.0)
+		quad.visible = true
+	for i in range(used, _surface_pool.size()):
+		_surface_pool[i].visible = false
+
+## One 16 px pattern per surface, generated: no art file needed.
+func _surface_material(id: StringName) -> StandardMaterial3D:
+	if _surface_materials.has(id):
+		return _surface_materials[id]
+	var look: Array = SURFACE_LOOK.get(id, [Color.WHITE, 2])
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var base: Color = look[0]
+	for y in 16:
+		for x in 16:
+			var on: bool
+			match int(look[1]):
+				0: on = (y + (x / 4) % 2 * 2) % 4 < 2             # water: waves
+				1: on = (x + y) % 8 < 4                            # fire: slashes
+				2: on = (x / 4 + y / 4) % 2 == 0                   # oil: blotches
+				3: on = x % 8 == 0 or y % 8 == 0                   # ice: a grid of cracks
+				4: on = (x % 6 < 2 and y % 6 < 2)                  # smoke: puffs
+				5: on = absi(x - y) % 8 < 2 or absi(x + y - 15) % 8 < 2   # brambles: crosses
+				_: on = (x * 7 + y * 13) % 5 == 0                  # rubble: specks
+			img.set_pixel(x, y, Color(base.r, base.g, base.b, 0.85 if on else 0.3))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_surface_materials[id] = mat
+	return mat
+
+## A prop burnt or toppled: its model goes. Props are matched by the tile they stand on.
+func hide_props_at(cells: Array) -> void:
+	if _props_root == null:
+		return
+	for node in _props_root.get_children():
+		var n3 := node as Node3D
+		if n3 != null and cells.has(Vector2i(roundi(n3.position.x), roundi(n3.position.z))):
+			n3.visible = false
+
+## One floating line over a tile: what is on the ground, or what a path would cost. Empty text hides it.
+func set_ground_label(cell: Vector2i, text: String) -> void:
+	if _ground_label == null:
+		_ground_label = Label3D.new()
+		_ground_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_ground_label.no_depth_test = true
+		_ground_label.fixed_size = true
+		_ground_label.pixel_size = 0.0015
+		add_child(_ground_label)
+	_ground_label.visible = text != "" and _grid != null and _grid.has_tile(cell)
+	if _ground_label.visible:
+		_ground_label.text = text
+		_ground_label.position = cell_to_world(cell, surface_level(_grid, cell)) + Vector3(0.0, 0.6, 0.0)
 
 ## entries: [{"cell": Vector2i, "text": String}]. Floating countdown over each locked tile.
 func set_cast_labels(entries: Array) -> void:

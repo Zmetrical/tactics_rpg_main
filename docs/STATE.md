@@ -106,3 +106,9 @@ Sim after Phase 3 (win % at levels 4 and 7, 30 fights per case): d0 93/100, d3 3
 `scripts/battle/ai_brain.gd` scores every move and attack and returns the best; `Battle._run_ai` carries it out, up to two actions a turn. `scripts/battle/ai_roles.gd` holds the weights per `UnitData.ai_role`. The brain never uses a battle rng, and it skips `SpellDef` spells, so enemy casters use catalog skills (`UnitData.skill_ids`). Hovering an enemy shows its move and attack tiles, and holding V shows every enemy attack tile. `UnitData.horn_unit` is the Warlord mechanic. Human enemies are recolors from `tools/make_human_recolors.py`. Test: `scripts/tools/enemy_ai_test.gd`.
 
 Sim after Phase 4 (win % at levels 4 and 7, 30 fights per case; its party also uses the brain, so this cannot be compared with Phase 3): d0 100/100, d3 53/63, d6 3/27, d8 3/10, elite 37/50, miniboss 30/50, boss 3/3. Fights ran 16 to 36 unit turns. Taken after weapons were pulled into one band: 5.5 to 7.0 expected damage at +3 in the stat against AC 10 (`class_weapon_test.gd` pins it).
+
+## Battlefield (roadmap Phase 5)
+
+`scripts/battle/battlefield.gd` holds surfaces, reactions and burning props; `Battle.field` owns it, and it ages on the charge timeline. Skills change it through `SkillDef.ground`. Magic gets Advantage when the target stands on its school's ground (`Rules.weapon_condition`, `Weapons.SCHOOL_GROUND`). Materials and opportunities come from scene names (`Battlefield.MATERIAL_WORDS`, `scripts/battle/opportunities.gd`), not from tags in the scene files. Mend and Cleanse are Verdant skills. Test: `scripts/tools/surface_test.gd`.
+
+Sim after Phase 5 (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 100/100, d3 43/57, d6 13/40, d8 13/20, elite 33/47, miniboss 30/50, boss 3/13. Fights ran 15 to 37 unit turns.

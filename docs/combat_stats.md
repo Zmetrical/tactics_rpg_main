@@ -60,3 +60,7 @@ AC lowers the hit chance of strikes against a unit: `HIT_PENALTY_PER_AC` (3%) pe
 ## Phase 3 rules
 
 These replace older text in this file where they differ. Advantage comes only from weapon conditions and the statuses Exposed, Restrained, Stunned and Silenced. It rerolls the hit and raises damage one step. From behind gives +10% to hit and high ground gives +5%. A strong weapon matchup gives +25% damage. Scaling is the ability stat mod times the wielded weapon grade.
+
+## Phase 5 rules
+
+Magic reads the ground: a spell has Advantage when the target stands on its school's ground (Cinder oil or fire, Torrent water or ice, Tempest water or smoke, Verdant brambles, Tremor rubble). On a save, that means the target saves with Disadvantage and damage steps up. A staff casts its own school at grade B or better. Fire deals 1d6 on entry and at turn start.

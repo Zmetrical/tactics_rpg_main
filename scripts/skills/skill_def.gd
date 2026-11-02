@@ -11,6 +11,9 @@ const Discipline = preload("res://scripts/skills/discipline.gd")
 var required_weapons: Array[int] = []
 ## What this leaves on the ground where it lands (Battlefield.apply): fire, water, cold, oil, brambles, rubble, smoke, wind, lightning.
 var ground: StringName = &""
+## Healing: damage_dice restores HP on an ally. Cleanses also removes CombatTuning.BAD_STATUSES.
+var heals := false
+var cleanses := false
 ## Key into Discipline.DEFS.
 @export var discipline: StringName = &""
 ## Key into that discipline's archetypes.

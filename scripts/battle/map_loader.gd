@@ -204,6 +204,7 @@ static func _collect_grid_props(root: Node) -> Array[Dictionary]:
 			continue
 		var rec: Dictionary = child.call(&"prop_rules")
 		rec["id"] = out.size()
+		rec["scene_path"] = child.scene_file_path
 		out.append(rec)
 	return out
 

@@ -89,6 +89,10 @@ static func _rows() -> Array:
 		[&"vine_snare", "Vine Snare", &"verdant", &"verdant", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 2, 2.5,
 			{"ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
 			 "status": &"restrained", "turns": 2}],
+		[&"mend", "Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d8", 3, 4, 0, 0, 1, 1.5,
+			{"heals": true, "effect": "Restores {dmg} HP to an ally within 4 tiles."}],
+		[&"cleanse", "Cleanse", &"verdant", &"verdant", 2, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 2, 1.5,
+			{"heals": true, "cleanses": true, "mem": 2, "effect": "Restores {dmg} HP to an ally within 4 tiles and removes Exposed, Restrained, Wet, Obscured, Stunned and Silenced."}],
 		# --- Tremor (WIS) ---
 		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"tremor", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 0, 1.5,
 			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
@@ -168,6 +172,8 @@ static func _build(r: Array) -> SkillDef:
 	s.slot_level = 0
 	s.required_weapons.assign(extras.get("weapons", []))
 	s.ground = extras.get("ground", &"")
+	s.heals = extras.get("heals", false)
+	s.cleanses = extras.get("cleanses", false)
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)
 	s.accuracy = int(extras.get("accuracy", 75))
 	s.effect_text = String(extras.get("effect", ""))

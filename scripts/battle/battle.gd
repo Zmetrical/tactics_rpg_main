@@ -7,6 +7,7 @@ const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const Battlefield = preload("res://scripts/battle/battlefield.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
@@ -66,6 +67,7 @@ var log_gate := Callable()
 signal unit_died(unit: Unit)
 ## The ground changed: redraw it. prop_destroyed: these cells' prop is gone (burnt or toppled).
 signal ground_changed
+signal opportunity_used(op: StringName)
 signal prop_destroyed(cells: Array)
 ## The ground hurt someone, outside any action: results as in action_executed.
 signal ground_hurt(results: Array)
@@ -93,6 +95,7 @@ var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first tu
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
 var field: Battlefield
+var opportunity := {}   # Opportunities.find: this scene's one single-use action, or {}
 var _horn_blown := {}   # Unit -> true: its horn has sounded this fight
 
 ## True while a presenter (combat_director.gd) is still playing an action out. Input, enemy AI and
@@ -193,6 +196,7 @@ func _begin_turn(unit: Unit) -> void:
 	current = unit
 	unit.start_turn()
 	_stand_on_ground(unit)
+	_refresh_scene_action(unit)
 	if state == State.ENDED:
 		return
 	if not unit.is_alive():
@@ -326,6 +330,11 @@ func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 
 func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	var out: Array = []
+	if ability.get("heals") == true:
+		var ally := unit_at(cell)
+		if ally != null and ally.side == user.side:
+			out.append(ally)
+		return out
 	if ability.area_radius <= 0:
 		var u := unit_at(cell)
 		if u != null and u.side != user.side:
@@ -394,6 +403,7 @@ func move_unit(unit: Unit, dest: Vector2i) -> bool:
 			break
 		await _pace(STEP_DELAY)
 	if state != State.ENDED:
+		_refresh_scene_action(unit)
 		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
 	if state != State.ENDED and not unit.is_alive() and unit == current:
@@ -463,6 +473,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
+	if ability is Opportunities.Action:
+		return _use_opportunity(user, ability, cell)
 	if Grid.distance(user.cell, cell) > ability.range_tiles:
 		log_message.emit("Out of range")
 		return false
@@ -583,6 +595,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
 	for v: Unit in victims:
 		if not v.is_alive():
+			continue
+		if ability.get("heals") == true:
+			results.append(_heal(user, v, ability, shared))
 			continue
 		var info: Dictionary = {}
 		var amount := 0
@@ -720,6 +735,115 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 	resources_changed.emit()
 	check_end()
 	return true
+
+func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
+	var gain := mini(amount, v.max_hp - v.hp)
+	v.hp += gain
+	if ability.get("cleanses") == true:
+		for id: StringName in Tuning.BAD_STATUSES:
+			v.statuses.erase(id)
+	log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, gain])
+	return {"unit": v, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
+
+# --- Scene opportunities ---------------------------------------------------------
+
+## From the scene's grid prop records: burnable props and its one opportunity. `spent` = used on an earlier visit (loc_state).
+func setup_scene(records: Array, spent: bool) -> void:
+	field.register_props(records)
+	opportunity = Opportunities.find(records)
+	if spent and not opportunity.is_empty():
+		opportunity["used"] = true
+		if opportunity["op"] == &"topple_wall" or opportunity["op"] == &"cut_bridge":
+			_remove_opportunity_prop()
+
+func beside_opportunity(cell: Vector2i) -> bool:
+	if opportunity.is_empty() or opportunity["used"]:
+		return false
+	for c: Vector2i in opportunity["cells"]:
+		if Grid.distance(c, cell) == 1:
+			return true
+	return false
+
+## The action is on a unit's list only while it stands beside the object.
+func _refresh_scene_action(unit: Unit) -> void:
+	var action: Array[Ability] = []
+	if beside_opportunity(unit.cell):
+		action.append(opportunity["ability"])
+	unit.set_scene_actions(action)
+
+func _remove_opportunity_prop() -> void:
+	var cells: Array = field.destroy_prop(opportunity["prop_id"])
+	grid.remove_prop(opportunity["prop_id"])
+	prop_destroyed.emit(cells if not cells.is_empty() else opportunity["cells"])
+
+func _use_opportunity(user: Unit, action: Ability, cell: Vector2i) -> bool:
+	if not beside_opportunity(user.cell):
+		return false
+	var prop: Vector2i = opportunity["cells"][0]
+	var hurt: Array[Unit] = []
+	match opportunity["op"]:
+		&"fire_engine":
+			if Grid.distance(user.cell, cell) > action.range_tiles or not grid.has_tile(cell):
+				return false
+			var area := _ground_cells(action, cell)
+			field.apply(&"fire", area)
+			hurt = _units_on(area)
+		&"topple_wall":
+			var away := (prop - user.cell).clampi(-1, 1)
+			var line: Array[Vector2i] = []
+			for i in Opportunities.TOPPLE_LENGTH:
+				line.append(prop + away * (i + 1))
+			hurt = _units_on(line)
+			_remove_opportunity_prop()
+			field.apply(&"rubble", line)
+		&"spill_barrels":
+			var spread := _tiles_around(prop, Opportunities.SPILL_RADIUS)
+			field.apply(&"oil", spread)
+		&"open_sluice":
+			var low: Array[Vector2i] = []
+			for c: Vector2i in _tiles_around(prop, Opportunities.SLUICE_RADIUS):
+				if grid.has_tile(c) and grid.height_at(c) <= grid.height_at(prop):
+					low.append(c)
+			field.apply(&"water", low)
+		&"cut_bridge":
+			for c: Vector2i in opportunity["cells"]:
+				grid.walls[c] = true
+			_remove_opportunity_prop()
+		&"fire_stacks":
+			if field.props.has(opportunity["prop_id"]):
+				field.ignite_prop(opportunity["prop_id"])
+			field.apply(&"fire", _tiles_around(prop, 1))
+	user.spend(action)
+	ability_used.emit(user, action, cell)
+	log_message.emit("%s: %s" % [user.unit_name, action.display_name])
+	var results: Array = []
+	for u in hurt:
+		results.append(_apply_damage(user, u, Rules.roll_dice(rng, action.damage_dice), {}, action.damage_type))
+	if not results.is_empty():
+		ground_hurt.emit(results)
+	opportunity["used"] = true
+	opportunity_used.emit(opportunity["op"])
+	for u in units:
+		u.set_scene_actions([] as Array[Ability])
+	_ground_changed()
+	resources_changed.emit()
+	check_end()
+	return true
+
+func _tiles_around(center: Vector2i, radius: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dx in range(-radius, radius + 1):
+		var left := radius - absi(dx)
+		for dy in range(-left, left + 1):
+			out.append(center + Vector2i(dx, dy))
+	return out
+
+func _units_on(cells: Array) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in units:
+		if u.is_alive() and cells.has(u.cell):
+			out.append(u)
+	return out
 
 # --- The ground (Battlefield) ------------------------------------------------
 

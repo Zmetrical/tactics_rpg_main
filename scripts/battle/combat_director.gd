@@ -167,6 +167,8 @@ static func describe_result(result: Dictionary) -> Dictionary:
 
 ## What an impact sounds like. A kill replaces hit and crit; a player unit taking damage adds hurt_ally.
 static func sound_cues(result: Dictionary, ability: Ability) -> Array[StringName]:
+	if result.get("healed", false):
+		return [&"spell_impact"]
 	if not landed(result):
 		return [&"miss"]
 	var cues: Array[StringName] = []
@@ -211,6 +213,10 @@ func _can_animate() -> bool:
 	return enabled and stage != null and battle != null and is_inside_tree()
 
 ## Disabled / headless path: land the numbers and the deaths with no animation.
+## HP and deaths with no animation: the ground hurting someone (Battle.ground_hurt).
+func apply_results(results: Array) -> void:
+	_apply_instant(results)
+
 func _apply_instant(results: Array) -> void:
 	if stage == null:
 		return
@@ -429,6 +435,11 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 	var kind: int = ctx["kind"]
 	for cue in sound_cues(r, ctx["ability"]):
 		sound_cue.emit(cue)
+	if r.get("healed", false):
+		stage.update_hp(u, int(r["hp_after"]))
+		unit_hit.emit(u)
+		_float_text(chest, {"text": "+%d" % int(r["gain"]), "color": Color(0.5, 1.0, 0.55), "size": 1.1})
+		return
 
 	if not landed(r):
 		stage.update_hp(u, int(r["hp_after"]))

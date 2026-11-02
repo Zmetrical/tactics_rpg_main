@@ -811,9 +811,19 @@ func _begin_fight(surprise: int) -> void:
 		if e.is_alive():
 			all.append(e)
 	battle_view.external_ended.connect(_on_fight_ended, CONNECT_ONE_SHOT)
+	battle_view.prop_records = scene.map.grid_props
+	battle_view.opportunity_spent = bool(RunState.explore.loc_state.get(loc.id, {}).get(&"opportunity_used", false))
 	battle_view.begin_external(grid, all, RunState.rng, surprise)
+	battle_view.battle.opportunity_used.connect(_on_opportunity_used)
 	battle_view.battle.turn_ended.connect(_on_fight_turn_ended)
 	print("explore: fight at location %d (%s), %d enemies, surprise %d" % [loc.id, loc.room_type, enemies.size(), surprise])
+
+
+## A used scene object stays used when the party comes back (loc_state).
+func _on_opportunity_used(_op: StringName) -> void:
+	var ls: Dictionary = RunState.explore.loc_state.get(loc.id, {})
+	ls[&"opportunity_used"] = true
+	RunState.explore.loc_state[loc.id] = ls
 
 
 ## After a player turn: every living member on one exit (strip + its entry cells) -> flee (D17).

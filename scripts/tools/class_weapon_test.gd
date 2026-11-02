@@ -17,6 +17,7 @@ const Power = preload("res://scripts/run/rival/power.gd")
 const Progression = preload("res://scripts/run/progression/progression.gd")
 const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
+const AttackForecast = preload("res://ui/attack_forecast.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -39,6 +40,7 @@ func _init() -> void:
 	_test_classes()
 	_test_recruits_and_rivals()
 	_test_old_saves()
+	_test_forecast()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -377,3 +379,48 @@ func _test_old_saves() -> void:
 	_check("load_moves_forbidden_gear_to_bag: legal gear worn", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == staff)
 	Classes.keep_worn(m, refused[0])
 	_check("gear with no bag room stays on the member", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == long or m.equipment.get_item(Equipment.Slot.OFF_HAND) == long)
+
+func _has_line(lines: Array, part: String) -> bool:
+	return lines.any(func(l: String) -> bool: return l.contains(part))
+
+func _test_forecast() -> void:
+	var d := _duel("greataxe")
+	var a: Unit = d[0]
+	var t: Unit = d[1]
+	var axe: Ability = _item("greataxe").ability
+	t.hp = 1
+	t.armor_type = Weapons.Armor.PLATE
+	t.ac = 16
+	a.height = 1
+	t.facing = Vector2i(-1, 0)
+	var lines: Array = Array(Rules.explain(a, t, axe, [a, t]))
+	_check("forecast_explains_every_bonus: Advantage names its cause", _has_line(lines, "Advantage: target below half HP (Axe)"))
+	_check("forecast_explains_every_bonus: matchup", _has_line(lines, "Strong: Axe vs Plate +25%"))
+	_check("forecast_explains_every_bonus: behind", _has_line(lines, "Behind +10%"))
+	_check("forecast_explains_every_bonus: high ground", _has_line(lines, "High ground +5%"))
+	_check("forecast_explains_every_bonus: AC", _has_line(lines, "Target AC -18%"))
+	t.statuses[&"exposed"] = 1
+	_check("forecast names a status", _has_line(Array(Rules.explain(a, t, axe, [a, t])), "Advantage: target is Exposed"))
+	t.statuses.clear()
+	var e := _duel("longsword")
+	e[1].hp -= 1
+	e[0].height = 0
+	e[1].height = 1
+	_check("forecast names Disadvantage", _has_line(Array(Rules.explain(e[0], e[1], e[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [e[0], e[1]])), "Disadvantage: uphill"))
+	var plain := _duel("mace")
+	plain[0].mods.assign([0, 0, 0, 0, 0])
+	plain[1].armor_type = Weapons.Armor.UNARMORED
+	var mace: Ability = _item("mace").ability
+	var row := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.NORMAL, [plain[0], plain[1]])
+	_check("forecast damage is the plain dice", row["dmg_min"] == 1 and row["dmg_max"] == 8)
+	var adv := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.ADV, [plain[0], plain[1]])
+	_check("forecast_damage_includes_step", adv["dmg_min"] == 1 and adv["dmg_max"] == 10)
+	plain[1].armor_type = Weapons.Armor.MAIL
+	var strong := AttackForecast.build(plain[0], plain[1], mace, Rules.Mode.NORMAL, [plain[0], plain[1]])
+	_check("forecast_damage_includes_matchup", strong["dmg_max"] == 10)
+	var f := _member("fighter")
+	_check("offered_disciplines shows every discipline at first", Classes.offered_disciplines(f).size() == P.DISCIPLINES.size())
+	f.rank_bonus[&"rogue"] = 1
+	_check("offered_disciplines_hides_capped_ones", not Classes.offered_disciplines(f).has(&"rogue") and Classes.offered_disciplines(f).has(&"warrior"))
+	var u := PartyUnit.build(_member("ranger"), Vector2i.ZERO)
+	_check("a party unit is named by its class", u.unit_name == "Scout")

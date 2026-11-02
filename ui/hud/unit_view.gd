@@ -20,13 +20,14 @@ const Unit = preload("res://scripts/battle/unit.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 
 ## Everything the unit panel, hover preview and target panel draw.
 static func build(u: Unit) -> Dictionary:
 	var view := {
-		"name": u.unit_name,
+		"name": "%s, %s" % [u.unit_name, Weapons.armor_name(u.armor_type)],
 		"team": SideTint.side_name(u.side).to_upper(),
 		"accent": SideTint.color_for(u.side),
 		"letter": u.unit_name.substr(0, 1).to_upper(),
@@ -192,12 +193,10 @@ static func _initials(text: String) -> String:
 ## (resistance if enabled, then the matching ablative pool, the rest hits HP) on the AVERAGE roll.
 static func forecast(row: Dictionary, ability: Ability, tier: int, extra_targets: int, foot: String) -> Dictionary:
 	var defender: Unit = row["defender"]
-	var dice := _dice(ability.damage_dice)
 	var scale: float = float(row.get("scale", 1.0))
 	var attacker: Unit = row.get("attacker")
-	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability)
-	var lo := roundi(maxi(dice.x + bonus, 0) * scale)
-	var hi := roundi(maxi(dice.x * dice.y + bonus, 0) * scale)
+	var lo := roundi(int(row["dmg_min"]) * scale)
+	var hi := roundi(int(row["dmg_max"]) * scale)
 	var avg: int = int(row["dmg"])
 	var core := _core_damage(defender, ability, avg, attacker)
 	var split := _soak(defender, ability, avg, attacker)

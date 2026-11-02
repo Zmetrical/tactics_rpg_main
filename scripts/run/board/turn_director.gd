@@ -9,6 +9,9 @@ extends Node
 ## hidden roads are searched for. B7: lords drop Sigils, the castle gate wants 2, the Abyss grows the boss, the race ends. B8 / B9: after the
 ## player, the rivals (greedy stub) and wandering groups move (board_ai.gd); meets with the player are fights (negotiation is spec 2).
 ## Every prompt goes through the encounter card (show_choice / tumble); the view draws tokens, rings, arrows and the top bar strip.
+const ClassTable = preload("res://data/run/class_table.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
 const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
 const BoardState = preload("res://scripts/run/board/board_state.gd")
 const RunMap = preload("res://scripts/run/run_map.gd")
@@ -154,9 +157,19 @@ func _grant_exp(notes: Array[String]) -> void:
 ## Level-up card (8.2): each member with unspent points picks a discipline (and a stat at levels 3 / 5 / 7). Points can be banked.
 func _level_up_cards() -> void:
 	for m in RunState.party:
+		if Classes.can_promote(m):
+			var opts: Array = []
+			for id: StringName in Classes.def_of(m)["promotes_to"]:
+				var c: Dictionary = ClassTable.CLASSES[id]
+				var added: Array = c["weapons"].filter(func(w: int) -> bool: return not Classes.def_of(m)["weapons"].has(w))
+				opts.append({"id": id, "label": "%s: %s armor, adds %s, move %d" % [c["name"], Weapons.armor_name(c["armor"]), Weapons.type_name(added[0]) if not added.is_empty() else "nothing", c["move"]]})
+			opts.append({"id": &"later", "label": "Later"})
+			var pick: StringName = await _choose("Promote: %s" % Classes.def_of(m)["name"], "Level %d: choose a class. This can't be undone." % m.level, "", opts)
+			if pick != &"later":
+				Classes.promote(m, pick)
 		while m.discipline_points > 0:
 			var opts: Array = []
-			for d: StringName in ProgCfg.DISCIPLINES:
+			for d: StringName in Classes.offered_disciplines(m):
 				opts.append({"id": d, "label": "%s  (rank %d)" % [String(d).capitalize(), Checks.rank(m, d)]})
 			opts.append({"id": &"later", "label": "Later"})
 			var pick: StringName = await _choose("Level Up: %s" % m.unit_data.display_name, "Level %d. %d discipline point(s) to spend: ranks open locks and unlock skills." % [m.level, m.discipline_points], "+%d max HP gained" % ProgCfg.LEVEL_HP, opts)

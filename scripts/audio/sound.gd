@@ -186,8 +186,11 @@ func _crossfade(players: Dictionary, stream_map: Dictionary, id: StringName, bus
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		var b := node as BaseButton
-		b.pressed.connect(play.bind(&"ui_click"))
-		b.mouse_entered.connect(play.bind(&"ui_hover"))
+		# A button that re-enters the tree comes through here again.
+		var click := play.bind(&"ui_click")
+		if not b.pressed.is_connected(click):
+			b.pressed.connect(click)
+			b.mouse_entered.connect(play.bind(&"ui_hover"))
 
 func _warn_once(id: StringName) -> void:
 	if not _warned.has(id):

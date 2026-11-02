@@ -512,7 +512,7 @@ func _cast_rows() -> Array[Dictionary]:
 func _forecast_rows(cur: Unit, a: Ability, cell: Vector2i) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for row: Dictionary in battle.preview(cur, a, cell):
-		rows.append(AttackForecast.build(cur, row["unit"], a, int(row["mode"])))
+		rows.append(AttackForecast.build(cur, row["unit"], a, int(row["mode"]), battle.units))
 	return rows
 
 ## The aiming session for the spell being targeted, created on demand and dropped when targeting ends.
@@ -615,7 +615,7 @@ func _spell_rows(cur: Unit, a: Ability, sess: SpellTargeting) -> Array[Dictionar
 	var rows: Array[Dictionary] = []
 	for h: Dictionary in sess.preview().hits:
 		var u: Unit = h["unit"]
-		var row := AttackForecast.build(cur, u, a, Rules.get_roll_mode(cur, u, a, battle.units))
+		var row := AttackForecast.build(cur, u, a, Rules.get_roll_mode(cur, u, a, battle.units), battle.units)
 		var scale: float = h["scale"]
 		if not is_equal_approx(scale, 1.0):
 			row["dmg"] = roundi(int(row["dmg"]) * scale)
@@ -708,6 +708,8 @@ func _open_confirm(cur: Unit, a: Ability, cell: Vector2i, rows: Array[Dictionary
 	for r: Dictionary in rows:
 		if (r["defender"] as Unit).side == cur.side:
 			foot = "FRIENDLY FIRE"
+	if not row.is_empty() and not row["explain"].is_empty():
+		foot = "\n".join(PackedStringArray(row["explain"]) + (PackedStringArray([foot]) if foot != "" else PackedStringArray()))
 	var forecast := UnitView.forecast(row, a, tier, rows.size() - 1, foot) if not row.is_empty() else UnitView.forecast_empty(a, tier, foot)
 	hud.begin_confirm(primary, cell, forecast)
 	_push_lock_mode()   # UNIT is greyed out when the picked tile is empty

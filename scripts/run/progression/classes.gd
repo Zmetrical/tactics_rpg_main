@@ -41,6 +41,7 @@ static func apply_limits(equipment: Object, id: StringName) -> void:
 ## Move, armor type and limits on a battle Unit built for this member.
 static func apply_to_unit(u: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]
+	u.unit_name = String(c["name"])
 	u.move_range = int(c["move"])
 	u.armor_type = int(c["armor"])
 	apply_limits(u.equipment, id)

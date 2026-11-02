@@ -10,6 +10,7 @@ extends Node3D
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Loader = preload("res://scripts/explore/location_loader.gd")
 const Trail = preload("res://scripts/explore/party_trail.gd")
@@ -626,7 +627,7 @@ func _refresh_hud() -> void:
 		flask += int(f)
 	var points := 0
 	for m in RunState.party:
-		points += int(m.discipline_points) + int(m.stat_points)
+		points += int(m.discipline_points) + int(m.stat_points) + (1 if Classes.can_promote(m) else 0)
 	var top := "TICK %d   GOLD %d   FLASK %d (H)%s   %s" % [board.round, RunState.gold, flask,
 			"   LEVEL UP: %d point(s) (L)" % points if points > 0 else "", _place_name(loc)]
 	var exits := []
@@ -1212,7 +1213,7 @@ func _level_up(asked: bool) -> void:
 	var points := 0
 	for m in RunState.party:
 		levels += int(m.level)
-		points += int(m.discipline_points) + int(m.stat_points)
+		points += int(m.discipline_points) + int(m.stat_points) + (1 if Classes.can_promote(m) else 0)
 	var seen := int(RunState.get_meta(&"levels_seen", levels if not asked else 0))
 	if not RunState.has_meta(&"levels_seen"):
 		RunState.set_meta(&"levels_seen", levels)

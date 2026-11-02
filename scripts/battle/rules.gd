@@ -184,6 +184,38 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 static func save_mode(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Mode:
 	return Mode.DIS if weapon_condition(attacker, target, ability, all_units) != "" else Mode.NORMAL
 
+## Every line the forecast shows about why this attack's numbers are what they are.
+static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Array[String]:
+	var lines: Array[String] = []
+	var weapon := attacker.weapon_for(ability)
+	var condition := weapon_condition(attacker, target, ability, all_units)
+	var is_attack := ability.roll == Ability.Roll.ATTACK
+	if condition != "":
+		lines.append("Advantage: %s (%s)" % [condition, Weapons.type_name(weapon.weapon_type)])
+	if is_attack:
+		for id: StringName in Tuning.ADV_VS_STATUSES:
+			if target.has_status(id):
+				lines.append("Advantage: target is %s" % String(id).capitalize())
+	if not is_equal_approx(matchup_mult(attacker, target, ability), 1.0):
+		lines.append("Strong: %s vs %s +%d%%" % [Weapons.type_name(weapon.weapon_type), Weapons.armor_name(target.armor_type), roundi((Weapons.MATCHUP_MULT - 1.0) * 100.0)])
+	if is_attack:
+		if is_behind(attacker, target):
+			lines.append("Behind +%d%% to hit" % Tuning.HIT_BONUS_BEHIND)
+		if attacker.height > target.height:
+			lines.append("High ground +%d%% to hit" % Tuning.HIT_BONUS_HIGH_GROUND)
+		if target.ac > Tuning.AC_BASE:
+			lines.append("Target AC -%d%% to hit" % ((target.ac - Tuning.AC_BASE) * Tuning.HIT_PENALTY_PER_AC))
+		if attacker.height - target.height <= -1:
+			lines.append("Disadvantage: uphill")
+		if target.has_status(Tuning.STATUS_OBSCURED):
+			lines.append("Disadvantage: target obscured")
+		if ability.range_tiles > 1 and not ability.reach:
+			for u: Unit in all_units:
+				if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
+					lines.append("Disadvantage: enemy adjacent")
+					break
+	return lines
+
 static func attack_roll(rng: RandomNumberGenerator, attacker: Unit, target: Unit, ability: Ability, mode: int) -> Dictionary:
 	var roll := rng.randi_range(1, 100)
 	if mode != Mode.NORMAL:

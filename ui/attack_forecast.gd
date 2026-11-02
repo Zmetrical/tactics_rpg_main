@@ -12,12 +12,18 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const NOT_APPLICABLE := -1
 
 ## Row for TargetPreviewPanel. hit / crit are percentages, or NOT_APPLICABLE.
-static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int) -> Dictionary:
-	var dice := _parse_dice(ability.damage_dice)
+static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, all_units: Array = []) -> Dictionary:
+	# Advantage on an attack, or the weapon's condition on a save or auto ability, raises the damage one step.
+	var stepped := mode == Rules.Mode.ADV if ability.roll == Ability.Roll.ATTACK else Rules.weapon_condition(attacker, defender, ability, all_units) != ""
+	var dice := _parse_dice(Rules.step_dice(ability.damage_dice) if stepped else ability.damage_dice)
 	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability)
-	var dmg_min := maxi(dice.x + bonus, 0)
-	var dmg_max := maxi(dice.x * dice.y + bonus, 0)
-	var dmg_avg := maxi(roundi(dice.x * (dice.y + 1) / 2.0) + bonus, 0)
+	if stepped:
+		bonus += Rules.step_bonus(ability.damage_dice)
+	var matchup := Rules.matchup_mult(attacker, defender, ability)
+	var dmg_min := roundi(maxi(dice.x + bonus, 0) * matchup)
+	var dmg_max := roundi(maxi(dice.x * dice.y + bonus, 0) * matchup)
+	var dmg_avg := roundi(maxi(roundi(dice.x * (dice.y + 1) / 2.0) + bonus, 0) * matchup)
+	var explain := Rules.explain(attacker, defender, ability, all_units)
 
 	var hit := 100
 	var crit := NOT_APPLICABLE
@@ -34,6 +40,8 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int) -
 			hit = _percent(Rules.Mode.NORMAL, func(d20: int) -> bool: return d20 + save_bonus < dc)
 			chance_label = "Fail"
 			note += "  (half on a passed save)"
+	if not explain.is_empty():
+		note += "\n" + "\n".join(explain)
 	return {
 		"attacker": attacker,
 		"defender": defender,
@@ -43,6 +51,9 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int) -
 		"hit": hit,
 		"crit": crit,
 		"dmg": dmg_avg,
+		"dmg_min": dmg_min,
+		"dmg_max": dmg_max,
+		"explain": explain,
 		"note": note,
 	}
 

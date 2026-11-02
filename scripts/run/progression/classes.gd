@@ -16,6 +16,20 @@ static func id_of(m: Object) -> StringName:
 static func def_of(m: Object) -> Dictionary:
 	return ClassTable.CLASSES[id_of(m)]
 
+## Puts saved gear on a loaded member under its class's limits. `gear` = [{item, slot}]. Returns the entries it refused,
+## which the caller moves to the bag so an older save never loses an item.
+static func restore_gear(m: Object, gear: Array) -> Array:
+	apply_limits(m.equipment, id_of(m))
+	var refused: Array = []
+	for g: Dictionary in gear:
+		if not m.equipment.try_equip(g["item"], int(g["slot"])).ok:
+			refused.append(g)
+	return refused
+
+## Last resort for a refused item with no bag room: it stays on the member past the limits rather than vanish. Battle units still refuse it.
+static func keep_worn(m: Object, entry: Dictionary) -> void:
+	m.equipment.force_place(entry["item"], int(entry["slot"]))
+
 ## Makes `equipment` refuse what this class can't use.
 static func apply_limits(equipment: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]

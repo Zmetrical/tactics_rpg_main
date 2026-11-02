@@ -38,6 +38,7 @@ func _init() -> void:
 	_test_skill_weapons()
 	_test_classes()
 	_test_recruits_and_rivals()
+	_test_old_saves()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -362,3 +363,17 @@ func _test_recruits_and_rivals() -> void:
 func _with_point(m: Object) -> Object:
 	m.discipline_points = 1
 	return m
+
+func _test_old_saves() -> void:
+	for pair: Array in [["fighter", &"fighter"], ["ranger", &"scout"], ["mage", &"mage"]]:
+		_check("old_member_gets_class_from_unit: %s" % pair[0], Classes.id_of(_member(pair[0])) == pair[1])
+	_check("old_goblin_recruit_becomes_fighter", Classes.id_of(_member("orc")) == &"fighter")
+	var m := _member("mage")
+	var long := _item("longsword")
+	var staff := _item("quarterstaff")
+	var gear := [{"item": long, "slot": Equipment.Slot.MAIN_HAND}, {"item": staff, "slot": Equipment.Slot.OFF_HAND}]
+	var refused: Array = Classes.restore_gear(m, gear)
+	_check("load_moves_forbidden_gear_to_bag: refused", refused.size() == 1 and refused[0]["item"] == long and refused[0]["slot"] == Equipment.Slot.MAIN_HAND)
+	_check("load_moves_forbidden_gear_to_bag: legal gear worn", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == staff)
+	Classes.keep_worn(m, refused[0])
+	_check("gear with no bag room stays on the member", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == long or m.equipment.get_item(Equipment.Slot.OFF_HAND) == long)

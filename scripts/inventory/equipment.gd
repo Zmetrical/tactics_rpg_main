@@ -119,6 +119,14 @@ func _class_error(item: Item) -> String:
 		return "%s can't wear %s." % [limit_label, Weapons.armor_name(item.armor_type)]
 	return ""
 
+## Places without any check, displacing nothing it can't return: only for keeping an item from an older save (Classes.keep_worn).
+func force_place(item: Item, slot: int) -> void:
+	var target := slot
+	if _items.get(target) != null:
+		target = Slot.OFF_HAND if target == Slot.MAIN_HAND else Slot.MAIN_HAND
+	if _items.get(target) == null:
+		_set_item(target, item)
+
 func meets_requirements(item: Item) -> bool:
 	return requirement_error(item) == ""
 

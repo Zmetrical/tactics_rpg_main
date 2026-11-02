@@ -8,6 +8,7 @@ const BoardState = preload("res://scripts/run/board/board_state.gd")
 const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const BoardAI = preload("res://scripts/run/board/board_ai.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 
@@ -100,7 +101,7 @@ static func _equipment(eq) -> Dictionary:
 
 static func _member(m) -> Dictionary:
 	return {"unit": m.unit_data.resource_path, "hp": m.current_hp, "level": m.level, "exp": m.exp, "dp": m.discipline_points,
-			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment)}
+			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment), "class": String(Classes.id_of(m))}
 
 
 static func _actor(a) -> Dictionary:
@@ -132,15 +133,20 @@ static func load_run() -> bool:
 	RunState.gold = int(d["gold"])
 	RunState.end_reason = String(d["end_reason"])
 	RunState.party.clear()
+	var refused: Array = []
 	for md: Dictionary in d["party"]:
 		var m := RunState.PartyMember.new()
-		_fill_member(m, md)
+		for g: Dictionary in _fill_member(m, md):
+			refused.append({"member": m, "entry": g})
 		RunState.party.append(m)
 	RunState.bag = Inventory.new()
 	for bd: Dictionary in d["bag"]:
 		var it = _load_item(bd["item"])
 		if it != null and RunState.bag.place(it, bd["pos"]) == null:
 			RunState.bag.add(it)
+	for r: Dictionary in refused:
+		if RunState.bag.add(r["entry"]["item"]) == null:
+			Classes.keep_worn(r["member"], r["entry"])
 	var st := BoardState.new()
 	st.from_dict(d["board"])
 	var ex: Dictionary = d["board_extra"]
@@ -176,8 +182,10 @@ static func _load_item(path: String):
 	return ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE if path.begins_with("user://") else ResourceLoader.CACHE_MODE_REUSE)
 
 
-static func _fill_member(m, md: Dictionary) -> void:
+## Returns the saved gear this member's class refuses, as Classes.restore_gear does; saves older than classes have no "class" key.
+static func _fill_member(m, md: Dictionary) -> Array:
 	m.unit_data = load(String(md["unit"]))
+	m.class_id = StringName(String(md.get("class", "")))
 	m.current_hp = int(md["hp"])
 	m.level = int(md["level"])
 	m.exp = int(md["exp"])
@@ -191,10 +199,12 @@ static func _fill_member(m, md: Dictionary) -> void:
 	if "str_mod" in ud:
 		m.equipment.mods.assign([ud.str_mod, ud.dex_mod, ud.con_mod, ud.int_mod, ud.wis_mod])
 	var eq: Dictionary = md["equip"]
+	var gear: Array = []
 	for slot in eq:
 		var it = _load_item(eq[slot])
 		if it != null:
-			m.equipment.try_equip(it, int(slot))
+			gear.append({"item": it, "slot": int(slot)})
+	return Classes.restore_gear(m, gear)
 
 
 ## After the graph exists: the saved actors back on the board, rivals with a fresh brain and fog (BoardAI._wake).
@@ -227,7 +237,8 @@ static func restore_actors(g, st) -> void:
 		a.rng.state = int(ad["rng"])
 		for md: Dictionary in ad["party"]:
 			var m := BoardActor.Member.new()
-			_fill_member(m, md)
+			for g: Dictionary in _fill_member(m, md):
+				a.items.append(g["item"])
 			a.party.append(m)
 		st.actors.append(a)
 		if a.kind == BoardActor.RIVAL and String(ad["personality"]) != "":

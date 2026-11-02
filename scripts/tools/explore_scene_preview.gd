@@ -91,7 +91,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_step(-1)
 			KEY_RIGHT:
 				_step(1)
-			KEY_SLASH:
+			KEY_SLASH:	
 				search.grab_focus()
 				search.edit()
 				get_viewport().set_input_as_handled()

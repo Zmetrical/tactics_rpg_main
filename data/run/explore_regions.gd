@@ -44,8 +44,8 @@ const HAS_BRIDGES: Array[StringName] = [&"RIVER_VALLEY", &"DEEP_FOREST", &"LAVEN
 ## Props that close an exit strip no link uses (scripts/explore/location_dress.gd): the region's frame, or a wall section in the castle.
 const CLOSED := {
 	&"DEEP_FOREST": ["wood_large_01", "wood_medium_01", "pine_01"],
-	&"LAVENDER_GROVE": ["birch_01", "fruit_tree_01", "hedge_01"],
-	&"RIVER_VALLEY": ["birch_01", "tree_round_01", "hedge_01"],
+	&"LAVENDER_GROVE": ["tree_round_01", "tree_thin_01", "hedge_01"],
+	&"RIVER_VALLEY": ["tree_thin_02", "tree_round_01", "hedge_01"],
 	&"VILLAGE_BASIN": ["tree_round_01", "hedge_01", "tree_thin_01"],
 	&"CLIFF_TERRACES": ["rock_01", "pine_01", "rock_round_01"],
 	&"RUINED_HILL": ["rock_01", "tree_dead_01", "stone_stack_01"],
@@ -77,5 +77,5 @@ const LOOK := {
 	&"RUINED_HILL": {"lane_cover": ["stone_pile_01", "grass_short_01", "rock_pile_01", "grass_short_02"], "ground": [Color("7a7c58"), Color("86845e"), Color("8e8a6a")], "road": Color("8c8474"), "side": Color("66605a"),
 		"sky": Color("b0b4b8"), "ambient": Color("9c9ca0"), "sun": Color("f4e8d0"), "sun_energy": 0.95},
 	&"CASTLE": {"lane_cover": ["grass_tuft_01", "stone_pile_01", "grass_tuft_02", "pebbles_01"], "ground": [Color("74756e"), Color("7e7f77"), Color("6c6e66")], "road": Color("8e8c80"), "side": Color("6c6c6c"),
-		"sky": Color("b8c2cc"), "ambient": Color("a0a4ac"), "sun": Color("fff0d8"), "sun_energy": 1.0},
+		"sky": Color("b8c2cc"), "ambient": Color("a0a4ac"), "ambient_energy": 0.95, "mood_strength": 0.35, "sun": Color("fff0d8"), "sun_energy": 0.85},
 }

@@ -49,11 +49,11 @@ const CAM_EDGE_MARGIN := 3.0   # tiles the camera centre may stay inside the map
 # --- PS1 look (3D world only; the UI sits on a higher layer and stays sharp) --
 ## The 3D picture is point-sampled down to this many rows, so every edge is a hard stair-step like a
 ## PS1 frame buffer. Lower = chunkier (180 very rough, 240 classic, 360 mild). 0 turns the look off.
-const PS1_HEIGHT := 280.0
+const PS1_HEIGHT := 340.0
 ## Colour steps per channel (32 = the PS1's 15-bit colour). 256 = no banding.
 const PS1_COLOR_LEVELS := 32.0
 ## 0..1 strength of the ordered dither that hides the banding (the PS1 dither pattern).
-const PS1_DITHER := 0.6
+const PS1_DITHER := 0.5
 ## Unit sprites skip the PS1 filter and stay at full resolution. Needs a hidden second render of the
 ## scene (a flat white/black mask of the units); set false to filter everything again.
 const PS1_UNITS_SHARP := true

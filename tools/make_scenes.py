@@ -120,7 +120,7 @@ def _flag(x, y, z):
 
 
 def _wall(x=0.0, z=0.0, yaw=0.0, y=0.0):
-    return [("kn_wall", x, y, z, yaw), ("kn_tower_wall_top", x, y + 5.09, z, yaw)]
+    return [("kn_wall", x, y, z, yaw), ("kn_tower_wall_top", x, y + 4.95, z, yaw)]
 
 
 def _slits(x=0.0):
@@ -346,6 +346,7 @@ class Scene:
         self.rim = set()
         self.story = set()
         self.planting = False
+        self.keep_arena = False
 
     def inside(self, c):
         return 0 <= c[0] < self.w and 0 <= c[1] < self.d
@@ -470,6 +471,8 @@ def try_place(s, kind, c, yaw, repeat=False):
     clear = 0 if s.planting else CLEAR.get(kind, 0)
     for n in cells:
         if not s.inside(n) or n not in s.h or s.h[n] == WALL or n in s.road or n in s.reserved or n in s.blocked or n in s.taken:
+            return False
+        if s.keep_arena and n in s.arena:
             return False
         if clear > 0 and near_road(s, n, clear):
             return False
@@ -600,7 +603,7 @@ def frame(s, seed, dist, fams, spacing, salt):
 
 TREES_DARK = [("wood_small", 3), ("wood_medium", 3), ("wood_large", 1), ("pine", 3)]
 TREES_FAIR = [("tree_round", 3), ("tree_thin", 3), ("tree_big", 1)]
-TREES_MEADOW = [("birch", 3), ("tree_round", 2), ("tree_thin", 2)]
+TREES_MEADOW = [("tree_round", 3), ("tree_thin", 3), ("tree_big", 1)]
 GROUND_FOREST = [("fern", 3), ("undergrowth", 4), ("mushroom_group", 1), ("pebbles", 1), ("grass_short", 1)]
 GROUND_MEADOW = [("grass_tall", 3), ("grass_med", 3), ("wildflowers", 2), ("grass_short", 3)]
 GROUND_VILLAGE = [("grass_tuft", 4), ("flowers", 2), ("bush_small", 1)]
@@ -752,7 +755,7 @@ SIDE_CLOSE = {"deep_forest": 3, "lavender_grove": 2, "river_valley": 2, "village
 
 DRESS = {
     "deep_forest": dict(trees=TREES_DARK, bush=[("bush", 2), ("fern", 2)], ground=GROUND_FOREST, rock=["cliff_dirt", "rock"], forms=["hill", "hollow", "ridge", "pond"]),
-    "lavender_grove": dict(trees=[("birch", 3), ("fruit_tree", 3), ("tree_round", 1)], bush=[("bush_flower", 3), ("meadow_bush", 2)], ground=[("flowers", 3), ("wildflowers", 3), ("grass_short", 2)], rock=["rock_round"], forms=["pond", "hill", "ridge", "hollow"]),
+    "lavender_grove": dict(trees=[("tree_round", 3), ("tree_thin", 2), ("tree_big", 1)], bush=[("bush_flower", 3), ("meadow_bush", 2)], ground=[("flowers", 3), ("wildflowers", 3), ("grass_short", 2)], rock=["rock_round"], forms=["pond", "hill", "ridge", "hollow"]),
     "river_valley": dict(trees=TREES_MEADOW, bush=[("meadow_bush", 2), ("bush", 1)], ground=GROUND_MEADOW, rock=["rock_round", "rock"], forms=["river", "pond", "hill", "river"]),
     "village_basin": dict(trees=TREES_FAIR, bush=[("hedge", 2), ("bush_cluster", 2)], ground=GROUND_VILLAGE, rock=["rock_round"], forms=["hill", "pond", "ridge", "hill"]),
     "cliff_terraces": dict(trees=[("pine", 3), ("tree_thin", 1)], bush=[("bush_small", 2), ("meadow_bush", 1)], ground=GROUND_STONE, rock=["cliff_face", "rock_cliff", "cliff_dirt"], forms=["cliff", "ridge", "cliff", "hill"]),
@@ -903,14 +906,14 @@ def st_hermit(p):
 
 
 def st_shrine(p):
-    p.pad(4, 3)
-    p.put("old_ruin", 0, -1)
+    p.pad(4, 4)
+    p.put("old_ruin", 0, -2)
     p.put("grave_cross", 0, 1)
-    p.put("torch", -2, 1)
-    p.put("torch", 2, 1)
+    p.put("torch", -3, 1)
+    p.put("torch", 3, 1)
     p.put("flowers", -1, 2)
     p.put("flowers", 1, 2)
-    p.yard(0, 3, 1)
+    p.yard(0, 4, 1)
 
 
 def st_bees(p):
@@ -1168,18 +1171,14 @@ def rm_miniboss(p):
     """A whole ruined keep: broken curtain, corner stumps, the keep behind, the fight in its yard. A siege that failed lies outside."""
     p.pad(9, 8)
     p.put("ruin_keep", 0, -5)
-    p.line("broken_wall", (-9, -8), (-4, -8), 3, 0)
-    p.line("broken_wall", (4, -8), (9, -8), 3, 0)
-    p.line("broken_wall", (-9, -3), (-9, 6), 3, 1, [(-9, 0)])
-    p.line("broken_wall", (9, -3), (9, 6), 3, 1, [(9, 3)])
-    p.line("broken_wall", (-9, 8), (-4, 8), 3, 0)
-    p.line("broken_wall", (4, 8), (9, 8), 3, 0)
-    p.put("wall_stump", -9, -8)
-    p.put("wall_stump", 9, -8)
-    p.put("wall_stump", -9, 8)
-    p.put("wall_stump", 9, 8)
-    p.put("wall_stump", -3, 8)
-    p.put("wall_stump", 3, 8)
+    for x, z in ((-9, -8), (9, -8), (-9, 8), (9, 8), (-3, 8), (3, 8)):
+        p.put("wall_stump", x, z)
+    p.line("broken_wall", (-7, -8), (-4, -8), 3, 0)
+    p.line("broken_wall", (4, -8), (7, -8), 3, 0)
+    p.line("broken_wall", (-9, -5), (-9, 6), 3, 1, [(-9, 0)])
+    p.line("broken_wall", (9, -5), (9, 6), 3, 1, [(9, 3)])
+    p.line("broken_wall", (-7, 8), (-5, 8), 3, 0)
+    p.line("broken_wall", (5, 8), (7, 8), 3, 0)
     p.put("battle_banner", -2, 0)
     p.put("battle_banner", 2, 0)
     p.put("stone_stack", -6, 3)
@@ -1276,11 +1275,16 @@ def rm_hall(p):
 
 
 def rm_bastion(p):
-    p.pad(8, 4)
+    p.pad(8, 6)
     p.put("bastion", 0, -2) if p.s.variant == 0 else p.put("bastion_round", 0, -2)
+    # Behind the tower, what it is there to throw; before it, the engines that defend it.
+    p.put("catapult", 4, -6)
+    p.line("stone_stack", (-7, -6), (-1, -6), 2)
     p.put("ballista", -6, 2, 2)
     p.put("stone_stack", 6, 2)
     p.put("crate_stack", 4, 3)
+    p.put("battle_banner", -8, 0)
+    p.put("battle_banner", 8, 0)
     p.yard(0, 4)
     p.fight_here(0, 6, 7, 3)
 
@@ -1308,11 +1312,17 @@ def rm_arcade(p):
 
 
 def rm_watch(p):
-    p.pad(5, 4)
-    p.put("watch_tower", 0, -2) if p.s.variant == 0 else p.put("watch_tower_square", 0, -2)
+    """The tower with its own walled yard, open towards the arena."""
+    p.pad(7, 6)
+    p.put("wall_tower", -7, -6)
+    p.put("wall_tower", 7, -6)
+    p.line("castle_wall", (-5, -6), (5, -6), 3, 0)
+    p.line("castle_wall", (-7, -3), (-7, 0), 3, 1)
+    p.line("castle_wall", (7, -3), (7, 0), 3, 1)
+    p.put("watch_tower", 0, -3) if p.s.variant == 0 else p.put("watch_tower_square", 0, -3)
     p.put("brazier", -3, 0)
     p.put("brazier", 3, 0)
-    p.put("crate_stack", 4, -3)
+    p.put("crate_stack", 4, -4)
     p.put("tent_small", -4, -3)
     p.yard(0, 3)
     p.fight_here(0, 5, 7, 3)
@@ -1355,34 +1365,37 @@ ROOM_STORIES = {
 # --- Stories: castle road squares ------------------------------------------------------------------------------------------
 
 def cs_sentries(p):
-    p.put("brazier", -2, 0)
-    p.put("brazier", 2, 0)
+    p.put("watch_tower_square", 0, -1)
+    p.put("brazier", -2, 1)
+    p.put("brazier", 2, 1)
     p.put("crate_stack", -4, 1)
     p.put("battle_banner", 4, 0)
     p.put("ballista", 3, 3, 2)
 
 
 def cs_barracks(p):
-    p.put("tent_small", -3, -1)
-    p.put("tent_open", 3, -1)
+    p.line("tent_square", (-5, -2), (5, -2), 5)
     p.put("firepit", 0, 1)
     p.put("weapon_rack", 4, 2)
+    p.put("weapon_rack", -4, 2)
+    p.put("battle_banner", 0, 3)
 
 
 def cs_stores(p):
-    p.line("stone_stack", (-4, -1), (0, -1), 2)
-    p.put("barrel_stack", 2, -1)
-    p.put("crate_stack", 4, -1)
-    p.put("sack_stack", 4, 1)
-    p.put("cart", -3, 2, 1)
+    p.put("catapult", -2, -2)
+    p.line("stone_stack", (-5, 1), (-1, 1), 2)
+    p.line("barrel_stack", (2, -2), (6, -2), 2)
+    p.line("crate_stack", (2, 0), (6, 0), 2)
+    p.put("sack_stack", 4, 2)
+    p.put("cart", -3, 3, 1)
 
 
 def cs_drill(p):
-    p.put("target", -3, -1)
-    p.put("target", 0, -1)
-    p.put("target", 3, -1)
-    p.put("weapon_rack", 4, 2)
-    p.put("well", -4, 2)
+    p.fence("fence", -6, -3, 6, 2, 2, (0, 2))
+    p.line("target", (-4, -2), (4, -2), 2, 0)
+    p.put("weapon_rack", 4, 1)
+    p.put("barrel", 3, 0)
+    p.put("well", -4, 4)
 
 
 CASTLE_STORIES = [("sentries", cs_sentries, "dusk", ["On the Wall", "Sentries' Walk", "Cold Watch"]), ("barracks", cs_barracks, "dawn", ["The Barracks Yard", "Soldiers' Row", "Reveille"]),
@@ -1643,7 +1656,7 @@ def plant(s, seed):
     for c in edge:
         if any(max(abs(c[0] - o[0]), abs(c[1] - o[1])) < 5 for o in done):
             continue
-        if hsh(seed, c[0], c[1], 102) % 100 < (70 if s.region in ("cliff_terraces", "ruined_hill") else 25):
+        if hsh(seed, c[0], c[1], 102) % 100 < (75 if s.region in ("cliff_terraces", "ruined_hill") else 45):
             if place_fam(s, seed, dr["rock"][hsh(seed, c[0], c[1], 103) % len(dr["rock"])], c, hsh(seed, c[0], c[1], 104) % 4, 101, True):
                 done.append(c)
     if s.region == "castle":
@@ -1759,42 +1772,97 @@ def gate_wall(s, seed):
 
 
 def ward_life(s, seed):
-    """A castle room's corners: what keeps a garrison alive, each against the curtain wall, none in the arena."""
+    """A castle scene's corners and long sides: what keeps a garrison alive, each against the curtain wall, none in the arena. A lot goes down
+    only when its main piece fits, so no hay stands without its stables; a lot that does not fit gives way to the next."""
     def stables(p):
-        p.put("stables", 0, 0)
-        p.put("hay_pile", 4, 2)
-        p.put("hay_cart", -4, 2)
+        if not p.put("stables", 0, 0):
+            return False
+        p.put("hay_pile", 2, 4)
+        p.put("hay_cart", -3, 4)
+        return True
 
     def forge(p):
-        p.put("blacksmith", 0, 0)
-        p.put("anvil", 4, 1)
-        p.put("barrel_stack", -4, 2)
+        if not p.put("blacksmith", 0, 0):
+            return False
+        p.put("anvil", 2, 4)
+        p.put("barrel_stack", -3, 4)
+        return True
 
     def tents(p):
-        p.line("tent_open", (-3, 0), (3, 0), 3)
+        if not p.put("tent_open", 0, 0):
+            return False
+        p.put("tent_open", -3, 0)
+        p.put("tent_open", 3, 0)
         p.put("firepit", 0, 3)
         p.put("weapon_rack", 3, 3)
+        return True
 
     def stores(p):
+        if not p.put("cart", 0, 3, 1):
+            return False
         p.line("barrel_stack", (-3, -1), (3, -1), 2)
         p.line("crate_stack", (-3, 1), (3, 1), 2)
-        p.put("cart", 0, 3, 1)
+        return True
 
     def garden(p):
+        if not p.put("well", 0, 0):
+            return False
         p.fence("hedge", -3, -2, 3, 2, 3, (0, 2))
-        p.put("well", 0, 0)
         p.put("tree_thin", -2, 0)
         p.put("tree_round", 2, -1)
+        return True
 
     lots = [stables, forge, tents, stores, garden]
-    start = hsh(seed, 121)
-    m = 7
-    for i, q in enumerate(((m, m), (s.w - 1 - m, m), (s.w - 1 - m, s.d - 1 - m), (m, s.d - 1 - m))):
-        if q in s.arena or q in s.taken:
+    turn = hsh(seed, 121)
+    m = 7 if s.kind == "room" else 5
+    w, d = s.w - 1, s.d - 1
+    # (spot, its front's turn): towards the middle of the scene.
+    spots = [((m, m), 0), ((w - m, m), 0), ((w - m, d - m), 2), ((m, d - m), 2)]
+    if s.w >= 23:
+        spots += [((m, d // 2), 3), ((w - m, d // 2), 1)]
+    s.keep_arena = True
+    for i, (q, rot) in enumerate(spots):
+        if q in s.taken:
             continue
-        # Front towards the middle of the room.
-        rot = {0: 0, 1: 0, 2: 2, 3: 2}[i]
-        lots[(start + i) % len(lots)](Stamp(s, seed, q, rot, bool(hsh(seed, i, 122) % 2)))
+        for k in range(len(lots)):
+            turn += 1
+            if lots[turn % len(lots)](Stamp(s, seed, q, rot, bool(hsh(seed, i, 122) % 2))):
+                break
+    s.keep_arena = False
+
+
+def tidy_land(s):
+    """Hand-made land has no accidents: a lone tile standing up or sunk among its neighbours, or a small pit nobody can reach, is smoothed away."""
+    locked = s.road | s.reserved | s.taken | s.arena
+    for c in sorted(s.h):
+        if c in locked:
+            continue
+        around = [s.h[n] for n in ((c[0] + dx, c[1] + dz) for dx, dz in DIRS.values()) if n in s.h]
+        for v in set(around):
+            if v != s.h[c] and around.count(v) >= 3 and s.h[c] not in around:
+                s.h[c] = v
+                break
+    reach = reachable_from_exits(s)
+    seen = set()
+    for c in sorted(s.h):
+        if c in seen or c in reach or c in locked:
+            continue
+        group, edge, q, wet = {c}, set(), deque([c]), False
+        while q:
+            a = q.popleft()
+            for dx, dz in DIRS.values():
+                n = (a[0] + dx, a[1] + dz)
+                if n not in s.h:
+                    wet = wet or s.inside(n)
+                elif s.h[n] != s.h[c]:
+                    edge.add(s.h[n])
+                elif n not in group:
+                    group.add(n)
+                    q.append(n)
+        seen |= group
+        if not wet and len(group) <= 10 and edge and min(edge) > s.h[c] and not group & locked:
+            for a in group:
+                s.h[a] = min(edge)
 
 
 # --- Builders --------------------------------------------------------------------------------------------------------------
@@ -1834,7 +1902,7 @@ def compose(s, seed, form, hero, anchor, rot, flip, mood, titles, fight, stair=F
     if s.name.rsplit("_", 1)[0] in ("castle_gate", "barbican"):
         s.landmark_row = p.at(0, -1)[1] if rot % 2 == 0 else s.d // 2
         run_line(s, seed, [(x, s.landmark_row) for x in range(1, s.w - 1)], 0, salt=65)
-    if s.region == "castle" and s.kind == "room":
+    if s.region == "castle":
         ward_life(s, seed)
     if not s.road_to:
         p.yard(0, 3, 1)
@@ -1852,6 +1920,11 @@ def compose(s, seed, form, hero, anchor, rot, flip, mood, titles, fight, stair=F
     if s.region != "castle":
         open_ground(s, target - 0.05)
     raise_knolls(s, seed, target)
+    # Smoothing must not open a way up the frame: a raised pit can become the step that lets units climb it.
+    before, share = dict(s.h), walk_share(s)
+    tidy_land(s)
+    if walk_share(s) > share + 0.02:
+        s.h = before
     s.landmark = (anchor[0], anchor[1], [(0, 0)])
     place_markers(s, seed, fight)
     s.reserved |= set(s.player) | {c for c, _ in s.enemy} | set(s.rivals) | set(s.slots)

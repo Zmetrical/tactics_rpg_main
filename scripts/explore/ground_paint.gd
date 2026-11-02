@@ -107,15 +107,17 @@ func _apply_light(stage: Stage3D, look: Dictionary, m: Dictionary) -> void:
 	var we := stage.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null:
 		var env := we.environment
-		env.background_color = (look["sky"] as Color).lerp(m["sky"], m["mix"])
+		# Stone must stay stone: a region can take its mood's colour only partly.
+		var strength := float(look.get("mood_strength", 1.0))
+		env.background_color = (look["sky"] as Color).lerp(m["sky"], float(m["mix"]) * strength)
 		env.fog_enabled = false
-		env.ambient_light_color = (look["ambient"] as Color).lerp(m["ambient"], m["mix"])
-		env.ambient_light_energy = 0.55
+		env.ambient_light_color = (look["ambient"] as Color).lerp(m["ambient"], float(m["mix"]) * strength)
+		env.ambient_light_energy = float(look.get("ambient_energy", 0.55))
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 		env.adjustment_saturation = 1.0
 		env.adjustment_contrast = 1.08
 	var sun := stage.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
-		sun.light_color = (look["sun"] as Color).lerp(m["sun"], 0.8)
+		sun.light_color = (look["sun"] as Color).lerp(m["sun"], 0.8 * float(look.get("mood_strength", 1.0)))
 		sun.light_energy = float(look["sun_energy"]) * float(m["energy"])
 		sun.rotation_degrees = m["angle"]

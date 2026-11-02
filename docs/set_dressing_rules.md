@@ -20,7 +20,7 @@ Ask of every model: *could this stand in a 13th-century village, road or castle?
 |---|---|
 | Fantasy Kingdom | buildings, village props, trees, bushes |
 | Knights | everything of stone in a castle: walls, towers, gates, keep, chapel, hall (assembled, section 8) |
-| Nature Biomes: Meadow Forest | birch / meadow / fruit trees, grass, flowers, rocks, stone walls, camp |
+| Nature Biomes: Meadow Forest | grass, flowers, rocks, stone walls, camp (no birch or fruit trees: their separate leaves read as noise) |
 | Nature Biomes: Enchanted Forest | deep forest trees, ferns, undergrowth, small mushrooms, logs |
 | Elven Realm, Ancient Empire | only neutral plants and flowers |
 | Dungeon, Dungeon Map, Arid Desert, Tropical Jungle | not used |
@@ -163,7 +163,8 @@ One thing the eye goes to first. **Size follows importance**, and a small lone t
 - A castle is **assembled**, never a lone piece. `KITS` in `tools/make_scenes.py` snaps Knights pieces together in metres. Knights towers are 3 m slices: stack them and cap them.
 - A curtain wall runs **end to end on the scene's edge**, with towers at the corners. Never a scattered single wall section.
 - Path squares flank their exits with towers. Rooms do not: they have a lane at every possible exit, and the unused ones are closed with a wall section (`CLOSED` in `data/run/explore_regions.gd`).
-- A castle room's corners hold what keeps a garrison alive: stables, forge, tents, stores, a garden (`ward_life`).
+- A castle scene's corners hold what keeps a garrison alive: stables, forge, tents, stores, a garden (`ward_life`). A yard is never bare stone.
+- The pale specks on Knights walls are stone blocks in the model, not a fault. Keep the castle's ambient light high (`ambient_energy`), or they turn to white dots on the shaded faces.
 - Gate squares have an inner wall with an arch the road runs through. No tile walls.
 - Fantasy Kingdom's castle walls are thin tan panels and do not match Knights: do not mix them.
 
@@ -194,10 +195,11 @@ Fences, hedges and walls **enclose something**: a pen, a field, a yard, a road e
 
 Plants grow where the land says they would, in masses with clearings:
 
-- **Trees** pack along crests, frames and water, mixed in species and rotated. Tall in the middle of a mass, smaller at its edge.
+- **Trees** pack along crests, frames and water, mixed in species and rotated. Solid low-poly crowns everywhere; only the deep forest keeps its leafy trees. Tall in the middle of a mass, smaller at its edge.
 - **Bushes** step down from trees to open ground, so a wood has an edge rather than a line.
 - **Ground cover** gathers under trees, along walls and at water. It thins out towards road and arena. Lone tufts spread evenly over open ground read as noise.
 - **Water** has reeds and rocks on its banks.
+- **No accidents in the land:** a lone tile standing up or sunk among its neighbours, or a small pit no one can reach, is smoothed away (`tidy_land`).
 - **Open ground** keeps its detail with far-apart islands: a tree or a rock with a bush and plants round it, useful as cover in a fight. None in the arena or on a road.
 - **Variety:** every category in a region has at least 3 different models **[checked: region tables]**. The same model never stands within 2 tiles of itself **[builder rule]**.
 

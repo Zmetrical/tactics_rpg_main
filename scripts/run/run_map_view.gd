@@ -75,7 +75,7 @@ const LOAD_STAGES := {
 const CARD_SCENE: PackedScene = preload("res://scenes/run/encounter_card.tscn")
 ## Id of the start pseudo-room.
 const START_ID := OverworldLayoutScript.START_ID
-# Camera: the battle's (Stage3D.CAM_FOV / CAM_PITCH / CAM_START_YAW, Q/E 90 degree snaps, wheel zoom 0.9).
+# Camera: the battle's (Stage3D.CAM_FOV / CAM_PITCH / CAM_START_YAW, Q/E 90 degree snaps). Fixed distance, pans only.
 # The map is laid out along X, so its first view is one snap (-90) away from the battle's start yaw: layers
 # run up-right on screen (start bottom-left, boss top-right). Q/E still turn it in the same steps.
 const START_YAW_OFFSET := -90.0
@@ -882,7 +882,7 @@ func _build_look() -> void:
 	sun.light_energy = SUN_ENERGY
 	sun.rotation_degrees = SUN_ROTATION
 	sun.shadow_enabled = false
-# --- camera: the battle's rig (perspective, pitch, Q/E yaw snaps, wheel zoom) + pan and Space -----------
+# --- camera: the battle's rig (perspective, pitch, Q/E yaw snaps) + pan and Space -----------
 ## Frames every marker (Look 7 auto-framing) below the top bar: the distance at which the farthest marker
 ## just fits the perspective frustum, and the rig centre that puts the map in the part of the screen the bar
 ## leaves free. `reset` (or no player camera move yet) also moves the camera there.
@@ -897,10 +897,10 @@ func _fit_camera(reset := false) -> void:
 	_pan_min = Vector2(mn.x, mn.z) - Vector2(PAN_MARGIN, PAN_MARGIN)
 	_pan_max = Vector2(mx.x, mx.z) + Vector2(PAN_MARGIN, PAN_MARGIN)
 	var f := _frame(_points, CAMERA_MARGIN)
-	var d: float = f["distance"]
-	_fit_distance = d
+	_fit_distance = f["distance"]
+	camera.far = maxf(200.0, _fit_distance * 3.0)
+	var d := _map_distance()
 	_rig_home = _frame_rig(f, d)
-	camera.far = maxf(200.0, d * 3.0)
 	if reset or not _moved:
 		if _focused and not reset:
 			# A resize (the top bar gets its size after layout) keeps the focused view instead of the whole slab.
@@ -946,17 +946,18 @@ func snap_yaw(direction: int) -> void:
 	_yaw_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_yaw_tween.tween_property(self, "yaw_degrees", yaw_target, Stage3D.CAM_YAW_TIME)
 	_moved = true
-## Every frame (zoom, focus and recenter tweens all move camera.position.z): density * distance stays at the
-## whole-map view's value, so zooming in keeps the same haze.
+## The map's one camera distance: it does not zoom, only pans.
+func _map_distance() -> float:
+	var h := MAP_VIEW_HALF
+	var pts: Array[Vector3] = [Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(-h, 0.0, h), Vector3(h, 0.0, h)]
+	return float(_frame(pts, FOCUS_MARGIN)["distance"])
+## Every frame (focus and recenter tweens all move camera.position.z): density * distance stays at the
+## whole-map view's value, so the haze is the same at any distance.
 func _update_fog_density() -> void:
 	if camera == null or _fit_distance <= 0.0:
 		return
 	world_env.environment.fog_density = FOG_DENSITY * _fit_distance / maxf(camera.position.z, 0.01)
-func zoom(factor: float) -> void:
-	_distance = clampf(_distance * factor, Stage3D.CAM_MIN_DIST, maxf(Stage3D.CAM_MAX_DIST, _fit_distance * 1.05))
-	camera.position.z = _distance
-	_moved = true
-## Space: glide back to the framed view (position and distance; the yaw stays where Q/E left it).
+## Space: glide back to the framed view (the yaw stays where Q/E left it).
 func recenter() -> void:
 	if _home_tween != null:
 		_home_tween.kill()
@@ -965,16 +966,16 @@ func recenter() -> void:
 	_fit_camera()
 	_home_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_home_tween.tween_property(_rig, "position", _rig_home, HOME_TIME)
-	_home_tween.tween_property(camera, "position:z", _fit_distance, HOME_TIME)
-	_distance = _fit_distance
+	_home_tween.tween_property(camera, "position:z", _map_distance(), HOME_TIME)
+	_distance = _map_distance()
 	_moved = false
 ## Glides to the room the token is on plus every reachable room (F, map open). Keeps the yaw, keeps the map under
-## the top bar, respects the wheel's zoom limits. With no reachable rooms (run over) it frames the token's room only.
+## the top bar, at the map's fixed distance. With no reachable rooms (run over) it frames the token's room only.
 func focus_target(animate := true) -> void:
 	_focused = true
 	_moved = false
 	_apply_focus("focus_target" if animate else "map open", animate)
-## The focus frame: {distance (clamped to the zoom limits), rig, box_min, box_max, ids}.
+## The focus frame: {distance (the map's fixed one), rig, box_min, box_max, ids}.
 func _focus_frame() -> Dictionary:
 	var ids: Array[int] = [_token_id]
 	for id in _reachable:
@@ -995,8 +996,7 @@ func _focus_frame() -> Dictionary:
 				box_max = box_max.max(corner)
 		pts.append(c + Vector3(0.0, _marker_top(id) + LABEL_LIFT + 1.0, 0.0))   # keep room for the label
 	var f := _frame(pts, FOCUS_MARGIN)
-	var hi := maxf(Stage3D.CAM_MAX_DIST, _fit_distance * 1.05)   # same limits as zoom()
-	var d := clampf(float(f["distance"]), Stage3D.CAM_MIN_DIST, hi)
+	var d := _map_distance()
 	return {"distance": d, "rig": _frame_rig(f, d), "box_min": box_min, "box_max": box_max, "ids": ids}
 func _apply_focus(tag: String, animate: bool) -> void:
 	if _points.is_empty() or _rig == null or layout == null:
@@ -1028,7 +1028,7 @@ func _keys_blocked() -> bool:
 	var focus_owner := get_viewport().gui_get_focus_owner()
 	return focus_owner is LineEdit or focus_owner is TextEdit
 ## Held W / A / S / D: pan on the ground plane relative to the camera yaw (W = away from the camera on screen),
-## speed scales with the zoom distance, Shift = double. The rig stays inside the slab bounds plus PAN_MARGIN.
+## speed scales with the camera distance, Shift = double. The rig stays inside the slab bounds plus PAN_MARGIN.
 func _key_pan(delta: float) -> void:
 	if _rig == null or _keys_blocked():
 		return
@@ -1217,7 +1217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_detach_terrain()   # keep the built island in the overworld cache: the next M opens it at once
 		RunFlow.go("explore")
 		return
-	# Camera: the battle's keys and wheel, plus pan and Space. Works while the token walks.
+	# Camera: the battle's keys, plus pan and Space; no zoom. Works while the token walks.
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if not key.pressed or key.echo:
@@ -1228,7 +1228,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_E:
 				snap_yaw(-1)
 			KEY_SPACE:
-				recenter()
+				if _is_board():
+					focus_token()
+				else:
+					recenter()
 			KEY_F:
 				if not _keys_blocked():
 					focus_target()
@@ -1240,12 +1243,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_MIDDLE or button.button_index == MOUSE_BUTTON_RIGHT:
 			_panning = button.pressed
-			return
-		if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom(Stage3D.ZOOM_FACTOR)
-			return
-		if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom(1.0 / Stage3D.ZOOM_FACTOR)
 			return
 	if _is_board():
 		_board_input(event)
@@ -1641,6 +1638,7 @@ func _follow(p: Vector3, time: float) -> void:
 ## prefab (board_space_markers.gd); the token steps space to space; turn_director.gd runs the turn through the encounter card and asks
 ## this view for fork arrows, steps, fog reveals and the top bar strip. The old click-to-travel map is off.
 signal fork_picked(space_id: int)
+const MAP_VIEW_HALF := 7.0            # the map's fixed view frames this many world units each way (smaller = closer)
 const BOARD_FOCUS_HALF := 11.0        # world units framed around the token when its turn starts
 const FORK_LIFT := 0.9                # fork arrows float this high over the road
 const FORK_REACH := 0.62              # an arrow sits this share of the way to the next space
@@ -2106,7 +2104,7 @@ func focus_token(animate := true) -> void:
 	var p := token.position
 	var pts: Array[Vector3] = [p + Vector3(-BOARD_FOCUS_HALF, 0.0, -BOARD_FOCUS_HALF), p + Vector3(BOARD_FOCUS_HALF, 0.0, BOARD_FOCUS_HALF)]
 	var f := _frame(pts, FOCUS_MARGIN)
-	var d := clampf(float(f["distance"]), Stage3D.CAM_MIN_DIST, maxf(Stage3D.CAM_MAX_DIST, _fit_distance * 1.05))
+	var d := _map_distance()
 	var rig_pos := _frame_rig(f, d)
 	_cam_off = rig_pos - p
 	_cam_off.y = 0.0

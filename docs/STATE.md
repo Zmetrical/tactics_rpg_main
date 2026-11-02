@@ -1,3 +1,5 @@
+Direction and next steps: read docs/roadmap.md first (section "Start here").
+
 # STATE
 Latest: road squares now 21 / 23 / 27 tiles and land fight rooms 1.4 times wider (ROOM_GROW, Stamp spread), walkable targets fight 65%, road 55%, safe 45%; glades() keeps open ground detailed. Before that: all 279 exploration scenes rebuilt as dioramas (docs/set_dressing_rules.md 4-12; decisions docs/decisions/2026-11-02-scene-dioramas.md). tools/make_scenes.py: compose() = story -> shape_land (hill, ridge, cliff, mounds, hollow, river, pond, rim) -> Stamp layouts st_* / rm_* / cs_* -> lay_roads (winding, around the story) -> raise_knolls (walkable share) -> markers -> plant. Metadata title, mood. scripts/explore/location_dress.gd = open-exit logic shared by explore_view and the preview (used_road, close_exits with Regions.CLOSED, grow_over_lanes). scripts/explore/foreground_fade.gd = tall props turn see-through in front of units / cursor (synty_prop.gd set_ghost). ground_paint.gd: water columns on cells with no tile, Regions.MOODS light, calmer patches. explore_view._opening_shot, Tune.OPENING_SHOT_*. Arrival title from scene.title.
 

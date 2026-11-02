@@ -2,6 +2,7 @@ extends RefCounted
 ## Recruiting (rival spec v2 section 9), shared by the player and the rivals. Static, pure.
 ## Offers live on the room's MapNode (`recruit_offers`, like shop_stock): rolled on the first visit by anyone, kept, and a recruited offer is
 ## gone for everyone. Offer = {unit: path, level, price, taken}.
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const P = preload("res://data/run/progression_tuning.gd")
 const Progression = preload("res://scripts/run/progression/progression.gd")
 
@@ -21,6 +22,8 @@ static func can_recruit(offer: Dictionary, gold: int, party_size: int) -> bool:
 ## Fills `member` (a fresh PartyMember / BoardActor.Member) from the offer: unit, level (points pre-spent), full HP. Marks it taken.
 static func fill(member: Object, offer: Dictionary) -> void:
 	member.unit_data = load(String(offer["unit"]))
+	if member.equipment != null:
+		Classes.apply_limits(member.equipment, Classes.id_of(member))
 	Progression.set_level(member, int(offer["level"]))
 	member.current_hp = Progression.max_hp(member)
 	offer["taken"] = true

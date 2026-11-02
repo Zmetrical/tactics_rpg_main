@@ -1,0 +1,21 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="i0"]
+[ext_resource type="Resource" path="res://data/items/leather_brace.tres" id="i1"]
+[resource]
+script = ExtResource("1_data")
+display_name = "Acolyte"
+max_hp = 22
+ac = 12
+prof = 2
+str_mod = 0
+dex_mod = 0
+con_mod = 1
+int_mod = 0
+wis_mod = 3
+spd = 10
+move = 4
+jump = 1
+class_id = &"acolyte"
+discipline_ranks = { &"verdant": 2, &"tremor": 1 }
+starting_equipment = [ExtResource("i0"), ExtResource("i1")]

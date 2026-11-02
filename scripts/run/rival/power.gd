@@ -140,6 +140,10 @@ static func gear_gain(members: Array, item: Object) -> float:
 		var saved = m.equipment
 		var eq := Equipment.new()
 		eq.mods = saved.mods
+		eq.limit_label = saved.limit_label
+		eq.allowed_weapons = saved.allowed_weapons
+		eq.armor_limit = saved.armor_limit
+		eq.allowed_off_hand = saved.allowed_off_hand
 		for slot in Equipment.ALL_SLOTS:
 			var it = saved.get_item(slot)
 			if it != null:

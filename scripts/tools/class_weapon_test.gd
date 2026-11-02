@@ -12,6 +12,11 @@ const ClassTable = preload("res://data/run/class_table.gd")
 const P = preload("res://data/run/progression_tuning.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const BoardActor = preload("res://scripts/run/board/board_actor.gd")
+const BoardAI = preload("res://scripts/run/board/board_ai.gd")
+const Power = preload("res://scripts/run/rival/power.gd")
+const Progression = preload("res://scripts/run/progression/progression.gd")
+const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
+const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -32,6 +37,7 @@ func _init() -> void:
 	_test_edges()
 	_test_skill_weapons()
 	_test_classes()
+	_test_recruits_and_rivals()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -319,3 +325,40 @@ func _test_classes() -> void:
 	_check("promotion allows plate", g.equipment.try_equip(_item("steel_plate")).ok)
 	var plain := PartyUnit.build(_member("ranger"), Vector2i.ZERO)
 	_check("scout moves 5, unarmored", plain.move_range == 5 and plain.armor_type == Weapons.Armor.UNARMORED)
+
+func _test_recruits_and_rivals() -> void:
+	var aco := _member("acolyte")
+	_check("acolyte_loads_with_class", Classes.id_of(aco) == &"acolyte" and aco.unit_data.discipline_ranks.get(&"verdant") == 2)
+	_check("acolyte_has_a_sprite", UnitSprites.has_character("acolyte") and UnitSprites.sheet_for("acolyte") != null)
+	_check("acolyte starts with a mace", _unit("acolyte").equipment.get_item(Equipment.Slot.MAIN_HAND).weapon_type == Weapons.Type.MACE)
+	_check("recruit_pool_is_human", P.RECRUIT_POOL.size() == 4 and P.RECRUIT_POOL.has("res://data/units/acolyte.tres") and not P.RECRUIT_POOL.has("res://data/units/orc.tres") and not P.RECRUIT_POOL.has("res://data/units/goblin.tres") and not P.RECRUIT_POOL.has("res://data/units/goblin_archer.tres"))
+	var f := _member("fighter")
+	f.discipline_points = 3
+	f.rank_bonus[&"rogue"] = 1
+	Progression.auto_spend(f, [&"con"], &"rogue")
+	_check("auto_spend_respects_cap", f.discipline_points == 0 and int(f.rank_bonus[&"rogue"]) == 1 and int(f.rank_bonus[&"warrior"]) == 3)
+	_check("spend_discipline refuses past the cap", not Progression.spend_discipline(_with_point(f), &"rogue"))
+	var r := _member("fighter")
+	r.level = P.PROMOTION_LEVEL
+	Progression.auto_spend(r, [&"con"])
+	_check("rival_promotes_at_level_4", Classes.id_of(r) == &"knight")
+	var young := _member("fighter")
+	Progression.auto_spend(young, [&"con"])
+	_check("rival stays base below level 4", Classes.id_of(young) == &"fighter")
+	var mage := _member("mage")
+	var long := _item("longsword")
+	_check("rival_ignores_forbidden_gear: no gain", Power.gear_gain([mage], long) == 0.0)
+	_check("rival_ignores_forbidden_gear: not worn", Power.auto_equip([mage], long) == null)
+	var band := BoardActor.new()
+	band.party = [mage]
+	BoardAI._gain_item(band, long)
+	_check("rival_ignores_forbidden_gear: carried", band.items.has(long))
+	var offer := {"unit": "res://data/units/mage.tres", "level": 1, "price": 0, "taken": false}
+	var hire := BoardActor.Member.new()
+	hire.equipment = Equipment.new()
+	Recruit.fill(hire, offer)
+	_check("a recruit gets class limits", hire.equipment.limit_label == "Mage")
+
+func _with_point(m: Object) -> Object:
+	m.discipline_points = 1
+	return m

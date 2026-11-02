@@ -2,6 +2,7 @@ extends RefCounted
 ## EXP and levels (rival spec v2 section 8), the same for the player's party and the rivals'. Static, pure.
 ## A member is any object with the PartyMember growth fields: unit_data, current_hp, level, exp, discipline_points, stat_points,
 ## rank_bonus, stat_bonus, hp_bonus (RunState.PartyMember, BoardActor.Member).
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const P = preload("res://data/run/progression_tuning.gd")
 
 ## EXP each living member gets for a won fight of `source` (&"battle", &"elite", ... see EXP_BY_SOURCE) at `depth`.
@@ -37,7 +38,7 @@ static func grant(members: Array, amount: int) -> Array:
 	return out
 
 static func spend_discipline(m: Object, disc: StringName) -> bool:
-	if m.discipline_points <= 0:
+	if m.discipline_points <= 0 or not Classes.can_spend(m, disc):
 		return false
 	m.discipline_points -= 1
 	m.rank_bonus[disc] = int(m.rank_bonus.get(disc, 0)) + 1
@@ -65,12 +66,18 @@ static func main_discipline(m: Object) -> StringName:
 			best = StringName(k)
 	return best
 
-## AI spending (8.2): a discipline the plan needs first, else the member's main one; stats by preference order.
+## AI spending (8.2): a discipline the plan needs first, else the member's main one, else its class's first; stats by preference order.
+## Then it promotes to the class's first choice as soon as it can.
 static func auto_spend(m: Object, stat_prefs: Array, need_disc: StringName = &"") -> void:
 	while m.discipline_points > 0:
-		spend_discipline(m, need_disc if need_disc != &"" else main_discipline(m))
+		var pick := need_disc if need_disc != &"" and Classes.can_spend(m, need_disc) else main_discipline(m)
+		if not Classes.can_spend(m, pick):
+			pick = Classes.def_of(m)["disciplines"][0]
+		spend_discipline(m, pick)
 	while m.stat_points > 0:
 		spend_stat(m, stat_prefs[0] if not stat_prefs.is_empty() else &"con")
+	if Classes.can_promote(m):
+		Classes.promote(m, Classes.def_of(m)["promotes_to"][0])
 
 ## Sets a fresh member to `level` with its EXP and every point spent on its main discipline and best stat (recruits, 9).
 static func set_level(m: Object, level: int, stat_prefs: Array = []) -> void:

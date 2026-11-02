@@ -4,6 +4,7 @@ extends RefCounted
 ## A rival turn: what it sees goes into its own BeliefMap (belief_feed.gd), its brain picks a goal and plans (scripts/run/rival/), the
 ## controller makes every board choice (flask, dice item, forks, doors, shortcuts, stops, checks, events) under the player's rules
 ## (board_rules.gd). Fights without the player are auto-resolved (power.gd) and pay EXP (progression.gd). Meets: negotiation.gd.
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
 const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const Rules = preload("res://scripts/run/board/board_rules.gd")
@@ -80,6 +81,7 @@ static func _new_actor(st: RefCounted, name: String, color: Color, party: Array,
 		m.current_hp = int(m.unit_data.max_hp)
 		m.equipment = Equipment.new()
 		m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
+		Classes.apply_limits(m.equipment, Classes.id_of(m))
 		for it in m.unit_data.starting_equipment:
 			m.equipment.try_equip(it)
 		a.party.append(m)
@@ -390,7 +392,7 @@ static func _gain_item(a: RefCounted, it) -> void:
 		return
 	var off = Power.auto_equip(a.party, it)
 	if off == null:
-		return   # nobody gains: left behind (no bag management for rivals yet)
+		a.items.append(it)   # nobody can use it or gains from it: carried
 
 static func _win_exp(a: RefCounted, source: StringName, depth: int, rival_level := 1.0) -> void:
 	for up in Progression.grant(a.party, Progression.exp_for(source, depth, rival_level)):

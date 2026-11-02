@@ -18,8 +18,7 @@ const RECRUIT_OFFERS := 2
 const RECRUIT_BASE_PRICE := 40
 const RECRUIT_PRICE_PER_LEVEL := 15
 const RECRUIT_POOL: Array[String] = [
-	"res://data/units/fighter.tres", "res://data/units/mage.tres", "res://data/units/ranger.tres",
-	"res://data/units/goblin.tres", "res://data/units/goblin_archer.tres", "res://data/units/orc.tres",
+	"res://data/units/fighter.tres", "res://data/units/mage.tres", "res://data/units/ranger.tres", "res://data/units/acolyte.tres",
 ]
 ## Disciplines a level-up point can go to: all eight in Discipline.DEFS.
 const DISCIPLINES: Array[StringName] = [&"warrior", &"rogue", &"ranger", &"tempest", &"torrent", &"cinder", &"verdant", &"tremor"]

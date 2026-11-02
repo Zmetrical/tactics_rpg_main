@@ -22,11 +22,12 @@ const SHEET_GOBLIN_GREEN := "res://art/units/Adv_Adv_demo_goblin_green.png"
 ## Same sheet block for the orc, hue-shifted dark red (tools/make_orc_red.py).
 const SHEET_ORC_RED := "res://art/units/Adv_Adv_demo_orc_red.png"
 
-## Not used by any unit yet: the pink-hat mushroom monster at block (3, 4) and the hooded figure at (9, 0).
+## Not used by any unit yet: the pink-hat mushroom monster at block (3, 4).
 const CHARACTERS := {
 	"fighter": {"sheet": SHEET, "block": Vector2i(0, 4)},        # armored knight (helm, red cape)
 	"mage": {"sheet": SHEET, "block": Vector2i(0, 0)},           # blue-haired mage in robes
 	"ranger": {"sheet": SHEET, "block": Vector2i(3, 0)},         # the girl with the red hair
+	"acolyte": {"sheet": SHEET, "block": Vector2i(9, 0)},        # hooded figure
 	"orc": {"sheet": SHEET, "block": Vector2i(6, 0)},            # stocky brown brute
 	"goblin": {"sheet": SHEET, "block": Vector2i(6, 4)},         # gold goblin
 	"goblin_archer": {"sheet": SHEET_GOBLIN_GREEN, "block": Vector2i(0, 0)},

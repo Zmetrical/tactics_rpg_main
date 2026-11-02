@@ -19,6 +19,8 @@ enum Row { FRONT, LEFT, RIGHT, BACK }
 const SHEET := "res://art/units/Adv_Adv_demo.png"
 ## Same sheet block for the goblin, hue-shifted green (tools/make_goblin_green.py).
 const SHEET_GOBLIN_GREEN := "res://art/units/Adv_Adv_demo_goblin_green.png"
+## Same sheet block for the orc, hue-shifted dark red (tools/make_orc_red.py).
+const SHEET_ORC_RED := "res://art/units/Adv_Adv_demo_orc_red.png"
 
 ## Not used by any unit yet: the pink-hat mushroom monster at block (3, 4) and the hooded figure at (9, 0).
 const CHARACTERS := {
@@ -28,6 +30,7 @@ const CHARACTERS := {
 	"orc": {"sheet": SHEET, "block": Vector2i(6, 0)},            # stocky brown brute
 	"goblin": {"sheet": SHEET, "block": Vector2i(6, 4)},         # gold goblin
 	"goblin_archer": {"sheet": SHEET_GOBLIN_GREEN, "block": Vector2i(0, 0)},
+	"orc_warlord": {"sheet": SHEET_ORC_RED, "block": Vector2i(0, 0)},
 }
 
 ## sheet path -> Texture2D, and (sheet path + block) -> visible height in pixels.

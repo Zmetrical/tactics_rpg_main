@@ -7,6 +7,9 @@ const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitView = preload("res://ui/hud/unit_view.gd")
+const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
+const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
+const RunMap = preload("res://scripts/run/run_map.gd")
 const ActorScript = preload("res://scripts/run/board/board_actor.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
@@ -25,6 +28,8 @@ func _init() -> void:
 	_test_ac()
 	_test_resistance()
 	_test_skills_reachable()
+	_test_encounter_curve()
+	_test_warlord_sprite()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -72,6 +77,22 @@ func _test_skills_reachable() -> void:
 	m.rank_bonus[&"ranger"] = 5
 	var full: Unit = PartyUnit.build(m, Vector2i.ZERO)
 	_check("full memory loses nothing", full.learned_skills().size() > full.memorized_skills().size())
+
+func _test_encounter_curve() -> void:
+	var deep := RunMap.MapNode.new()
+	deep.board_depth = 50
+	var enc := EncounterBuilder.build(deep, RandomNumberGenerator.new())
+	_check("extra enemies capped", enc["enemy_scale"]["extra_enemies"] == EncounterBuilder.MAX_EXTRA_ENEMIES)
+	var short: Resource = load("res://data/biomes/ridge.tres").duplicate()
+	var one: Array[Resource] = [load("res://data/units/goblin.tres")]
+	short.enemy_roster = one
+	var boss := EncounterBuilder.scaled_biome(short, {"boss": true, "extra_enemies": 0, "roster": []})
+	_check("short roster still fills escorts", boss.enemy_roster.size() == 1 + EncounterBuilder.BOSS_ESCORTS)
+	_check("warlord leads", boss.enemy_roster[0].resource_path == EncounterBuilder.BOSS_UNIT)
+
+func _test_warlord_sprite() -> void:
+	_check("warlord has a character", UnitSprites.has_character("orc_warlord"))
+	_check("warlord sheet loads", UnitSprites.sheet_for("orc_warlord") != null)
 
 func _test_ac() -> void:
 	var attacker := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)

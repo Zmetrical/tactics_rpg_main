@@ -232,6 +232,7 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	add_child(director)
 	director.setup(stage, battle)
 	director.sound_cue.connect(Sound.play)
+	battle.unit_joined.connect(_on_unit_joined)
 	battle.unit_stepped.connect(func(_u: Unit, _cell: Vector2i) -> void: Sound.play(&"footstep"))
 	battle.cast_started.connect(func(_cast: Battle.PendingCast) -> void: Sound.play(&"spell_charge"))
 	Sound.set_music(&"combat")
@@ -944,6 +945,12 @@ func _rebuild_highlights() -> void:
 								colors[c] = HL_AREA
 		colors[cur.cell] = HL_CURRENT
 	stage.set_highlights(colors)
+
+func _on_unit_joined(u: Unit) -> void:
+	stage.add_unit(u)
+	var joined: Array[Unit] = [u]
+	_face_opponents(joined)
+	_queue_refresh()
 
 ## What an enemy can reach, never what it will do (no intent display): the hovered enemy's move and attack tiles; holding V, every enemy's attack tiles.
 func _threat_tint(colors: Dictionary) -> void:

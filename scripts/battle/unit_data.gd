@@ -24,6 +24,9 @@ const Item = preload("res://scripts/inventory/item.gd")
 @export var class_id: StringName = &""
 ## What this enemy cares about when it scores its options (scripts/battle/ai_roles.gd). Empty = brawler.
 @export var ai_role: StringName = &""
+## Boss mechanic: the first time this unit falls to half HP and survives, horn_count of horn_unit join the fight.
+@export var horn_unit: Resource
+@export var horn_count: int = 0
 @export var spd: int = 10
 @export var move: int = 4
 @export var jump: int = 1

@@ -63,6 +63,8 @@ signal attack_lineup_ended
 ## to be dismissed (Enter / click) before ending its turn.
 var log_gate := Callable()
 signal unit_died(unit: Unit)
+## A reinforcement entered the fight (the Warlord's horn): draw it.
+signal unit_joined(unit: Unit)
 signal log_message(text: String)
 signal battle_ended(player_won: bool)
 
@@ -84,6 +86,7 @@ var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first tu
 
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
+var _horn_blown := {}   # Unit -> true: its horn has sounded this fight
 
 ## True while a presenter (combat_director.gd) is still playing an action out. Input, enemy AI and
 ## turn changes wait for it. Nothing sets it in tests, so rules there stay instant.
@@ -608,12 +611,41 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		log_message.emit("Save %s - %s takes %s" % ["passed" if info["success"] else "failed", who, dmg_text])
 	else:
 		log_message.emit("%s takes %s" % [who, dmg_text])
+	if victim.is_alive():
+		_check_horn(victim)
 	if not victim.is_alive():
 		_cancel_casts_of(victim)
 		_cancel_casts_targeting(victim)
 		unit_died.emit(victim)
 		log_message.emit("%s falls" % victim.unit_name)
 	return {"unit": victim, "amount": amount, "info": info, "died": not victim.is_alive(), "hp_after": victim.hp, "report": report}
+
+## The first time a unit with a horn falls to half HP and survives, its reinforcements arrive.
+func _check_horn(u: Unit) -> void:
+	if u.data.horn_unit == null or _horn_blown.has(u) or u.hp * 2 > u.max_hp:
+		return
+	_horn_blown[u] = true
+	log_message.emit("%s sounds the horn!" % u.unit_name)
+	for i in u.data.horn_count:
+		add_reinforcement(u.data.horn_unit, u.cell)
+
+## Puts a new unit on the nearest free walkable tile to `near` (same side as the horn's enemies). Null when there is no room.
+func add_reinforcement(data: Resource, near: Vector2i) -> Unit:
+	var taken := occupied()
+	var best := Vector2i.ZERO
+	var best_d := 1 << 30
+	for c: Vector2i in grid.heights.keys():
+		var d := Grid.distance(c, near)
+		if d < best_d and grid.is_walkable(c) and not taken.has(c):
+			best_d = d
+			best = c
+	if best_d == 1 << 30:
+		return null
+	var u := Unit.new(data, Unit.Side.ENEMY, best)
+	u.height = grid.height_at(best)
+	units.append(u)
+	unit_joined.emit(u)
+	return u
 
 # --- Spells (SpellDef) -------------------------------------------------------
 

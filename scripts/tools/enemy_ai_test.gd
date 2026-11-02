@@ -28,6 +28,7 @@ func _init() -> void:
 	_test_turns()
 	_test_roster()
 	_test_threat()
+	_test_horn()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -239,3 +240,45 @@ func _test_threat() -> void:
 	var edge := _unit("goblin", Unit.Side.ENEMY, Vector2i(0, 0), &"brawler")
 	edge.move_range = 1
 	_check("threat stays on the map", AiBrain.threat_cells(g, edge, {})["attack"].keys().all(func(c: Vector2i) -> bool: return g.has_tile(c)))
+
+func _warlord_fight(g: Grid = null) -> Array:
+	var boss := _unit("orc_warlord", Unit.Side.ENEMY, Vector2i(5, 5), &"brawler")
+	boss.physical_armor = 0
+	boss.magic_barrier = 0
+	boss.physical_resistance = 0.0
+	var hero := _unit("fighter", Unit.Side.PLAYER, Vector2i(5, 6) if g == null else Vector2i(1, 0))
+	if g != null:
+		boss.cell = Vector2i(0, 0)
+	return [_battle([boss, hero], g), boss, hero]
+
+func _test_horn() -> void:
+	var f := _warlord_fight()
+	var b: Battle = f[0]
+	var boss: Unit = f[1]
+	var hero: Unit = f[2]
+	var joined: Array = []
+	b.unit_joined.connect(func(u: Unit) -> void: joined.append(u))
+	boss.hp = boss.max_hp / 2 + 1
+	b._apply_damage(hero, boss, 1, {})
+	_check("no horn above half HP", joined.is_empty() or boss.hp * 2 <= boss.max_hp)
+	boss.hp = boss.max_hp / 2 + 1
+	b._apply_damage(hero, boss, 5, {})
+	_check("horn_sounds_at_half_hp", joined.size() == 2 and b.units.size() == 4)
+	_check("horn calls orcs", joined.all(func(u: Unit) -> bool: return u.data.resource_path.ends_with("orc.tres") and u.side == Unit.Side.ENEMY))
+	_check("joined units stand on free tiles", joined[0].cell != joined[1].cell and b.unit_at(joined[0].cell) == joined[0])
+	_check("joined_orcs_take_turns", b.units.has(joined[0]) and joined[0].ct == 0)
+	b._apply_damage(hero, boss, 1, {})
+	_check("horn_sounds_once", b.units.size() == 4)
+	boss.hp = 0
+	_check("fight_stays_open_after_the_horn", not b.check_end())
+	f = _warlord_fight()
+	f[1].hp = 3
+	f[0]._apply_damage(f[2], f[1], 999, {})
+	_check("no_horn_if_the_hit_kills", f[0].units.size() == 2)
+	var tiny := Grid.new()
+	tiny.set_tile(Vector2i(0, 0), 0)
+	tiny.set_tile(Vector2i(1, 0), 0)
+	f = _warlord_fight(tiny)
+	f[1].hp = f[1].max_hp / 2
+	f[0]._apply_damage(f[2], f[1], 1, {})
+	_check("horn_with_no_room", f[0].units.size() == 2)

@@ -50,3 +50,7 @@ The stats panel of the equipment window (`ui/equipment_window.gd`) has two tabs.
 - **Stats:** vitals, attributes, then a Status section (title, rule, icon row) with the unit's status effects and Armor Shred / Fracture stacks (`ui/status_text.gd`). The corner number is turns left, or the stack count.
 - **Skills:** a Memory section (one square per skill slot, empty ones blank) and a Learned section (every learned skill; ones in memory are drawn inverted). On your own units a click memorizes a skill or takes it out of memory; enemy previews are read-only.
 The Stats page keeps `PAGE_MIN_HEIGHT`. The Skills page fills the same space, wraps its rows and hint text, and scrolls vertically when there are many skills.
+
+## Weapon requirements (roadmap Phase 3)
+
+Physical skills need a wielded weapon type, listed in `scripts/skills/skill_catalog.gd`, and scale with that weapon, so the grade column there is ignored. Without the weapon a skill stays memorized but leaves the action list.

@@ -94,3 +94,9 @@ Known gaps: same-layer angle spreads often under spec (lowest ledge does not wra
 ## Sound (roadmap Phase 2)
 
 `scripts/audio/sound.gd` is the `Sound` autoload: buses, SFX pool, music, ambience and volumes saved in `user://settings.cfg`. `scripts/audio/sound_catalog.gd` lists every file, and `audio/CREDITS.md` lists sources. F10 opens the sliders on any screen. Hits, crits, misses, kills, swings, arrows, footsteps and UI have no files yet (see `docs/roadmap.md`). Test: `scripts/tools/sound_test.gd`.
+
+## Weapons and classes (roadmap Phase 3)
+
+Decisions: `docs/decisions/2026-11-02-weapons-and-classes.md`. `scripts/battle/weapons.gd` holds families, armor and matchups. `data/run/class_table.gd` holds the 12 classes, and `scripts/run/progression/classes.gd` their rules. `Rules.weapon_condition` is the only source of weapon Advantage, and `Rules.explain` feeds the forecast. Physical skills need a weapon (`SkillDef.required_weapons`). Test: `scripts/tools/class_weapon_test.gd`.
+
+Sim after Phase 3 (win % at levels 4 and 7, 30 fights per case): d0 93/100, d3 37/50, d6 7/23, d8 3/13, elite 37/33, miniboss 23/23, boss 0/0. Fights ran 18 to 42 unit turns.

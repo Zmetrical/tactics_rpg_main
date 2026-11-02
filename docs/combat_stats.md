@@ -56,3 +56,7 @@ AC lowers the hit chance of strikes against a unit: `HIT_PENALTY_PER_AC` (3%) pe
 
 - Hotbar slots show the turns of cooldown left in the corner and grey out. Tooltips add the cooldown, the scaling line and an "On cooldown" footer.
 - The unit panel shows skill slots as `SK used/max`.
+
+## Phase 3 rules
+
+These replace older text in this file where they differ. Advantage comes only from weapon conditions and the statuses Exposed, Restrained, Stunned and Silenced. It rerolls the hit and raises damage one step. From behind gives +10% to hit and high ground gives +5%. A strong weapon matchup gives +25% damage. Scaling is the ability stat mod times the wielded weapon grade.

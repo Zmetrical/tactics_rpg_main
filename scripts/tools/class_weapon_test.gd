@@ -194,7 +194,7 @@ func _test_scaling() -> void:
 	var skill := Ability.new()
 	skill.stat = Ability.Stat.STR
 	skill.scaling_grade = Ability.Grade.S
-	_check("scaling_uses_wielded_grade: C longsword, STR 3", Rules.scaling_bonus(u, skill) == 2)
+	_check("scaling_uses_wielded_grade: B longsword, STR 3", Rules.scaling_bonus(u, skill) == 3)
 	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
 	_check("scaling_uses_wielded_grade: no weapon", Rules.scaling_bonus(u, skill) == 0)
 	u.equipment.mods = [5, 5, 5, 5, 5]

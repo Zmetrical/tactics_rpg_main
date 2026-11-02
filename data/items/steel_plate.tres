@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[resource]
+script = ExtResource("1_item")
+display_name = "Steel Plate"
+item_type = 2
+description = "Full plate for the chest. Only plate wearers can use it."
+physical_armor = 12
+req_str = 2
+armor_type = 2

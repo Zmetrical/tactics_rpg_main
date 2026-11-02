@@ -19,6 +19,8 @@ enum Grade { NONE, E, D, C, B, A, S }
 @export var slot_level: int = 0
 ## Manhattan tiles. 1 = melee.
 @export var range_tiles: int = 1
+## A melee weapon that hits past one tile (Spear): not a ranged attack.
+@export var reach := false
 ## 0 = single target. >0 = every unit within this radius of the target tile.
 @export var area_radius: int = 0
 ## FFT-style cast velocity. 0 = instant. Otherwise the spell is committed to a TILE and

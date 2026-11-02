@@ -3,6 +3,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const Item = preload("res://scripts/inventory/item.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
 
@@ -47,6 +48,7 @@ var fracture_stacks: int = 0
 ## Tier 2/3 effects currently on this unit: effect id (StringName) -> turns remaining.
 var statuses: Dictionary = {}
 var ac: int
+var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
 var prof: int
 var spd: int
 var move_range: int
@@ -80,6 +82,7 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 	max_hp = p_data.max_hp
 	hp = p_data.max_hp
 	ac = p_data.ac
+	armor_type = p_data.armor_type
 	physical_armor = p_data.physical_armor
 	magic_barrier = p_data.magic_barrier
 	max_physical_armor = p_data.physical_armor
@@ -197,6 +200,20 @@ func on_cooldown(a: Ability) -> bool:
 	return cooldown_left(a) > 0
 
 ## Worn weapon attacks first (so the AI and the command menu lead with them), then innate extras.
+## The weapon behind `a`: the worn item granting it, else the main hand, else a real weapon in the off hand, else null.
+func weapon_for(a: Ability) -> Item:
+	for slot: int in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
+		var worn: Item = equipment.get_item(slot)
+		if worn != null and worn.ability == a and a != null:
+			return worn
+	var main: Item = equipment.get_item(Equipment.Slot.MAIN_HAND)
+	if main != null:
+		return main
+	var off: Item = equipment.get_item(Equipment.Slot.OFF_HAND)
+	if off != null and off.is_weapon() and off.handedness != Item.Handedness.OFF_HAND_ONLY:
+		return off
+	return null
+
 func _rebuild_abilities() -> void:
 	abilities.clear()
 	for a in equipment.granted_abilities():

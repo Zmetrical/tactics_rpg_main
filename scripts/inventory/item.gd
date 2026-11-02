@@ -18,6 +18,12 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 ## The attack a weapon grants its wearer (same Ability type the battle code already uses).
 @export var ability: Ability
 @export_multiline var description: String = ""
+## Weapons only: the family (Weapons.Type), which sets its matchup and Advantage condition.
+@export var weapon_type: int = 0
+## Staffs only: the school (&"torrent", ...), which sets the status that gives it Advantage (Weapons.SCHOOL_STATUS).
+@export var school: StringName = &""
+## Armor pieces only: its weight (Weapons.Armor). A class can wear up to its own armor type.
+@export var armor_type: int = 0
 ## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/run/board/dice.gd): &"double_die", &"short_die",
 ## &"fixed_die", &"lucky_die"; empty = not a dice item. KEY items: the key id a lock asks for (&"iron_key_r1", &"sigil_ridge").
 @export var board_effect: StringName = &""

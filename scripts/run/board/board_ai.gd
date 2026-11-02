@@ -304,8 +304,9 @@ static func _event(g: BoardGraph, st: RefCounted, a: RefCounted, sid: int) -> vo
 		for m in a.living():
 			top = maxf(top, Checks.chance(m, stat, d))
 		return top
-	var k: int = Ctl.event_option(a, ev["options"], dc, best_p)
-	var o: Dictionary = ev["options"][k]
+	var options: Array = Classes.without_class_options(ev["options"])
+	var k: int = Ctl.event_option(a, options, dc, best_p)
+	var o: Dictionary = options[k]
 	var out: Dictionary
 	if o.has("stat"):
 		var odc := dc + int(o.get("dc_bonus", 0))

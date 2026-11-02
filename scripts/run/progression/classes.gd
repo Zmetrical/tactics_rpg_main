@@ -42,6 +42,24 @@ static func rebuild_worn(m: Object, u: Object) -> Object:
 			worn.force_place(item, slot)
 	return worn
 
+## A class's base line: a promoted class names what it came from.
+static func line_of(id: StringName) -> StringName:
+	for base: StringName in ClassTable.CLASSES:
+		if ClassTable.CLASSES[base]["promotes_to"].has(id):
+			return base
+	return id
+
+## Does a living member match this key? A base key matches its whole line; a promoted key only itself.
+static func party_has_line(party: Array, key: StringName) -> bool:
+	for m in party:
+		if m.current_hp > 0 and (id_of(m) == key or line_of(id_of(m)) == key):
+			return true
+	return false
+
+## An event's options anyone can take: what rivals choose from.
+static func without_class_options(options: Array) -> Array:
+	return options.filter(func(o: Dictionary) -> bool: return not o.has("class"))
+
 ## A member's name for cards and notes: their own, else their unit's.
 static func name_of(m: Object) -> String:
 	return String(m.member_name) if String(m.member_name) != "" else String(m.unit_data.display_name)

@@ -570,6 +570,8 @@ func _event(sid: int) -> void:
 	var opts: Array = []
 	for k in (ev["options"] as Array).size():
 		var o: Dictionary = ev["options"][k]
+		if o.has("class") and not Classes.party_has_line(RunState.party, o["class"]):
+			continue
 		opts.append({"id": StringName(str(k)), "label": String(o["label"]) + ("  (%s DC %d)" % [Checks.STAT_LABELS[o["stat"]], dc + int(o.get("dc_bonus", 0))] if o.has("stat") else "")})
 	var k := int(String(await _choose(ev["title"], ev["text"], "", opts)))
 	var o: Dictionary = ev["options"][k]

@@ -74,9 +74,9 @@ const SHRINE_HEAL := 0.2                # fraction of max HP, every living membe
 const SPACE_NAMES: Array[String] = ["Road", "Ambush", "Event", "Treasure", "Gold", "Trap", "Shrine"]
 ## Weights per depth band (0 = d0..d2, 1 = d3..d5, 2 = d6+): BLANK, AMBUSH, EVENT, TREASURE, GOLD, TRAP, SHRINE.
 const SPACE_WEIGHTS := [
-	[52, 8, 12, 8, 12, 4, 4],
-	[46, 12, 12, 8, 10, 8, 4],
-	[42, 14, 12, 8, 8, 12, 4],
+	[46, 8, 18, 8, 12, 4, 4],
+	[40, 12, 18, 8, 10, 8, 4],
+	[36, 14, 18, 8, 8, 12, 4],
 ]
 
 # --- Wandering groups, rivals, flask, Abyss (sections 8-11; built in B7-B9) ---

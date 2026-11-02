@@ -2,6 +2,9 @@ extends SceneTree
 ## godot --headless --path . -s res://scripts/tools/found_test.gd  (roadmap Phase 8). Expect FAILS 0.
 ## Rival parties, found text, events, endings, unlocks. Never touches the run save or the real profile.
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const BoardTuning = preload("res://data/run/board_tuning.gd")
+const ClassTable = preload("res://data/run/class_table.gd")
+const Events = preload("res://data/run/board_events.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const FoundText = preload("res://data/run/found_text.gd")
 const Item = preload("res://scripts/inventory/item.gd")
@@ -17,6 +20,7 @@ func _check(label: String, ok: bool) -> void:
 func _init() -> void:
 	_test_rivals()
 	_test_found()
+	_test_events()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -52,3 +56,36 @@ func _test_found() -> void:
 	var state := rng.state
 	FoundText.line_for(1, 1)
 	_check("found_text_uses_no_rng", rng.state == state)
+
+func _test_events() -> void:
+	var evs: Array = Events.EVENTS
+	_check("forty_events (%d)" % evs.size(), evs.size() == 40)
+	var with_class := 0
+	for ev: Dictionary in evs:
+		var has := false
+		_check("event_text_is_short: %s" % ev["title"], String(ev["text"]).length() <= 220)
+		for o: Dictionary in ev["options"]:
+			if o.has("class"):
+				has = true
+				_check("class_is_real: %s" % o["class"], ClassTable.CLASSES.has(o["class"]))
+				_check("class_option_is_labelled: %s" % o["label"], String(o["label"]).begins_with("["))
+				_check("class_option_needs_no_roll: %s" % o["label"], not o.has("stat") and o.has("plain"))
+		with_class += 1 if has else 0
+		_check("no_event_is_only_class_options: %s" % ev["title"], Classes.without_class_options(ev["options"]).size() > 0)
+	print("note  %d of %d events have a class option" % [with_class, evs.size()])
+	_check("most_have_a_class_option", with_class >= 26)
+	var fighter := Member.new()
+	fighter.unit_data = load("res://data/units/fighter.tres")
+	fighter.current_hp = 10
+	_check("class_option_needs_a_class_member", Classes.party_has_line([fighter], &"fighter") and not Classes.party_has_line([fighter], &"mage"))
+	fighter.class_id = &"knight"
+	_check("class_line_matches_promoted", Classes.party_has_line([fighter], &"fighter") and Classes.party_has_line([fighter], &"knight") and not Classes.party_has_line([fighter], &"champion"))
+	fighter.current_hp = 0
+	_check("class_option_needs_a_living_member", not Classes.party_has_line([fighter], &"fighter"))
+	var opts: Array = [{"label": "[F] x", "class": &"fighter", "plain": {}}, {"label": "y", "plain": {}}]
+	_check("rival_event_ignores_class_options", Classes.without_class_options(opts).size() == 1 and Classes.without_class_options(opts)[0]["label"] == "y")
+	for band: Array in BoardTuning.SPACE_WEIGHTS:
+		var total := 0
+		for w: int in band:
+			total += w
+		_check("road_squares_get_events: %d of %d" % [band[2], total], float(band[2]) / total >= 0.15)

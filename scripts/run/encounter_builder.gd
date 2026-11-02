@@ -22,12 +22,14 @@ const SMALL_LAST_LAYER := 2
 const BOSS_UNIT := "res://data/units/orc_warlord.tres"
 const BOSS_MAP := "res://scenes/maps/ridge/large/spine.tscn"
 ## Enemies next to the warlord.
-const BOSS_ESCORTS := 2
+const BOSS_ESCORTS := 3
 
 ## Enemy stats grow per layer of depth.
-const HP_PER_LAYER := 0.12
+const HP_PER_LAYER := 0.05
 const LAYERS_PER_AC := 3
 const LAYERS_PER_EXTRA_ENEMY := 3
+## Bodies multiply incoming damage faster than levels answer it, so depth stops adding them here.
+const MAX_EXTRA_ENEMIES := 1
 ## An elite fights as if it sat this many layers deeper.
 const ELITE_DEPTH_BONUS := 3
 
@@ -72,7 +74,7 @@ static func build(node: RunMap.MapNode, _rng: RandomNumberGenerator) -> Dictiona
 		"enemy_scale": {
 			"hp_mult": 1.0 + HP_PER_LAYER * depth,
 			"ac_bonus": floori(float(depth) / LAYERS_PER_AC),
-			"extra_enemies": floori(float(depth) / LAYERS_PER_EXTRA_ENEMY),
+			"extra_enemies": mini(floori(float(depth) / LAYERS_PER_EXTRA_ENEMY), MAX_EXTRA_ENEMIES),
 			"boss": is_boss,
 			"roster": node.enemy_roster,
 			"abyss": node.abyss,
@@ -102,10 +104,10 @@ static func scaled_biome(biome: BiomeData, enemy_scale: Dictionary) -> BiomeData
 		var extra: int = enemy_scale["extra_enemies"]
 		b.enemy_count_min = biome.enemy_count_min + extra
 		b.enemy_count_max = biome.enemy_count_max + extra
-		var i := 0
-		while roster.size() < b.enemy_count_max:  # the first N roster entries spawn, so lengthen it
-			roster.append(biome.enemy_roster[i % biome.enemy_roster.size()])
-			i += 1
+	var i := 0
+	while roster.size() < b.enemy_count_max:  # the first N roster entries spawn, so lengthen it
+		roster.append(biome.enemy_roster[i % biome.enemy_roster.size()])
+		i += 1
 	b.enemy_roster = roster
 	return b
 

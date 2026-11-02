@@ -36,8 +36,9 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
+	var route: Dictionary = battle.grid.reach(unit.cell, unit.movement, unit.jump, battle.occupied(unit), battle.field.move_costs())
 	for cell in cells:
-		var pos := position_value(battle, unit, cell, w)
+		var pos := position_value(battle, unit, cell, w) - _path_burn(battle, route, unit.cell, cell)
 		var idle := pos - APPROACH * _nearest_distance(hostiles, cell)
 		if idle > best["score"]:
 			best = {"cell": cell, "ability": null, "aim": cell, "score": idle}
@@ -51,6 +52,18 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			if not scene.is_empty() and float(scene["value"]) + pos > best["score"]:
 				best = {"cell": cell, "ability": battle.opportunity["ability"], "aim": scene["aim"], "score": float(scene["value"]) + pos}
 	return best
+
+## What the fire on the way to `cell` costs. The tile it ends on is already in position_value.
+static func _path_burn(battle: Object, route: Dictionary, from: Vector2i, cell: Vector2i) -> float:
+	if cell == from or not route["prev"].has(cell):
+		return 0.0
+	var cost := 0.0
+	var at: Vector2i = route["prev"][cell]
+	while at != from:
+		if battle.field.surface_at(at) == &"fire":
+			cost += float(GROUND_STAND[&"fire"])
+		at = route["prev"][at]
+	return cost
 
 ## The scene object's best aim from `cell`, if it would hit someone. Oil and water only set up other skills, so the AI leaves them.
 static func _scene_action_plan(battle: Object, unit: Unit, cell: Vector2i, hostiles: Array[Unit]) -> Dictionary:

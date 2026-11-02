@@ -22,7 +22,8 @@ class Member extends RefCounted:
 	var hp_bonus := 0
 
 	func max_hp() -> int:
-		return int(unit_data.max_hp) + hp_bonus
+		var gear := int(equipment.total_defense(&"hp_bonus")) if equipment != null else 0
+		return maxi(int(unit_data.max_hp) + hp_bonus + gear, 1)
 
 var id := 0
 var kind: StringName = RIVAL

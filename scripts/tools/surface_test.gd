@@ -263,6 +263,18 @@ func _test_ai_ground() -> void:
 	b._ground_changed()
 	var plan := AiBrain.plan_turn(b, a)
 	_check("ai_avoids_standing_in_fire", plan["cell"] != Vector2i(5, 6) and b.field.surface_at(plan["cell"]) != &"fire")
+	var g2 := _grid()
+	var walker := _unit("orc", E, Vector2i(5, 2))
+	var goal := _unit("fighter", P, Vector2i(5, 9))
+	b = _battle([walker, goal], g2)
+	b.field.apply(&"fire", [Vector2i(5, 3)])
+	b._ground_changed()
+	plan = AiBrain.plan_turn(b, walker)
+	var route: Dictionary = g2.reach(walker.cell, walker.movement, walker.jump, b.occupied(walker), b.field.move_costs())
+	var crossed := false
+	for step: Vector2i in g2.path_to(route["prev"], walker.cell, plan["cell"]):
+		crossed = crossed or b.field.surface_at(step) == &"fire"
+	_check("ai_doesnt_walk_through_fire", not crossed)
 	var c := _unit("hedge_mage", E, Vector2i(1, 5))
 	var x := _unit("fighter", P, Vector2i(3, 5))
 	var y := _unit("fighter", P, Vector2i(5, 5))

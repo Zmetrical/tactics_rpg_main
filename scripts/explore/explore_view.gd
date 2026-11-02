@@ -12,6 +12,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Loader = preload("res://scripts/explore/location_loader.gd")
 const Trail = preload("res://scripts/explore/party_trail.gd")
@@ -233,6 +234,7 @@ func _build_location() -> void:
 	stage.build_map(grid, Vector2i(scene.map.width, scene.map.height))
 	stage.build_props(scene.map.props)
 	stage.build_prop_shadows(scene.map.grid_props, grid)
+	_restore_used_opportunity()
 	if not loc.mirror and loc.rot == 0:
 		stage.build_tile_layers(loc.scene_path)
 	var next_id: int = scene.map.grid_props.size() + 1
@@ -817,6 +819,20 @@ func _begin_fight(surprise: int) -> void:
 	battle_view.battle.opportunity_used.connect(_on_opportunity_used)
 	battle_view.battle.turn_ended.connect(_on_fight_turn_ended)
 	print("explore: fight at location %d (%s), %d enemies, surprise %d" % [loc.id, loc.room_type, enemies.size(), surprise])
+
+
+## A toppled wall or cut bridge stays gone from the moment the party comes back, not only once a fight starts.
+func _restore_used_opportunity() -> void:
+	if not bool(RunState.explore.loc_state.get(loc.id, {}).get(&"opportunity_used", false)):
+		return
+	var used := Opportunities.find(scene.map.grid_props)
+	if used.is_empty() or not (used["op"] == &"topple_wall" or used["op"] == &"cut_bridge"):
+		return
+	if used["op"] == &"cut_bridge":
+		for c: Vector2i in used["cells"]:
+			grid.walls[c] = true
+	grid.remove_prop(used["prop_id"])
+	stage.hide_props_at(used["cells"])
 
 
 ## A used scene object stays used when the party comes back (loc_state).

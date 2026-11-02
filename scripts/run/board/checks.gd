@@ -3,6 +3,7 @@ extends RefCounted
 ## Pick-one (BG3): d20 + stat mod + prof >= DC, natural 20 always passes, natural 1 always fails (the SAVE spell formula).
 ## Everyone-rolls (hazards): every living member rolls its own save. Hard requirements (DOS2): met or not, no roll.
 ## `member` = RunState.PartyMember (unit_data, current_hp).
+const Progression = preload("res://scripts/run/progression/progression.gd")
 const T = preload("res://data/run/board_tuning.gd")
 
 const STATS: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
@@ -24,7 +25,7 @@ static func mod(member: Object, stat: StringName) -> int:
 
 ## Max HP with level-up HP (members without growth fields: UnitData's).
 static func max_hp(member: Object) -> int:
-	return member.max_hp() if member.has_method("max_hp") else int(member.unit_data.max_hp)
+	return member.max_hp() if member.has_method("max_hp") else Progression.max_hp(member)
 
 ## Rank in a discipline with level-up ranks.
 static func rank(member: Object, disc: StringName) -> int:

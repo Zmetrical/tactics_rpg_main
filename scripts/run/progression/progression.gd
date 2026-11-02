@@ -14,8 +14,10 @@ static func exp_for(source: StringName, depth: int, rival_level := 1.0) -> int:
 	var band := 0 if depth <= 2 else (1 if depth <= 5 else 2)
 	return roundi(base * (1.0 + float(band) * P.EXP_DEPTH_SCALE))
 
+## Worn gear counts: a cursed -HP item lowers it while worn. Never below 1.
 static func max_hp(m: Object) -> int:
-	return int(m.unit_data.max_hp) + int(m.hp_bonus)
+	var gear := int(m.equipment.total_defense(&"hp_bonus")) if m.equipment != null else 0
+	return maxi(int(m.unit_data.max_hp) + int(m.hp_bonus) + gear, 1)
 
 ## Gives `amount` EXP to every member (KO'd ones half) and levels them up. Returns
 ## [{member, from, to}] for every member that gained a level (points to spend wait in discipline_points / stat_points).

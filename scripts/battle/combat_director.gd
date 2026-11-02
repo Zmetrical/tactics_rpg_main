@@ -216,6 +216,12 @@ func _can_animate() -> bool:
 ## HP and deaths with no animation: the ground hurting someone (Battle.ground_hurt).
 func apply_results(results: Array) -> void:
 	_apply_instant(results)
+	if stage == null:
+		return
+	for r: Dictionary in results:
+		var u: Unit = r["unit"]
+		if stage.has_unit(u) and int(r["amount"]) > 0:
+			_float_text(stage.unit_chest(u), {"text": str(r["amount"]), "color": Color(1.0, 0.6, 0.2), "size": 1.0})
 
 func _apply_instant(results: Array) -> void:
 	if stage == null:

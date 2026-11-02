@@ -103,7 +103,7 @@ func requirement_error(item: Item) -> String:
 		return ""
 	var reqs := item.requirements()
 	for i in reqs.size():
-		if i < mods.size() and mods[i] < reqs[i]:
+		if reqs[i] > 0 and i < mods.size() and mods[i] < reqs[i]:
 			return "%s needs %s %d (has %d)." % [item.display_name, Item.STAT_LABELS[i], reqs[i], mods[i]]
 	return ""
 

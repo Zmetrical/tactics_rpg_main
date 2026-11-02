@@ -13,6 +13,8 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const Checks = preload("res://scripts/run/board/checks.gd")
+const Progression = preload("res://scripts/run/progression/progression.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
@@ -27,6 +29,7 @@ func _init() -> void:
 	_test_stats()
 	_test_pool()
 	_test_offer()
+	_test_gaps()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -196,3 +199,27 @@ func _test_offer() -> void:
 	_check("full_bag_keeps_the_offer", not Loot.take(big, bag))
 	var empty := Inventory.new()
 	_check("take_adds_to_the_bag", Loot.take(_item("copper_ring"), empty) and empty.placements().size() == 1)
+
+func _test_gaps() -> void:
+	var mage_unit := Unit.new(load("res://data/units/mage.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
+	_check("negative_stat_can_still_equip: the Mage holds its staff", mage_unit.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+	var checker := Equipment.new()
+	checker.mods.assign([-1, 0, 0, 0, 0])
+	_check("negative_stat_can_still_equip: no requirement, no refusal", checker.requirement_error(_item("copper_ring")) == "")
+	_check("negative_stat_still_fails_a_real_requirement", checker.requirement_error(_item("spear")) != "")
+	var m := _member("fighter")
+	var full: int = m.unit_data.max_hp
+	m.equipment.try_equip(_item("glass_charm"))
+	_check("member_max_hp_counts_gear: progression", Progression.max_hp(m) == full - 8)
+	_check("member_max_hp_counts_gear: member", m.max_hp() == full - 8)
+	_check("member_max_hp_counts_gear: checks", Checks.max_hp(m) == full - 8)
+	m.equipment.unequip(Equipment.Slot.AMULET)
+	_check("member_max_hp_returns", Progression.max_hp(m) == full)
+	var weak := _member("mage")
+	_check("usable_by_reads_stats: mage can't lift a greataxe class-wise", not Loot.usable_by(_item("greataxe"), [weak]))
+	var scout := _member("ranger")
+	var needs := _item("shortbow").duplicate() as Item
+	needs.req_dex = 9
+	_check("usable_by_reads_stats: needs more DEX", not Loot.usable_by(needs, [scout]))
+	scout.stat_bonus[&"dex"] = 9
+	_check("usable_by_reads_stats: counts level-up stats", Loot.usable_by(needs, [scout]))

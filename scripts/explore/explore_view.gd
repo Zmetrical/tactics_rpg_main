@@ -12,6 +12,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const FoundText = preload("res://data/run/found_text.gd")
 const Crystals = preload("res://scripts/run/progression/crystals.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
@@ -61,6 +62,7 @@ var units: Array[Unit] = []          # party order of the living members on the 
 var member_index: Array[int] = []    # units[i] -> RunState.party index
 var trail := Trail.new()
 var flee_warned := false
+var found_line := ""                 # what this place shows on arrival, if anything (data/run/found_text.gd)
 var danger_held := false             # V: every enemy's attack tiles
 var selected := 0                    # index into units
 var orders := {}                     # units index -> Array[Vector2i] cells still to walk
@@ -121,6 +123,7 @@ func _ready() -> void:
 		return
 	Sound.set_music(&"explore")
 	Sound.set_ambience(loc.biome)
+	found_line = FoundText.line_for(RunState.seed, loc.id)
 	var fresh: bool = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
 	_build_location()
 	var paint := GroundPaint.new()
@@ -151,7 +154,8 @@ func _ready() -> void:
 	for note in content.finish_away():
 		print("explore: " + note)
 		hud.say(note, 4.0)
-	hud.say(scene.title if scene.title != "" else _place_name(loc), 3.0)
+	hud.say((scene.title if scene.title != "" else _place_name(loc)) + ("
+" + found_line if found_line != "" else ""), 5.0 if found_line != "" else 3.0)
 	_refresh_hud()
 	var fade := ForegroundFade.new()
 	fade.name = "ForegroundFade"

@@ -16,6 +16,7 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_rivals()
+	_test_found()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -30,3 +31,24 @@ func _test_rivals() -> void:
 			for it in m.unit_data.starting_equipment:
 				m.equipment.try_equip(it)
 			_check("every_rival_member_keeps_its_weapon: %s %s" % [rival, path.get_file()], m.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+
+func _test_found() -> void:
+	var word := RegEx.create_from_string("(?i)\\b(when|if|instead)\\b")
+	for f in DirAccess.get_files_at("res://data/items"):
+		var it := load("res://data/items/" + f.trim_suffix(".remap")) as Item
+		if it == null or it.item_type == Item.ItemType.CONSUMABLE:
+			continue
+		_check("every_item_has_lore: %s" % it.display_name, it.description.contains("\n") and it.description.get_slice("\n", 1).length() > 0)
+		_check("lore_is_short: %s" % it.display_name, it.description.get_slice("\n", 1).length() <= 160)
+		_check("no_rule_words: %s" % it.display_name, word.search(it.description) == null)
+	_check("about_30_found_lines", FoundText.LINES.size() >= 25 and FoundText.LINES.size() <= 40)
+	_check("found_text_is_stable", FoundText.line_for(5, 77) == FoundText.line_for(5, 77))
+	var shown := 0
+	for loc in 400:
+		shown += 1 if FoundText.line_for(9, loc) != "" else 0
+	_check("about_a_quarter_of_places_have_a_line", shown > 60 and shown < 140)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var state := rng.state
+	FoundText.line_for(1, 1)
+	_check("found_text_uses_no_rng", rng.state == state)

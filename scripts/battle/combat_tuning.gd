@@ -31,7 +31,12 @@ const STATUS_EXPOSED := &"exposed"
 const STATUS_RESTRAINED := &"restrained"
 const STATUS_OBSCURED := &"obscured"
 ## Attacking a target with any of these = Advantage. stun / silence come from Overload.
-const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"stun", &"silence"]
+const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
+## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
+const HIT_BONUS_BEHIND := 10
+const HIT_BONUS_HIGH_GROUND := 5
+## A d12 can't step up a size, so Advantage adds this instead.
+const STEP_BONUS_D12 := 2
 
 # --- Skill slots ------------------------------------------------------------
 ## Learned skills and spells a unit can hold at once. UnitData.skill_slots overrides it per unit.

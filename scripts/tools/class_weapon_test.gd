@@ -4,6 +4,8 @@ extends SceneTree
 const Ability = preload("res://scripts/battle/ability.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const CombatDirector = preload("res://scripts/battle/combat_director.gd")
+const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -16,6 +18,12 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_weapon_data()
+	_test_conditions()
+	_test_flat_bonuses()
+	_test_steps()
+	_test_matchups()
+	_test_scaling()
+	_test_edges()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -50,3 +58,170 @@ func _test_weapon_data() -> void:
 	_check("weapon_for a skill falls back to main hand", u.weapon_for(Ability.new()) == sword)
 	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
 	_check("weapon_for with nothing wielded is null", u.weapon_for(Ability.new()) == null)
+
+## A fighter wielding `weapon` against a goblin in front of it. Both at full health, flat ground.
+func _duel(weapon: String) -> Array:
+	var a := _unit("fighter")
+	var t := _unit("goblin", Unit.Side.ENEMY)
+	a.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	a.equipment.mods = [5, 5, 5, 5, 5]
+	a.equipment.try_equip(_item(weapon), Equipment.Slot.MAIN_HAND)
+	a.cell = Vector2i(1, 0)
+	t.cell = Vector2i(0, 0)
+	t.facing = Vector2i(1, 0)
+	a.facing = Vector2i(-1, 0)
+	return [a, t]
+
+func _cond(label: String, pair: Array, want: bool, others: Array = []) -> void:
+	var a: Unit = pair[0]
+	var ab: Ability = a.equipment.get_item(Equipment.Slot.MAIN_HAND).ability
+	var units: Array = [a, pair[1]] + others
+	_check("weapon condition: %s" % label, (Rules.weapon_condition(a, pair[1], ab, units) != "") == want)
+	_check("get_roll_mode: %s" % label, (Rules.get_roll_mode(a, pair[1], ab, units) == Rules.Mode.ADV) == want)
+
+func _test_conditions() -> void:
+	var d := _duel("longsword")
+	_cond("sword, undamaged", d, true)
+	d[1].hp -= 1
+	_cond("sword, damaged", d, false)
+	d = _duel("spear")
+	_cond("spear, alone", d, false)
+	var ally := _unit("mage")
+	ally.cell = Vector2i(1, 1)
+	_cond("spear, beside an ally", d, true, [ally])
+	ally.hp = 0
+	_cond("spear, beside a dead ally", d, false, [ally])
+	d = _duel("greataxe")
+	_cond("axe, healthy", d, false)
+	d[1].hp = 1
+	_cond("axe, below half", d, true)
+	d = _duel("mace")
+	_cond("mace, no Shred", d, false)
+	d[1].armor_shred_stacks = 1
+	_cond("mace, Shred", d, true)
+	d = _duel("shortbow")
+	d[1].cell = Vector2i(5, 0)   # not adjacent: a bow beside its target has Disadvantage too
+	d[0].movement = d[0].move_range
+	_cond("bow, stayed still", d, true)
+	d[0].movement = 0
+	_cond("bow, moved", d, false)
+	d = _duel("crossbow")
+	d[1].cell = Vector2i(5, 0)
+	_cond("crossbow, level", d, false)
+	d[0].height = 1
+	_cond("crossbow, higher", d, true)
+	d = _duel("dagger")
+	_cond("dagger, in front", d, false)
+	d[1].facing = Vector2i(-1, 0)
+	_cond("dagger, behind", d, true)
+	d = _duel("quarterstaff")
+	_cond("torrent staff, dry", d, false)
+	d[1].statuses[&"wet"] = 1
+	_cond("torrent staff, Wet", d, true)
+	d = _duel("ember_staff")
+	d[1].statuses[&"wet"] = 1
+	_cond("cinder staff has no status yet", d, false)
+	# A longsword on a damaged target, so only the tested source can give Advantage.
+	d = _duel("longsword")
+	d[1].hp -= 1
+	d[1].facing = Vector2i(0, 1)
+	_cond("flanking_no_longer_gives_advantage", d, false)
+	for id: StringName in [&"exposed", &"restrained", &"stun", &"silence"]:
+		d = _duel("longsword")
+		d[1].hp -= 1
+		d[1].statuses[id] = 1
+		_check("status gives Advantage: %s" % id, Rules.get_roll_mode(d[0], d[1], d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [d[0], d[1]]) == Rules.Mode.ADV)
+
+func _test_flat_bonuses() -> void:
+	var d := _duel("longsword")
+	var a: Unit = d[0]
+	var t: Unit = d[1]
+	var ab := Ability.new()
+	ab.accuracy = 50
+	var base := Rules.hit_chance(a, t, ab)
+	t.facing = Vector2i(-1, 0)
+	_check("behind_adds_10", Rules.hit_chance(a, t, ab) == base + 10)
+	t.facing = Vector2i(1, 0)
+	a.height = 1
+	_check("high_ground_adds_5", Rules.hit_chance(a, t, ab) == base + 5)
+	t.facing = Vector2i(-1, 0)
+	_check("both add up", Rules.hit_chance(a, t, ab) == base + 15)
+
+func _test_steps() -> void:
+	var table := {"1d4": "1d6", "1d6": "1d8", "1d8": "1d10", "1d10": "1d12", "1d12": "1d12", "2d6": "2d8", "3d8": "3d10", "2d12": "2d12", "": ""}
+	for dice: String in table:
+		_check("step_dice_table: %s" % dice, Rules.step_dice(dice) == table[dice])
+	_check("d12 steps to +2", Rules.step_bonus("1d12") == 2 and Rules.step_bonus("2d12") == 2)
+	_check("other dice have no step bonus", Rules.step_bonus("1d10") == 0)
+
+func _test_matchups() -> void:
+	var d := _duel("greataxe")
+	var a: Unit = d[0]
+	var t: Unit = d[1]
+	var axe: Ability = _item("greataxe").ability
+	t.armor_type = Weapons.Armor.PLATE
+	_check("matchup_only_when_strong: axe vs plate", is_equal_approx(Rules.matchup_mult(a, t, axe), 1.25))
+	t.armor_type = Weapons.Armor.MAIL
+	_check("matchup_only_when_strong: axe vs mail", is_equal_approx(Rules.matchup_mult(a, t, axe), 1.0))
+	var staff := _duel("quarterstaff")
+	staff[1].armor_type = Weapons.Armor.PLATE
+	_check("matchup_only_when_strong: staff has none", is_equal_approx(Rules.matchup_mult(staff[0], staff[1], _item("quarterstaff").ability), 1.0))
+	var spell := Ability.new()
+	spell.damage_type = Ability.DamageType.MAGICAL
+	t.armor_type = Weapons.Armor.PLATE
+	_check("matchup_only_when_strong: spell has none", is_equal_approx(Rules.matchup_mult(a, t, spell), 1.0))
+
+func _test_scaling() -> void:
+	var u := _unit("fighter")
+	u.mods = [3, 0, 0, 0, 0]
+	var skill := Ability.new()
+	skill.stat = Ability.Stat.STR
+	skill.scaling_grade = Ability.Grade.S
+	_check("scaling_uses_wielded_grade: C longsword, STR 3", Rules.scaling_bonus(u, skill) == 2)
+	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	_check("scaling_uses_wielded_grade: no weapon", Rules.scaling_bonus(u, skill) == 0)
+	u.equipment.mods = [5, 5, 5, 5, 5]
+	u.equipment.try_equip(_item("dagger"), Equipment.Slot.MAIN_HAND)
+	var spell := Ability.new()
+	spell.stat = Ability.Stat.STR
+	spell.damage_type = Ability.DamageType.MAGICAL
+	_check("scaling_uses_wielded_grade: spell with B dagger", Rules.scaling_bonus(u, spell) == 3)
+
+func _test_edges() -> void:
+	var d := _duel("spear")
+	var spear: Ability = _item("spear").ability
+	var a: Unit = d[0]
+	var t: Unit = d[1]
+	t.cell = Vector2i(3, 0)
+	var near := _unit("goblin", Unit.Side.ENEMY)
+	near.cell = Vector2i(0, 0)
+	_check("spear_is_not_ranged: no Disadvantage with an enemy adjacent", Rules.get_roll_mode(a, t, spear, [a, t, near]) != Rules.Mode.DIS)
+	_check("spear_is_not_ranged: plays as melee", CombatDirector.classify(spear) == CombatDirector.Kind.MELEE)
+	d = _duel("longsword")
+	a = d[0]
+	t = d[1]
+	var sword: Ability = a.equipment.get_item(Equipment.Slot.MAIN_HAND).ability
+	t.height = 1   # uphill Disadvantage against the undamaged-target Advantage
+	var mode := Rules.get_roll_mode(a, t, sword, [a, t])
+	_check("cancelled_advantage_gives_no_step: mode", mode == Rules.Mode.NORMAL)
+	var plain := Ability.new()
+	plain.damage_dice = "1d12"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var lo := 99
+	for i in 40:
+		lo = mini(lo, Rules.roll_damage(rng, plain, false, null, Rules.Mode.ADV))
+	_check("Advantage adds the d12 bonus", lo >= 3)
+	lo = 99
+	for i in 40:
+		lo = mini(lo, Rules.roll_damage(rng, plain, false, null, mode))
+	_check("cancelled_advantage_gives_no_step: damage", lo < 3)
+	var w := _duel("quarterstaff")
+	w[1].statuses[&"wet"] = 1
+	var s := Ability.new()
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.damage_type = Ability.DamageType.MAGICAL
+	_check("staff_spell_condition applies to a save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.DIS)
+	w[1].statuses.erase(&"wet")
+	_check("no condition, normal save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.NORMAL)

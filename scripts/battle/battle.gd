@@ -544,12 +544,17 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	var shared := 0
 	if ability.roll != Ability.Roll.ATTACK:
 		shared = Rules.roll_damage(rng, ability, false, user)
+	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
 	for v: Unit in victims:
 		if not v.is_alive():
 			continue
 		var info: Dictionary = {}
 		var amount := 0
 		var scale := float(scales.get(v, 1.0))
+		var base := 0
+		if ability.roll != Ability.Roll.ATTACK:
+			base = shared_stepped if Rules.weapon_condition(user, v, ability, units) != "" else shared
+			base = roundi(base * Rules.matchup_mult(user, v, ability))
 		match ability.roll:
 			Ability.Roll.ATTACK:
 				var mode := Rules.get_roll_mode(user, v, ability, units)
@@ -557,10 +562,10 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				info["mode"] = mode
 				amount = roundi(int(info["damage"]) * scale)
 			Ability.Roll.SAVE:
-				info = Rules.save_throw(rng, user, v, ability)
-				amount = Rules.save_damage(roundi(shared * scale), info["success"])
+				info = Rules.save_throw(rng, user, v, ability, Rules.save_mode(user, v, ability, units))
+				amount = Rules.save_damage(roundi(base * scale), info["success"])
 			Ability.Roll.AUTO:
-				amount = roundi(shared * scale)
+				amount = roundi(base * scale)
 		var rider_vs: Variant = ability.get("vs_status")
 		if rider_vs != null and rider_vs != &"" and v.has_status(rider_vs):
 			amount = roundi(amount * float(ability.get("vs_status_mult")))

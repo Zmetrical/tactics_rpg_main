@@ -131,7 +131,7 @@ func _exit_tree() -> void:
 static func classify(a: Ability) -> int:
 	if a.area_radius > 0:
 		return Kind.BURST
-	if a.range_tiles <= 1:
+	if a.range_tiles <= 1 or a.reach:
 		return Kind.MELEE
 	return Kind.BOLT if is_magic(a) else Kind.ARROW
 

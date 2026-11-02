@@ -90,3 +90,7 @@ Castle prefabs (owner: "for my structure nodes it is created prefab so do that a
 Validator 0b (`_check_elites`): elites per terrace vs plan, angle spread per terrace, gate directions, >= 2 foot-to-summit routes, every elite ward with its own way down, missing ward stairs. Test FAILs added: every castle elite has a site, hosted ones a castle entry on the ward floor with a flat footprint, no elite road on the corridor fallback; wards of one layer share its floor.
 Verified: castle test seeds 1-6 at scale 1.0: FAILS 0, NATURAL 25; 4 seeds host all 6 elites, 2 host 5 (one picked late). Full 20 x 3 sweep: see the session report. Seed 1 map build ~18 s (paths 6.1 s; slowest edges are regular-layer ones), over the 2.5 s budget.
 Known gaps: same-layer angle spreads often under spec (lowest ledge does not wrap the massif); some ward-to-ward stairs find no route (paths still reach every elite, long rises allowed); small wards get 0-3 structures; map build time. Validator lines are reported, never fixed up.
+
+## Sound (roadmap Phase 2)
+
+`scripts/audio/sound.gd` is the `Sound` autoload: buses, SFX pool, music, ambience and volumes saved in `user://settings.cfg`. `scripts/audio/sound_catalog.gd` lists every file, and `audio/CREDITS.md` lists sources. F10 opens the sliders on any screen. Hits, crits, misses, kills, swings, arrows, footsteps and UI have no files yet (see `docs/roadmap.md`). Test: `scripts/tools/sound_test.gd`.

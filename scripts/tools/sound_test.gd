@@ -5,9 +5,12 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const SoundScript = preload("res://scripts/audio/sound.gd")
+const SoundCatalog = preload("res://scripts/audio/sound_catalog.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
 
 const TEST_CFG := "user://sound_test.cfg"
+## Silent until the Kenney packs arrive: Kenney refuses downloads from outside a browser. Empty this when they do.
+const AWAITING_FILES: Array[StringName] = [&"swing", &"arrow_release", &"hit", &"crit", &"miss", &"kill", &"hurt_ally", &"footstep", &"ui_click", &"ui_hover"]
 
 var fails := 0
 var played: Array[StringName] = []
@@ -38,6 +41,7 @@ func _run() -> void:
 	_test_combat_cues()
 	_test_windup_cues()
 	_test_panel(s)
+	_test_catalog()
 	DirAccess.remove_absolute(TEST_CFG)
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -148,6 +152,23 @@ func _test_panel(s) -> void:
 	_check("panel_sliders_set_volumes: saves", is_equal_approx(SoundSettings.load_volumes(TEST_CFG)["music"], 0.5))
 	s.toggle_panel()
 	_check("panel_sliders_set_volumes: closes", not panel.visible)
+
+func _test_catalog() -> void:
+	for cue: StringName in SoundCatalog.SFX:
+		var paths: Array = SoundCatalog.SFX[cue]
+		if AWAITING_FILES.has(cue):
+			print("note  %s still has no file (Kenney packs, Phase 2)" % cue)
+		else:
+			_check("catalog_files_exist: %s has a file" % cue, not paths.is_empty())
+		for path: String in paths:
+			_check("catalog_files_exist: %s" % path, ResourceLoader.exists(path))
+	for tracks: Dictionary in [SoundCatalog.MUSIC, SoundCatalog.AMBIENCE]:
+		for id: StringName in tracks:
+			var path: String = tracks[id]
+			_check("catalog_files_exist: %s" % path, ResourceLoader.exists(path))
+			var stream: AudioStream = load(path)
+			var loops: bool = stream.loop_mode != AudioStreamWAV.LOOP_DISABLED if stream is AudioStreamWAV else stream.loop
+			_check("catalog tracks loop: %s" % path, loops)
 
 func _ability(magic: bool, range_tiles := 1, radius := 0) -> Ability:
 	var a := Ability.new()

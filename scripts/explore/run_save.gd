@@ -136,8 +136,8 @@ static func load_run() -> bool:
 	var refused: Array = []
 	for md: Dictionary in d["party"]:
 		var m := RunState.PartyMember.new()
-		for g: Dictionary in _fill_member(m, md):
-			refused.append({"member": m, "entry": g})
+		for gear_entry: Dictionary in _fill_member(m, md):
+			refused.append({"member": m, "entry": gear_entry})
 		RunState.party.append(m)
 	RunState.bag = Inventory.new()
 	for bd: Dictionary in d["bag"]:
@@ -237,8 +237,8 @@ static func restore_actors(g, st) -> void:
 		a.rng.state = int(ad["rng"])
 		for md: Dictionary in ad["party"]:
 			var m := BoardActor.Member.new()
-			for g: Dictionary in _fill_member(m, md):
-				a.items.append(g["item"])
+			for gear_entry: Dictionary in _fill_member(m, md):
+				a.items.append(gear_entry["item"])
 			a.party.append(m)
 		st.actors.append(a)
 		if a.kind == BoardActor.RIVAL and String(ad["personality"]) != "":

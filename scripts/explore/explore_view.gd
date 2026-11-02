@@ -11,6 +11,7 @@ const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Loader = preload("res://scripts/explore/location_loader.gd")
 const Trail = preload("res://scripts/explore/party_trail.gd")
@@ -56,6 +57,7 @@ var grid: Grid
 var units: Array[Unit] = []          # party order of the living members on the map
 var member_index: Array[int] = []    # units[i] -> RunState.party index
 var trail := Trail.new()
+var danger_held := false             # V: every enemy's attack tiles
 var selected := 0                    # index into units
 var orders := {}                     # units index -> Array[Vector2i] cells still to walk
 var exit_to := {}                    # exit strip cell -> neighbour location id
@@ -326,6 +328,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_deploy_input(event)
 		return
 	if mode != Mode.EXPLORE:
+		return
+	if event is InputEventKey and event.keycode == BattleView.DANGER_KEY and not event.echo:
+		danger_held = event.pressed
+		refresh_highlights()
 		return
 	if event is InputEventMouseMotion:
 		var c := _mouse_cell()
@@ -599,8 +605,32 @@ func store_positions() -> void:
 
 # --- HUD / highlights -----------------------------------------------------------------------------------------------------
 
+## What an enemy can reach, as in battle (battle_view._threat_tint): the hovered enemy's tiles; holding V, every enemy's attack tiles.
+func _threat_tint(colors: Dictionary) -> void:
+	var taken := {}
+	for u in units:
+		if u.is_alive():
+			taken[u.cell] = true
+	for e in enemies:
+		if e.is_alive():
+			taken[e.cell] = true
+	if danger_held:
+		for e in enemies:
+			if e.is_alive():
+				for c: Vector2i in AiBrain.threat_cells(grid, e, taken)["attack"]:
+					colors[c] = BattleView.HL_RANGE
+	var hovered = _enemy_at(hover)
+	if hovered != null:
+		var threat := AiBrain.threat_cells(grid, hovered, taken)
+		for c: Vector2i in threat["attack"]:
+			colors[c] = BattleView.HL_RANGE
+		for c: Vector2i in threat["move"]:
+			colors[c] = BattleView.HL_REACH
+
+
 func refresh_highlights() -> void:
 	var colors := {}
+	_threat_tint(colors)
 	if mode == Mode.DEPLOY:
 		for c: Vector2i in deploy:
 			colors[c] = HL_DEPLOY

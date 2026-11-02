@@ -42,6 +42,27 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 					best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
 	return best
 
+## Every tile `unit` can walk to on a full turn, and every tile it can then hit: what the player may check at any time.
+## -> {move: {cell: true}, attack: {cell: true}}. Spells don't count, because the AI doesn't cast them.
+static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dictionary:
+	var move := {unit.cell: true}
+	for c: Vector2i in grid.reach(unit.cell, unit.move_range, unit.jump, occupied)["dist"].keys():
+		move[c] = true
+	var attack := {}
+	var ranges := {}
+	for a: Ability in unit.abilities:
+		if a.damage_dice != "" and not (a is SpellDef):
+			ranges[a.range_tiles + a.area_radius] = true
+	for r: int in ranges:
+		for from: Vector2i in move:
+			for dx in range(-r, r + 1):
+				var left := r - absi(dx)
+				for dy in range(-left, left + 1):
+					var c: Vector2i = from + Vector2i(dx, dy)
+					if grid.has_tile(c):
+						attack[c] = true
+	return {"move": move, "attack": attack}
+
 ## What using `ability` at `aim` from `cell` is worth to this unit. Evaluated as if it stood on `cell`.
 static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ability, aim: Vector2i, w: Dictionary) -> float:
 	var saved := _stand(battle, unit, cell)

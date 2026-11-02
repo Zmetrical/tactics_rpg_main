@@ -77,6 +77,8 @@ const PLAYER_UNITS: Array[String] = [
 	"res://data/units/mage.tres",
 	"res://data/units/ranger.tres",
 ]
+const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const DANGER_KEY := KEY_V
 const HL_REACH := Color(0.2, 0.5, 1.0, 0.35)    # blue: where the current unit can walk
 const HL_RANGE := Color(1.0, 0.3, 0.2, 0.25)    # red: ability range
 const HL_AREA := Color(1.0, 0.75, 0.1, 0.5)    # orange: area under the cursor
@@ -123,6 +125,7 @@ var director: CombatDirector
 var grid: Grid
 var rng := RandomNumberGenerator.new()
 var hover_cell := Vector2i(-99, -99)
+var _danger_held := false   # V: every enemy's attack tiles
 var _highlights_queued := false
 var _refresh_queued := false
 ## What a charged spell locks onto when you click: false = the tile, true = the unit on it.
@@ -839,6 +842,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") or _is_equipment_key(event):
 			equipment_window.close()
 		return
+	if event is InputEventKey and event.keycode == DANGER_KEY and not event.echo:
+		_danger_held = event.pressed
+		_update_highlights()
+		return
 	# The HUD state machine gets first refusal (menu navigation, Back, log advance, confirm panel).
 	if hud.handle_input(event):
 		get_viewport().set_input_as_handled()
@@ -909,6 +916,7 @@ func _rebuild_highlights() -> void:
 		return
 	var colors := {}
 	if battle != null:
+		_threat_tint(colors)
 		for cast: Battle.PendingCast in battle.pending_casts:
 			for c: Vector2i in battle.cast_cells(cast):
 				colors[c] = HL_PENDING
@@ -936,6 +944,21 @@ func _rebuild_highlights() -> void:
 								colors[c] = HL_AREA
 		colors[cur.cell] = HL_CURRENT
 	stage.set_highlights(colors)
+
+## What an enemy can reach, never what it will do (no intent display): the hovered enemy's move and attack tiles; holding V, every enemy's attack tiles.
+func _threat_tint(colors: Dictionary) -> void:
+	if _danger_held:
+		for u: Unit in battle.units:
+			if u.is_alive() and u.side != Unit.Side.PLAYER:
+				for c: Vector2i in AiBrain.threat_cells(grid, u, battle.occupied(u))["attack"]:
+					colors[c] = HL_RANGE
+	var hovered := _unit_at(hover_cell)
+	if hovered != null and hovered.side != Unit.Side.PLAYER:
+		var threat := AiBrain.threat_cells(grid, hovered, battle.occupied(hovered))
+		for c: Vector2i in threat["attack"]:
+			colors[c] = HL_RANGE
+		for c: Vector2i in threat["move"]:
+			colors[c] = HL_REACH
 
 ## Spell aiming colours: the range diamond while picking a unit / tile, then the spell's own preview
 ## (orange full strength, cyan reduced, yellow path) and the tiles already drawn.

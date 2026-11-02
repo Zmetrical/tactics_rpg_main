@@ -8,6 +8,7 @@ const Battle = preload("res://scripts/battle/battle.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -26,6 +27,7 @@ func _init() -> void:
 	_test_brain()
 	_test_turns()
 	_test_roster()
+	_test_threat()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -212,3 +214,28 @@ func _test_roster() -> void:
 		var names: Array = load("res://data/biomes/%s.tres" % biome).enemy_roster.map(func(d) -> String: return d.resource_path.get_file().get_basename())
 		_check("rosters_mix_humans: %s %s" % [biome, names], names.size() == 6 and names.any(func(n: String) -> bool: return roles.has(n)))
 	_check("no_recruit_pool_change", (load("res://data/run/progression_tuning.gd") as GDScript).get_script_constant_map()["RECRUIT_POOL"].size() == 4)
+
+func _test_threat() -> void:
+	var g := _grid()
+	var u := _unit("goblin", Unit.Side.ENEMY, Vector2i(5, 5), &"brawler")
+	u.move_range = 2
+	var t := AiBrain.threat_cells(g, u, {})
+	_check("threat_cells_cover_move_and_range: move", t["move"].size() == 13)   # diamond of radius 2, own tile included
+	_check("threat_cells_cover_move_and_range: attack", t["attack"].size() == 25)   # diamond of radius 3
+	u.movement = 0
+	_check("threat_uses_a_full_turn", AiBrain.threat_cells(g, u, {})["move"].size() == 13)
+	var occ := {Vector2i(6, 5): true}
+	var blocked := AiBrain.threat_cells(g, u, occ)
+	_check("threat_respects_walls_and_units", not blocked["move"].has(Vector2i(6, 5)))
+	var mage := _unit("mage", Unit.Side.ENEMY, Vector2i(5, 5))
+	mage.move_range = 0
+	var spells_only := AiBrain.threat_cells(g, mage, {})
+	var reach := 1
+	for a: Ability in mage.abilities:
+		if a.damage_dice != "" and not (a is SpellDef):
+			reach = maxi(reach, a.range_tiles)
+	var far_tile := Vector2i(5, 5) + Vector2i(reach + 1, 0)
+	_check("threat_cells_ignore_spells", not spells_only["attack"].has(far_tile))
+	var edge := _unit("goblin", Unit.Side.ENEMY, Vector2i(0, 0), &"brawler")
+	edge.move_range = 1
+	_check("threat stays on the map", AiBrain.threat_cells(g, edge, {})["attack"].keys().all(func(c: Vector2i) -> bool: return g.has_tile(c)))

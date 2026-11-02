@@ -8,6 +8,7 @@ extends Node
 
 const SoundCatalog = preload("res://scripts/audio/sound_catalog.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
+const SoundPanel = preload("res://ui/sound_panel.gd")
 
 const POOL_SIZE := 12
 const COOLDOWN_MSEC := 50          # a burst hitting six units in a frame plays one hit, not six
@@ -37,6 +38,7 @@ var _warned := {}
 var _rng := RandomNumberGenerator.new()
 var _music_tween: Tween
 var _ambience_tween: Tween
+var _panel: CanvasLayer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -132,8 +134,20 @@ func set_volume(bus_key: String, linear: float) -> void:
 func get_volume(bus_key: String) -> float:
 	return float(_volumes.get(bus_key, SoundSettings.DEFAULTS.get(bus_key, 1.0)))
 
+## Shows or hides the sliders (ui/sound_panel.gd). F10 does this on any screen.
 func toggle_panel() -> void:
-	pass
+	if _panel == null:
+		_panel = SoundPanel.new()
+		_panel.name = "SoundPanel"
+		add_child(_panel)
+		_panel.setup(self)
+		return
+	_panel.visible = not _panel.visible
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
+		toggle_panel()
+		get_viewport().set_input_as_handled()
 
 func _apply_volume(bus_key: String) -> void:
 	var bus := AudioServer.get_bus_index(BUSES[bus_key])

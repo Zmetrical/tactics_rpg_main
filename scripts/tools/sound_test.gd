@@ -37,6 +37,7 @@ func _run() -> void:
 	await _test_late_button(s)
 	_test_combat_cues()
 	_test_windup_cues()
+	_test_panel(s)
 	DirAccess.remove_absolute(TEST_CFG)
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -130,6 +131,23 @@ func _test_late_button(s) -> void:
 	b.free()
 	await process_frame
 	_check("late_button_clicks: freed without error", true)
+
+func _test_panel(s) -> void:
+	s.set_volume("sfx", 0.35)
+	s.toggle_panel()
+	var panel = s.get_node_or_null("SoundPanel")
+	_check("panel_sliders_set_volumes: opens", panel != null and panel.visible)
+	if panel == null:
+		return
+	var music: HSlider = panel.find_child("Music", true, false)
+	var sfx: HSlider = panel.find_child("SFX", true, false)
+	_check("panel_sliders_set_volumes: all sliders", panel.find_child("Master", true, false) is HSlider and music != null and sfx != null)
+	_check("panel_sliders_set_volumes: opens on saved value", is_equal_approx(sfx.value, 0.35))
+	music.value = 0.5
+	_check("panel_sliders_set_volumes: sets bus", absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) - linear_to_db(0.5)) < 0.01)
+	_check("panel_sliders_set_volumes: saves", is_equal_approx(SoundSettings.load_volumes(TEST_CFG)["music"], 0.5))
+	s.toggle_panel()
+	_check("panel_sliders_set_volumes: closes", not panel.visible)
 
 func _ability(magic: bool, range_tiles := 1, radius := 0) -> Ability:
 	var a := Ability.new()

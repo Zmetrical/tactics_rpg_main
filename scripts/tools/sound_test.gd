@@ -1,0 +1,128 @@
+extends SceneTree
+## godot --headless --path . -s res://scripts/tools/sound_test.gd  (roadmap Phase 2). Expect FAILS 0.
+## Never touches user://settings.cfg or the run save: volumes go to TEST_CFG.
+const SoundScript = preload("res://scripts/audio/sound.gd")
+const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
+
+const TEST_CFG := "user://sound_test.cfg"
+
+var fails := 0
+var played: Array[StringName] = []
+
+func _check(label: String, ok: bool) -> void:
+	print("%s %s" % ["ok  " if ok else "FAIL", label])
+	if not ok:
+		fails += 1
+
+func _initialize() -> void:
+	_run()
+
+func _run() -> void:
+	await process_frame   # root is not in the tree until the first frame
+	_test_settings()
+	var s = SoundScript.new()
+	s.settings_path = TEST_CFG
+	root.add_child(s)
+	s.cue_played.connect(func(cue: StringName) -> void: played.append(cue))
+	_test_buses(s)
+	_test_missing(s)
+	_test_cooldown(s)
+	_test_pool(s)
+	await _test_music(s)
+	_test_ambience(s)
+	_test_volume(s)
+	await _test_late_button(s)
+	DirAccess.remove_absolute(TEST_CFG)
+	print("FAILS %d" % fails)
+	quit(1 if fails > 0 else 0)
+
+## One second of silence.
+func _wav() -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 44100
+	var data := PackedByteArray()
+	data.resize(88200)
+	w.data = data
+	return w
+
+func _test_settings() -> void:
+	var f := FileAccess.open(TEST_CFG, FileAccess.WRITE)
+	f.store_string("%%% not a config [[[")
+	f.close()
+	_check("corrupt_settings_fall_back: garbage loads defaults", SoundSettings.load_volumes(TEST_CFG) == SoundSettings.DEFAULTS)
+	SoundSettings.save_volumes({"master": 5.0, "music": 0.25, "sfx": -1.0}, TEST_CFG)
+	var v: Dictionary = SoundSettings.load_volumes(TEST_CFG)
+	_check("corrupt_settings_fall_back: high value clamps to 1", is_equal_approx(v["master"], 1.0))
+	_check("corrupt_settings_fall_back: low value clamps to 0", is_equal_approx(v["sfx"], 0.0))
+	_check("settings round-trip", is_equal_approx(v["music"], 0.25))
+	DirAccess.remove_absolute(TEST_CFG)
+	_check("no file loads defaults", SoundSettings.load_volumes(TEST_CFG) == SoundSettings.DEFAULTS)
+
+func _test_buses(_s) -> void:
+	_check("buses_exist: Music", AudioServer.get_bus_index("Music") >= 0)
+	_check("buses_exist: SFX", AudioServer.get_bus_index("SFX") >= 0)
+
+func _test_missing(s) -> void:
+	_check("missing_stream_warns_not_crashes: first", s.play(&"no_such_cue") == false)
+	_check("missing_stream_warns_not_crashes: second", s.play(&"no_such_cue") == false)
+
+func _test_cooldown(s) -> void:
+	s.streams[&"hit"] = [_wav()]
+	s.streams[&"miss"] = [_wav()]
+	played.clear()
+	for i in 6:
+		s.play(&"hit")
+	_check("same_cue_within_cooldown_is_dropped: one hit from six", played.count(&"hit") == 1)
+	s.play(&"miss")
+	_check("same_cue_within_cooldown_is_dropped: other cue still plays", played.count(&"miss") == 1)
+
+func _test_pool(s) -> void:
+	played.clear()
+	for i in 30:
+		var cue := StringName("pool_%d" % i)
+		s.streams[cue] = [_wav()]
+		s.play(cue)
+	_check("pool_full_drops_without_error: at most POOL_SIZE", played.size() <= SoundScript.POOL_SIZE and played.size() > 0)
+
+func _test_music(s) -> void:
+	s.music_streams[&"explore"] = _wav()
+	s.music_streams[&"combat"] = _wav()
+	s.set_music(&"")
+	_check("set_music_same_id_is_no_change: new id", s.set_music(&"explore") == true)
+	_check("set_music_same_id_is_no_change: same id", s.set_music(&"explore") == false)
+	await create_timer(0.1, true, false, true).timeout
+	Engine.time_scale = 0.04
+	_check("set_music_same_id_is_no_change: other id", s.set_music(&"combat") == true)
+	_check("set_music_same_id_is_no_change: current", s.current_music == &"combat")
+	await create_timer(1.2, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_check("crossfade_ignores_time_scale: combat full", absf(s.music_players[&"combat"].volume_linear - 1.0) < 0.01)
+	_check("crossfade_ignores_time_scale: explore paused", s.music_players[&"explore"].stream_paused)
+
+func _test_ambience(s) -> void:
+	s.ambience_streams[&"forest"] = _wav()
+	_check("set_ambience known id", s.set_ambience(&"forest") == true and s.current_ambience == &"forest")
+	s.set_ambience(&"swamp")
+	_check("unknown_ambience_stops", s.current_ambience == &"")
+
+func _test_volume(s) -> void:
+	var bus := AudioServer.get_bus_index("Music")
+	s.set_volume("music", 0.0)
+	_check("slider_zero_mutes: muted", AudioServer.is_bus_mute(bus))
+	s.set_volume("music", 0.5)
+	_check("slider_zero_mutes: unmuted", not AudioServer.is_bus_mute(bus))
+	_check("slider_zero_mutes: volume", absf(AudioServer.get_bus_volume_db(bus) - linear_to_db(0.5)) < 0.01)
+	_check("set_volume saves", is_equal_approx(SoundSettings.load_volumes(TEST_CFG)["music"], 0.5))
+
+func _test_late_button(s) -> void:
+	s.streams[&"ui_click"] = [_wav()]
+	played.clear()
+	var b := Button.new()
+	root.add_child(b)
+	b.pressed.emit()
+	_check("late_button_clicks: click plays", played.has(&"ui_click"))
+	b.free()
+	await process_frame
+	_check("late_button_clicks: freed without error", true)
+

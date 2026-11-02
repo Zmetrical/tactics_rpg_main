@@ -17,7 +17,7 @@ const DAMAGE_DICE := "2d6"
 const WORDS := [
 	[&"fire_engine", ["ballista", "catapult", "trebuchet"]],
 	[&"topple_wall", ["broken_wall", "cracked_wall"]],
-	[&"spill_barrels", ["barrel_stack"]],
+	[&"spill_barrels", ["barrel"]],
 	[&"open_sluice", ["windmill", "sluice"]],
 	[&"cut_bridge", ["bridge_wood"]],
 	[&"fire_stacks", ["hay_pile", "hay_bale", "hay_cart"]],

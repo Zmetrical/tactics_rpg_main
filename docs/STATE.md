@@ -111,8 +111,10 @@ Sim after Phase 4 (win % at levels 4 and 7, 30 fights per case; its party also u
 
 `scripts/battle/battlefield.gd` holds surfaces, reactions and burning props; `Battle.field` owns it, and it ages on the charge timeline. Skills change it through `SkillDef.ground`. Magic gets Advantage when the target stands on its school's ground (`Rules.weapon_condition`, `Weapons.SCHOOL_GROUND`). Materials and opportunities come from scene names (`Battlefield.MATERIAL_WORDS`, `scripts/battle/opportunities.gd`), not from tags in the scene files. Mend and Cleanse are Verdant skills. Test: `scripts/tools/surface_test.gd`.
 
-Sim after Phase 5 (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 100/100, d3 43/57, d6 13/40, d8 13/20, elite 33/47, miniboss 30/50, boss 3/13. Fights ran 15 to 37 unit turns.
+Sim after the Phase 6 fixes (win % at levels 4 and 7, 30 fights per case, flat map with no props): d0 100/100, d3 60/67, d6 27/27, d8 23/27, elite 37/57, miniboss 33/43, boss 0/13. Fights ran 16 to 38 unit turns. Earlier sims had the Mage fighting with no staff, because `requirement_error` refused every item to a unit with a negative stat, so they aren't comparable.
 
 ## Rewards and gear stats (roadmap Phase 6)
 
 `Item` moves numbers beyond damage and armor (`stat_summary`), and `Unit._sync_gear_stats` applies them. `Loot.offer` rolls three different cards, at least two usable and about 1 in 6 cursed; `reward_screen.gd` takes one or skips for gold, and the boss still gives everything. Shops never stock cursed items. Rule-changing gear is out. Test: `scripts/tools/reward_test.gd`.
+
+Tools: `scripts/tools/gear_sim.gd` compares one item on the whole party; `scripts/tools/scene_audit.tscn` counts opportunities and burnable props across all rooms. Open the Sluice and Cut the Bridge exist in code, but no room has their objects as grid props yet. To test exploration or a save without touching the real one, copy the user folder and set `APPDATA` to the copy for that run.

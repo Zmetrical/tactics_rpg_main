@@ -22,7 +22,7 @@ const SMALL_LAST_LAYER := 2
 const BOSS_UNIT := "res://data/units/orc_warlord.tres"
 const BOSS_MAP := "res://scenes/maps/ridge/large/spine.tscn"
 ## Enemies next to the warlord.
-const BOSS_ESCORTS := 2
+const BOSS_ESCORTS := 3
 
 ## Enemy stats grow per layer of depth.
 const HP_PER_LAYER := 0.05

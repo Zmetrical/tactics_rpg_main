@@ -27,6 +27,7 @@ func _init() -> void:
 	_test_found()
 	_test_events()
 	_test_profile()
+	_test_props()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -129,3 +130,14 @@ func _test_profile() -> void:
 		_check("ending_has_one_line: %s" % ending, String(FoundText.ENDINGS[ending][1]).length() < 120)
 	for p: String in Profile.START_GEAR:
 		_check("start_gear_loads: %s" % p, p == "" or load(p) != null)
+
+func _test_props() -> void:
+	var tune: GDScript = load("res://data/run/explore_tuning.gd")
+	var looks: Dictionary = tune.get_script_constant_map()["INTERACT_LOOKS"]
+	for kind: StringName in looks:
+		_check("real_prop_exists: %s" % kind, ResourceLoader.exists("res://scenes/explore/props/%s.tscn" % looks[kind]))
+	for file: String in ["chest", "pouch", "signpost", "shrine", "cache", "quest_giver", "recruiter", "gate", "sealed_door"]:
+		var n: Node = (load("res://scenes/explore/props/%s.tscn" % file) as PackedScene).instantiate()
+		_check("interactables_keep_their_rules: %s" % file, n.interact_kind == StringName(file) and n.has_method(&"use_cells"))
+		n.free()
+	_check("the_crystal_has_its_own_look", (tune.get_script_constant_map()["INTERACT_BOXES"] as Dictionary).has(&"crystal"))

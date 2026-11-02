@@ -124,3 +124,7 @@ Tools: `scripts/tools/gear_sim.gd` compares one item on the whole party; `script
 A player unit at 0 HP goes Down (`Unit.is_down`), holds its tile and counts down on its own turns; at 0 it becomes a crystal. Single-target hits take one off the counter. Rescue is an action beside a Down ally: 2 AP and the rescuer's flask charge, standing at 25% HP. `scripts/run/progression/crystals.gd` keeps crystals on `BoardState`; `run_save.gd` saves them with an optional key, and rivals take them on arrival. `data/run/recruits.gd` holds named recruits and personal skills (`SkillDef.personal_to`). Test: `scripts/tools/death_test.gd`.
 
 Sim after Phase 7 (win % at levels 4 and 7, units lost per win at level 4): d0 100/100 0.1, d3 67/80 0.4, d6 50/67 0.8, d8 37/47 0.5, elite 53/63 0.3, miniboss 50/63 0.3, boss 3/10 2.0.
+
+## Found, not told (roadmap Phase 8)
+
+Story lives in item descriptions, `data/run/found_text.gd` lines on arrival, and 40 events in `data/run/board_events.gd`, with class options keyed by `class`. `docs/world_background.md` is private and never quoted. The victory screen offers three wordless endings; `scripts/run/profile.gd` keeps endings and unlocks in `user://profile.cfg`, apart from the run save. Models for interactables: `ExploreTuning.INTERACT_LOOKS`. Test: `scripts/tools/found_test.gd`.

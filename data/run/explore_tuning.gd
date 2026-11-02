@@ -46,7 +46,10 @@ const SALT_ENC := 0xE7C0
 
 ## Interactable placeholder looks (scripts/explore/interactable.gd): kind -> [[size, centre, colour], ...] in tile units, base on y = 0.
 ## Swap for real art later; only the look changes.
+## Interactables shown with one of the owner's models (scenes/explore/props/<name>.tscn) in place of placeholder boxes. Unlisted kinds have no fitting model yet.
+const INTERACT_LOOKS := {&"chest": "syn_crate_01", &"pouch": "syn_sack_01", &"cache": "syn_sack_stack_01", &"signpost": "syn_direction_sign_01", &"shrine": "syn_grave_cross", &"cracked_wall": "syn_broken_wall_01"}
 const INTERACT_BOXES := {
+	&"crystal": [[Vector3(0.45, 1.0, 0.45), Vector3(0.0, 0.5, 0.0), Color(0.85, 0.9, 0.92)]],   # a pale stone, about a person high
 	&"chest": [[Vector3(0.7, 0.45, 0.5), Vector3(0, 0.225, 0), Color("8a5a35")], [Vector3(0.74, 0.08, 0.54), Vector3(0, 0.47, 0), Color("c9a24a")]],
 	&"pouch": [[Vector3(0.3, 0.3, 0.3), Vector3(0, 0.15, 0), Color("b08a4a")], [Vector3(0.12, 0.1, 0.12), Vector3(0, 0.35, 0), Color("6d4c2a")]],
 	&"shrine": [[Vector3(0.8, 0.2, 0.8), Vector3(0, 0.1, 0), Color("9a9a9f")], [Vector3(0.3, 0.9, 0.3), Vector3(0, 0.65, 0), Color("bfc6d4")], [Vector3(0.2, 0.2, 0.2), Vector3(0, 1.2, 0), Color("9fe0ff")]],

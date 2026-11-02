@@ -17,7 +17,8 @@ Fixes the findings of `docs/game_review_2026-11.md`. Written 2026-11-02. Each ph
 - **Phase 5 (surfaces and the battlefield) is built and awaits the owner's test.** Physical attacks read the weapon's condition; magic reads the ground: `docs/decisions/2026-11-02-magic-reads-the-ground.md`. How surfaces look at the game's camera has not been checked by anyone.
 - **Phase 6 (rewards and builds) is built and awaits the owner's test.** Decisions: `docs/decisions/2026-11-02-rewards-and-builds.md`.
 - **Phase 7 (death that matters) is built and awaits the owner's test.** Decisions: `docs/decisions/2026-11-02-death-that-matters.md`.
-- Next step: the owner plays Phases 1 to 7. Phase 8 (campaign and replay) follows. Install export templates and test the export when a shareable build is wanted.
+- **Phase 8 (campaign and replay) is built as found, not told, and awaits the owner's read and test.** No plot told, no rival faces or lines: `docs/decisions/2026-11-02-found-not-told.md`.
+- Next step: the owner plays Phases 1 to 8 and reads the text. Phase 9 (final polish) follows. Install export templates and test the export when a shareable build is wanted.
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.

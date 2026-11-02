@@ -42,6 +42,10 @@ func use_cells() -> Array[Vector2i]:
 func _build() -> void:
 	if _look != null:
 		_look.queue_free()
+	if Tune.INTERACT_LOOKS.has(interact_kind):
+		_look = (load("res://scenes/explore/props/%s.tscn" % Tune.INTERACT_LOOKS[interact_kind]) as PackedScene).instantiate()
+		add_child(_look)
+		return
 	var boxes: Array = Tune.INTERACT_BOXES.get(interact_kind, [])
 	if boxes.is_empty():
 		push_warning("interactable: no look for '%s'" % interact_kind)

@@ -129,6 +129,7 @@ func _place_crystals() -> void:
 	for entry: Dictionary in RunState.board.crystals.get(view.loc.id, []):
 		var c: Vector2i = entry["cell"]
 		var n := (load(PROPS % "cache") as PackedScene).instantiate() as Node3D
+		n.set(&"interact_kind", &"crystal")
 		n.position = Stage3D.cell_to_world(c, view.grid.height_at(c))
 		_register(n, {"action": &"crystal", "entry": entry})
 

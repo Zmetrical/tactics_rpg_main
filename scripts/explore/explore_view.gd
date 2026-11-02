@@ -112,6 +112,8 @@ func _ready() -> void:
 		hud.busy("Location %d failed to load: %s" % [loc.id, scene.why])
 		push_error("explore: " + scene.why)
 		return
+	Sound.set_music(&"explore")
+	Sound.set_ambience(loc.biome)
 	var fresh: bool = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
 	_build_location()
 	var paint := GroundPaint.new()
@@ -548,6 +550,8 @@ func _move(u: Unit, cell: Vector2i) -> void:
 	u.cell = cell
 	u.height = grid.height_at(cell)
 	stage.move_unit(u)
+	if u == units[trail.leader]:
+		Sound.play(&"footstep")   # the leader only: a party of four must not play four steps
 
 
 func _gathered() -> bool:
@@ -815,6 +819,7 @@ func _on_fight_turn_ended(u: Unit) -> void:
 func _on_fight_ended(won: bool) -> void:
 	if mode != Mode.COMBAT:
 		return
+	Sound.set_music(&"explore")
 	mode = Mode.TRANSITION
 	_write_back(won)
 	if not won:

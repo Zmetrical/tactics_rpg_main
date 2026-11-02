@@ -27,4 +27,9 @@ func go(state_name: String) -> void:
 	if not SCENES.has(state_name):
 		push_error("RunFlow.go: unknown state '%s'" % state_name)
 		return
+	if state_name == "victory" or state_name == "defeat":
+		Sound.set_music(&"")
+		Sound.set_ambience(&"")
+	elif state_name != "battle":   # a battle starts its own music
+		Sound.set_music(&"explore")
 	get_tree().change_scene_to_file(SCENES[state_name])

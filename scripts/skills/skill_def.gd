@@ -12,6 +12,8 @@ var required_weapons: Array[int] = []
 ## What this leaves on the ground where it lands (Battlefield.apply): fire, water, cold, oil, brambles, rubble, smoke, wind, lightning.
 var ground: StringName = &""
 ## Healing: damage_dice restores HP on an ally. Cleanses also removes CombatTuning.BAD_STATUSES.
+## Only the named recruit who owns this skill can learn it (data/run/recruits.gd). Empty = anyone.
+var personal_to := ""
 var heals := false
 var cleanses := false
 ## Key into Discipline.DEFS.

@@ -7,9 +7,11 @@ const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const Recruits = preload("res://data/run/recruits.gd")
 
 class PartyMember extends RefCounted:
 	var unit_data: UnitData
+	var member_name := ""
 	var class_id: StringName = &""   # scripts/run/progression/classes.gd; empty = the unit's starting class
 	var current_hp: int = 0
 	var equipment: Equipment
@@ -63,6 +65,7 @@ func new_run(p_seed: int) -> void:
 	for path in RunTuning.STARTING_PARTY:
 		var member := PartyMember.new()
 		member.unit_data = load(path)
+		member.member_name = Recruits.STARTING.get(path, "")
 		member.current_hp = member.unit_data.max_hp
 		member.equipment = Equipment.new()
 		Classes.apply_limits(member.equipment, Classes.id_of(member))

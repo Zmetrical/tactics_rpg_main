@@ -4,6 +4,16 @@ extends SceneTree
 const Ability = preload("res://scripts/battle/ability.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
+const BoardActor = preload("res://scripts/run/board/board_actor.gd")
+const BoardAI = preload("res://scripts/run/board/board_ai.gd")
+const BoardState = preload("res://scripts/run/board/board_state.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
+const Crystals = preload("res://scripts/run/progression/crystals.gd")
+const Equipment = preload("res://scripts/inventory/equipment.gd")
+const Inventory = preload("res://scripts/inventory/inventory.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
+const Recruits = preload("res://data/run/recruits.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -23,6 +33,8 @@ func _init() -> void:
 	_test_down()
 	_test_rescue()
 	_test_ai()
+	_test_crystals()
+	_test_names()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -190,3 +202,75 @@ func _test_ai() -> void:
 	_flasked(b3, {saver: 1})
 	plan = AiBrain.plan_turn(b3, saver)
 	_check("ai_party_rescues", plan["ability"] != null and plan["aim"] == hurt.cell)
+
+func _member(file: String) -> Object:
+	var m := BoardActor.Member.new()
+	m.unit_data = load("res://data/units/%s.tres" % file)
+	m.current_hp = m.unit_data.max_hp
+	m.equipment = Equipment.new()
+	m.equipment.mods.assign([5, 5, 5, 5, 5])
+	Classes.apply_limits(m.equipment, Classes.id_of(m))
+	return m
+
+func _item(file: String) -> Resource:
+	return load("res://data/items/%s.tres" % file)
+
+func _test_crystals() -> void:
+	var board := BoardState.new()
+	var ring := _item("copper_ring")
+	Crystals.drop(board, 7, "Bram", Vector2i(2, 2), [ring])
+	_check("crystal_holds_worn_gear", board.crystals[7][0]["items"] == [ring] and board.crystals[7][0]["name"] == "Bram")
+	var bag := Inventory.new()
+	_check("collecting_moves_gear_to_the_bag", Crystals.collect(board, 7, board.crystals[7][0], bag) and bag.placements().size() == 1 and not board.crystals.has(7))
+	var full := Inventory.new()
+	while full.add(_item("greataxe").duplicate()) != null:
+		pass
+	var axe: Resource = _item("greataxe").duplicate()
+	Crystals.drop(board, 8, "Hild", Vector2i.ZERO, [axe])
+	_check("full_bag_leaves_the_crystal", not Crystals.collect(board, 8, board.crystals[8][0], full) and board.crystals[8][0]["items"] == [axe])
+	var rival := BoardActor.new()
+	rival.party = [_member("mage")]
+	Crystals.drop(board, 9, "Kit", Vector2i.ZERO, [_item("longsword").duplicate(), _item("quarterstaff").duplicate()])
+	var taken := Crystals.rival_takes(board, 9)
+	for it in taken:
+		BoardAI._gain_item(rival, it)
+	_check("rival_takes_a_crystal_on_arrival", taken.size() == 2 and not board.crystals.has(9))
+	_check("taken_gear_is_marked_for_return", taken[0].has_meta(Crystals.FROM_CRYSTAL))
+	_check("rival_wears_what_it_can_and_carries_the_rest", rival.items.any(func(it) -> bool: return it.display_name == "Longsword"))
+	var party := ["a", "b", "c"]
+	var flasks := [1, 2, 3]
+	Crystals.remove_member(party, flasks, 1)
+	_check("flasks_stay_with_their_owners", party == ["a", "c"] and flasks == [1, 3])
+	var m := _member("mage")
+	var u := PartyUnit.build(m, Vector2i.ZERO)
+	var worn: Object = Classes.rebuild_worn(m, u)
+	_check("write_back_keeps_limits", worn.limit_label == "Mage" and not worn.try_equip(_item("longsword")).ok)
+	_check("write_back_keeps_stats", worn.mods.size() == 5)
+
+func _test_names() -> void:
+	_check("eight_recruits_two_per_class", Recruits.TABLE.size() == 8)
+	for path: String in ["fighter", "ranger", "mage", "acolyte"]:
+		_check("two_of: %s" % path, Recruits.TABLE.filter(func(r) -> bool: return r["unit"] == "res://data/units/%s.tres" % path).size() == 2)
+	var word := RegEx.create_from_string("(?i)\\b(when|if|instead)\\b")
+	for row: Dictionary in Recruits.TABLE:
+		var skill := SkillCatalog.by_id(row["skill"])
+		_check("personal_skill_exists: %s" % row["name"], skill != null and skill.personal_to == row["name"])
+		_check("no_personal_skill_uses_rule_text: %s" % row["name"], skill != null and word.search(skill.effect_text) == null)
+	var bram := _member("fighter")
+	bram.member_name = "Bram"
+	var other := _member("fighter")
+	other.member_name = "Hild"
+	var bash := SkillCatalog.by_id(&"shield_bash")
+	_check("personal_skill_is_only_theirs", PartyUnit.build(bram, Vector2i.ZERO).knows(bash) and not PartyUnit.build(other, Vector2i.ZERO).knows(bash))
+	var hire := BoardActor.Member.new()
+	hire.equipment = Equipment.new()
+	Recruit.fill(hire, {"unit": "res://data/units/mage.tres", "level": 1, "price": 0, "taken": false}, ["Sera"])
+	_check("recruit_gets_their_name", hire.member_name == "Odo")
+	var third := BoardActor.Member.new()
+	third.equipment = Equipment.new()
+	Recruit.fill(third, {"unit": "res://data/units/mage.tres", "level": 1, "price": 0, "taken": false}, ["Sera", "Odo"])
+	_check("after_both_a_spare_name", third.member_name != "" and third.member_name != "Sera")
+	var named := PartyUnit.build(bram, Vector2i.ZERO)
+	_check("unit_shows_name_and_class", named.unit_name == "Bram" and named.title == "Fighter")
+	_check("spare_names_use_no_rng", Recruits.spare_name(1) == Recruits.spare_name(1 + Recruits.SPARE_NAMES.size()))
+	_check("starting_units_are_named", Recruits.STARTING.size() == 3)

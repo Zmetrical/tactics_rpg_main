@@ -50,6 +50,7 @@ var fracture_stacks: int = 0
 var statuses: Dictionary = {}
 var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
 var _scene_actions: Array[Ability] = []
+var title := ""   # the class name beside a person's name
 var down_turns := 0
 var is_crystal := false
 var ac: int
@@ -164,6 +165,9 @@ func set_discipline_rank(id: StringName, rank: int) -> void:
 func learn_block_reason(a: Ability) -> String:
 	if _innate_abilities.has(a):
 		return ""
+	var owner_name: Variant = a.get("personal_to")
+	if owner_name != null and owner_name != "" and owner_name != unit_name:
+		return "%s is %s's own." % [a.display_name, owner_name]
 	if a.has_method("all_requirements"):
 		var reqs: Dictionary = a.call("all_requirements")
 		for d: StringName in reqs:

@@ -8,6 +8,7 @@ const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
 const Rules = preload("res://scripts/run/board/board_rules.gd")
 const Checks = preload("res://scripts/run/board/checks.gd")
 const BoardTune = preload("res://data/run/board_tuning.gd")
+const Crystals = preload("res://scripts/run/progression/crystals.gd")
 const TurnDirector = preload("res://scripts/run/board/turn_director.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
@@ -80,6 +81,7 @@ func place() -> void:
 		var n := (rec["scene"] as PackedScene).instantiate() as Node3D
 		n.transform = rec["xform"]
 		_register(n, {"action": &"safe"})
+	_place_crystals()
 	_mark_blocked()
 	if not props.is_empty():
 		var kinds := PackedStringArray()
@@ -120,6 +122,15 @@ func _place_plate(slot: Vector2i) -> void:
 	var n := (load(PROPS % "plate") as PackedScene).instantiate() as Node3D
 	n.position = Stage3D.cell_to_world(best, view.grid.height_at(best))
 	_register(n, {"action": &"land", "trap": true, "hidden": not noticed, "checked": false})
+
+
+## Crystals left here earlier stand as props you walk up to and collect.
+func _place_crystals() -> void:
+	for entry: Dictionary in RunState.board.crystals.get(view.loc.id, []):
+		var c: Vector2i = entry["cell"]
+		var n := (load(PROPS % "cache") as PackedScene).instantiate() as Node3D
+		n.position = Stage3D.cell_to_world(c, view.grid.height_at(c))
+		_register(n, {"action": &"crystal", "entry": entry})
 
 
 func _register(n: Node3D, rec: Dictionary) -> void:
@@ -214,6 +225,12 @@ func use(rec: Dictionary) -> void:
 		&"land":
 			await director._land(l.id)
 			if RunState.board.is_consumed(l.id) or not RunState.board.caches.has(l.id) and rec["kind"] == &"cache":
+				_remove(rec)
+		&"crystal":
+			var entry: Dictionary = rec["entry"]
+			var done := Crystals.collect(RunState.board, l.id, entry, RunState.bag)
+			view.hud.say("%s's gear recovered." % entry["name"] if done else "%s's crystal: the bag is full, some gear stays." % entry["name"])
+			if done:
 				_remove(rec)
 		&"lock":
 			await director._door(int(rec["lock"]))

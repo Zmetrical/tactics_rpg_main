@@ -9,6 +9,7 @@ extends Node
 ## hidden roads are searched for. B7: lords drop Sigils, the castle gate wants 2, the Abyss grows the boss, the race ends. B8 / B9: after the
 ## player, the rivals (greedy stub) and wandering groups move (board_ai.gd); meets with the player are fights (negotiation is spec 2).
 ## Every prompt goes through the encounter card (show_choice / tumble); the view draws tokens, rings, arrows and the top bar strip.
+const Crystals = preload("res://scripts/run/progression/crystals.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
@@ -95,9 +96,9 @@ func _return_from_away() -> void:
 							if it != null and it.item_type != ItemScript.ItemType.CONSUMABLE:
 								gear.append(it)
 				gear.sort_custom(func(x, y) -> bool: return Power.gear_gain(RunState.party, x) > Power.gear_gain(RunState.party, y))
-				for it in gear.slice(0, RivalCfg.LOOT_GEAR_PICKS):
-					if RunState.bag.add(it) != null:
-						took.append(it.display_name)
+				for i in gear.size():
+					if (i < RivalCfg.LOOT_GEAR_PICKS or gear[i].has_meta(Crystals.FROM_CRYSTAL)) and RunState.bag.add(gear[i]) != null:   # a stolen crystal comes back whole
+						took.append(gear[i].display_name)
 				notes.append("%s is out of the race. You take %d gold%s." % [a.name, a.gold, (" and " + ", ".join(took)) if not took.is_empty() else ""])
 				a.items.clear()
 				a.gold = 0
@@ -151,7 +152,7 @@ func _grant_exp(notes: Array[String]) -> void:
 	var ups := Progression.grant(RunState.party, amount)
 	var line := "+%d EXP each." % amount
 	for up in ups:
-		line += " %s reached level %d!" % [up["member"].unit_data.display_name, int(up["to"])]
+		line += " %s reached level %d!" % [Classes.name_of(up["member"]), int(up["to"])]
 	notes.append(line)
 
 ## Level-up card (8.2): each member with unspent points picks a discipline (and a stat at levels 3 / 5 / 7). Points can be banked.
@@ -172,7 +173,7 @@ func _level_up_cards() -> void:
 			for d: StringName in Classes.offered_disciplines(m):
 				opts.append({"id": d, "label": "%s  (rank %d)" % [String(d).capitalize(), Checks.rank(m, d)]})
 			opts.append({"id": &"later", "label": "Later"})
-			var pick: StringName = await _choose("Level Up: %s" % m.unit_data.display_name, "Level %d. %d discipline point(s) to spend: ranks open locks and unlock skills." % [m.level, m.discipline_points], "+%d max HP gained" % ProgCfg.LEVEL_HP, opts)
+			var pick: StringName = await _choose("Level Up: %s" % Classes.name_of(m), "Level %d. %d discipline point(s) to spend: ranks open locks and unlock skills." % [m.level, m.discipline_points], "+%d max HP gained" % ProgCfg.LEVEL_HP, opts)
 			if pick == &"later":
 				break
 			Progression.spend_discipline(m, pick)
@@ -181,7 +182,7 @@ func _level_up_cards() -> void:
 			for st2: StringName in Checks.STATS:
 				opts.append({"id": st2, "label": "%s %+d" % [Checks.STAT_LABELS[st2], Checks.mod(m, st2)]})
 			opts.append({"id": &"later", "label": "Later"})
-			var pick: StringName = await _choose("Level Up: %s" % m.unit_data.display_name, "A stat point: +1 to one mod.", "", opts)
+			var pick: StringName = await _choose("Level Up: %s" % Classes.name_of(m), "A stat point: +1 to one mod.", "", opts)
 			if pick == &"later":
 				break
 			Progression.spend_stat(m, pick)
@@ -291,7 +292,7 @@ func _drink_flask(targets: Array) -> void:
 	var opts: Array = []
 	for i: int in targets:
 		var m = RunState.party[i]
-		opts.append({"id": StringName(str(i)), "label": "%s  %d/%d HP" % [m.unit_data.display_name, m.current_hp, Checks.max_hp(m)]})
+		opts.append({"id": StringName(str(i)), "label": "%s  %d/%d HP" % [Classes.name_of(m), m.current_hp, Checks.max_hp(m)]})
 	opts.append({"id": &"back", "label": "Back"})
 	var pick: StringName = await _choose("Flask", "Each member carries %d charge. A rest at a campfire refills it." % T.FLASK_CHARGES_PER_UNIT,
 			"Heals %d%% of max HP" % roundi(T.FLASK_HEAL * 100.0), opts)
@@ -301,7 +302,7 @@ func _drink_flask(targets: Array) -> void:
 	var m = RunState.party[i]
 	var gained := Checks.heal(m, T.FLASK_HEAL)
 	state.flask[i] = int(state.flask[i]) - 1
-	state.log("%s drank (+%d HP)" % [m.unit_data.display_name, gained])
+	state.log("%s drank (+%d HP)" % [Classes.name_of(m), gained])
 	view.update_strip()
 
 ## Walks state.steps_left spaces. Returns true when the party left the map.
@@ -413,7 +414,7 @@ func _land(sid: int) -> bool:
 			for m in RunState.party:
 				var gained := Checks.heal(m, T.SHRINE_HEAL)
 				if gained > 0:
-					lines.append("%s +%d" % [m.unit_data.display_name, gained])
+					lines.append("%s +%d" % [Classes.name_of(m), gained])
 			_consume(sid)
 			await _notice("Wayside Shrine", "A small shrine, candles still lit. You kneel a moment.", "HP: %s" % (", ".join(lines) if not lines.is_empty() else "everyone is whole"))
 		BoardGraph.SpaceType.TRAP:
@@ -506,7 +507,7 @@ func _trap(sid: int) -> void:
 	var dc := Checks.dc_for(s.depth)
 	var opts: Array = []
 	for m in _living():
-		opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s disarm  %s" % [m.unit_data.display_name, Checks.chance_text(m, &"dex", dc)]})
+		opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s disarm  %s" % [Classes.name_of(m), Checks.chance_text(m, &"dex", dc)]})
 	opts.append({"id": &"brace", "label": "Brace (everyone saves)"})
 	var pick: StringName = await _choose("Trap", "A tripwire glints across the road, strung to something heavy in the brush.\nOne of you can try to disarm it.",
 			"DC %d  DEX" % dc, opts)
@@ -518,7 +519,7 @@ func _trap(sid: int) -> void:
 		await get_tree().create_timer(0.6).timeout
 		if r["pass"]:
 			_consume(sid)
-			await _notice("Trap Disarmed", "%s cuts the line and lowers the weight. The road is safe now." % m.unit_data.display_name, "Trap removed")
+			await _notice("Trap Disarmed", "%s cuts the line and lowers the weight. The road is safe now." % Classes.name_of(m), "Trap removed")
 			return
 	var lines := PackedStringArray()
 	for r in Checks.roll_all(RunState.party, &"dex", dc, rng):
@@ -577,7 +578,7 @@ func _event(sid: int) -> void:
 		var odc := dc + int(o.get("dc_bonus", 0))
 		var who_opts: Array = []
 		for m in _living():
-			who_opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s  %s" % [m.unit_data.display_name, Checks.chance_text(m, o["stat"], odc)]})
+			who_opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s  %s" % [Classes.name_of(m), Checks.chance_text(m, o["stat"], odc)]})
 		var who = RunState.party[int(String(await _choose(ev["title"], "Who tries?", "DC %d  %s" % [odc, Checks.STAT_LABELS[o["stat"]]], who_opts)))]
 		var r := Checks.roll_pick(who, o["stat"], odc, rng)
 		card.tumble(20, _roll_line(r, o["stat"], odc))
@@ -690,7 +691,7 @@ func _door(lock_id: int) -> bool:
 			&"roll":
 				lines.append("Or break it: DC %d STR, one try per turn" % dc)
 				for m in _living():
-					opts.append({"id": StringName("roll:%d" % RunState.party.find(m)), "label": "%s tries  %s" % [m.unit_data.display_name, Checks.chance_text(m, &"str", dc)]})
+					opts.append({"id": StringName("roll:%d" % RunState.party.find(m)), "label": "%s tries  %s" % [Classes.name_of(m), Checks.chance_text(m, &"str", dc)]})
 	opts.append({"id": &"leave", "label": "Leave it"})
 	var title: String = BoardGraph.LOCK_NAMES[kind]
 	var pick := String(await _choose(title, "Opens for everyone, for good, once opened.\n" + "\n".join(lines), "Opening costs no steps", opts))
@@ -753,7 +754,7 @@ func _search_hidden(node_id: int) -> void:
 		var dc := Checks.dc_for(g.depth_of(node_id))
 		var opts: Array = []
 		for m in _living():
-			opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s searches  %s" % [m.unit_data.display_name, Checks.chance_text(m, &"wis", dc)]})
+			opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s searches  %s" % [Classes.name_of(m), Checks.chance_text(m, &"wis", dc)]})
 		opts.append({"id": &"leave", "label": "Move on"})
 		var pick: StringName = await _choose("Something Is Off", "The wall here has a draught where no draught should be. A path, maybe, one nobody drew.", "DC %d  WIS" % dc, opts)
 		if pick == &"leave":
@@ -792,7 +793,7 @@ func _meet(a: RefCounted, mover: bool) -> bool:
 	var p := Power.p_win(float(mine["power"]), float(theirs["power"]))
 	var members := PackedStringArray()
 	for m in a.party:
-		members.append("%s Lv%d %d/%d" % [m.unit_data.display_name, m.level, maxi(m.current_hp, 0), m.max_hp()])
+		members.append("%s Lv%d %d/%d" % [Classes.name_of(m), m.level, maxi(m.current_hp, 0), m.max_hp()])
 	var seen := PackedStringArray()
 	for k in theirs["keys"]:
 		seen.append(_item_name(k))
@@ -955,12 +956,12 @@ func _recruit(id: int) -> void:
 	var m := RunState.PartyMember.new()
 	m.equipment = Equipment.new()
 	RunState.gold -= int(o["price"])
-	Recruit.fill(m, o)
+	Recruit.fill(m, o, RunState.party.map(func(p) -> String: return p.member_name))
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	RunState.party.append(m)
 	state.flask.append(T.FLASK_CHARGES_PER_UNIT)
-	await _notice("Recruit", "%s joins the party." % m.unit_data.display_name, "Level %d" % m.level)
+	await _notice("Recruit", "%s joins the party." % Classes.name_of(m), "Level %d" % m.level)
 
 func _fight_actor(a: RefCounted, n) -> void:
 	card.hide()
@@ -1027,7 +1028,7 @@ func _party_alive() -> bool:
 func _party_line() -> String:
 	var parts := PackedStringArray()
 	for m in RunState.party:
-		parts.append("%s %d/%d" % [m.unit_data.display_name, m.current_hp, Checks.max_hp(m)])
+		parts.append("%s %d/%d" % [Classes.name_of(m), m.current_hp, Checks.max_hp(m)])
 	return "  ".join(parts)
 
 func _flask_targets() -> Array:

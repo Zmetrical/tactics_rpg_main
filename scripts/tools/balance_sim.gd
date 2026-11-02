@@ -13,6 +13,7 @@ const RunMap = preload("res://scripts/run/run_map.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
 const FIGHTS := 30
+const FLASKS := 2   # rescue charges per unit
 const TURN_LIMIT := 150  # counts as a loss; also keeps the synchronous turn chain inside the call stack limit
 const LEVELS: Array[int] = [4, 7]
 const MAP_W := 12
@@ -40,12 +41,14 @@ func _run_case(label: String, type: int, depth: int, level: int) -> void:
 	var wins := 0
 	var hp_left := 0.0
 	var turns := 0
+	var lost_in_wins := 0
 	for i in FIGHTS:
 		var r := _fight(type, depth, level, i * 7919 + depth * 31 + level)
 		wins += 1 if r["won"] else 0
 		hp_left += float(r["hp"])
 		turns += int(r["turns"])
-	print("%s | %d | %d | %d | %d" % [label, level, roundi(100.0 * wins / FIGHTS), roundi(100.0 * hp_left / FIGHTS), turns / FIGHTS])
+		lost_in_wins += int(r["lost"]) if r["won"] else 0
+	print("%s | %d | %d | %d | %d | lost per win %.1f" % [label, level, roundi(100.0 * wins / FIGHTS), roundi(100.0 * hp_left / FIGHTS), turns / FIGHTS, float(lost_in_wins) / maxi(wins, 1)])
 
 func _flat_grid() -> Grid:
 	var g := Grid.new()
@@ -88,6 +91,15 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 		units.append(e)
 
 	var battle := Battle.new(_flat_grid(), units, rng)
+	var charges := {}
+	for u in party:
+		charges[u] = FLASKS
+	battle.rescue_flask = func(u: Unit, spend: bool) -> bool:
+		if int(charges.get(u, 0)) <= 0:
+			return false
+		if spend:
+			charges[u] -= 1
+		return true
 	battle.oa_decider = func(_reactor: Unit, _mover: Unit) -> bool: return true
 	var state := {"turns": 0, "won": false}
 	battle.battle_ended.connect(func(won: bool) -> void: state["won"] = won)
@@ -104,4 +116,8 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 	for u in party:
 		hp += maxi(u.hp, 0)
 		max_hp += u.max_hp
-	return {"won": state["won"], "hp": hp / max_hp, "turns": state["turns"]}
+	var lost := 0
+	for u in party:
+		if u.is_crystal:
+			lost += 1
+	return {"won": state["won"], "hp": hp / max_hp, "turns": state["turns"], "lost": lost}

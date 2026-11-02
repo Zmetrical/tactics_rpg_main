@@ -118,3 +118,9 @@ Sim after the Phase 6 fixes (win % at levels 4 and 7, 30 fights per case, flat m
 `Item` moves numbers beyond damage and armor (`stat_summary`), and `Unit._sync_gear_stats` applies them. `Loot.offer` rolls three different cards, at least two usable and about 1 in 6 cursed; `reward_screen.gd` takes one or skips for gold, and the boss still gives everything. Shops never stock cursed items. Rule-changing gear is out. Test: `scripts/tools/reward_test.gd`.
 
 Tools: `scripts/tools/gear_sim.gd` compares one item on the whole party; `scripts/tools/scene_audit.tscn` counts opportunities and burnable props across all rooms. Open the Sluice and Cut the Bridge exist in code, but no room has their objects as grid props yet. To test exploration or a save without touching the real one, copy the user folder and set `APPDATA` to the copy for that run.
+
+## Permanent death (roadmap Phase 7)
+
+A player unit at 0 HP goes Down (`Unit.is_down`), holds its tile and counts down on its own turns; at 0 it becomes a crystal. Single-target hits take one off the counter. Rescue is an action beside a Down ally: 2 AP and the rescuer's flask charge, standing at 25% HP. `scripts/run/progression/crystals.gd` keeps crystals on `BoardState`; `run_save.gd` saves them with an optional key, and rivals take them on arrival. `data/run/recruits.gd` holds named recruits and personal skills (`SkillDef.personal_to`). Test: `scripts/tools/death_test.gd`.
+
+Sim after Phase 7 (win % at levels 4 and 7, units lost per win at level 4): d0 100/100 0.1, d3 67/80 0.4, d6 50/67 0.8, d8 37/47 0.5, elite 53/63 0.3, miniboss 50/63 0.3, boss 3/10 2.0.

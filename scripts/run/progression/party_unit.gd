@@ -27,6 +27,11 @@ static func build(member, cell: Vector2i) -> Unit:
 			u.equipment.try_equip(worn, slot)
 	u.refill_defense()   # gear went back on above: a fight starts with its armor and barrier up
 	u.hp = clampi(member.current_hp, 1, u.max_hp)
+	var who := String(member.member_name)
+	if who != "":
+		u.unit_name = who
 	for skill in SkillCatalog.all():
+		if skill.personal_to != "" and skill.personal_to != who:
+			continue
 		u.learn(skill)  # silently skipped when requirements say no; past the memory slots it stays learned, not memorized
 	return u

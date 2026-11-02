@@ -25,6 +25,7 @@ var opened_locks := {}          # lock id -> actor id (0 = the player)
 var found_hidden := {}          # edge id -> true
 var revealed_spaces := {}       # space id -> true (fog: what the party has seen)
 var quests := {}                # actor id -> Array of quest records (7.4)
+var crystals := {}              # location id -> [{name, cell, items}], scripts/run/progression/crystals.gd; run_save.gd saves them
 var flask := []                 # charges per party member, party order (11.1)
 var actors: Array = []          # BoardActor: the rivals (B9 stub) and wandering monster groups (B8)
 var next_actor_id := 1

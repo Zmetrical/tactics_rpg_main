@@ -12,6 +12,8 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const Crystals = preload("res://scripts/run/progression/crystals.gd")
+const Item = preload("res://scripts/inventory/item.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Loader = preload("res://scripts/explore/location_loader.gd")
@@ -58,6 +60,7 @@ var grid: Grid
 var units: Array[Unit] = []          # party order of the living members on the map
 var member_index: Array[int] = []    # units[i] -> RunState.party index
 var trail := Trail.new()
+var flee_warned := false
 var danger_held := false             # V: every enemy's attack tiles
 var selected := 0                    # index into units
 var orders := {}                     # units index -> Array[Vector2i] cells still to walk
@@ -177,7 +180,7 @@ func _ready() -> void:
 	await _level_up(false)
 	if gx.is_valid_int():
 		await _flask()
-		print("explore: debug after flask: %s HP %d, flask %s, points %d" % [RunState.party[0].unit_data.display_name, RunState.party[0].current_hp,
+		print("explore: debug after flask: %s HP %d, flask %s, points %d" % [Classes.name_of(RunState.party[0]), RunState.party[0].current_hp,
 				str(RunState.board.flask), RunState.party[0].discipline_points + RunState.party[0].stat_points])
 	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
 		open_overview()
@@ -817,6 +820,13 @@ func _begin_fight(surprise: int) -> void:
 	battle_view.opportunity_spent = bool(RunState.explore.loc_state.get(loc.id, {}).get(&"opportunity_used", false))
 	battle_view.begin_external(grid, all, RunState.rng, surprise)
 	battle_view.battle.opportunity_used.connect(_on_opportunity_used)
+	battle_view.battle.rescue_flask = func(u: Unit, spend: bool) -> bool:
+		var slot: int = member_index[units.find(u)] if units.has(u) else -1
+		if slot < 0 or slot >= RunState.board.flask.size() or int(RunState.board.flask[slot]) <= 0:
+			return false
+		if spend:
+			RunState.board.flask[slot] = int(RunState.board.flask[slot]) - 1
+		return true
 	battle_view.battle.turn_ended.connect(_on_fight_turn_ended)
 	print("explore: fight at location %d (%s), %d enemies, surprise %d" % [loc.id, loc.room_type, enemies.size(), surprise])
 
@@ -858,6 +868,11 @@ func _on_fight_turn_ended(u: Unit) -> void:
 		by_to[x.to] = cells
 	var to := Combat.flee_target(units, by_to)
 	if to < 0:
+		return
+	var left_behind := units.filter(func(m: Unit) -> bool: return m.is_down())
+	if not left_behind.is_empty() and not flee_warned:   # the first time, warn: end another turn here to go
+		flee_warned = true
+		battle_view.battle.log_message.emit("Fleeing now leaves %d Down to crystal. End another turn here to go." % left_behind.size())
 		return
 	mode = Mode.TRANSITION
 	_write_back(false)
@@ -908,7 +923,7 @@ func _on_fight_ended(won: bool) -> void:
 		RunState.encounter_node = fight["enc_node"]
 	var amount := Progression.exp_for(source, int(fight["depth"]))
 	for up in Progression.grant(RunState.party, amount):
-		print("explore: %s reached level %d" % [up["member"].unit_data.display_name, int(up["to"])])
+		print("explore: %s reached level %d" % [Classes.name_of(up["member"]), int(up["to"])])
 	print("explore: won at location %d (%s), +%d EXP each" % [loc.id, source, amount])
 	store_positions()
 	RunFlow.go("victory" if source == &"boss" else "reward")
@@ -916,16 +931,32 @@ func _on_fight_ended(won: bool) -> void:
 
 ## HP and worn gear back into RunState.party (as battle_view._leave_battle). A won fight revives the fallen at REVIVE_HP.
 func _write_back(won: bool) -> void:
+	var lost: Array[int] = []
 	for i in units.size():
 		var u := units[i]
+		if member_index[i] < 0:
+			continue
 		var member = RunState.party[member_index[i]]
-		member.current_hp = maxi(u.hp, RunTuning.REVIVE_HP if won else 0)
-		var worn := Equipment.new()
-		for slot in Equipment.ALL_SLOTS:
-			var item = u.equipment.get_item(slot)
-			if item != null:
-				worn.try_equip(item, slot)
-		member.equipment = worn
+		member.current_hp = maxi(u.hp, RunTuning.REVIVE_HP if u.is_down() and won else 0)
+		member.equipment = Classes.rebuild_worn(member, u)
+		if u.is_crystal or (u.is_down() and not won):   # counted out, or left behind by fleeing
+			var gear: Array = []
+			for slot in Equipment.ALL_SLOTS:
+				var item = member.equipment.get_item(slot)
+				if item != null and item.item_type != Item.ItemType.CONSUMABLE:
+					gear.append(item)
+			Crystals.drop(RunState.board, loc.id, Classes.name_of(member), u.cell, gear)
+			print("explore: %s is lost to a crystal at location %d" % [Classes.name_of(member), loc.id])
+			lost.append(member_index[i])
+	lost.sort()
+	lost.reverse()
+	for gone: int in lost:
+		Crystals.remove_member(RunState.party, RunState.board.flask, gone)
+		for k in member_index.size():
+			if member_index[k] == gone:
+				member_index[k] = -1
+			elif member_index[k] > gone:
+				member_index[k] -= 1
 
 
 ## Debug: EXPLORE_AUTOFIGHT=win|lose|flee in a camp room (EXPLORE_START=<room id>): spotted -> deploy -> Enter -> fight, then

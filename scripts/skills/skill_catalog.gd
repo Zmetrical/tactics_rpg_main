@@ -98,6 +98,23 @@ static func _rows() -> Array:
 			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
 		[&"rending_quake", "Rending Quake", &"tremor", &"tremor", 2, SAVE, WIS, CON, M, "2d6", 4, 5, 2, 14, 2, 3.0,
 			{"ground": &"rubble", "mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
+		# --- Personal: one named recruit each (data/run/recruits.gd) ---
+		[&"shield_bash", "Shield Bash", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d8", 3, 1, 0, 0, 1, 1.5,
+			{"personal": "Bram", "weapons": MELEE, "effect": "Bram's bash for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
+		[&"wide_cut", "Wide Cut", &"warrior", &"vanguard", 1, SAVE, STR, DEX, P, "1d6", 3, 1, 1, 0, 1, 1.5,
+			{"personal": "Hild", "weapons": MELEE, "effect": "Hild's sweep for {dmg} to every unit within 1 tile of the target."}],
+		[&"quick_shot", "Quick Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 6, 0, 0, 0, 1.0,
+			{"personal": "Wren", "weapons": SHOTS, "effect": "Wren's fast shot for {dmg}."}],
+		[&"low_stab", "Low Stab", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 3, 1, 0, 0, 1, 1.5,
+			{"personal": "Tam", "weapons": BLADES, "effect": "Tam's low strike for {dmg}."}],
+		[&"cinder_dart", "Cinder Dart", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 0, 1.0,
+			{"personal": "Sera", "effect": "Sera's dart of fire for {dmg}."}],
+		[&"frost_dart", "Frost Dart", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 0, 1.0,
+			{"personal": "Odo", "status": &"wet", "turns": 1, "effect": "Odo's dart of cold for {dmg}. Wet for 1 turn."}],
+		[&"soft_mend", "Soft Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 0, 1.0,
+			{"personal": "Lume", "heals": true, "effect": "Lume restores {dmg} HP to an ally within 3 tiles."}],
+		[&"stone_fist", "Stone Fist", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "1d8", 3, 1, 0, 0, 1, 1.5,
+			{"personal": "Garth", "ground": &"rubble", "effect": "Garth's blow for {dmg}, leaving rubble."}],
 		# --- Hybrids: need ranks in several disciplines (cross-school). Primary discipline sets the stat. ---
 		[&"steam_burst", "Steam Burst", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d8", 4, 5, 1, 18, 1, 2.5,
 			{"ground": &"smoke", "mem": 2, "effect": "Fire meets water: scalds every unit within 1 tile of a charged tile for {dmg}. Wet for 1 turn.",
@@ -172,6 +189,7 @@ static func _build(r: Array) -> SkillDef:
 	s.slot_level = 0
 	s.required_weapons.assign(extras.get("weapons", []))
 	s.ground = extras.get("ground", &"")
+	s.personal_to = extras.get("personal", "")
 	s.heals = extras.get("heals", false)
 	s.cleanses = extras.get("cleanses", false)
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)

@@ -4,6 +4,7 @@ extends RefCounted
 ## A rival turn: what it sees goes into its own BeliefMap (belief_feed.gd), its brain picks a goal and plans (scripts/run/rival/), the
 ## controller makes every board choice (flask, dice item, forks, doors, shortcuts, stops, checks, events) under the player's rules
 ## (board_rules.gd). Fights without the player are auto-resolved (power.gd) and pay EXP (progression.gd). Meets: negotiation.gd.
+const Crystals = preload("res://scripts/run/progression/crystals.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
 const BoardActor = preload("res://scripts/run/board/board_actor.gd")
@@ -169,6 +170,8 @@ static func _rival_turn(g: BoardGraph, st: RefCounted, a: RefCounted) -> Array:
 		var next: int = Ctl.next_hop(a, b, a.brain, field, opts, a.rng)
 		a.came_from = a.space
 		a.space = next
+		for found in Crystals.rival_takes(st, next):
+			_gain_item(a, found)
 		steps -= 1
 		path.append(next)
 		var t1 := Time.get_ticks_usec()
@@ -342,7 +345,7 @@ static func _visit_safe(g: BoardGraph, st: RefCounted, a: RefCounted, id: int) -
 					var m := BoardActor.Member.new()
 					m.equipment = Equipment.new()
 					a.gold -= int(offer["price"])
-					Recruit.fill(m, offer)
+					Recruit.fill(m, offer, a.party.map(func(p) -> String: return p.member_name))
 					m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 					for it in m.unit_data.starting_equipment:
 						m.equipment.try_equip(it)

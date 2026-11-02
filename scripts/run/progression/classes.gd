@@ -30,6 +30,22 @@ static func restore_gear(m: Object, gear: Array) -> Array:
 static func keep_worn(m: Object, entry: Dictionary) -> void:
 	m.equipment.force_place(entry["item"], int(entry["slot"]))
 
+## The member's gear after a fight: what its unit wears, under the member's limits and stats. Items refused stay out of the slots but aren't lost:
+## they are returned through the second array of the caller's choosing (see explore_view._write_back).
+static func rebuild_worn(m: Object, u: Object) -> Object:
+	var worn = load("res://scripts/inventory/equipment.gd").new()
+	worn.mods.assign(u.mods)
+	apply_limits(worn, id_of(m))
+	for slot: int in worn.ALL_SLOTS:
+		var item = u.equipment.get_item(slot)
+		if item != null and not worn.try_equip(item, slot).ok:
+			worn.force_place(item, slot)
+	return worn
+
+## A member's name for cards and notes: their own, else their unit's.
+static func name_of(m: Object) -> String:
+	return String(m.member_name) if String(m.member_name) != "" else String(m.unit_data.display_name)
+
 ## Makes `equipment` refuse what this class can't use.
 static func apply_limits(equipment: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]
@@ -42,6 +58,7 @@ static func apply_limits(equipment: Object, id: StringName) -> void:
 static func apply_to_unit(u: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]
 	u.unit_name = String(c["name"])
+	u.title = String(c["name"])
 	u.set_base_move(int(c["move"]))
 	u.armor_type = int(c["armor"])
 	apply_limits(u.equipment, id)

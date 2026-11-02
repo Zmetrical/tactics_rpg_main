@@ -9,6 +9,7 @@ const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const BoardAI = preload("res://scripts/run/board/board_ai.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
+const Recruits = preload("res://data/run/recruits.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 
@@ -53,6 +54,15 @@ static func save() -> Error:
 		for it in c["items"]:
 			items.append(_item(it))
 		caches[sid] = {"name": c["name"], "gold": c["gold"], "items": items}
+	var crystals := {}
+	for loc_id in st.crystals:
+		var entries := []
+		for e: Dictionary in st.crystals[loc_id]:
+			var kept := []
+			for it in e["items"]:
+				kept.append(_item(it))
+			entries.append({"name": e["name"], "cell": e["cell"], "items": kept})
+		crystals[loc_id] = entries
 	var actors := []
 	for a in st.actors:
 		actors.append(_actor(a))
@@ -60,7 +70,7 @@ static func save() -> Error:
 		"version": VERSION, "seed": RunState.seed, "rng": RunState.rng.state, "gold": RunState.gold, "end_reason": RunState.end_reason,
 		"party": party, "bag": bag,
 		"board": st.to_dict(),
-		"board_extra": {"quests_taken": st.quests_taken, "quests_done": st.quests_done, "caches": caches, "truces": st.truces,
+		"board_extra": {"quests_taken": st.quests_taken, "quests_done": st.quests_done, "caches": caches, "crystals": crystals, "truces": st.truces,
 				"race_over": st.race_over, "wander_respawns": Array(st.wander_respawns), "next_actor_id": st.next_actor_id,
 				"away_actor": st.away_actor},
 		"actors": actors,
@@ -101,7 +111,7 @@ static func _equipment(eq) -> Dictionary:
 
 static func _member(m) -> Dictionary:
 	return {"unit": m.unit_data.resource_path, "hp": m.current_hp, "level": m.level, "exp": m.exp, "dp": m.discipline_points,
-			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment), "class": String(Classes.id_of(m))}
+			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment), "class": String(Classes.id_of(m)), "name": m.member_name}
 
 
 static func _actor(a) -> Dictionary:
@@ -138,6 +148,8 @@ static func load_run() -> bool:
 		var m := RunState.PartyMember.new()
 		for gear_entry: Dictionary in _fill_member(m, md):
 			refused.append({"member": m, "entry": gear_entry})
+		if m.member_name == "":   # an older save: a name by position, no rng
+			m.member_name = Recruits.STARTING.get(String(md["unit"]), Recruits.spare_name(RunState.party.size()))
 		RunState.party.append(m)
 	RunState.bag = Inventory.new()
 	for bd: Dictionary in d["bag"]:
@@ -165,6 +177,16 @@ static func load_run() -> bool:
 			if it != null:
 				items.append(it)
 		st.caches[sid] = {"name": c["name"], "gold": c["gold"], "items": items}
+	for loc_id in ex.get("crystals", {}):
+		var entries := []
+		for e: Dictionary in ex["crystals"][loc_id]:
+			var kept := []
+			for p in e["items"]:
+				var it = _load_item(p)
+				if it != null:
+					kept.append(it)
+			entries.append({"name": e["name"], "cell": e["cell"], "items": kept})
+		st.crystals[int(loc_id)] = entries
 	RunState.board = st
 	var exs := ExploreState.new()
 	exs.from_dict(d["explore"])
@@ -186,7 +208,8 @@ static func _load_item(path: String):
 static func _fill_member(m, md: Dictionary) -> Array:
 	m.unit_data = load(String(md["unit"]))
 	m.class_id = StringName(String(md.get("class", "")))
-	m.current_hp = int(md["hp"])
+	m.member_name = String(md.get("name", ""))
+	m.current_hp = maxi(int(md["hp"]), 1)   # older saves could hold a fallen member: they stay alive, not a crystal
 	m.level = int(md["level"])
 	m.exp = int(md["exp"])
 	m.discipline_points = int(md["dp"])

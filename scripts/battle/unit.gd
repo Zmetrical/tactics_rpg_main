@@ -35,8 +35,8 @@ var max_physical_armor: int = 0
 var max_magic_barrier: int = 0
 var _gear_physical_armor: int = 0
 var _gear_magic_barrier: int = 0
-## Fractions, see CombatTuning.RESISTANCE_MIN/MAX. Only Disrupt changes them (and, if
-## APPLY_RESISTANCE_IN_TAKE_DAMAGE is on, they scale incoming damage). Gear does not touch them.
+## Fractions, see CombatTuning.RESISTANCE_MIN/MAX. They scale incoming damage, and only Disrupt changes them.
+## Gear does not touch them.
 var physical_resistance: float = 0.0
 var magic_resistance: float = 0.0
 ## Impact trackers: progress toward the next stack. Cleared when this unit starts its turn.

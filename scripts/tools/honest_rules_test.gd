@@ -6,6 +6,7 @@ const AttackForecast = preload("res://ui/attack_forecast.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const UnitView = preload("res://ui/hud/unit_view.gd")
 
 var fails := 0
 
@@ -16,8 +17,27 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_ac()
+	_test_resistance()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
+
+func _fighter() -> Unit:
+	return Unit.new(load("res://data/units/fighter.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
+
+func _test_resistance() -> void:
+	var u := _fighter()
+	u.magic_resistance = -0.1
+	_check("Disrupt raises damage", int(u.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 11)
+	var f := _fighter()
+	f.magic_resistance = Tuning.RESISTANCE_MIN
+	_check("floor is 1.5x", int(f.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 15)
+	_check("zero resistance changes nothing", int(_fighter().take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 10)
+	var d := _fighter()
+	d.magic_resistance = Tuning.RESISTANCE_MIN
+	var spell := Ability.new()
+	spell.damage_type = Ability.DamageType.MAGICAL
+	var split: Dictionary = UnitView._soak(d, spell, 10)
+	_check("forecast matches real damage at the floor", int(split["armor"]) + int(split["barrier"]) + int(split["hp"]) == 15)
 
 func _test_ac() -> void:
 	var attacker := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)

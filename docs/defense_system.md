@@ -5,8 +5,8 @@ Code: `Unit.take_damage(amount, type)` and `Unit.apply_cascading_status(category
 Tests: `godot --headless -s tests/test_defense.gd`
 
 ## Phase 1: `take_damage(amount, type)` (type = `Ability.DamageType.PHYSICAL | MAGICAL`)
-Exact spec order. (Optional, off by default: `APPLY_RESISTANCE_IN_TAKE_DAMAGE` in `combat_tuning.gd` scales
-damage by `1 - resistance` first. Until it is on, Disrupt lowers resistance but nothing reads it.)
+Exact spec order. `APPLY_RESISTANCE_IN_TAKE_DAMAGE` in `combat_tuning.gd` is on, so damage is first scaled by
+`1 - resistance`. Disrupt lowers resistance, so it raises the damage a unit takes.
 1. Ablative: Physical Armor (physical) / Magic Barrier (magical) absorbs first; the remainder hits Core Health.
 2. Accumulate: `dealt` (defense + core) is added to `physical_impact_pool` / `magic_impact_pool`.
    If the defender still had Physical Armor (physical hit) or Magic Barrier (magic hit) when the hit

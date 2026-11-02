@@ -94,9 +94,8 @@ const OVERLOAD_STACK_COST := 5
 ## Armor Shred / Fracture stacks needed for Tier 2 Breach (stacks are not consumed).
 const BREACH_STACK_REQUIREMENT := 3
 
-## OFF = TakeDamage follows the spec exactly (ablative -> accumulate -> stacks) and resistance only
-## exists as the thing Disrupt lowers. ON = damage is first scaled by (1 - resistance).
-const APPLY_RESISTANCE_IN_TAKE_DAMAGE := false
+## ON = damage is first scaled by (1 - resistance), so Disrupt's lowered resistance raises damage taken.
+const APPLY_RESISTANCE_IN_TAKE_DAMAGE := true
 
 ## Resistance is a fraction: damage taken = amount * (1 - resistance).
 const RESISTANCE_MAX := 0.9

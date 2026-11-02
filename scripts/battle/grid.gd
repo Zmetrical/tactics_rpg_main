@@ -53,9 +53,9 @@ func remove_prop(id: int) -> void:
 static func distance(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 
-## BFS. Every tile costs 1. A step needs |height diff| <= jump.
+## Every tile costs 1, plus `costs` (cell -> extra, slow surfaces). A step needs |height diff| <= jump.
 ## `blocked` holds cells occupied by units. Returns {"dist": cell->cost, "prev": cell->cell}.
-func reach(start: Vector2i, move_pool: int, jump: int, blocked: Dictionary) -> Dictionary:
+func reach(start: Vector2i, move_pool: int, jump: int, blocked: Dictionary, costs: Dictionary = {}) -> Dictionary:
 	var dist: Dictionary = {start: 0}
 	var prev: Dictionary = {}
 	var queue: Array[Vector2i] = [start]
@@ -68,11 +68,14 @@ func reach(start: Vector2i, move_pool: int, jump: int, blocked: Dictionary) -> D
 			continue
 		for dir: Vector2i in DIRS:
 			var nxt: Vector2i = cur + dir
-			if dist.has(nxt) or not is_walkable(nxt) or blocked.has(nxt):
+			if not is_walkable(nxt) or blocked.has(nxt):
 				continue
 			if absi(height_at(nxt) - height_at(cur)) > jump:
 				continue
-			dist[nxt] = d + 1
+			var cost: int = d + 1 + int(costs.get(nxt, 0))
+			if cost > move_pool or (dist.has(nxt) and int(dist[nxt]) <= cost):
+				continue
+			dist[nxt] = cost
 			prev[nxt] = cur
 			queue.append(nxt)
 	return {"dist": dist, "prev": prev}

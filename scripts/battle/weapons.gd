@@ -12,8 +12,10 @@ const STRONG := {Type.SWORD: Armor.UNARMORED, Type.AXE: Armor.PLATE, Type.MACE: 
 		Type.BOW: Armor.UNARMORED, Type.CROSSBOW: Armor.PLATE, Type.DAGGER: Armor.MAIL}
 const MATCHUP_MULT := 1.25
 
-## Staff school -> the status that gives it Advantage. Cinder and Tremor have none until surfaces arrive (Phase 5).
-const SCHOOL_STATUS := {&"torrent": &"wet", &"tempest": &"wet", &"verdant": &"restrained"}
+## Magic's condition: a school earns Advantage when the target stands on its ground (docs/decisions/2026-11-02-magic-reads-the-ground.md).
+const SCHOOL_GROUND := {&"cinder": [&"oil", &"fire"], &"torrent": [&"water", &"ice"], &"tempest": [&"water", &"smoke"],
+		&"verdant": [&"brambles"], &"tremor": [&"rubble"]}
+const OWN_SCHOOL_GRADE := 4   # Ability.Grade.B: a staff casts its own school at least this well
 
 static func type_name(t: int) -> String:
 	return TYPE_NAMES[clampi(t, 0, TYPE_NAMES.size() - 1)]

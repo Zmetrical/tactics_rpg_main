@@ -48,6 +48,7 @@ var armor_shred_stacks: int = 0
 var fracture_stacks: int = 0
 ## Tier 2/3 effects currently on this unit: effect id (StringName) -> turns remaining.
 var statuses: Dictionary = {}
+var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
 var ac: int
 var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
 var prof: int

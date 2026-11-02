@@ -65,36 +65,38 @@ static func _rows() -> Array:
 		[&"briar_trap", "Briar Trap", &"ranger", &"pathfinder", 2, SAVE, DEX, DEX, P, "1d8", 3, 5, 1, 25, 2, 2.0,
 			{"weapons": LIGHT, "mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
+		[&"oil_flask", "Oil Flask", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "1d4", 2, 5, 1, 0, 1, 1.0,
+			{"weapons": LIGHT, "ground": &"oil", "effect": "Throws oil over every tile within 1 of the target for {dmg}. Oil slows, and fire races through it."}],
 		# --- Tempest (INT) ---
 		[&"gale_lance", "Gale Lance", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 0, 1.5,
-			{"effect": "A long-range lance of wind for {dmg}."}],
+			{"ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
 		[&"static_field", "Static Field", &"tempest", &"tempest", 2, SAVE, INT, DEX, M, "1d8", 3, 7, 1, 16, 1, 2.5,
-			{"mem": 2, "effect": "Charges a tile, then deals {dmg} to every unit within 1 tile."}],
+			{"ground": &"lightning", "mem": 2, "effect": "Charges a tile, then deals {dmg} to every unit within 1 tile, and to every unit in water joined to it."}],
 		# --- Torrent (INT) ---
 		[&"drench", "Drench", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 2, 6, 0, 0, 0, 1.0,
-			{"effect": "Soaks an enemy for {dmg}. Wet for 2 turns.", "status": &"wet", "turns": 2}],
+			{"ground": &"water", "effect": "Soaks an enemy for {dmg} and leaves water on its tile. Wet for 2 turns.", "status": &"wet", "turns": 2}],
 		[&"glacial_spike", "Glacial Spike", &"torrent", &"torrent", 2, SAVE, INT, DEX, M, "3d8", 5, 6, 0, 14, 2, 3.0,
-			{"mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet target takes 50% more, which shatters Magic Barrier.",
+			{"ground": &"cold", "mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet target takes 50% more, which shatters Magic Barrier.",
 			 "vs": &"wet", "vs_mult": 1.5}],
 		# --- Cinder (INT) ---
 		[&"flame_arc", "Flame Arc", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d6", 3, 2, 1, 0, 0, 1.5,
-			{"effect": "A sweep of flame within 2 tiles, dealing {dmg} to every unit within 1 tile of the target. Allies and the caster are caught too."}],
+			{"ground": &"fire", "effect": "A sweep of flame within 2 tiles, dealing {dmg} to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too."}],
 		[&"pyre_burst", "Pyre Burst", &"cinder", &"cinder", 2, SAVE, INT, DEX, M, "3d6", 4, 3, 2, 18, 2, 3.0,
-			{"mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
+			{"ground": &"fire", "mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
 		# --- Verdant (WIS) ---
 		[&"thorn_lash", "Thorn Lash", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 4, 0, 0, 0, 1.0,
 			{"effect": "A whip of thorns for {dmg}. The target is Restrained for 1 turn.", "status": &"restrained", "turns": 1}],
 		[&"vine_snare", "Vine Snare", &"verdant", &"verdant", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 2, 2.5,
-			{"mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
+			{"ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
 			 "status": &"restrained", "turns": 2}],
 		# --- Tremor (WIS) ---
 		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"tremor", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 0, 1.5,
 			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
 		[&"rending_quake", "Rending Quake", &"tremor", &"tremor", 2, SAVE, WIS, CON, M, "2d6", 4, 5, 2, 14, 2, 3.0,
-			{"mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
+			{"ground": &"rubble", "mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
 		# --- Hybrids: need ranks in several disciplines (cross-school). Primary discipline sets the stat. ---
 		[&"steam_burst", "Steam Burst", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d8", 4, 5, 1, 18, 1, 2.5,
-			{"mem": 2, "effect": "Fire meets water: scalds every unit within 1 tile of a charged tile for {dmg}. Wet for 1 turn.",
+			{"ground": &"smoke", "mem": 2, "effect": "Fire meets water: scalds every unit within 1 tile of a charged tile for {dmg}. Wet for 1 turn.",
 			 "req": {&"cinder": 2, &"torrent": 1}, "status": &"wet", "turns": 1}],
 		[&"storm_surge", "Storm Surge", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 7, 0, 20, 1, 2.5,
 			{"mem": 2, "effect": "Lightning through water: strikes one target for {dmg}. A Wet target takes 50% more.",
@@ -165,6 +167,7 @@ static func _build(r: Array) -> SkillDef:
 	s.ap_cost = r[15]
 	s.slot_level = 0
 	s.required_weapons.assign(extras.get("weapons", []))
+	s.ground = extras.get("ground", &"")
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)
 	s.accuracy = int(extras.get("accuracy", 75))
 	s.effect_text = String(extras.get("effect", ""))

@@ -9,6 +9,8 @@ const Discipline = preload("res://scripts/skills/discipline.gd")
 
 ## Weapon families (Weapons.Type) this skill can be used with. Empty = none needed.
 var required_weapons: Array[int] = []
+## What this leaves on the ground where it lands (Battlefield.apply): fire, water, cold, oil, brambles, rubble, smoke, wind, lightning.
+var ground: StringName = &""
 ## Key into Discipline.DEFS.
 @export var discipline: StringName = &""
 ## Key into that discipline's archetypes.

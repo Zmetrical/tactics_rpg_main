@@ -135,11 +135,11 @@ func _test_conditions() -> void:
 	_cond("dagger, behind", d, true)
 	d = _duel("quarterstaff")
 	_cond("torrent staff, dry", d, false)
-	d[1].statuses[&"wet"] = 1
-	_cond("torrent staff, Wet", d, true)
+	d[1].standing_on = &"water"
+	_cond("torrent staff, on water", d, true)
 	d = _duel("ember_staff")
-	d[1].statuses[&"wet"] = 1
-	_cond("cinder staff has no status yet", d, false)
+	d[1].standing_on = &"water"
+	_cond("cinder staff ignores water", d, false)
 	# A longsword on a damaged target, so only the tested source can give Advantage.
 	d = _duel("longsword")
 	d[1].hp -= 1
@@ -236,13 +236,13 @@ func _test_edges() -> void:
 		lo = mini(lo, Rules.roll_damage(rng, plain, false, null, mode))
 	_check("cancelled_advantage_gives_no_step: damage", lo < 3)
 	var w := _duel("quarterstaff")
-	w[1].statuses[&"wet"] = 1
+	w[1].standing_on = &"water"
 	var s := Ability.new()
 	s.roll = Ability.Roll.SAVE
 	s.stat = Ability.Stat.INT
 	s.damage_type = Ability.DamageType.MAGICAL
 	_check("staff_spell_condition applies to a save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.DIS)
-	w[1].statuses.erase(&"wet")
+	w[1].standing_on = &""
 	_check("no condition, normal save", Rules.save_mode(w[0], w[1], s, [w[0], w[1]]) == Rules.Mode.NORMAL)
 
 func _test_skill_weapons() -> void:

@@ -6,6 +6,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const Battlefield = preload("res://scripts/battle/battlefield.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
@@ -63,6 +64,11 @@ signal attack_lineup_ended
 ## to be dismissed (Enter / click) before ending its turn.
 var log_gate := Callable()
 signal unit_died(unit: Unit)
+## The ground changed: redraw it. prop_destroyed: these cells' prop is gone (burnt or toppled).
+signal ground_changed
+signal prop_destroyed(cells: Array)
+## The ground hurt someone, outside any action: results as in action_executed.
+signal ground_hurt(results: Array)
 ## A reinforcement entered the fight (the Warlord's horn): draw it.
 signal unit_joined(unit: Unit)
 signal log_message(text: String)
@@ -86,6 +92,7 @@ var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first tu
 
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
+var field: Battlefield
 var _horn_blown := {}   # Unit -> true: its horn has sounded this fight
 
 ## True while a presenter (combat_director.gd) is still playing an action out. Input, enemy AI and
@@ -102,6 +109,7 @@ var _reaction_busy := false
 var _cast_counter := 0
 
 func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
+	field = Battlefield.new(p_grid)
 	grid = p_grid
 	units.assign(p_units)
 	rng = p_rng
@@ -157,6 +165,7 @@ func pick_next() -> Unit:
 		if not any_alive:
 			return null
 		_tick_casts()
+		_tick_ground()
 		if state == State.ENDED:
 			return null
 	return null
@@ -183,6 +192,12 @@ func _begin_turn(unit: Unit) -> void:
 		return
 	current = unit
 	unit.start_turn()
+	_stand_on_ground(unit)
+	if state == State.ENDED:
+		return
+	if not unit.is_alive():
+		_next_turn()
+		return
 	_set_state(State.WAIT_INPUT)
 	turn_started.emit(unit)
 	resources_changed.emit()
@@ -283,21 +298,33 @@ var _reach_dist: Dictionary = {}
 ## Cached: the hover preview asks for this on every mouse-cell change. Recomputed only when the unit, its
 ## stats or anybody's position changed.
 func reachable_cells(unit: Unit) -> Dictionary:
-	var key := "%d:%d,%d,%d,%d" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.movement, unit.jump]
+	var key := "%d:%d,%d,%d,%d,%d" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.movement, unit.jump, field.revision]
 	for u in units:
 		if u.is_alive() and u != unit:
 			key += ";%d,%d" % [u.cell.x, u.cell.y]
 	if unit == _reach_unit and key == _reach_key:
 		return _reach_dist
-	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit))
+	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit), field.move_costs())
 	_reach_unit = unit
 	_reach_key = key
 	_reach_dist = info["dist"]
 	return _reach_dist
 
 ## Single target: the hostile unit on the cell. Area: every living unit within the radius
-## of the cell, friendly fire (and the caster) included.
+## of the cell, friendly fire (and the caster) included. Lightning also finds everyone in water joined to the area.
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
+	var out: Array = _base_victims(user, ability, cell)
+	if ability.get("ground") == &"lightning":
+		var wet := {}
+		for c: Vector2i in _ground_cells(ability, cell):
+			for w: Vector2i in field.connected(c, &"water"):
+				wet[w] = true
+		for u in units:
+			if u.is_alive() and wet.has(u.cell) and not out.has(u):
+				out.append(u)
+	return out
+
+func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	var out: Array = []
 	if ability.area_radius <= 0:
 		var u := unit_at(cell)
@@ -342,13 +369,13 @@ func cast_cells(cast: PendingCast) -> Array[Vector2i]:
 func move_unit(unit: Unit, dest: Vector2i) -> bool:
 	if state != State.WAIT_INPUT or unit == null or not unit.is_alive() or is_charging(unit) or presenting:
 		return false
-	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit))
+	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit), field.move_costs())
 	var dist: Dictionary = info["dist"]
 	if dest == unit.cell or not dist.has(dest):
 		return false
 	var path := grid.path_to(info["prev"], unit.cell, dest)
 	# The whole walk is paid on the click (the HUD already previewed the cost on hover), not step by step.
-	unit.movement -= path.size()
+	unit.movement -= int(dist[dest])
 	resources_changed.emit()
 	_set_state(State.MOVING)
 	for step: Vector2i in path:
@@ -362,6 +389,9 @@ func move_unit(unit: Unit, dest: Vector2i) -> bool:
 		unit.height = grid.height_at(step)
 		_sync_follow_casts(unit)
 		unit_stepped.emit(unit, step)
+		_enter_ground(unit)
+		if state == State.ENDED or not unit.is_alive():
+			break
 		await _pace(STEP_DELAY)
 	if state != State.ENDED:
 		_set_state(State.WAIT_INPUT)
@@ -509,6 +539,7 @@ func _resolve_cast(cast: PendingCast) -> void:
 	if victims.is_empty():
 		log_message.emit("%s fizzles" % cast.ability.display_name)
 		cast_cancelled.emit(cast, "fizzle")
+		_leave_ground(cast.caster, cast.ability, cast.cell)
 	else:
 		ability_used.emit(cast.caster, cast.ability, cast.cell)
 		log_message.emit("%s's %s resolves" % [cast.caster.unit_name, cast.ability.display_name])
@@ -578,6 +609,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		_apply_skill_status(ability, v, info)
 	if not results.is_empty():
 		action_executed.emit(user, ability, cell, results, tag)
+	_leave_ground(user, ability, cell)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> void:
@@ -688,6 +720,61 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 	resources_changed.emit()
 	check_end()
 	return true
+
+# --- The ground (Battlefield) ------------------------------------------------
+
+func _ground_cells(ability: Ability, cell: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dx in range(-ability.area_radius, ability.area_radius + 1):
+		var left := ability.area_radius - absi(dx)
+		for dy in range(-left, left + 1):
+			out.append(cell + Vector2i(dx, dy))
+	return out
+
+## A skill with a "ground" rider changes the tiles it landed on, hit or miss.
+func _leave_ground(user: Unit, ability: Ability, cell: Vector2i) -> void:
+	var element: Variant = ability.get("ground")
+	if element == null or element == &"":
+		return
+	var wind := (cell - user.cell).clampi(-1, 1)
+	field.apply(element, _ground_cells(ability, cell), wind if absi(wind.x) + absi(wind.y) == 1 else Vector2i.ZERO)
+	_ground_changed()
+
+## After any change: every unit knows its surface, and the view redraws.
+func _ground_changed() -> void:
+	for u in units:
+		u.standing_on = field.surface_at(u.cell)
+	ground_changed.emit()
+
+func _tick_ground() -> void:
+	var before := field.revision
+	for cells: Array in field.tick():
+		prop_destroyed.emit(cells)
+		log_message.emit("A burning prop collapses")
+	if field.revision != before:
+		_ground_changed()
+
+## Fire hurts; the rest set a status. `standing` = a turn starting here rather than a step onto it.
+func _enter_ground(unit: Unit, standing := false) -> void:
+	unit.standing_on = field.surface_at(unit.cell)
+	match unit.standing_on:
+		&"fire":
+			var dmg := Rules.roll_dice(rng, Tuning.FIRE_DICE)
+			ground_hurt.emit([_apply_damage(null, unit, dmg, {}, Ability.DamageType.MAGICAL)])
+		&"water":
+			unit.statuses[Tuning.STATUS_WET] = maxi(int(unit.statuses.get(Tuning.STATUS_WET, 0)), Tuning.GROUND_STATUS_TURNS)
+		&"smoke":
+			unit.statuses[Tuning.STATUS_OBSCURED] = maxi(int(unit.statuses.get(Tuning.STATUS_OBSCURED, 0)), Tuning.GROUND_STATUS_TURNS)
+		&"brambles":
+			if not standing:
+				unit.statuses[Tuning.STATUS_RESTRAINED] = maxi(int(unit.statuses.get(Tuning.STATUS_RESTRAINED, 0)), 1)
+		&"ice":
+			if standing:
+				unit.statuses[Tuning.STATUS_EXPOSED] = maxi(int(unit.statuses.get(Tuning.STATUS_EXPOSED, 0)), 1)
+
+func _stand_on_ground(unit: Unit) -> void:
+	_enter_ground(unit, true)
+	check_end()
 
 # --- Enemy AI ----------------------------------------------------------------
 

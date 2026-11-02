@@ -78,7 +78,17 @@ static func scaling_bonus(attacker: Unit, ability: Ability) -> int:
 	var weapon := attacker.weapon_for(ability)
 	if weapon == null or weapon.ability == null:
 		return 0
-	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(weapon.ability.scaling_grade))
+	var grade := weapon.ability.scaling_grade
+	if weapon.weapon_type == Weapons.Type.STAFF and ability.damage_type == Ability.DamageType.MAGICAL and weapon.school == _school_of(ability, weapon):
+		grade = maxi(grade, Weapons.OWN_SCHOOL_GRADE)
+	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(grade))
+
+## A skill's discipline, else the school of the staff behind it.
+static func _school_of(ability: Ability, weapon) -> StringName:
+	var own: Variant = ability.get("discipline")
+	if own != null and own != &"":
+		return own
+	return weapon.school if weapon != null else &""
 
 ## Percent chance to land one strike: accuracy + DEX + position, minus the target's AC above AC_BASE. Resistances are not part of it.
 static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
@@ -108,12 +118,12 @@ static func is_behind(attacker: Unit, defender: Unit) -> bool:
 	return v.x * defender.facing.x + v.y * defender.facing.y < 0
 
 ## What makes this attack's weapon earn Advantage, as text for the forecast, or "" when its condition isn't met.
-## Magical abilities have only the Staff rule. No weapon, no condition.
+## Physical attacks read the fight through the weapon. Magic reads the ground through the spell's school, whatever is in hand.
 static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> String:
 	var weapon := attacker.weapon_for(ability)
+	if ability.damage_type == Ability.DamageType.MAGICAL:
+		return _ground_condition(target, _school_of(ability, weapon))
 	if weapon == null:
-		return ""
-	if ability.damage_type == Ability.DamageType.MAGICAL and weapon.weapon_type != Weapons.Type.STAFF:
 		return ""
 	match weapon.weapon_type:
 		Weapons.Type.SWORD:
@@ -139,9 +149,12 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 			if is_behind(attacker, target):
 				return "behind the target"
 		Weapons.Type.STAFF:
-			var status: StringName = Weapons.SCHOOL_STATUS.get(weapon.school, &"")
-			if status != &"" and target.has_status(status):
-				return "target is %s" % String(status).capitalize()
+			return _ground_condition(target, weapon.school)
+	return ""
+
+static func _ground_condition(target: Unit, school: StringName) -> String:
+	if target.standing_on != &"" and Weapons.SCHOOL_GROUND.get(school, []).has(target.standing_on):
+		return "target on %s" % String(target.standing_on).capitalize()
 	return ""
 
 ## Damage multiplier for the wielded weapon against the target's armor type. Spells have no matchup; no penalty when not strong.
@@ -191,7 +204,8 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 	var condition := weapon_condition(attacker, target, ability, all_units)
 	var is_attack := ability.roll == Ability.Roll.ATTACK
 	if condition != "":
-		lines.append("Advantage: %s (%s)" % [condition, Weapons.type_name(weapon.weapon_type)])
+		var source := String(_school_of(ability, weapon)).capitalize() if ability.damage_type == Ability.DamageType.MAGICAL else Weapons.type_name(weapon.weapon_type)
+		lines.append("Advantage: %s (%s)" % [condition, source])
 	if is_attack:
 		for id: StringName in Tuning.ADV_VS_STATUSES:
 			if target.has_status(id):

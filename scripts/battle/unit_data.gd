@@ -20,6 +20,8 @@ const Item = preload("res://scripts/inventory/item.gd")
 @export var magic_resistance: float = 0.0
 ## What enemies read this unit as (Weapons.Armor). A class overrides it (PartyUnit).
 @export var armor_type: int = 0
+## The class a party member of this unit starts as (data/run/class_table.gd). Empty for enemies.
+@export var class_id: StringName = &""
 @export var spd: int = 10
 @export var move: int = 4
 @export var jump: int = 1

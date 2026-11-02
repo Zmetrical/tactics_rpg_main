@@ -22,6 +22,8 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var weapon_type: int = 0
 ## Staffs only: the school (&"torrent", ...), which sets the status that gives it Advantage (Weapons.SCHOOL_STATUS).
 @export var school: StringName = &""
+## Off-hand items only: what kind it is (&"shield", &"tome"), which decides the classes that can hold it.
+@export var off_hand_kind: StringName = &""
 ## Armor pieces only: its weight (Weapons.Armor). A class can wear up to its own armor type.
 @export var armor_type: int = 0
 ## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/run/board/dice.gd): &"double_die", &"short_die",

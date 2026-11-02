@@ -12,6 +12,8 @@ const Item = preload("res://scripts/inventory/item.gd")
 ## Fired whenever a slot's item or lock state changes.
 signal slot_changed(slot: int)
 
+const Weapons = preload("res://scripts/battle/weapons.gd")
+
 enum Slot { NONE = -1, HEAD, TORSO, LEGS, BRACE, MAIN_HAND, OFF_HAND, RING_1, RING_2, AMULET, CONSUMABLE_1, CONSUMABLE_2, CONSUMABLE_3, CONSUMABLE_4 }
 enum SlotState { UNLOCKED, LOCKED }
 
@@ -28,6 +30,12 @@ const ALL_SLOTS: Array[int] = [
 ]
 
 ## Outcome of an equip attempt.
+## Class limits (Classes.apply_limits). limit_label empty = no class, so no limits (enemies).
+var limit_label := ""
+var allowed_weapons: Array = []
+var armor_limit := -1
+var allowed_off_hand: Array = []
+
 class Result extends RefCounted:
 	var ok: bool = false
 	## Slot the item ended up in (-1 when it failed).
@@ -86,12 +94,29 @@ static func fixed_slot_for(item_type: int) -> int:
 
 ## "" when the wearer's stats meet the item's requirements, else why not ("Needs STR 2 (has 1).").
 func requirement_error(item: Item) -> String:
-	if item == null or mods.is_empty():
+	if item == null:
+		return ""
+	var class_error := _class_error(item)
+	if class_error != "":
+		return class_error
+	if mods.is_empty():
 		return ""
 	var reqs := item.requirements()
 	for i in reqs.size():
 		if i < mods.size() and mods[i] < reqs[i]:
 			return "%s needs %s %d (has %d)." % [item.display_name, Item.STAT_LABELS[i], reqs[i], mods[i]]
+	return ""
+
+## "" when the wearer's class allows the item (or there is no class), else why not ("Knight can't use Crossbows.").
+func _class_error(item: Item) -> String:
+	if limit_label == "":
+		return ""
+	if item.is_weapon():
+		if item.handedness == Item.Handedness.OFF_HAND_ONLY:
+			return "" if allowed_off_hand.has(item.off_hand_kind) else "%s can't use a %s." % [limit_label, item.display_name]
+		return "" if allowed_weapons.has(item.weapon_type) else "%s can't use %ss." % [limit_label, Weapons.type_name(item.weapon_type)]
+	if fixed_slot_for(item.item_type) in ARMOR_SLOTS and item.armor_type > armor_limit:
+		return "%s can't wear %s." % [limit_label, Weapons.armor_name(item.armor_type)]
 	return ""
 
 func meets_requirements(item: Item) -> bool:
@@ -168,6 +193,10 @@ func total_defense(property: StringName) -> float:
 func preview(item: Item, target_slot: int = Slot.NONE, selected_ring: int = Slot.RING_1) -> Result:
 	var copy = get_script().new()
 	copy.mods = mods
+	copy.limit_label = limit_label
+	copy.allowed_weapons = allowed_weapons
+	copy.armor_limit = armor_limit
+	copy.allowed_off_hand = allowed_off_hand
 	copy._items = _items.duplicate()
 	copy._states = _states.duplicate()
 	return copy.try_equip(item, target_slot, selected_ring)

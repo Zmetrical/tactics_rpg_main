@@ -7,6 +7,11 @@ const Item = preload("res://scripts/inventory/item.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
+const ClassTable = preload("res://data/run/class_table.gd")
+const P = preload("res://data/run/progression_tuning.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const BoardActor = preload("res://scripts/run/board/board_actor.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -26,6 +31,7 @@ func _init() -> void:
 	_test_scaling()
 	_test_edges()
 	_test_skill_weapons()
+	_test_classes()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -250,3 +256,66 @@ func _test_skill_weapons() -> void:
 	caster.learn(arc)
 	caster.equipment.unequip(Equipment.Slot.MAIN_HAND)
 	_check("casting works with no weapon", caster.abilities.has(arc))
+
+func _member(file: String, class_id: StringName = &"") -> Object:
+	var m := BoardActor.Member.new()
+	m.unit_data = load("res://data/units/%s.tres" % file)
+	m.current_hp = m.unit_data.max_hp
+	m.class_id = class_id
+	m.equipment = Equipment.new()
+	m.equipment.mods.assign([5, 5, 5, 5, 5])
+	Classes.apply_limits(m.equipment, Classes.id_of(m))
+	return m
+
+func _test_classes() -> void:
+	var T := Weapons.Type
+	var C: Dictionary = ClassTable.CLASSES
+	_check("class_table: 12 classes", C.size() == 12)
+	var knight: Dictionary = C[&"knight"]
+	_check("class_table_matches_record: Knight", knight["armor"] == Weapons.Armor.PLATE and knight["move"] == 3 and knight["weapons"].has(T.MACE) and knight["weapons"].has(T.SWORD))
+	var marksman: Dictionary = C[&"marksman"]
+	_check("class_table_matches_record: Marksman", marksman["armor"] == Weapons.Armor.MAIL and marksman["move"] == 4 and marksman["weapons"].has(T.CROSSBOW) and marksman["weapons"].has(T.BOW))
+	var storm: Dictionary = C[&"stormcaller"]
+	_check("class_table_matches_record: Stormcaller", storm["disciplines"] == [&"torrent", &"tempest"] and storm["weapons"].has(T.DAGGER) and storm["weapons"].has(T.STAFF))
+	var priest: Dictionary = C[&"war_priest"]
+	_check("class_table_matches_record: War Priest", priest["armor"] == Weapons.Armor.PLATE and priest["move"] == 3 and priest["weapons"].has(T.SWORD) and priest["off_hand"].has(&"shield") and priest["off_hand"].has(&"tome"))
+	_check("every promotion target exists", C.keys().all(func(k) -> bool: return C[k]["promotes_to"].all(func(p) -> bool: return C.has(p))))
+	var mage := _member("mage")
+	_check("mage's class comes from its unit", Classes.id_of(mage) == &"mage")
+	_check("old goblin recruit is a Fighter", Classes.id_of(_member("goblin")) == &"fighter")
+	var refused: Equipment.Result = mage.equipment.try_equip(_item("longsword"))
+	_check("class_limits_refuse_weapon", not refused.ok and refused.reason.contains("Mage"))
+	_check("class_limits_refuse_armor", not mage.equipment.try_equip(_item("iron_cuirass")).ok)
+	_check("class_limits_allow_staff", mage.equipment.try_equip(_item("quarterstaff")).ok)
+	var fighter := _member("fighter")
+	_check("class_limits_refuse_plate", not fighter.equipment.try_equip(_item("steel_plate")).ok)
+	_check("fighter wears mail", fighter.equipment.try_equip(_item("iron_cuirass")).ok)
+	_check("fighter takes a tower shield", fighter.equipment.try_equip(_item("tower_shield")).ok)
+	_check("fighter refuses a spellbook", not _member("fighter").equipment.try_equip(_item("spellbook")).ok)
+	_check("preview keeps the limits", not _member("mage").equipment.preview(_item("longsword")).ok)
+	var goblin := _unit("goblin", Unit.Side.ENEMY)
+	goblin.equipment.mods = [5, 5, 5, 5, 5]
+	goblin.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	_check("classless_unit_has_no_limits", goblin.equipment.try_equip(_item("crossbow")).ok and goblin.equipment.try_equip(_item("steel_plate")).ok)
+	var f := _member("fighter")
+	_check("home discipline always", Classes.can_spend(f, &"warrior"))
+	_check("first outside discipline allowed", Classes.can_spend(f, &"rogue"))
+	f.rank_bonus[&"rogue"] = 1
+	_check("outside_discipline_capped_at_rank_1", not Classes.can_spend(f, &"rogue"))
+	_check("only_one_outside_discipline", not Classes.can_spend(f, &"ranger"))
+	_check("offered_disciplines is home only now", Classes.offered_disciplines(f) == [&"warrior"])
+	var g := _member("fighter")
+	_check("promotion_needs_level_4", not Classes.can_promote(g))
+	g.level = P.PROMOTION_LEVEL
+	_check("promotion at level 4", Classes.can_promote(g))
+	_check("promotion_needs_a_listed_class", not Classes.promote(g, &"stormcaller") and Classes.id_of(g) == &"fighter")
+	_check("promotes", Classes.promote(g, &"knight") and Classes.id_of(g) == &"knight")
+	_check("no second promotion", not Classes.can_promote(g))
+	g.equipment.try_equip(_item("mace"), Equipment.Slot.MAIN_HAND)
+	var u := PartyUnit.build(g, Vector2i.ZERO)
+	_check("promotion_changes_move_armor", u.move_range == 3 and u.armor_type == Weapons.Armor.PLATE)
+	_check("promotion adds the weapon", u.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+	_check("promotion_keeps_old_weapons", g.equipment.try_equip(_item("longsword"), Equipment.Slot.MAIN_HAND).ok)
+	_check("promotion allows plate", g.equipment.try_equip(_item("steel_plate")).ok)
+	var plain := PartyUnit.build(_member("ranger"), Vector2i.ZERO)
+	_check("scout moves 5, unarmored", plain.move_range == 5 and plain.armor_type == Weapons.Armor.UNARMORED)

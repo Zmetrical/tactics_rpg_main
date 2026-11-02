@@ -9,6 +9,7 @@ const MONSTER := &"monster"
 ## One party member, the same fields RunState.PartyMember has that the board reads (unit_data, current_hp), plus the stub growth.
 class Member extends RefCounted:
 	var unit_data: Resource
+	var class_id: StringName = &""   # scripts/run/progression/classes.gd; empty = the unit's starting class
 	var current_hp := 0
 	var equipment = null       # Equipment (worn gear; rivals shop and auto-equip, rival spec 10)
 	# Growth (rival spec v2 section 8): UnitData is shared, so levels live on the member.

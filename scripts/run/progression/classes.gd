@@ -1,0 +1,66 @@
+extends RefCounted
+## What a member's class allows. Static, pure, no RunState, so headless tools and rivals use it too.
+## A member is any object with the PartyMember growth fields plus class_id (RunState.PartyMember, BoardActor.Member).
+const ClassTable = preload("res://data/run/class_table.gd")
+const P = preload("res://data/run/progression_tuning.gd")
+
+const FALLBACK := &"fighter"   # recruits from older saves whose unit has no class, such as goblins
+
+## The member's own class, else its unit's starting class, else FALLBACK.
+static func id_of(m: Object) -> StringName:
+	if m.class_id != &"":
+		return m.class_id
+	var from_unit: StringName = m.unit_data.class_id if "class_id" in m.unit_data else &""
+	return from_unit if from_unit != &"" else FALLBACK
+
+static func def_of(m: Object) -> Dictionary:
+	return ClassTable.CLASSES[id_of(m)]
+
+## Makes `equipment` refuse what this class can't use.
+static func apply_limits(equipment: Object, id: StringName) -> void:
+	var c: Dictionary = ClassTable.CLASSES[id]
+	equipment.limit_label = String(c["name"])
+	equipment.allowed_weapons = c["weapons"]
+	equipment.armor_limit = int(c["armor"])
+	equipment.allowed_off_hand = c["off_hand"]
+
+## Move, armor type and limits on a battle Unit built for this member.
+static func apply_to_unit(u: Object, id: StringName) -> void:
+	var c: Dictionary = ClassTable.CLASSES[id]
+	u.move_range = int(c["move"])
+	u.armor_type = int(c["armor"])
+	apply_limits(u.equipment, id)
+
+static func _rank(m: Object, disc: StringName) -> int:
+	var base: Dictionary = m.unit_data.discipline_ranks
+	return int(base.get(disc, base.get(String(disc), 0))) + int(m.rank_bonus.get(disc, 0))
+
+## A home discipline always. An outside one only if it is the member's single outside discipline, up to OUTSIDE_RANK_CAP.
+static func can_spend(m: Object, disc: StringName) -> bool:
+	var home: Array = def_of(m)["disciplines"]
+	if home.has(disc):
+		return true
+	if _rank(m, disc) >= P.OUTSIDE_RANK_CAP:
+		return false
+	for d in m.rank_bonus:
+		if int(m.rank_bonus[d]) > 0 and not home.has(StringName(d)) and StringName(d) != disc:
+			return false
+	return true
+
+static func offered_disciplines(m: Object) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for d: StringName in P.DISCIPLINES:
+		if can_spend(m, d):
+			out.append(d)
+	return out
+
+static func can_promote(m: Object) -> bool:
+	return m.level >= P.PROMOTION_LEVEL and not def_of(m)["promotes_to"].is_empty()
+
+static func promote(m: Object, id: StringName) -> bool:
+	if not can_promote(m) or not def_of(m)["promotes_to"].has(id):
+		return false
+	m.class_id = id
+	if m.equipment != null:
+		apply_limits(m.equipment, id)
+	return true

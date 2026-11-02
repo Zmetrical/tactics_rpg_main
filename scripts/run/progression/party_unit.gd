@@ -1,6 +1,7 @@
 extends RefCounted
 ## Builds the battle Unit for a party member: level-up growth, worn gear and current HP. Static, pure, no RunState, so headless tools can use it.
 ## Shared by battle_view and explore_view (through BattleView.run_unit).
+const Classes = preload("res://scripts/run/progression/classes.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
@@ -18,6 +19,7 @@ static func build(member, cell: Vector2i) -> Unit:
 			u.discipline_ranks[d] = int(u.discipline_ranks.get(d, 0)) + int(member.rank_bonus[d])
 	for slot in Equipment.ALL_SLOTS:
 		u.equipment.unequip(slot)
+	Classes.apply_to_unit(u, Classes.id_of(member))
 	for slot in Equipment.ALL_SLOTS:
 		var worn: Item = member.equipment.get_item(slot)
 		if worn != null:

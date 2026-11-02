@@ -10,6 +10,9 @@ const EXP_DEPTH_SCALE := 0.25             # EXP x (1 + depth band x this)
 const EXP_BY_SOURCE := {&"ambush": 6, &"battle": 10, &"wander": 8, &"elite": 25, &"miniboss": 50, &"boss": 80, &"rival": 30}
 const RIVAL_EXP_PER_LEVEL := 5
 
+const PROMOTION_LEVEL := 4
+const OUTSIDE_RANK_CAP := 1                # rank limit in the one discipline outside a class
+
 const PARTY_CAP := 5
 const RECRUIT_OFFERS := 2
 const RECRUIT_BASE_PRICE := 40

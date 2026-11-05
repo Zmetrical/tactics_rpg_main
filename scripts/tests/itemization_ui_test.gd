@@ -2,6 +2,8 @@ extends Node
 ## godot --headless --path . res://scripts/tests/itemization_ui_test.tscn  The equipment window and hotbar on test units, no run and no save.
 
 const Battle = preload("res://scripts/battle/battle.gd")
+const CatalogPanel = preload("res://ui/inventory/catalog_panel.gd")
+const ShopLogic = preload("res://scripts/run/shop_logic.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
@@ -38,6 +40,8 @@ func _ready() -> void:
 	_test_wheel()
 	await _test_real_battle()
 	await _test_preview_fight()
+	_test_catalog_panel()
+	await _test_shop_screens()
 	for path: String in ["res://scripts/explore/explore_view.gd", "res://scripts/world/map_top_bar.gd", "res://scripts/run/reward_screen.gd", "res://scripts/run/shop_screen.gd"]:
 		_check("the screens that show items compile: %s" % path.get_file(), (load(path) as GDScript).can_instantiate())
 	print("FAILS %d" % failed)
@@ -385,3 +389,61 @@ func _test_answers() -> void:
 	await get_tree().create_timer(0.2).timeout
 	_check("the flash ends", not cell.is_flashing() and not window.slot_view(S.PRIMARY).is_flashing())
 	window.close()
+
+func _test_catalog_panel() -> void:
+	var u := _unit()
+	var s := Inventory.new()
+	var panel: CatalogPanel = CatalogPanel.new()
+	add_child(panel)
+	var last_light: Item = load("res://data/items/last_light.tres")
+	panel.open(ShopLogic.stock(6), u, s, 500, true)
+	_check("the catalog panel opens", panel.visible)
+	_check("the catalog shows 10 category tabs", panel.tab_count() == 10)
+	panel.select(last_light)
+	var tree := panel.tree_text()
+	_check("an artifact shows what it builds from", tree.contains("Sun Amulet") and tree.contains("Warded Cloak") and tree.contains("353"))
+	_check("a shop offers buy missing and combine", panel.can_buy_selected())
+	var shortsword: Item = load("res://data/items/shortsword.tres")
+	panel.select(shortsword)
+	_check("a part shows what it builds into", panel.tree_text().contains("Rapier"))
+	var bought := [null]
+	panel.bought.connect(func(it: Item) -> void: bought[0] = it)
+	panel.press_buy()
+	_check("buying emits bought and pays", bought[0] != null and panel.gold == 500 - 30)
+	panel.select(load("res://data/items/rapier.tres"))
+	var combined := [null]
+	panel.combined.connect(func(it: Item) -> void: combined[0] = it)
+	panel.press_combine()
+	_check("combining with the part held emits combined and pays the fee", combined[0] != null and panel.gold == 500 - 30 - 60)
+	var sold := [null]
+	panel.sold.connect(func(it: Item) -> void: sold[0] = it)
+	panel.press_sell(u.equipment.get_item(S.PRIMARY))
+	_check("selling emits sold", sold[0] != null and panel.gold > 500 - 90)
+
+	var camp: CatalogPanel = CatalogPanel.new()
+	add_child(camp)
+	camp.open(ShopLogic.stock(6), _unit(), Inventory.new(), 500, false)
+	var any_buy := false
+	for it: Item in ShopLogic.stock(6):
+		camp.select(it)
+		any_buy = any_buy or camp.can_buy_selected() or camp.buy_visible()
+	_check("a campfire panel never offers Buy", not any_buy)
+	_check("a campfire panel never offers Sell", not camp.sell_visible())
+	camp.select(load("res://data/items/rapier.tres"))   # needs a Shortsword, and the test unit holds a Longsword
+	_check("a campfire combine refuses missing parts", not camp.can_combine_selected())
+	camp.press_combine()
+	_check("a refused combine spends nothing", camp.gold == 500)
+	panel.queue_free()
+	camp.queue_free()
+
+## The real shop and campfire screens build their counter (APPDATA is a throwaway folder; new_run saves nothing).
+func _test_shop_screens() -> void:
+	for path: String in ["res://scenes/run/shop.tscn", "res://scenes/run/campfire.tscn"]:
+		var screen: Control = (load(path) as PackedScene).instantiate()
+		add_child(screen)
+		await get_tree().process_frame
+		var counter = screen.get("counter")
+		_check("%s builds its catalog" % path.get_file(), counter != null and counter.panel != null and counter.panel.visible and counter.panel.tab_count() == 10)
+		_check("%s offers Buy only at a shop" % path.get_file(), counter != null and counter.panel.sell_visible() == path.contains("shop"))
+		screen.queue_free()
+		await get_tree().process_frame

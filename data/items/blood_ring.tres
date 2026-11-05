@@ -1,12 +1,16 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Blood Ring"
 item_type = 1
-price = 22
 description = "Hits harder and guards less.
 Warm. Its owners never stop reaching for it, and it never asks for much."
-cursed = true
-damage_flat = 4
+category = 11
+tier = 1
+price = 22
 ac_bonus = -2
+damage_flat = 4
+cursed = true

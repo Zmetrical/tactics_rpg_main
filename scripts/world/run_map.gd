@@ -17,8 +17,6 @@ class MapNode extends RefCounted:
 	var next_ids: Array[int] = []
 	## Layout offset in column/layer units, rolled once at generation.
 	var pos_jitter := Vector2.ZERO
-	## Shop nodes only: entries {item, price, sold}, rolled on the first visit and kept so a reopened shop matches.
-	var shop_stock: Array = []
 	## Dice board only (board_generator.gd), defaults = the old layered map.
 	## Difficulty band: encounters and loot read depth(), not layer (on the board, layer is only the west-east placement band).
 	var board_depth := -1

@@ -1,11 +1,15 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Spellbook"
 item_type = 1
-price = 30
 description = "Off-hand only.
 Half the pages are a tally of the dead. The rest is how to keep them counted."
-magic_barrier = 4
 off_hand_kind = &"tome"
+category = 7
+tier = 1
+price = 30
+magic_barrier = 4

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Recruiting (rival spec v2 section 9), shared by the player and the rivals. Static, pure.
-## Offers live on the room's MapNode (`recruit_offers`, like shop_stock): rolled on the first visit by anyone, kept, and a recruited offer is
+## Offers live on the room's MapNode (`recruit_offers`): rolled on the first visit by anyone, kept, and a recruited offer is
 ## gone for everyone. Offer = {unit: path, level, price, taken}.
 const Classes = preload("res://scripts/progression/classes.gd")
 const Recruits = preload("res://data/run/recruits.gd")

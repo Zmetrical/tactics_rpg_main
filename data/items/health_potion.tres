@@ -1,10 +1,14 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/items/healing_draught.tres" id="2_draught"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Health Potion"
 item_type = 7
 ability = ExtResource("2_draught")
-price = 10
 description = "Red and bitter."
+category = 1
+tier = 1
+price = 10

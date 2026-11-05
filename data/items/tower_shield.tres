@@ -1,11 +1,15 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Tower Shield"
 item_type = 1
-price = 30
 description = "Off-hand only.
 Painted over many times. The top coat is no one's colours."
-physical_armor = 6
 off_hand_kind = &"shield"
+category = 8
+tier = 1
+price = 30
+physical_armor = 6

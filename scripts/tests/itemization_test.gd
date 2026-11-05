@@ -23,6 +23,7 @@ const Recipes = preload("res://scripts/inventory/recipes.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
+const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const ShopLogic = preload("res://scripts/run/shop_logic.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
@@ -46,6 +47,7 @@ func _init() -> void:
 	_test_ai_items()
 	_test_review_fixes()
 	_test_recipes()
+	_test_shop()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -1328,3 +1330,62 @@ func _test_recipes() -> void:
 	_check("builds_into takes a copy", Catalog.builds_into(copy) == Catalog.builds_into(file_item))
 	_check("by_category filters", Catalog.by_category(Item.Category.CURSED).all(func(i: Item) -> bool: return i.category == Item.Category.CURSED))
 	_check("upgrades have recipes", Catalog.upgrades().all(func(i: Item) -> bool: return not i.recipe.is_empty() and i.category != Item.Category.ARTIFACT))
+
+func _stock_has(stock: Array, file: String) -> bool:
+	return stock.any(func(i: Item) -> bool: return i.resource_path.get_file() == file)
+
+func _test_shop() -> void:
+	var at5 := ShopLogic.stock(5)
+	var at6 := ShopLogic.stock(6)
+	_check("depth 5 sells no artifact", not at5.any(func(i: Item) -> bool: return i.category == Item.Category.ARTIFACT))
+	_check("depth 6 sells last_light", _stock_has(at6, "last_light.tres"))
+	_check("artifacts wait for depth %d" % RunTuning.ARTIFACT_MIN_DEPTH, RunTuning.ARTIFACT_MIN_DEPTH == 6)
+	_check("shops sell no cursed item", not at6.any(func(i: Item) -> bool: return i.cursed or i.category == Item.Category.CURSED))
+	_check("shops sell no enemy-only item", not _stock_has(at6, "goblin_blade.tres"))
+	_check("shops sell basics and consumables", _stock_has(at5, "iron_helm.tres") and _stock_has(at5, "health_potion.tres"))
+	_check("shops sell every upgrade", Catalog.upgrades().all(func(i: Item) -> bool: return at5.has(i)))
+	_check("the stock is the same each visit", ShopLogic.stock(5) == at5)
+
+	var u := Holder.new()
+	var s := Inventory.new()
+	var helm: Item = load("res://data/items/iron_helm.tres")
+	var gold := ShopLogic.buy(helm, u, s, 100)
+	gold = ShopLogic.buy(helm, u, s, gold)
+	_check("basics are unlimited: bought twice", gold == 100 - 2 * helm.price and _rhas(u, helm))
+	var helms := 0
+	for slot in Equipment.ALL_SLOTS:
+		var it: Item = u.equipment.get_item(slot)
+		if it != null and Item.same_base(it, helm):
+			helms += 1
+			_check("a bought item is a copy of its file", it != helm and it.base_path() == helm.resource_path)
+	_check("two helms worn", helms == 2)
+	_check("the stock keeps it", ShopLogic.stock(5).has(helm))
+	_check("too little gold buys nothing", ShopLogic.buy(helm, u, s, helm.price - 1) == helm.price - 1)
+
+	var sixty := _plain("Sixty", 60)
+	var fifteen := _plain("Fifteen", 15)
+	_check("sell price of 60 is 30", ShopLogic.sell_price(sixty) == 30)
+	_check("sell price of 15 is 7", ShopLogic.sell_price(fifteen) == 7)
+	s.add(sixty)
+	_check("a sale adds gold", ShopLogic.sell(sixty, u, s, 5) == 35)
+	_check("a sale removes the item", not s.items().has(sixty))
+	var worn: Item = u.equipment.get_item(Equipment.Slot.MAIN_1)
+	_check("a worn item sells", ShopLogic.sell(worn, u, s, 0) == ShopLogic.sell_price(helm) and u.equipment.get_item(Equipment.Slot.MAIN_1) == null)
+	_check("something not owned does not sell", ShopLogic.sell(_plain("Stranger", 40), u, s, 9) == 9)
+	var stack := _plain("Draught", 15, Item.ItemType.CONSUMABLE)
+	stack.count = 3
+	s.add(stack)
+	_check("a stack sells whole", ShopLogic.sell(stack, u, s, 0) == 3 * 7 and not s.items().has(stack))
+
+	var rapier: Item = load("res://data/items/rapier.tres")
+	var shortsword: Item = load("res://data/items/shortsword.tres")
+	_check("a T2 weapon totals 90", rapier.total_price() == 90 and Recipes.fee(rapier) == 60)
+	var fencer := Holder.new()
+	fencer.equipment.try_equip(shortsword.instance(), Equipment.Slot.PRIMARY)
+	_check("buying an upgrade uses the part held", ShopLogic.buy(rapier, fencer, Inventory.new(), 100) == 40)
+	_check("the upgrade is wielded", Item.same_base(fencer.equipment.get_item(Equipment.Slot.PRIMARY), rapier))
+
+	var full := Holder.new()
+	var full_s := Inventory.new()
+	_fill_all_slots_and_stash(full, full_s, [])
+	_check("no room buys nothing", ShopLogic.buy(helm, full, full_s, 100) == 100 and full_s.items().size() == Inventory.SIZE)

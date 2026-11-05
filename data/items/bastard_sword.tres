@@ -1,12 +1,17 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/bastard_sword.tres" id="2_ability"]
+[ext_resource type="Resource" path="res://data/items/longsword.tres" id="4_t4sen"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Bastard Sword"
-item_type = 0
-price = 30
 ability = ExtResource("2_ability")
 description = "Two-handed. Heavy: big hits, less accurate.
 Too long for the hall it was made to guard."
 weapon_type = 1
+category = 12
+tier = 2
+recipe = Array[ExtResource("1_item")]([ExtResource("4_t4sen")])
+combine_gold = 60

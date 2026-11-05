@@ -1,12 +1,16 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Glass Charm"
 item_type = 1
-price = 22
 description = "More stamina for a frailer body.
 A small piece of something pale. It rings as you tire."
-cursed = true
-ap_max_bonus = 1.0
+category = 11
+tier = 1
+price = 22
 hp_bonus = -6
+ap_max_bonus = 1.0
+cursed = true

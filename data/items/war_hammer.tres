@@ -1,12 +1,17 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/war_hammer.tres" id="2_ability"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="4_crdih"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "War Hammer"
-item_type = 0
-price = 30
 ability = ExtResource("2_ability")
 description = "Two-handed. Heavy: strong against Mail.
 Taken from a mason, for a job he would not do."
 weapon_type = 4
+category = 12
+tier = 2
+recipe = Array[ExtResource("1_item")]([ExtResource("4_crdih")])
+combine_gold = 60

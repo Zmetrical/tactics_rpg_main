@@ -1,10 +1,14 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Leather Brace"
 item_type = 1
-price = 10
 description = "Wrist and forearm wraps.
 Stitched by someone who expected to repair it."
+category = 3
+tier = 1
+price = 10
 physical_armor = 2

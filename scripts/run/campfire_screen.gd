@@ -1,7 +1,11 @@
 extends Control
-## Campfire: one choice. Rest heals the party once per visit, Continue returns to the map.
+## Campfire: Rest heals the party once per visit, Continue returns to the map. Gear can be combined here from parts
+## in hand (the catalog without buying), and the equipment window reaches the stash.
 
+const CampCounter = preload("res://scripts/run/camp_counter.gd")
 const CampfireLogic = preload("res://scripts/run/campfire_logic.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
+const WINDOW_SCENE: PackedScene = preload("res://ui/inventory/equipment_window.tscn")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const StatBar = preload("res://ui/hud/stat_bar.gd")
 const NAME_W := 110.0
@@ -11,12 +15,24 @@ const NAME_W := 110.0
 @onready var continue_button: Button = $Center/Panel/Box/ContinueButton
 
 var _rested := false
+var counter: CampCounter
 
 func _ready() -> void:
 	if not RunState.active:
 		RunState.new_run(randi())  # scene launched on its own
 	rest_button.pressed.connect(_on_rest)
 	continue_button.pressed.connect(func() -> void: RunFlow.go("map"))
+	var node := RunMap.MapNode.new()
+	if RunState.node_for_encounter() != null:
+		node = RunState.node_for_encounter()
+	var window = WINDOW_SCENE.instantiate()
+	add_child(window)
+	window.visible = false
+	counter = CampCounter.new()
+	var box := continue_button.get_parent()
+	box.add_child(counter)
+	box.move_child(counter, continue_button.get_index())
+	counter.setup(node.depth(), false, window)
 
 func _on_rest() -> void:
 	if _rested:

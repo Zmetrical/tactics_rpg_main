@@ -1,12 +1,17 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/longbow.tres" id="2_ability"]
+[ext_resource type="Resource" path="res://data/items/hunting_bow.tres" id="4_f8rxg"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Longbow"
-item_type = 0
-price = 30
 ability = ExtResource("2_ability")
 description = "Two-handed. Long range, less accurate.
 Levy wood. Every village owed one, and the villages are gone."
 weapon_type = 5
+category = 12
+tier = 2
+recipe = Array[ExtResource("1_item")]([ExtResource("4_f8rxg")])
+combine_gold = 60

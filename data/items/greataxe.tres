@@ -1,12 +1,17 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/greataxe.tres" id="2_ability"]
+[ext_resource type="Resource" path="res://data/items/hatchet.tres" id="4_6a6ub"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Greataxe"
-item_type = 0
-price = 30
 ability = ExtResource("2_ability")
 description = "Two-handed. Locks the Off Hand.
 The grip is wrapped in banner cloth, three colours under the blood."
 weapon_type = 3
+category = 12
+tier = 2
+recipe = Array[ExtResource("1_item")]([ExtResource("4_6a6ub")])
+combine_gold = 60

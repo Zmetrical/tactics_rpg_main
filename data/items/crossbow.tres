@@ -1,12 +1,15 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/crossbow.tres" id="2_ability"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Crossbow"
-item_type = 0
-price = 30
 ability = ExtResource("2_ability")
 description = "Two-handed. Strong against Plate. Advantage from higher ground.
 A castle weapon, sold cheap by someone leaving in a hurry."
 weapon_type = 6
+category = 12
+tier = 1
+price = 30

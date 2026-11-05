@@ -356,7 +356,9 @@ static func _visit_safe(g: BoardGraph, st: RefCounted, a: RefCounted, id: int) -
 ## Greedy shopping (10): gear by power gain per gold while gold stays over the reserve; its personality's dice item.
 static func _shop(a: RefCounted, node, depth: int) -> void:
 	const ShopLogic = preload("res://scripts/run/shop_logic.gd")
-	var stock: Array = ShopLogic.stock_for(node, a.rng)
+	var stock: Array = []
+	for it in ShopLogic.stock(depth):
+		stock.append({"item": it.instance(), "price": ShopLogic.price_of(it), "sold": false})
 	var reserve := 55 if a.brain.goal == &"recruit" else 0
 	var bought := true
 	while bought:

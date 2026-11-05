@@ -1,12 +1,16 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
+
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
 [resource]
 script = ExtResource("1_item")
 display_name = "Leaden Ring"
 item_type = 1
-price = 22
 description = "A shell of armor that slows the wearer.
 A weight tied to the hand by someone who wanted them to stay."
-cursed = true
+category = 11
+tier = 1
+price = 22
 physical_armor = 8
 spd_bonus = -2
+cursed = true

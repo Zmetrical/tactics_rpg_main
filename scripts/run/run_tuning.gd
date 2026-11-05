@@ -32,16 +32,10 @@ const GOLD_PER_LAYER := 5
 const ELITE_GOLD_MULT := 2
 const BOSS_GOLD := 100
 const REWARD_ITEMS := 2
-const SHOP_GEAR_COUNT := 5
-const SHOP_CONSUMABLE_COUNT := 0   # nothing on the list below does anything yet: potions have no effect, and the dice board is gone
-const SHOP_CONSUMABLES: Array[String] = [
-	"res://data/items/health_potion.tres",
-	"res://data/items/mana_potion.tres",
-	"res://data/items/board/double_die.tres",
-	"res://data/items/board/short_die.tres",
-	"res://data/items/board/fixed_die.tres",
-	"res://data/items/board/lucky_die.tres",
-]
+## Shops sell artifacts from this depth (docs/inventory/itemization.md).
+const ARTIFACT_MIN_DEPTH := 6
+## Shops buy anything at this share of its total price, rounded down.
+const SELL_PERCENT := 50
 
 # --- Recovery ---
 const CAMPFIRE_HEAL := 0.4    # fraction of max HP

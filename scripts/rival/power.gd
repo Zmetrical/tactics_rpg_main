@@ -3,11 +3,13 @@ extends RefCounted
 ## estimate and every battle the player is not in.
 ## offense(member) = the mean over its best 2 usable abilities (innate + the worn weapon's) of avg damage x hit chance, damage = dice average
 ## + bonus + the ability stat's mod (when positive); hit = accuracy + DEX x ACCURACY_PER_DEX for attack rolls (5..95%), SAVE_HIT for saves.
-## defense(member) = current HP + physical armor + magic barrier (UnitData + worn gear). power = (sum offense) x (sum defense), Lanchester.
+## defense(member) = current HP + physical armor + magic barrier (UnitData + class baseline + Primary and Main gear). power = (sum offense) x (sum defense), Lanchester.
 ## Flask charges add their heal to the lowest member's defense. p_win = 1 / (1 + r^-AUTO_K), r = power(a) / power(b).
 const R = preload("res://data/run/rival_tuning.gd")
 const CombatTuning = preload("res://scripts/battle/combat_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
+const ClassTable = preload("res://data/run/class_table.gd")
 
 const STAT_KEYS: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
 const SAVE_HIT := 0.75
@@ -64,8 +66,10 @@ static func defense(m: Object) -> float:
 	if m.current_hp <= 0:
 		return 0.0
 	var arm := int(m.unit_data.physical_armor) + int(m.unit_data.magic_barrier)
+	var pools: Array = ClassTable.POOL_BASELINE[int(Classes.def_of(m)["armor"])]
+	arm += int(pools[0]) + int(pools[1])
 	if m.equipment != null:
-		for slot in Equipment.ALL_SLOTS:
+		for slot in Equipment.ACTIVE_SLOTS:
 			var it = m.equipment.get_item(slot)
 			if it != null:
 				arm += int(it.physical_armor) + int(it.magic_barrier)

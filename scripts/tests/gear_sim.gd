@@ -49,7 +49,6 @@ func _fight(file: String, seed_value: int) -> bool:
 		var m := Member.new()
 		m.unit_data = load(PARTY[k])
 		m.equipment = Equipment.new()
-		m.equipment.mods.assign([5, 5, 5, 5, 5])
 		for it in m.unit_data.starting_equipment:
 			m.equipment.try_equip(it)
 		Progression.set_level(m, LEVEL)
@@ -57,7 +56,6 @@ func _fight(file: String, seed_value: int) -> bool:
 			var extra: Resource = load("res://data/items/%s.tres" % file)
 			extra = extra.duplicate()
 			extra.armor_type = 0   # the question is the item's numbers, whoever wears it
-			extra.req_str = 0
 			m.equipment.try_equip(extra)
 		m.current_hp = Progression.max_hp(m)
 		units.append(PartyUnit.build(m, Vector2i(1, 3 + k)))

@@ -96,7 +96,6 @@ func _party_member(path: String, level: int, rng: RandomNumberGenerator) -> Obje
 	m.known_skills = []
 	m.unit_data = load(path)
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	m.current_hp = int(m.unit_data.max_hp)
@@ -125,9 +124,9 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 	for k in PARTY.size():
 		var member := _party_member(PARTY[k], level, rng)
 		if k == 0 and OS.get_environment("SIM_WEAPON") != "":
-			member.equipment.unequip(Equipment.Slot.MAIN_HAND)
-			member.equipment.unequip(Equipment.Slot.OFF_HAND)
-			member.equipment.force_place(load("res://data/items/%s.tres" % OS.get_environment("SIM_WEAPON")), Equipment.Slot.MAIN_HAND)
+			member.equipment.unequip(Equipment.Slot.PRIMARY)
+			member.equipment.unequip(Equipment.Slot.SECONDARY)
+			member.equipment.force_place(load("res://data/items/%s.tres" % OS.get_environment("SIM_WEAPON")), Equipment.Slot.PRIMARY)
 		var u: Unit = PartyUnit.build(member, Vector2i(1, 3 + k))
 		party.append(u)
 		units.append(u)

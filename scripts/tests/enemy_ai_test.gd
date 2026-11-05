@@ -49,9 +49,8 @@ func _unit(file: String, side: int, cell: Vector2i, role: StringName = &"", weap
 	var u := Unit.new(data, side, cell)
 	u.ap = u.max_ap
 	if weapon != "":
-		u.equipment.mods.assign([5, 5, 5, 5, 5])
-		u.equipment.unequip(Equipment.Slot.MAIN_HAND)
-		u.equipment.try_equip(_item(weapon), Equipment.Slot.MAIN_HAND)
+		u.equipment.unequip(Equipment.Slot.PRIMARY)
+		u.equipment.try_equip(_item(weapon), Equipment.Slot.PRIMARY)
 		u.mods.assign([u.data.str_mod, u.data.dex_mod, u.data.con_mod, u.data.int_mod, u.data.wis_mod])
 	return u
 
@@ -153,7 +152,7 @@ func _test_turns() -> void:
 	var E := Unit.Side.ENEMY
 	var P := Unit.Side.PLAYER
 	var a := _unit("goblin", E, Vector2i(2, 2), &"brawler")
-	a.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	a.equipment.unequip(Equipment.Slot.PRIMARY)
 	var foe := _unit("fighter", P, Vector2i(9, 9))
 	var r := _run_turn(_battle([a, foe]), a)
 	_check("no_ability_ends_turn: turn ended", r["ended"])
@@ -207,9 +206,9 @@ func _test_roster() -> void:
 		var u := Unit.new(load("res://data/units/%s.tres" % file), Unit.Side.ENEMY, Vector2i.ZERO)
 		_check("six_humans_load_with_role: %s" % file, u.data.ai_role == roles[file])
 		_check("six_humans_load_with_sprite: %s" % file, UnitSprites.has_character(file) and UnitSprites.sheet_for(file) != null)
-		_check("human has a weapon: %s" % file, u.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+		_check("human has a weapon: %s" % file, u.equipment.get_item(Equipment.Slot.PRIMARY) != null)
 	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("knight wears plate and a shield", knight.armor_type == 2 and knight.equipment.get_item(Equipment.Slot.OFF_HAND) != null and knight.equipment.get_item(Equipment.Slot.TORSO) != null)
+	_check("knight wears plate and a shield", knight.armor_type == 2 and knight.equipment.get_item(Equipment.Slot.MAIN_1) != null and knight.equipment.get_item(Equipment.Slot.MAIN_2) != null)
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"gale_lance")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)

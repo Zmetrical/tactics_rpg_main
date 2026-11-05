@@ -207,7 +207,6 @@ func _member(file: String) -> Object:
 	m.unit_data = load("res://data/units/%s.tres" % file)
 	m.current_hp = m.unit_data.max_hp
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([5, 5, 5, 5, 5])
 	Classes.apply_limits(m.equipment, Classes.id_of(m))
 	return m
 
@@ -243,8 +242,7 @@ func _test_crystals() -> void:
 	var m := _member("mage")
 	var u := PartyUnit.build(m, Vector2i.ZERO)
 	var worn: Object = Classes.rebuild_worn(m, u)
-	_check("write_back_keeps_limits", worn.limit_label == "Mage" and not worn.try_equip(_item("longsword")).ok)
-	_check("write_back_keeps_stats", worn.mods.size() == 5)
+	_check("write_back_keeps_limits", worn.limit_label == "Mage" and not worn.try_equip(_item("longsword"), Equipment.Slot.PRIMARY).ok)
 
 func _test_names() -> void:
 	_check("eight_recruits_two_per_class", Recruits.TABLE.size() == 8)

@@ -27,7 +27,6 @@ func _member(path: String) -> Object:
 	m.unit_data = load(path)
 	m.current_hp = int(m.unit_data.max_hp)
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	return m
@@ -111,5 +110,22 @@ func _init() -> void:
 			and int(offers[0]["level"]) == 2 and int(offers[0]["price"]) == P.RECRUIT_BASE_PRICE + 2 * P.RECRUIT_PRICE_PER_LEVEL)
 	_check("no recruit at the party cap", not Recruit.can_recruit(offers[0], 999, P.PARTY_CAP))
 	_check("offers persist", Recruit.offers_for(node, 4, rng) == offers)
+	_test_rival_power()
 	print("FAILS: ", fails)
 	quit(1 if fails > 0 else 0)
+
+func _test_rival_power() -> void:
+	var helm: Resource = load("res://data/items/iron_helm.tres")
+	var plain = _member("res://data/units/fighter.tres")
+	var base := Power.defense(plain)
+	var packed = _member("res://data/units/fighter.tres")
+	packed.equipment.try_equip(helm, Equipment.Slot.BACK_1)
+	_check("a helm in the backpack adds no defense", Power.defense(packed) == base)
+	var worn = _member("res://data/units/fighter.tres")
+	worn.equipment.try_equip(helm, Equipment.Slot.MAIN_6)
+	_check("a helm in Main adds its armor", Power.defense(worn) == base + float(helm.physical_armor) + float(helm.magic_barrier))
+	var u = plain.unit_data
+	_check("defense counts the class baseline", base == float(plain.current_hp + int(u.physical_armor) + int(u.magic_barrier) + 8 + 3 + _gear(plain)))
+
+func _gear(m: Object) -> int:
+	return int(m.equipment.total_defense(&"physical_armor") + m.equipment.total_defense(&"magic_barrier"))

@@ -51,9 +51,8 @@ func _unit(file: String, side: int, cell: Vector2i, weapon: String = "") -> Unit
 	var u := Unit.new(data, side, cell)
 	u.ap = u.max_ap
 	if weapon != "":
-		u.equipment.mods.assign([5, 5, 5, 5, 5])
-		u.equipment.unequip(Equipment.Slot.MAIN_HAND)
-		u.equipment.try_equip(_item(weapon), Equipment.Slot.MAIN_HAND)
+		u.equipment.unequip(Equipment.Slot.PRIMARY)
+		u.equipment.try_equip(_item(weapon), Equipment.Slot.PRIMARY)
 	return u
 
 func _battle(units: Array, g: Grid = null) -> Battle:
@@ -161,12 +160,12 @@ func _test_magic_condition() -> void:
 	_check("torrent_reads_water", Rules.weapon_condition(a, t, drench, [a, t]) != "")
 	var sworded := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0), "longsword")
 	_check("any_weapon_can_cast_with_the_condition", Rules.weapon_condition(sworded, t, drench, [sworded, t]) != "")
-	sworded.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	sworded.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("no_weapon_still_has_the_condition", Rules.weapon_condition(sworded, t, drench, [sworded, t]) != "")
 	var knight := _unit("fighter", Unit.Side.PLAYER, Vector2i(1, 0))
 	var beside := _unit("goblin", Unit.Side.ENEMY, Vector2i(-1, 0))   # so the sword's own condition is off
 	t.standing_on = &"oil"
-	_check("physical_ignores_the_ground", Rules.weapon_condition(knight, t, knight.equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [knight, t, beside]) == "")
+	_check("physical_ignores_the_ground", Rules.weapon_condition(knight, t, knight.equipment.get_item(Equipment.Slot.PRIMARY).ability, [knight, t, beside]) == "")
 	var c := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0), "ember_staff")
 	c.mods.assign([0, 0, 0, 4, 0])
 	_check("staff_scales_its_own_school_at_B", Rules.scaling_bonus(c, arc) == 4)

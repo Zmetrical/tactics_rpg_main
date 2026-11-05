@@ -40,10 +40,9 @@ func _unit(file: String, side: int, cell: Vector2i) -> Unit:
 
 func _armed(weapon: String, cell: Vector2i) -> Unit:
 	var u := _unit("fighter", Unit.Side.PLAYER, cell)
-	u.equipment.mods = [5, 5, 5, 5, 5]
-	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
-	u.equipment.unequip(Equipment.Slot.OFF_HAND)
-	u.equipment.try_equip(load("res://data/items/%s.tres" % weapon), Equipment.Slot.MAIN_HAND)
+	u.equipment.unequip(Equipment.Slot.PRIMARY)
+	u.equipment.unequip(Equipment.Slot.SECONDARY)
+	u.equipment.try_equip(load("res://data/items/%s.tres" % weapon), Equipment.Slot.PRIMARY)
 	return u
 
 
@@ -58,7 +57,7 @@ func _battle(units: Array) -> Battle:
 
 
 func _ability(u: Unit):
-	return u.equipment.get_item(Equipment.Slot.MAIN_HAND).ability
+	return u.equipment.get_item(Equipment.Slot.PRIMARY).ability
 
 
 func _test_spear() -> void:

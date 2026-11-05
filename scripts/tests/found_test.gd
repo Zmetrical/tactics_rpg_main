@@ -37,11 +37,10 @@ func _test_rivals() -> void:
 			var m := Member.new()
 			m.unit_data = load(path)
 			m.equipment = Equipment.new()
-			m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 			Classes.apply_limits(m.equipment, Classes.id_of(m))
 			for it in m.unit_data.starting_equipment:
 				m.equipment.try_equip(it)
-			_check("every_rival_member_keeps_its_weapon: %s %s" % [rival, path.get_file()], m.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
+			_check("every_rival_member_keeps_its_weapon: %s %s" % [rival, path.get_file()], m.equipment.get_item(Equipment.Slot.PRIMARY) != null)
 
 func _test_found() -> void:
 	var word := RegEx.create_from_string("(?i)\\b(when|if|instead)\\b")

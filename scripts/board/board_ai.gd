@@ -81,7 +81,6 @@ static func _new_actor(st: RefCounted, name: String, color: Color, party: Array,
 		m.unit_data = load(String(path))
 		m.current_hp = int(m.unit_data.max_hp)
 		m.equipment = Equipment.new()
-		m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 		Classes.apply_limits(m.equipment, Classes.id_of(m))
 		for it in m.unit_data.starting_equipment:
 			m.equipment.try_equip(it)
@@ -347,7 +346,6 @@ static func _visit_safe(g: BoardGraph, st: RefCounted, a: RefCounted, id: int) -
 					m.equipment = Equipment.new()
 					a.gold -= int(offer["price"])
 					Recruit.fill(m, offer, a.party.map(func(p) -> String: return p.member_name))
-					m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 					for it in m.unit_data.starting_equipment:
 						m.equipment.try_equip(it)
 					a.party.append(m)

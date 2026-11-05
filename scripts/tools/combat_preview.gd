@@ -893,7 +893,7 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 
 ## Item effects to try here, until the catalog arrives: a potion stack, an active, an aura and an on-hit, in the first free slots.
 func _sample_items() -> Array[Item]:
-	var potions: Item = load("res://data/items/health_potion.tres").duplicate()
+	var potions: Item = (load("res://data/items/health_potion.tres") as Item).instance()
 	potions.count = 2
 	var spines := Ability.new()
 	spines.display_name = "Spined Mail"

@@ -96,6 +96,25 @@ func total_price() -> int:
 func is_weapon() -> bool:
 	return item_type == ItemType.WEAPON
 
+## A copy to hand a player, so a stack's count never changes the file. It remembers its file, which is how recipes know it.
+func instance() -> Item:
+	var copy: Item = duplicate()
+	copy.set_meta(&"base_path", base_path())
+	return copy
+
+## The data/items file this came from; "" when it has none (made in code, or a copy saved before instance() existed).
+func base_path() -> String:
+	var path: String = get_meta(&"base_path", "")
+	if path == "" and resource_path.begins_with("res://"):
+		path = resource_path
+	return path
+
+## Are these the same item? By file when both know theirs, else by name.
+static func same_base(a: Item, b: Item) -> bool:
+	if a.base_path() != "" and b.base_path() != "":
+		return a.base_path() == b.base_path()
+	return a.display_name == b.display_name
+
 ## Can a save store just this item's res:// path? Not when it holds a stack: the file's count is 1, so the path would lose it.
 func saves_by_path() -> bool:
 	return resource_path.begins_with("res://") and not resource_path.contains("::") and count == 1

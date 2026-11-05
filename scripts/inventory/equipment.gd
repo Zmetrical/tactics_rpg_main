@@ -317,7 +317,7 @@ func _place(item: Item, slot: int) -> Result:
 	if _stacks_with(held, item) and held.count < held.stack_limit():
 		var rest := _merge(held, item)
 		if rest > 0:
-			var leftover: Item = item.duplicate() if _dry else item
+			var leftover: Item = item.instance() if _dry else item
 			leftover.count = rest
 			result.displaced.append(leftover)
 		result.slot = slot
@@ -331,7 +331,7 @@ func _place(item: Item, slot: int) -> Result:
 
 ## A stack's count changes as it is used, so a slot never holds a file's shared copy. Other items are never changed, so they stay shared.
 func _own_copy(item: Item) -> Item:
-	return item.duplicate() if item.stack_limit() > 1 and item.resource_path != "" and not _dry else item
+	return item.instance() if item.stack_limit() > 1 and item.resource_path != "" and not _dry else item
 
 func _fail(reason: String) -> Result:
 	var result := Result.new()

@@ -17,7 +17,9 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const BoardActor = preload("res://scripts/board/board_actor.gd")
 const BoardState = preload("res://scripts/board/board_state.gd")
+const Catalog = preload("res://scripts/inventory/catalog.gd")
 const Crystals = preload("res://scripts/progression/crystals.gd")
+const Recipes = preload("res://scripts/inventory/recipes.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
@@ -43,6 +45,7 @@ func _init() -> void:
 	_test_passives()
 	_test_ai_items()
 	_test_review_fixes()
+	_test_recipes()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -1160,3 +1163,168 @@ func _test_review_fixes() -> void:
 	salve.roll = Ability.Roll.AUTO
 	salve.damage_bonus = 8
 	_check("a heal forecast keeps its full number", int(load("res://ui/hud/attack_forecast.gd").build(healer, shielded, salve, Rules.Mode.NORMAL)["dmg"]) == 8)
+
+class Holder extends RefCounted:
+	var equipment = preload("res://scripts/inventory/equipment.gd").new()
+
+func _plain(item_name: String, price := 0, type := Item.ItemType.MAIN) -> Item:
+	var it := Item.new()
+	it.display_name = item_name
+	it.item_type = type
+	it.price = price
+	return it
+
+func _built(item_name: String, parts: Array, combine_gold: int, type := Item.ItemType.MAIN) -> Item:
+	var it := _plain(item_name, 0, type)
+	for p: Item in parts:
+		it.recipe.append(p)
+	it.combine_gold = combine_gold
+	return it
+
+func _rgive(u, it: Item) -> void:
+	_check("gave %s" % it.display_name, u.equipment.try_equip(it).ok)
+
+func _rhas(u, it: Item) -> bool:
+	for slot in Equipment.ALL_SLOTS:
+		var held: Item = u.equipment.get_item(slot)
+		if held != null and Item.same_base(held, it):
+			return true
+	return false
+
+## Every slot and every stash cell holds something. `parts` go in the first cells a main item can use.
+func _fill_all_slots_and_stash(u, s: Inventory, parts: Array) -> void:
+	for p: Item in parts:
+		u.equipment.try_equip(p)
+	for slot in Equipment.ALL_SLOTS:
+		if u.equipment.get_item(slot) == null:
+			var weapon := Equipment.is_weapon_slot(slot)
+			u.equipment.try_equip(_plain("filler %d" % slot, 1, Item.ItemType.WEAPON if weapon else Item.ItemType.MAIN), slot)
+	while not s.is_full():
+		s.add(_plain("stash filler %d" % s.items().size()))
+
+func _test_recipes() -> void:
+	var gauntlet := _plain("Gauntlet", 40)
+	var token := _plain("Token", 30)
+	var bracer := _built("Bracer", [gauntlet, token], 18)
+	var u := Holder.new()
+	var s := Inventory.new()
+	_check("needs its parts", not Recipes.can_combine(bracer, u, s, 999))
+	_check("both parts are missing", Recipes.missing(bracer, u, s).size() == 2)
+	_rgive(u, gauntlet)
+	s.add(token)
+	_check("parts may come from the stash", Recipes.can_combine(bracer, u, s, 18))
+	_check("nothing missing now", Recipes.missing(bracer, u, s).is_empty())
+	_check("needs the gold", not Recipes.can_combine(bracer, u, s, 17))
+	var refused := Recipes.combine(bracer, u, s, 17)
+	_check("a refused combine changes nothing", refused == 17 and _rhas(u, gauntlet) and s.items().size() == 1)
+	var left := Recipes.combine(bracer, u, s, 50)
+	_check("pays only the combine", left == 32 and _rhas(u, bracer))
+	_check("parts are gone", not _rhas(u, gauntlet) and s.items().is_empty())
+	_check("the result takes the first part's slot", u.equipment.get_item(Equipment.Slot.MAIN_1) != null and u.equipment.get_item(Equipment.Slot.MAIN_1).display_name == "Bracer")
+
+	var u2 := Holder.new()
+	var s2 := Inventory.new()
+	_fill_all_slots_and_stash(u2, s2, [_plain("Gauntlet", 40), _plain("Token", 30)])
+	_check("combining works when everything is full", Recipes.combine(bracer, u2, s2, 18) == 0)
+	_check("the full unit now wears it", _rhas(u2, bracer))
+	_check("nothing else was lost", s2.items().size() == Inventory.SIZE and u2.equipment.get_item(Equipment.Slot.MAIN_2) == null)
+
+	# All parts in a full stash, every slot full: the stash has room again once they leave.
+	var u3 := Holder.new()
+	var s3 := Inventory.new()
+	s3.add(_plain("Gauntlet", 40))
+	s3.add(_plain("Token", 30))
+	_fill_all_slots_and_stash(u3, s3, [])
+	_check("stash parts free the stash", Recipes.combine(bracer, u3, s3, 18) == 0 and s3.items().any(func(i: Item) -> bool: return i.display_name == "Bracer"))
+
+	# Nothing owned frees nothing: a full unit and a full stash refuse the buy and keep the gold.
+	var u4 := Holder.new()
+	var s4 := Inventory.new()
+	_fill_all_slots_and_stash(u4, s4, [])
+	_check("no room and no parts refuses a buy", not Recipes.can_buy_and_combine(bracer, u4, s4, 999) and Recipes.buy_and_combine(bracer, u4, s4, 999) == 999)
+	_check("the refused buy left the stash alone", s4.items().size() == Inventory.SIZE)
+
+	# Primary and Secondary stay out of a main item's recipe, but feed a weapon line.
+	var blade := _plain("Blade", 30, Item.ItemType.WEAPON)
+	var charm := _built("Blade Charm", [blade], 10)
+	var great := _built("Great Blade", [blade], 60, Item.ItemType.WEAPON)
+	var u5 := Holder.new()
+	var s5 := Inventory.new()
+	_rgive(u5, _plain("Blade", 30, Item.ItemType.WEAPON))
+	_check("a wielded weapon is no part of a main item", not Recipes.can_combine(charm, u5, s5, 99))
+	_check("a wielded weapon is a part of its weapon line", Recipes.combine(great, u5, s5, 60) == 0)
+	_check("the line's result is wielded", u5.equipment.get_item(Equipment.Slot.PRIMARY) != null and u5.equipment.get_item(Equipment.Slot.PRIMARY).display_name == "Great Blade")
+	var u6 := Holder.new()
+	u6.equipment.force_place(_plain("Blade", 30, Item.ItemType.WEAPON), Equipment.Slot.BACK_1)
+	_check("a backpacked weapon is a part of a main item", Recipes.can_combine(charm, u6, Inventory.new(), 10))
+
+	# A recipe needing two of one thing needs two.
+	var pair := _built("Pair", [token, token], 5)
+	var u7 := Holder.new()
+	var s7 := Inventory.new()
+	s7.add(_plain("Token", 30))
+	_check("one copy does not fill two parts", Recipes.missing(pair, u7, s7).size() == 1 and not Recipes.can_combine(pair, u7, s7, 99))
+	_check("the missing copy costs only itself", Recipes.buy_missing_cost(pair, u7, s7) == 35)
+
+	# Class limits: the result avoids a slot its class bars.
+	var u8 := Holder.new()
+	u8.equipment.limit_label = "Knight"
+	u8.equipment.allowed_off_hand = []
+	var shield := _built("Tall Shield", [token], 5)
+	shield.off_hand_kind = &"shield"
+	u8.equipment.try_equip(_plain("Token", 30))
+	var s8 := Inventory.new()
+	_check("barred result combines", Recipes.combine(shield, u8, s8, 5) == 0)
+	_check("barred result skips Main", not Equipment.MAIN_SLOTS.any(func(slot: int) -> bool: return u8.equipment.get_item(slot) != null))
+	_check("barred result lands in the backpack", u8.equipment.get_item(Equipment.Slot.BACK_1) != null)
+
+	# Nested trees use owned parts at every depth.
+	var heart := _plain("Heart", 100)
+	var plate := _plain("Plate", 60)
+	var cloth := _plain("Cloth", 40)
+	var coat := _built("Coat", [plate, cloth], 80)
+	var gravewarden := _built("Gravewarden", [coat, heart], 120)
+	var empty_u := Holder.new()
+	var empty_s := Inventory.new()
+	_check("nested tree cost", Recipes.buy_missing_cost(gravewarden, empty_u, empty_s) == 400)
+	_check("the tree's cost is its total price", gravewarden.total_price() == 400)
+	_check("a refused buy spends nothing", Recipes.buy_and_combine(gravewarden, empty_u, empty_s, 399) == 399)
+	_check("a refused buy gives nothing", not _rhas(empty_u, gravewarden))
+	empty_s.add(_plain("Plate", 60))
+	_check("an owned deep part lowers the cost", Recipes.buy_missing_cost(gravewarden, empty_u, empty_s) == 340)
+	_check("buy and combine pays the cost", Recipes.buy_and_combine(gravewarden, empty_u, empty_s, 340) == 0)
+	_check("the deep part was used", empty_s.items().filter(func(i: Item) -> bool: return i.display_name == "Plate").is_empty())
+	_check("the artifact arrived", _rhas(empty_u, gravewarden) or empty_s.items().any(func(i: Item) -> bool: return i.display_name == "Gravewarden"))
+
+	# A stack gives one, and keeps the rest.
+	var vial := _plain("Vial", 10, Item.ItemType.CONSUMABLE)
+	var brew := _built("Brew", [vial], 5)
+	var stack := _plain("Vial", 10, Item.ItemType.CONSUMABLE)
+	stack.count = 3
+	var u9 := Holder.new()
+	u9.equipment.try_equip(stack)
+	_check("a stack feeds a recipe", Recipes.combine(brew, u9, Inventory.new(), 5) == 0)
+	var left_stack: Item = u9.equipment.get_item(Equipment.Slot.MAIN_1)
+	_check("the stack keeps the rest", left_stack != null and left_stack.count == 2 and _rhas(u9, brew))
+
+	# Identity: a duplicate still matches its file; a save keeps that.
+	var file_item: Item = load("res://data/items/longsword.tres")
+	var copy := file_item.instance()
+	_check("an instance is a new object", copy != file_item and copy.resource_path == "")
+	_check("an instance matches its base", Item.same_base(copy, file_item) and copy.base_path() == file_item.resource_path)
+	_check("an instance of an instance keeps its base", copy.instance().base_path() == file_item.resource_path)
+	_check("two files do not match", not Item.same_base(file_item, load("res://data/items/shortsword.tres")))
+	DirAccess.make_dir_recursive_absolute("user://itemization_test")
+	var saved_path := "user://itemization_test/instance.tres"
+	ResourceSaver.save(copy, saved_path)
+	var reloaded: Item = ResourceLoader.load(saved_path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	_check("a saved instance keeps its base", Item.same_base(reloaded, file_item))
+	DirAccess.remove_absolute(saved_path)
+
+	# Catalog
+	_check("the catalog lists the files", Catalog.all().has(file_item))
+	_check("a file is listed once", Catalog.all().filter(func(i: Item) -> bool: return i == file_item).size() == 1)
+	_check("board items are not in the catalog", Catalog.all().all(func(i: Item) -> bool: return not i.resource_path.contains("/board/")))
+	_check("builds_into takes a copy", Catalog.builds_into(copy) == Catalog.builds_into(file_item))
+	_check("by_category filters", Catalog.by_category(Item.Category.CURSED).all(func(i: Item) -> bool: return i.category == Item.Category.CURSED))
+	_check("upgrades have recipes", Catalog.upgrades().all(func(i: Item) -> bool: return not i.recipe.is_empty() and i.category != Item.Category.ARTIFACT))

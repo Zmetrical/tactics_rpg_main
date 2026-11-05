@@ -94,7 +94,7 @@ func new_run(p_seed: int) -> void:
 			member.equipment.try_equip(item)
 		party.append(member)
 	if next_start_item != "":
-		bag.add((load(next_start_item) as Resource).duplicate())
+		bag.add(load(next_start_item).instance())
 	active = true
 
 ## Hands `item` to `unit` (anything with .equipment) in its first free slot, else the stash; null unit = the stash.

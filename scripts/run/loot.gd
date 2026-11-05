@@ -118,18 +118,12 @@ static func _usable_base(rng: RandomNumberGenerator, party: Array, used: Diction
 static func _living(party: Array) -> Array:
 	return party.filter(func(m) -> bool: return m.current_hp > 0)
 
-## Could a living member wear this right now? Its class and stats both count, level-up stats included.
+## Could a living member wear this right now? Its class decides.
 static func usable_by(item: Item, party: Array) -> bool:
 	for m in _living(party):
 		var check := Equipment.new()
 		Classes.apply_limits(check, Classes.id_of(m))
-		var ud = m.unit_data
-		var stats: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
-		var mods: Array = [ud.str_mod, ud.dex_mod, ud.con_mod, ud.int_mod, ud.wis_mod]
-		for k in stats.size():
-			mods[k] += int(m.stat_bonus.get(stats[k], 0))
-		check.mods.assign(mods)
-		if check.requirement_error(item) == "":
+		if check.equip_error(item) == "":
 			return true
 	return false
 

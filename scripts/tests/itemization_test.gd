@@ -9,6 +9,8 @@ const Classes = preload("res://scripts/progression/classes.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
+const BoardActor = preload("res://scripts/board/board_actor.gd")
+const Loot = preload("res://scripts/run/loot.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
@@ -137,7 +139,18 @@ func _test_battle_slots() -> void:
 	battle.move_item(u, Equipment.Slot.BACK_1, Equipment.Slot.MAIN_1)
 	_check("moving back never refills", u.physical_armor == 8 and u.max_physical_armor == 16)
 	_check("stat item feeds mods", _mod_with(u, str_item, Ability.Stat.STR) == base_str + 1)
-	_check("moved active starts on cooldown", u.cooldown_left(active) == active.cooldown_turns)
+	var twin := _test_unit(&"fighter")
+	twin.spend(active)
+	var ticks_spent := 0
+	while twin.on_cooldown(active):
+		twin.start_turn()
+		ticks_spent += 1
+	var ticks_moved := 0
+	while u.on_cooldown(active):
+		u.start_turn()
+		ticks_moved += 1
+	_check("moved active waits as long as a spent one", ticks_moved == ticks_spent and ticks_spent == active.cooldown_turns + 1)
+	u.equipment.try_equip(plates_8, Equipment.Slot.MAIN_1)
 	u.ap = 0.5
 	_check("no AP, no item move", not battle.move_item(u, Equipment.Slot.MAIN_1, Equipment.Slot.BACK_1) and u.equipment.get_item(Equipment.Slot.MAIN_1) == plates_8)
 	var ac0 := u.ac
@@ -176,6 +189,16 @@ func _test_battle_slots() -> void:
 	u.equipment.try_equip(sights, Equipment.Slot.MAIN_5)
 	_check("accuracy feeds hit chance", Rules.hit_chance(u, foe, probe) == before + 10)
 	var rng := RandomNumberGenerator.new()
-	_check("crit range widens the crit", Rules.resolve_attack(rng, 19, u, foe, probe)["crit"] == Rules.resolve_attack(rng, 19, u, foe, probe)["hit"])
+	var cheap := Ability.new()
+	cheap.accuracy = 100
+	var plain_unit := _test_unit(&"fighter")
+	_check("crit range 0: a 19 hits without a crit", Rules.resolve_attack(rng, 19, plain_unit, foe, cheap)["hit"] and not Rules.resolve_attack(rng, 19, plain_unit, foe, cheap)["crit"])
+	_check("crit range 1: a 19 crits", Rules.resolve_attack(rng, 19, u, foe, cheap)["crit"])
+	var mage_m := BoardActor.Member.new()
+	mage_m.unit_data = load("res://data/units/mage.tres")
+	mage_m.class_id = &"mage"
+	mage_m.current_hp = 10
+	_check("Mage can't use a greataxe", not Loot.usable_by(load("res://data/items/greataxe.tres"), [mage_m]))
+	_check("Mage can use a staff", Loot.usable_by(load("res://data/items/quarterstaff.tres"), [mage_m]))
 	_check("tuning costs", Tuning.AP_SWAP_COST == 1.0 and Tuning.AP_ITEM_MOVE_COST == 1.0)
 	_check("pool baseline table", ClassTable.POOL_BASELINE[ClassTable.PLATE] == [14, 2] and ClassTable.POOL_BASELINE[ClassTable.NONE] == [2, 4])

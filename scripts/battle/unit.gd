@@ -763,10 +763,10 @@ func spend(a: Ability, tier: int = 1) -> void:
 	if cd > 0:
 		cooldowns[a] = cd + 1
 
-## The ability comes back only after its full cooldown: an item just moved into Main.
+## The ability waits its full cooldown, as after spend(): an item just moved into Main.
 func start_full_cooldown(a: Ability) -> void:
 	if a != null and a.cooldown_turns > 0:
-		cooldowns[a] = a.cooldown_turns
+		cooldowns[a] = a.cooldown_turns + 1
 
 ## A higher status tier landed: `a` comes back `extra` turns later. Works on a skill with no cooldown of its own too.
 func lengthen_cooldown(a: Ability, extra: int) -> void:

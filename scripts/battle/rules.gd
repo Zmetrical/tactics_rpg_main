@@ -352,7 +352,7 @@ static func attack_roll(rng: RandomNumberGenerator, attacker: Unit, target: Unit
 ## The combat preview's "Force the die": every attack lands this face. 0 = roll for real. Nothing else sets it.
 static var forced_d20 := 0
 
-## A d20 at or over the number hits. 20 always hits and crits (double dice), 1 always misses.
+## A d20 at or over the number hits. 20 always hits and crits (double dice), 1 always misses. Gear crit range widens the crit to 20 minus it (19-20 at 1), on a hit.
 static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit, target: Unit, ability: Ability, mode: int = Mode.NORMAL) -> Dictionary:
 	var chance := hit_chance(attacker, target, ability)
 	var need := need_for(attacker, target, ability)

@@ -1,6 +1,6 @@
 # Itemization
 
-**Status: Stages 1 and 2 (slots and stats, item effects) are built. Stages 3 and 4 are not.** This replaces the paper doll, bag grid, rarity and affixes. `docs/features.md` describes the running game. Decisions and why: `docs/decisions/party/2026-11-05-itemization.md`.
+**Status: Stages 1 to 3 (slots and stats, item effects, recipes and shops) are built. Stage 4 (the catalog, kits, icons and balance) is not: the current items stand in, with the T2 weapon recipes and a stand-in Last Light.** This replaces the paper doll, bag grid, rarity and affixes. `docs/features.md` describes the running game. Decisions and why: `docs/decisions/party/2026-11-05-itemization.md`.
 
 Dota 2 and League of Legends are the template for the shape only. Every item here is written for this game's grid, AP, Energy, surfaces and stacks. All numbers are starting values.
 
@@ -138,13 +138,13 @@ The pattern is Resource data with a small set of typed effect kinds. The rejecte
 | `scripts/inventory/item_passive.gd` | New: effect kind and its numbers |
 | `scripts/inventory/equipment.gd` | New slot set and stat totals by active slots |
 | `scripts/inventory/inventory.gd` | Stash and key pouch in place of the grid |
-| `scripts/inventory/recipes.gd` | New: can_combine, combine, missing parts |
+| `scripts/inventory/recipes.gd`, `catalog.gd` | Combining (missing parts, combine, buy missing and combine) and the list of item files |
 | `scripts/battle/battle.gd`, `unit.gd`, `rules.gd` | Hooks for swaps, passives, auras, on-hit and the forecast |
 | `scripts/battle/ai_brain.gd` | Scores item actives |
-| `scripts/run/loot.gd`, `shop_logic.gd`, `reward_screen.gd`, `shop_screen.gd`, `campfire_screen.gd`, `run_tuning.gd` | New rewards, stock, prices, combining |
+| `scripts/run/loot.gd`, `shop_logic.gd`, `reward_screen.gd`, `shop_screen.gd`, `campfire_screen.gd`, `camp_counter.gd`, `run_tuning.gd`, `ui/inventory/catalog_panel.gd` | Rewards by tier, fixed stock, prices, the catalog screen, combining |
 | `scripts/explore/run_save.gd` | Version 2 and migration |
 | `scripts/progression/classes.gd`, `party_unit.gd`, `crystals.gd` | New slots, class baselines |
-| `scripts/rival/power.gd` and rival planning | Slots and build lists |
+| `scripts/rival/power.gd`, `scripts/board/board_ai.gd`, `data/rivals/build_lists.gd` | Slots and build lists |
 | `ui/hud/hotbar.gd`, `ui/hud/unit_view.gd`, `ui/inventory/*`, `scripts/world/map_top_bar.gd` | New screens |
 | `data/items/*`, `data/units/*`, `data/run/class_table.gd` | Catalog, kits, baselines |
 | `scripts/tests/` | New `itemization_test`. Update `class_weapon_test`, `m3_test`, `reward_test`, `build_choice_test`, `gear_sim` |

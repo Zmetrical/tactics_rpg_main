@@ -353,39 +353,67 @@ static func _visit_safe(g: BoardGraph, st: RefCounted, a: RefCounted, id: int) -
 					_say(st, "%s hired a %s." % [a.name, m.unit_data.display_name], a.space)
 					break
 
-## Greedy shopping (10): gear by power gain per gold while gold stays over the reserve; its personality's dice item.
-static func _shop(a: RefCounted, node, depth: int) -> void:
-	const ShopLogic = preload("res://scripts/run/shop_logic.gd")
-	var stock: Array = []
-	for it in ShopLogic.stock(depth):
-		stock.append({"item": it.instance(), "price": ShopLogic.price_of(it), "sold": false})
+## Shopping (10): each member's build list, one affordable step at a time, while gold stays over the reserve.
+static func _shop(a: RefCounted, _node, depth: int) -> void:
 	var reserve := 55 if a.brain.goal == &"recruit" else 0
-	var bought := true
-	while bought:
-		bought = false
-		var best = null
-		var best_v := 0.0
-		for e: Dictionary in stock:
-			if e["sold"] or a.gold - int(e["price"]) < reserve:
-				continue
-			var it: ItemScript = e["item"]
-			if it.item_type == ItemScript.ItemType.CONSUMABLE:
-				if it.board_effect == a.personality.dice_pref and not a.has_item(it.board_effect) and it.board_effect != &"":
-					best = e
-					best_v = INF
-				continue
-			var gain := Power.gear_gain(a.party, it) / maxf(Power.party_power(a.party), 1.0)
-			if gain < R.GEAR_MIN_GAIN:
-				continue
-			var v: float = gain * a.personality.gold_value / float(maxi(int(e["price"]), 1))
-			if v > best_v:
-				best_v = v
-				best = e
-		if best != null:
-			a.gold -= int(best["price"])
-			best["sold"] = true
-			_gain_item(a, best["item"])
-			bought = true
+	while buy_next(a, depth, reserve):
+		pass
+
+## Buys the next step of one member's build list (data/rivals/build_lists.gd) that the actor can afford above `reserve`
+## and that this depth's shop sells, through Recipes.buy_and_combine for an upgrade. Members are tried in party order;
+## only the first may buy an artifact. Parts come from the members' slots and the actor's carried items. False when
+## nothing was bought.
+static func buy_next(a: RefCounted, depth := 99, reserve := 0) -> bool:
+	const BuildLists = preload("res://data/rivals/build_lists.gd")
+	const Inventory = preload("res://scripts/inventory/inventory.gd")
+	const Recipes = preload("res://scripts/inventory/recipes.gd")
+	const ShopLogic = preload("res://scripts/run/shop_logic.gd")
+	var sold := ShopLogic.stock(depth)
+	# The actor's carried gear is its stash for the purchase; keys and anything past the stash size stay aside.
+	var stash := Inventory.new()
+	var aside: Array = []
+	for it in a.items:
+		if it.item_type == ItemScript.ItemType.KEY or stash.add(it) == null:
+			aside.append(it)
+	var bought := false
+	for i in a.party.size():
+		var m = a.party[i]
+		if m.current_hp <= 0 or m.equipment == null:
+			continue
+		var step := _next_step(m, BuildLists.FOR_CLASS.get(Classes.id_of(m), []), i == 0)
+		if step == null or not sold.has(step):
+			continue
+		var cost := ShopLogic.cost(step, m, stash)
+		if a.gold - cost < reserve or not ShopLogic.can_buy(step, m, stash, a.gold):
+			continue
+		a.gold = ShopLogic.buy(step, m, stash, a.gold)
+		bought = true
+		break
+	a.items = aside + stash.items()
+	return bought
+
+## The first step on `list` the member doesn't have, counting a step as had when it, or anything it builds into, is held.
+static func _next_step(m, list: Array, may_buy_artifact: bool) -> ItemScript:
+	for path: String in list:
+		var step: ItemScript = load(path)
+		if step == null or (step.category == ItemScript.Category.ARTIFACT and not may_buy_artifact):
+			continue
+		if not _holds_or_built(m, step, 0):
+			return step
+	return null
+
+static func _holds_or_built(m, item: ItemScript, depth: int) -> bool:
+	const Catalog = preload("res://scripts/inventory/catalog.gd")
+	for slot in Equipment.ALL_SLOTS:
+		var held = m.equipment.get_item(slot)
+		if held != null and ItemScript.same_base(held, item):
+			return true
+	if depth > 4:
+		return false
+	for up in Catalog.builds_into(item):
+		if _holds_or_built(m, up, depth + 1):
+			return true
+	return false
 
 ## A new item: gear goes on the member it helps most (10, auto-equip), the rest (keys, Sigils, dice) to its items.
 static func _gain_item(a: RefCounted, it) -> void:

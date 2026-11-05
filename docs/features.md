@@ -13,7 +13,7 @@ Everything the game does today, checked against the code on 2026-11-05 (branch `
 5. **Take 2 Sigils** from region lords to pass the castle gate, climb the wards, and fight the Orc Warlord in the keep.
 6. **End:** after the Warlord, a wordless choice: take the crown, break it, or leave it. Losing ends the run; so does a rival killing the boss first.
 
-The run starts with 3 named units (Aldric the Fighter, Kit the Scout, Ysolde the Mage) and 50 gold.
+The run starts with 3 named units (Aldric the Fighter, Kit the Scout, Ysolde the Mage) and 80 gold.
 
 ## Exploration
 
@@ -103,21 +103,23 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 | Permanent death | At 0 HP a player unit goes Down and counts down 3 of its turns. A rescue costs 2 AP and the rescuer's flask charge, and restores 25% HP. At 0 it becomes a crystal that holds its gear; rivals can take it | `scripts/progression/crystals.gd` |
 | Party wipe | The fallen and their gear are lost, and the bench takes over at its campfire. With nobody on the bench, the run ends | `explore_view.gd` |
 | Flask | 1 charge per unit, heals 50%, refilled by resting (H) | `data/run/board_tuning.gd` |
-| Campfire | Rest heals 40% of max HP once per visit and refills flasks | `scripts/run/campfire_screen.gd` |
+| Campfire | Rest heals 40% of max HP once per visit and refills flasks. Combining from parts in hand, and the stash | `scripts/run/campfire_screen.gd` |
 
 ## Loot and gear
 
-Items are fixed: there is no rarity, no affixes and no rolled names. The new slots, stash, key pouch and item effects are built. Recipes, the catalog and the new items are designed in `docs/inventory/itemization.md` and follow in later stages.
+Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stash, key pouch, item effects, recipes, shops and reward tiers are built (`docs/inventory/itemization.md`, Stages 1 to 3). The full catalog of new items follows in Stage 4: until then the current items carry a category and tier, the nine T2 weapons build from their T1 (T1 + 60 gold, 90 in all), and one stand-in artifact, Last Light, exists.
 
 | Feature | How it works | Code |
 |---|---|---|
-| Rewards | Choose 1 of 3 cards, or skip for gold. At least 2 are usable, and about 1 in 6 is cursed. The boss gives everything | `scripts/run/loot.gd`, `reward_screen.gd` |
+| Rewards | Choose 1 of 3 cards, or skip for gold. A card is upgraded 15% of the time at the start, rising to 40% at the boss's depth, else basic. At least 2 are usable, about 1 in 6 is cursed, and artifacts never appear. A taken card goes to the first member with a free slot, else the stash; with no room the card stays open. The boss gives everything. Events, chests and digs draw from the same pool, never cursed | `scripts/run/loot.gd`, `reward_screen.gd` |
+| Gold | Start 80. A battle pays 50 to 75 plus 12 a layer, an elite double, the boss 100. Rivals start with 80 too | `scripts/run/run_tuning.gd` |
 | Cursed items | A labelled number trade-off, always removable. Never in shops | `loot.gd` |
-| Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units, and the stash stays closed | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
+| Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units. The stash opens at campfires and shops | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
 | Item actives | Click an item's cell on the hotbar to aim its active, like an ability. It costs AP, has a cooldown shown on the cell and earns no Energy. Surfaces use the usual reactions. The AI scores them too | `scripts/battle/item_effects.gd`, `ui/hud/hotbar.gd` |
 | Consumables | Item actives that use up their stack, shown on the cell. A healing one is free while exploring. Only the Health Potion has an effect so far | `item_effects.gd`, `data/abilities/items/` |
 | Passives and auras | Always on from Primary or Main: auras, first-hit effects, deterministic on-hit effects, charges. Copies don't stack. The card and forecast state them. No item in a real run has one until the catalog arrives; `combat_preview` gives samples. Rules: `docs/combat/combat_stats.md` | `scripts/inventory/item_passive.gd`, `item_effects.gd` |
-| Shops | 5 gear items, rolled once per shop. Buying only. No consumables are stocked yet | `scripts/run/shop_logic.gd` |
+| Shops | Every shop sells the same list, unlimited: every basic and consumable and every upgrade, plus artifacts from depth 6. Never cursed or enemy-only items. A catalog by category shows the item, what it builds from and into, and buttons to Buy, Combine, or Buy missing and combine. Selling pays half the total price, a stack whole. One party member at a time; Gear and stash opens the equipment window | `scripts/run/shop_logic.gd`, `camp_counter.gd`, `ui/inventory/catalog_panel.gd` |
+| Combining | Parts come from the member's slots first, then the stash, and the fee is paid then. Primary and Secondary only feed a weapon line. The result takes the slot a part left, else the stash. A combine works with every slot and the stash full. Shops and campfires only; a campfire can't buy missing parts | `scripts/inventory/recipes.gd`, `catalog.gd` |
 
 ## Enemies and rivals
 
@@ -125,7 +127,7 @@ Items are fixed: there is no rarity, no affixes and no rolled names. The new slo
 |---|---|---|
 | Roster | Goblin, Goblin Archer, Orc Brute, Orc Warlord (boss), Bandit, Deserter, Crossbowman, Knight, Hedge Mage, War Priest | `data/units/`, `data/biomes/` |
 | AI | One scoring brain with 6 role weightings: brawler, hunter, coward, marksman, guard, caster. It weighs targets, position, height, ground and safety | `scripts/battle/ai_brain.gd`, `ai_roles.gd` |
-| Rivals | Kael, Mira and Sable race you for the Sigils and the boss, with GOAP planning and fog of their own. No faces or dialogue | `scripts/rival/` |
+| Rivals | Kael, Mira and Sable race you for the Sigils and the boss, with GOAP planning and fog of their own. No faces or dialogue. At a shop each member buys the next affordable step of its class's build list, combining as it goes; only the party's first member buys the artifact at the end. The lists name current items until the catalog arrives | `scripts/rival/`, `data/rivals/build_lists.gd`, `board_ai.gd` |
 | Meeting a rival | Fight, or negotiate: Pass, Toll, Trade, Truce. Beaten rivals drop gold, keys, Sigils and gear | `scripts/rival/negotiation.gd` |
 | Wandering bands | Groups that spawn out of sight, move on ticks and hunt | `scripts/board/board_ai.gd` |
 | Abyss | From round 40, the boss grows 5% a round up to double, and encounters rise. 4 ticks make a round | `data/run/board_tuning.gd` |
@@ -175,7 +177,7 @@ The voxel island is built from the board graph: terrain, regions, sites, castle,
 
 - **Dice board play:** `dice.gd` and `board_space_markers.gd` remain for tests. `EXPLORE_MODE` in `data/run/explore_tuning.gd` sends new runs to exploration. `turn_director.gd` is marked the same way, but exploration still reuses its handlers.
 - **Sample Aeromancy spells:** off in real play. The spell framework stays: `docs/combat/spell_system.md`.
-- **Dice items:** the items exist, but shops don't stock them. Nor do they stock potions, which work once found.
+- **Dice items:** the items exist, but shops don't stock them. Mana Potion is stocked but has no effect yet.
 
 ## Dev tools
 

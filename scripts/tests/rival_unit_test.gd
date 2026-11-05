@@ -14,6 +14,13 @@ const GoapGoal = preload("res://scripts/rival/goap/goap_goal.gd")
 const ActorScript = preload("res://scripts/board/board_actor.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const RunMap = preload("res://scripts/world/run_map.gd")
+const BoardAI = preload("res://scripts/board/board_ai.gd")
+const BuildLists = preload("res://data/rivals/build_lists.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
+const ClassTable = preload("res://data/run/class_table.gd")
+const Inventory = preload("res://scripts/inventory/inventory.gd")
+const Item = preload("res://scripts/inventory/item.gd")
+const ShopLogic = preload("res://scripts/run/shop_logic.gd")
 
 var fails := 0
 
@@ -112,6 +119,7 @@ func _init() -> void:
 	_check("offers persist", Recruit.offers_for(node, 4, rng) == offers)
 	_test_rival_power()
 	_test_rival_gear()
+	_test_rival_buys()
 	print("FAILS: ", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -153,3 +161,54 @@ func _test_rival_gear() -> void:
 	var mage = _member("res://data/units/mage.tres")
 	_check("a class-forbidden weapon still gives 0", Power.gear_gain([mage], long) == 0.0 and Power.auto_equip([mage], long) == null)
 	_check("a consumable is no gain", Power.gear_gain([fighter], load("res://data/items/health_potion.tres")) == 0.0)
+
+func _test_rival_buys() -> void:
+	var a := ActorScript.new()
+	var fighter = _member("res://data/units/fighter.tres")
+	a.party = [fighter]
+	a.gold = 200
+	var list: Array = BuildLists.FOR_CLASS[Classes.id_of(fighter)]
+	var first: Resource = load(list[0])
+	var before := Power.party_power(a.party)
+	var cost := ShopLogic.cost(first, fighter, Inventory.new())
+	_check("the first step costs something", cost > 0)
+	_check("a rival at a shop with 200 gold buys", BoardAI.buy_next(a))
+	_check("it bought the first list step", Equipment.ALL_SLOTS.any(func(s) -> bool: return fighter.equipment.get_item(s) != null and Item.same_base(fighter.equipment.get_item(s), first)))
+	_check("gold drops by its price", a.gold == 200 - cost)
+	_check("Power rises", Power.party_power(a.party) > before)
+	var broke := ActorScript.new()
+	var poor = _member("res://data/units/fighter.tres")
+	broke.party = [poor]
+	broke.gold = 0
+	var poor_before := Power.party_power(broke.party)
+	_check("with 0 gold nothing is bought", not BoardAI.buy_next(broke) and broke.gold == 0 and Power.party_power(broke.party) == poor_before)
+	var gear_before := 0
+	for s in Equipment.ALL_SLOTS:
+		gear_before += 1 if poor.equipment.get_item(s) != null else 0
+	_check("with 0 gold the gear is unchanged", gear_before == Equipment.ALL_SLOTS.filter(func(s) -> bool: return poor.equipment.get_item(s) != null).size())
+	_check("a reserve holds gold back", not BoardAI.buy_next(a, 99, a.gold))
+	var steps := 0
+	while BoardAI.buy_next(a) and steps < 20:
+		steps += 1
+	_check("a rival walks its list and stops when it can't pay", steps > 0 and steps < 20)
+	_check("a bought step is not bought again", list.all(func(p: String) -> bool: return Equipment.ALL_SLOTS.filter(func(s) -> bool: return fighter.equipment.get_item(s) != null and Item.same_base(fighter.equipment.get_item(s), load(p))).size() <= 1))
+	var rich := ActorScript.new()
+	var lead = _member("res://data/units/fighter.tres")
+	var second = _member("res://data/units/fighter.tres")
+	rich.party = [lead, second]
+	rich.gold = 5000
+	while BoardAI.buy_next(rich, 99):
+		pass
+	var art := func(m) -> bool: return Equipment.ALL_SLOTS.any(func(s) -> bool: return m.equipment.get_item(s) != null and m.equipment.get_item(s).category == Item.Category.ARTIFACT)
+	_check("the first member ends on its artifact", art.call(lead))
+	_check("only the first member buys an artifact", not art.call(second))
+	var shallow := ActorScript.new()
+	var early = _member("res://data/units/fighter.tres")
+	shallow.party = [early]
+	shallow.gold = 5000
+	while BoardAI.buy_next(shallow, 2):
+		pass
+	_check("no artifact before the shop sells one", not art.call(early))
+	_check("every list step is a real item", BuildLists.FOR_CLASS.values().all(func(l: Array) -> bool: return l.all(func(p: String) -> bool: return ResourceLoader.exists(p))))
+	_check("every list ends in an artifact", BuildLists.FOR_CLASS.values().all(func(l: Array) -> bool: return (load(l[-1]) as Item).category == Item.Category.ARTIFACT))
+	_check("every class has a list", ClassTable.CLASSES.keys().all(func(k) -> bool: return BuildLists.FOR_CLASS.has(k)))

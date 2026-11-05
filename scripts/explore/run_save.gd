@@ -13,10 +13,12 @@ const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
+const SaveMigration = preload("res://scripts/explore/save_migration.gd")
 
 const PATH := "user://run_save.dat"
 const ITEM_DIR := "user://save/items"
-const VERSION := 1
+const VERSION := 2
+const BACKUP_DIR := "user://save_v1_backup"
 
 static var _item_n := 0
 static var _item_paths := {}    # Item (in memory) -> user:// path, one file per item per save
@@ -90,9 +92,8 @@ static func save() -> Error:
 static func _item(it) -> String:
 	if it == null:
 		return ""
-	var path: String = it.resource_path
-	if not path.is_empty() and not path.contains("::") and path.begins_with("res://"):
-		return path
+	if it.saves_by_path():
+		return it.resource_path
 	if _item_paths.has(it):
 		return _item_paths[it]
 	_item_n += 1
@@ -140,10 +141,17 @@ static func load_run() -> bool:
 	if not has_save():
 		return false
 	var v: Variant = str_to_var(FileAccess.get_file_as_string(PATH))
-	if not v is Dictionary or int((v as Dictionary).get("version", 0)) != VERSION:
-		push_warning("run_save: unreadable or old save, ignored")
+	var version := int((v as Dictionary).get("version", 0)) if v is Dictionary else 0
+	if version != 1 and version != VERSION:
+		push_warning("run_save: unreadable or unknown save, ignored")
 		return false
 	var d: Dictionary = v
+	if version == 1:
+		var err := _backup_v1()
+		if err != OK:   # the next save would overwrite the only copy, so don't start one
+			push_error("run_save: could not back up the old save (%s), not loading it" % error_string(err))
+			return false
+		d = SaveMigration.migrate_v1(d, _load_item)
 	RunState.new_run(int(d["seed"]))
 	RunState.rng.state = int(d["rng"])
 	RunState.gold = int(d["gold"])
@@ -160,7 +168,7 @@ static func load_run() -> bool:
 			m.member_name = Recruits.STARTING.get(String(md["unit"]), Recruits.spare_name(RunState.party.size()))
 		RunState.party.append(m)
 	RunState.bag = Inventory.new()
-	for path: String in d["bag"] + d.get("keys", []):
+	for path: String in d["bag"] + d["keys"]:
 		var it = _load_item(path)
 		if it != null:
 			RunState.bag.add(it)
@@ -206,6 +214,15 @@ static func load_run() -> bool:
 	return true
 
 
+## The first load of a version 1 save copies it and its items aside. An existing backup is never overwritten.
+static func _backup_v1() -> Error:
+	var err := SaveMigration.backup_once("user://save", BACKUP_DIR)
+	var dat := BACKUP_DIR.path_join(PATH.get_file())
+	if err == OK and not FileAccess.file_exists(dat):
+		err = DirAccess.copy_absolute(PATH, dat)
+	return err
+
+
 static func _load_item(path: String):
 	if path.is_empty():
 		return null
@@ -232,9 +249,6 @@ static func _fill_member(m, md: Dictionary) -> Array:
 		m.benched = bool(md.get("benched", false))
 		m.growth_note = String(md.get("growth", ""))
 	m.equipment = Equipment.new()
-	var ud = m.unit_data
-	if "str_mod" in ud:
-		m.equipment.mods.assign([ud.str_mod, ud.dex_mod, ud.con_mod, ud.int_mod, ud.wis_mod])
 	var eq: Dictionary = md["equip"]
 	var gear: Array = []
 	for slot in eq:

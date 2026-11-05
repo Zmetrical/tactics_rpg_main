@@ -93,6 +93,10 @@ func total_price() -> int:
 func is_weapon() -> bool:
 	return item_type == ItemType.WEAPON
 
+## Can a save store just this item's res:// path? Not when it holds a stack: the file's count is 1, so the path would lose it.
+func saves_by_path() -> bool:
+	return resource_path.begins_with("res://") and not resource_path.contains("::") and count == 1
+
 ## "Weapon", "Item", ... for tooltips.
 func kind_label() -> String:
 	return TYPE_NAMES.get(int(item_type), "Item")

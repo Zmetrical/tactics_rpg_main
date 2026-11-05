@@ -198,7 +198,7 @@ func _test_offer() -> void:
 	var big := _item("greataxe").duplicate()
 	_check("full_bag_keeps_the_offer", not Loot.take(big, bag))
 	var empty := Inventory.new()
-	_check("take_adds_to_the_bag", Loot.take(_item("copper_ring"), empty) and empty.placements().size() == 1)
+	_check("take_adds_to_the_bag", Loot.take(_item("copper_ring"), empty) and empty.items().size() == 1)
 
 func _test_gaps() -> void:
 	var armored := _member("fighter")

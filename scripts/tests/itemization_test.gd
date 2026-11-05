@@ -10,6 +10,9 @@ const ClassTable = preload("res://data/run/class_table.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const BoardActor = preload("res://scripts/board/board_actor.gd")
+const BoardState = preload("res://scripts/board/board_state.gd")
+const Crystals = preload("res://scripts/progression/crystals.gd")
+const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -26,6 +29,7 @@ func _init() -> void:
 	_test_item_model()
 	_test_slots()
 	_test_battle_slots()
+	_test_stash()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -202,3 +206,64 @@ func _test_battle_slots() -> void:
 	_check("Mage can use a staff", Loot.usable_by(load("res://data/items/quarterstaff.tres"), [mage_m]))
 	_check("tuning costs", Tuning.AP_SWAP_COST == 1.0 and Tuning.AP_ITEM_MOVE_COST == 1.0)
 	_check("pool baseline table", ClassTable.POOL_BASELINE[ClassTable.PLATE] == [14, 2] and ClassTable.POOL_BASELINE[ClassTable.NONE] == [2, 4])
+
+
+func _gear() -> Item:
+	var it := Item.new()
+	it.item_type = Item.ItemType.MAIN
+	it.display_name = "Gear"
+	return it
+
+func _key(id: StringName) -> Item:
+	var it := Item.new()
+	it.item_type = Item.ItemType.KEY
+	it.display_name = "Key"
+	it.board_effect = id
+	return it
+
+func _check_add(s: Inventory, it: Item) -> void:
+	if s.add(it) == null:
+		_check("add refused with room left", false)
+
+func _test_stash() -> void:
+	var board := BoardState.new()
+	var s := Inventory.new()
+	for i in 12:
+		_check_add(s, _gear())
+	_check("13th refused", s.add(_gear()) == null and s.items().size() == 12)
+	_check("stash is full", s.is_full())
+	_check("keys ignore a full stash", s.add(_key(&"iron_key_r1")) != null and s.has_key(&"iron_key_r1"))
+	_check("keys take no stash slot", s.items().size() == 12 and s.keys().size() == 1)
+	var entry := {"name": "Aldric", "cell": Vector2i.ZERO, "items": [_gear()]}
+	board.crystals[0] = [entry]
+	_check("a full stash leaves the crystal holding it", not Crystals.collect(board, 0, entry, s) and entry["items"].size() == 1)
+	var first: Item = s.items()[0]
+	s.remove(first)
+	_check("remove frees a slot", s.items().size() == 11 and not s.is_full())
+	_check("then the crystal empties", Crystals.collect(board, 0, entry, s) and not board.crystals.has(0))
+	s.remove(s.keys()[0])
+	_check("a removed key is gone", not s.has_key(&"iron_key_r1"))
+	var t := Inventory.new()
+	var a := _potion(2)
+	_check("a potion goes in", t.add(a) == a)
+	_check("a second potion merges", t.add(_potion(1)) != null and t.items().size() == 1 and a.count == 3)
+	_check("overflow takes a new slot", t.add(_potion(2)) != null and t.items().size() == 2 and a.count == 3)
+	var u := Inventory.new()
+	for i in 11:
+		u.add(_gear())
+	var p1 := _potion(2)
+	u.add(p1)
+	_check("a merge-only add works on a full stash", u.is_full() and u.add(_potion(1)) != null and p1.count == 3)
+	var v := Inventory.new()
+	for i in 10:
+		v.add(_gear())
+	var p2 := _potion(2)
+	v.add(p2)
+	v.add(_potion(2))   # 1 merges, 1 takes the last slot
+	_check("a split into the last slot works", v.is_full() and p2.count == 3 and v.items().back().count == 1)
+	var w := Inventory.new()
+	for i in 11:
+		w.add(_gear())
+	var p3 := _potion(2)
+	w.add(p3)
+	_check("a split that cannot fit changes nothing", w.is_full() and w.add(_potion(2)) == null and p3.count == 2 and w.items().size() == 12)

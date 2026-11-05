@@ -782,9 +782,9 @@ func _door(lock_id: int) -> bool:
 	return opened
 
 func _use_key(key: StringName) -> void:
-	for p in RunState.bag.placements():
-		if p.item.board_effect == key:
-			RunState.bag.remove(p)
+	for k in RunState.bag.keys():
+		if k.board_effect == key:
+			RunState.bag.remove(k)
 			return
 
 func _quest(id: StringName) -> Dictionary:
@@ -912,9 +912,8 @@ func _meet(a: RefCounted, mover: bool) -> bool:
 ## The party's side as negotiation.gd sees it (what a rival can see of it: no bag beyond keys / Sigils).
 func _player_view() -> Dictionary:
 	var keys: Array = []
-	for pl in RunState.bag.placements():
-		if pl.item.item_type == ItemScript.ItemType.KEY:
-			keys.append(pl.item.board_effect)
+	for k in RunState.bag.keys():
+		keys.append(k.board_effect)
 	var lv := 0.0
 	for m in RunState.party:
 		lv += float(m.level)
@@ -960,10 +959,10 @@ func _apply_player_deal(a: RefCounted, deal: Dictionary, player_proposed: bool) 
 					var e := String(deal["item"])
 					RunState.bag.add(BoardAI.make_sigil(StringName(e.trim_prefix("sigil_"))) if e.begins_with("sigil_") else BoardAI.make_key(deal["item"]))
 			else:
-				for pl in RunState.bag.placements():
-					if pl.item.board_effect == deal["item"]:
-						RunState.bag.remove(pl)
-						a.items.append(pl.item)
+				for k in RunState.bag.keys():
+					if k.board_effect == deal["item"]:
+						RunState.bag.remove(k)
+						a.items.append(k)
 						a.gold -= int(deal["item_price"])
 						RunState.gold += int(deal["item_price"])
 						break
@@ -1106,22 +1105,25 @@ func _flask_targets() -> Array:
 func _dice_items() -> Array:
 	var out: Array = []
 	var seen := {}
-	for p in RunState.bag.placements():
-		var it: ItemScript = p.item
+	for it in RunState.bag.items():
 		if DICE_EFFECTS.has(it.board_effect) and not seen.has(it.board_effect):
 			seen[it.board_effect] = true
 			out.append(it)
 	return out
 
 func _use_dice_item(effect: StringName) -> void:
-	for p in RunState.bag.placements():
-		if p.item.board_effect == effect:
-			RunState.bag.remove(p)
+	for it in RunState.bag.items():
+		if it.board_effect == effect:
+			if it.count > 1:
+				it.count -= 1
+				RunState.bag.changed.emit()
+			else:
+				RunState.bag.remove(it)
 			return
 
 func _sigils() -> int:
 	var n := 0
-	for p in RunState.bag.placements():
-		if String(p.item.board_effect).begins_with("sigil_"):
+	for k in RunState.bag.keys():
+		if String(k.board_effect).begins_with("sigil_"):
 			n += 1
 	return n

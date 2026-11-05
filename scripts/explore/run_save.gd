@@ -46,8 +46,11 @@ static func save() -> Error:
 	for m in RunState.party:
 		party.append(_member(m))
 	var bag := []
-	for p in RunState.bag.placements():
-		bag.append({"item": _item(p.item), "pos": p.pos})
+	for it in RunState.bag.items():
+		bag.append(_item(it))
+	var keys := []
+	for it in RunState.bag.keys():
+		keys.append(_item(it))
 	var caches := {}
 	for sid in st.caches:
 		var c: Dictionary = st.caches[sid]
@@ -69,7 +72,7 @@ static func save() -> Error:
 		actors.append(_actor(a))
 	var d := {
 		"version": VERSION, "seed": RunState.seed, "rng": RunState.rng.state, "gold": RunState.gold, "difficulty": RunState.difficulty, "end_reason": RunState.end_reason,
-		"party": party, "bag": bag,
+		"party": party, "bag": bag, "keys": keys,
 		"board": st.to_dict(),
 		"board_extra": {"quests_taken": st.quests_taken, "quests_done": st.quests_done, "caches": caches, "crystals": crystals, "truces": st.truces,
 				"race_over": st.race_over, "wander_respawns": Array(st.wander_respawns), "next_actor_id": st.next_actor_id,
@@ -157,9 +160,9 @@ static func load_run() -> bool:
 			m.member_name = Recruits.STARTING.get(String(md["unit"]), Recruits.spare_name(RunState.party.size()))
 		RunState.party.append(m)
 	RunState.bag = Inventory.new()
-	for bd: Dictionary in d["bag"]:
-		var it = _load_item(bd["item"])
-		if it != null and RunState.bag.place(it, bd["pos"]) == null:
+	for path: String in d["bag"] + d.get("keys", []):
+		var it = _load_item(path)
+		if it != null:
 			RunState.bag.add(it)
 	for r: Dictionary in refused:
 		if RunState.bag.add(r["entry"]["item"]) == null:

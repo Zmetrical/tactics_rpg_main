@@ -97,6 +97,15 @@ func new_run(p_seed: int) -> void:
 		bag.add((load(next_start_item) as Resource).duplicate())
 	active = true
 
+## Hands `item` to `unit` (anything with .equipment) in its first free slot, else the stash; null unit = the stash.
+## False when both are full.
+func give(unit, item: Resource) -> bool:
+	if unit != null:
+		var slot: int = unit.equipment.first_free_for(item)
+		if slot != Equipment.Slot.NONE and unit.equipment.try_equip(item, slot).ok:
+			return true
+	return bag.add(item) != null
+
 ## The node the current fight / shop is about: encounter_node when set (board AMBUSH), else the room at current_node, else null.
 func node_for_encounter():
 	if encounter_node != null:

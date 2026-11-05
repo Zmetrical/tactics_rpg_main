@@ -220,7 +220,7 @@ func _test_crystals() -> void:
 	Crystals.drop(board, 7, "Bram", Vector2i(2, 2), [ring])
 	_check("crystal_holds_worn_gear", board.crystals[7][0]["items"] == [ring] and board.crystals[7][0]["name"] == "Bram")
 	var bag := Inventory.new()
-	_check("collecting_moves_gear_to_the_bag", Crystals.collect(board, 7, board.crystals[7][0], bag) and bag.placements().size() == 1 and not board.crystals.has(7))
+	_check("collecting_moves_gear_to_the_bag", Crystals.collect(board, 7, board.crystals[7][0], bag) and bag.items().size() == 1 and not board.crystals.has(7))
 	var full := Inventory.new()
 	while full.add(_item("greataxe").duplicate()) != null:
 		pass

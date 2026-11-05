@@ -150,7 +150,7 @@ func _load_gear(u: Unit, member) -> void:
 			u.equipment.try_equip(worn, slot)
 
 func _signature() -> Array:
-	var s: Array = [RunState.gold, RunState.party.size(), RunState.bag.placements().size()]
+	var s: Array = [RunState.gold, RunState.party.size(), RunState.bag.items().size() + RunState.bag.keys().size()]
 	for m in RunState.party:
 		s.append(m.get_instance_id())
 		s.append(m.current_hp)

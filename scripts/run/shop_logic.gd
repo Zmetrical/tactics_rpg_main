@@ -28,7 +28,7 @@ static func _add(node: RunMap.MapNode, item: Item) -> void:
 	node.shop_stock.append({"item": item, "price": price_of(item), "sold": false})
 
 static func can_buy(entry: Dictionary, gold: int, bag: Inventory) -> bool:
-	return not entry.sold and gold >= entry.price and bag.find_space(entry.item) != Inventory.NO_SPACE
+	return not entry.sold and gold >= entry.price and bag.can_add(entry.item)
 
 ## Adds the item to the bag and returns the gold left. Unchanged gold when the buy is refused.
 static func buy(entry: Dictionary, gold: int, bag: Inventory) -> int:

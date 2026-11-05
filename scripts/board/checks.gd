@@ -92,10 +92,8 @@ static func requirement_met(req: Dictionary, party: Array, bag: Object, quests: 
 				if rank(m, req["discipline"]) >= int(req["value"]):
 					return m
 		&"item":
-			if bag != null:
-				for p in bag.placements():
-					if p.item.board_effect == req["item"]:
-						return living[0]
+			if bag != null and bag.has_key(req["item"]):
+				return living[0]
 		&"quest":
 			if quests.has(req["quest"]):
 				return living[0]

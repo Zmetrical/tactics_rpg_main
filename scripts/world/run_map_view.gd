@@ -2201,8 +2201,8 @@ func update_strip() -> void:
 	for c in st.flask:
 		pips += "o" if int(c) > 0 else "."
 	var sigils := 0
-	for p in RunState.bag.placements():
-		if String(p.item.board_effect).begins_with("sigil_"):
+	for k in RunState.bag.keys():
+		if String(k.board_effect).begins_with("sigil_"):
 			sigils += 1
 	var roll := "-" if st.last_roll.is_empty() else str(int(st.last_roll.get("value", 0)))
 	var abyss := "" if st.abyss() <= 0.0 else "   ABYSS +%d%%" % roundi(st.abyss() * 100.0)

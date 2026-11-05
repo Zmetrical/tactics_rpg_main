@@ -1,19 +1,21 @@
 extends Resource
-## One equippable thing. ItemType decides which paper-doll slot it fits;
-## Handedness only matters for weapons.
+## One equippable thing. ItemType decides where it fits: weapons go in Primary, Secondary or the backpack;
+## main items (armor, shields, trinkets) and consumables go in Main or the backpack.
 
 const Ability = preload("res://scripts/battle/ability.gd")
+const Item = preload("res://scripts/inventory/item.gd")
 
-enum ItemType { WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE, KEY }
-enum Handedness { ONE_HANDED, TWO_HANDED, OFF_HAND_ONLY }
+enum ItemType { WEAPON = 0, MAIN = 1, CONSUMABLE = 7, KEY = 8 }
+## Shop and recipe grouping (docs/inventory/itemization.md).
+enum Category { NONE, CONSUMABLE, ATTRIBUTE, EQUIPMENT, MISC, ACCESSORY, SUPPORT, MAGICAL, ARMOR, WEAPONS, ARTIFACT, CURSED, WEAPON_LINE }
 
-const TYPE_NAMES: Array[String] = ["Weapon", "Head", "Torso", "Legs", "Brace", "Ring", "Amulet", "Consumable", "Key"]
-const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
+## Consumables stack up to this many in one slot.
+const CONSUMABLE_STACK := 3
+
+const TYPE_NAMES: Dictionary = {0: "Weapon", 1: "Item", 7: "Consumable", 8: "Key"}
 
 @export var display_name: String = ""
 @export var item_type: ItemType = ItemType.WEAPON
-## Weapons only. OFF_HAND_ONLY is for shields and tomes.
-@export var handedness: Handedness = Handedness.ONE_HANDED
 @export var icon: Texture2D
 ## The attack a weapon grants its wearer (same Ability type the battle code already uses).
 @export var ability: Ability
@@ -24,13 +26,18 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var school: StringName = &""
 ## Off-hand items only: what kind it is (&"shield", &"tome"), which decides the classes that can hold it.
 @export var off_hand_kind: StringName = &""
-## Armor pieces only: its weight (Weapons.Armor). A class can wear up to its own armor type.
-@export var armor_type: int = 0
 ## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/board/dice.gd): &"double_die", &"short_die",
 ## &"fixed_die", &"lucky_die"; empty = not a dice item. KEY items: the key id a lock asks for (&"iron_key_r1", &"sigil_ridge").
 @export var board_effect: StringName = &""
-## Cells the item covers in the bag (width, height). Leave at 0, 0 to use the default for its type (see bag_size()).
-@export var grid_size: Vector2i = Vector2i.ZERO
+@export var category: int = Category.NONE
+@export var tier: int = 0
+## Gold cost on its own. total_price() adds the recipe parts and combine_gold.
+@export var price: int = 0
+## Parts this item is built from.
+@export var recipe: Array[Item] = []
+@export var combine_gold: int = 0
+## Stack size of this held item (consumables only; see stack_limit()).
+@export var count: int = 1
 ## Health pools granted while worn: Physical Armor = physical health, Magic Barrier = magic health.
 ## Armor gives Physical Armor, magical gear gives Magic Barrier. They add up across all worn gear.
 @export_group("Defense")
@@ -54,66 +61,53 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var magic_resist: float = 0.0
 ## A labelled trade-off: a big upside and a real cost, always removable, nothing hidden.
 @export var cursed: bool = false
-
-## Minimum stat MODS (STR, DEX, CON, INT, WIS) the wearer needs to equip this. 0 = no requirement.
-@export_group("Requirements")
-@export var req_str: int = 0
-@export var req_dex: int = 0
-@export var req_con: int = 0
-@export var req_int: int = 0
-@export var req_wis: int = 0
+@export var str_bonus: int = 0
+@export var dex_bonus: int = 0
+@export var con_bonus: int = 0
+@export var int_bonus: int = 0
+@export var wis_bonus: int = 0
+@export var accuracy_bonus: int = 0
+@export var crit_range: int = 0
+@export var hp_regen: int = 0
+@export var armor_regen: int = 0
+@export var barrier_regen: int = 0
 
 const STAT_LABELS: Array[String] = ["STR", "DEX", "CON", "INT", "WIS"]
 
-## Required mod per stat, in Ability.Stat order (STR, DEX, CON, INT, WIS).
-func requirements() -> Array[int]:
-	return [req_str, req_dex, req_con, req_int, req_wis]
+## Stat bonuses in Ability.Stat order (STR, DEX, CON, INT, WIS).
+func stat_bonuses() -> Array[int]:
+	return [str_bonus, dex_bonus, con_bonus, int_bonus, wis_bonus]
 
-## "STR 2, INT 1" for tooltips; empty when the item asks for nothing.
-func requirement_summary() -> String:
-	var parts: Array[String] = []
-	var reqs := requirements()
-	for i in reqs.size():
-		if reqs[i] > 0:
-			parts.append("%s %d" % [STAT_LABELS[i], reqs[i]])
-	return ", ".join(parts)
+## How many of this item fit in one slot.
+func stack_limit() -> int:
+	return CONSUMABLE_STACK if item_type == ItemType.CONSUMABLE else 1
 
-## Bag footprint in cells: grid_size when set, else a default by type (swords tall and thin, armor chunky, rings and consumables one cell).
-func bag_size() -> Vector2i:
-	if grid_size.x > 0 and grid_size.y > 0:
-		return grid_size
-	match item_type:
-		ItemType.WEAPON:
-			match handedness:
-				Handedness.TWO_HANDED:
-					return Vector2i(2, 4)
-				Handedness.OFF_HAND_ONLY:
-					return Vector2i(2, 3)
-			return Vector2i(1, 3)
-		ItemType.HEAD, ItemType.LEGS:
-			return Vector2i(2, 2)
-		ItemType.TORSO:
-			return Vector2i(2, 3)
-		ItemType.BRACE:
-			return Vector2i(2, 1)
-	return Vector2i(1, 1)
+## Own price plus every recipe part's total price plus the combine fee.
+func total_price() -> int:
+	var total := price + combine_gold
+	for part in recipe:
+		if part != null:
+			total += part.total_price()
+	return total
 
 func is_weapon() -> bool:
 	return item_type == ItemType.WEAPON
 
-func is_two_handed() -> bool:
-	return is_weapon() and handedness == Handedness.TWO_HANDED
-
-## "Two-handed weapon", "Ring", ... for tooltips.
+## "Weapon", "Item", ... for tooltips.
 func kind_label() -> String:
-	if is_weapon():
-		return "%s weapon" % HAND_NAMES[handedness]
-	return TYPE_NAMES[item_type]
+	return TYPE_NAMES.get(int(item_type), "Item")
 
 ## "Cursed: +4 damage, -2 AC" for tooltips; empty when the item moves none of these.
 func stat_summary() -> String:
 	var parts: Array[String] = []
 	for row: Array in [[move_bonus, "Move"], [jump_bonus, "Jump"], [spd_bonus, "SPD"], [ac_bonus, "AC"], [hp_bonus, "HP"], [memory_bonus, "memory"], [damage_flat, "damage"]]:
+		if row[0] != 0:
+			parts.append("%+d %s" % [row[0], row[1]])
+	var stats := stat_bonuses()
+	for i in stats.size():
+		if stats[i] != 0:
+			parts.append("%+d %s" % [stats[i], STAT_LABELS[i]])
+	for row: Array in [[accuracy_bonus, "accuracy"], [crit_range, "crit range"], [hp_regen, "HP regen"], [armor_regen, "armor regen"], [barrier_regen, "barrier regen"]]:
 		if row[0] != 0:
 			parts.append("%+d %s" % [row[0], row[1]])
 	if ap_max_bonus != 0.0:

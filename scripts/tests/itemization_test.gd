@@ -15,6 +15,7 @@ const Crystals = preload("res://scripts/progression/crystals.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
+const ShopLogic = preload("res://scripts/run/shop_logic.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 
@@ -30,6 +31,7 @@ func _init() -> void:
 	_test_slots()
 	_test_battle_slots()
 	_test_stash()
+	_test_no_rolls()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -267,3 +269,23 @@ func _test_stash() -> void:
 	var p3 := _potion(2)
 	w.add(p3)
 	_check("a split that cannot fit changes nothing", w.is_full() and w.add(_potion(2)) == null and p3.count == 2 and w.items().size() == 12)
+
+func _test_no_rolls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var fixed := true
+	var plain := true
+	for i in 200:
+		var a := Loot.roll_item(rng, 11, 6)
+		var base: Item = load(a.resource_path) if a.resource_path != "" else null
+		plain = plain and not a.has_meta("rarity")
+		for b in Loot.base_items():
+			if b.display_name == a.display_name:
+				base = b
+		fixed = fixed and base != null and a.hp_bonus == base.hp_bonus and a.ac_bonus == base.ac_bonus and a.physical_armor == base.physical_armor and a.magic_barrier == base.magic_barrier and a.damage_flat == base.damage_flat
+		if a.ability != null and base != null and base.ability != null:
+			fixed = fixed and a.ability.damage_bonus == base.ability.damage_bonus
+	_check("roll_item returns the base item's name and numbers", fixed)
+	_check("rolled items carry no rarity", plain)
+	var helm: Item = load("res://data/items/iron_helm.tres")
+	_check("shop price is the item's price", ShopLogic.price_of(helm) == helm.price and helm.price > 0)

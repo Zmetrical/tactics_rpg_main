@@ -3,7 +3,7 @@ extends RefCounted
 ## An option with `class` shows only while a living member of that class line qualifies, needs no roll, and rivals ignore it.
 ## Each event: title, text, options. An option either asks a pick-one check (stat, dc_bonus over the depth DC) with a pass / fail outcome,
 ## or is a plain choice (no check) with one outcome. Outcomes: {gold: int (x depth scale), heal: float (fraction, living members),
-## hurt: float (fraction, everyone rolls `save` first when given), item: rarity bonus (Loot.roll_item), text: String}.
+## hurt: float (fraction, everyone rolls `save` first when given), item: bonus passed to Loot.roll_item (ignored: items are fixed), text: String}.
 ## Picked per space by a hash of the run seed and the space id, so a space always holds the same event.
 
 const EVENTS: Array[Dictionary] = [

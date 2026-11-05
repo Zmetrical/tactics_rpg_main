@@ -36,10 +36,9 @@ func _ready() -> void:
 	RunState.gold += gold
 	gold_label.text = "Gold +%d   (total %d)" % [gold, RunState.gold]
 
-	var bonus := Loot.rarity_bonus_for(node)
 	if _is_boss:   # the boss keeps its bigger reward: everything, no choice
 		for i in Loot.rolls_for(node):
-			var item := Loot.roll_item(RunState.rng, node.depth(), bonus)
+			var item := Loot.roll_item(RunState.rng, node.depth())
 			var added := RunState.bag.add(item) != null
 			cards.add_child(_make_card(item, added))
 	elif Loot.rolls_for(node) > 0:
@@ -98,7 +97,7 @@ func _make_card(item: Item, added: bool, show_bag := true) -> PanelContainer:
 	var panel := RunUi.card()
 	var box := VBoxContainer.new()
 	panel.add_child(box)
-	RunUi.label(box, item.display_name, Palette.HP_RED if item.cursed else RunUi.RARITY_COLORS[int(item.get_meta("rarity", 0))])
+	RunUi.label(box, item.display_name, Palette.HP_RED if item.cursed else Palette.INK)
 	if not item.stat_summary().is_empty():
 		RunUi.label(box, item.stat_summary(), Palette.HP_RED if item.cursed else Palette.ACCENT)
 	RunUi.label(box, "Slot: %s" % item.kind_label(), Palette.INK_LIGHT)

@@ -4,9 +4,6 @@ extends RefCounted
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const HudDivider = preload("res://ui/hud/hud_divider.gd")
 
-## Indexed by Loot rarity (common, uncommon, rare). Dark enough to read on the white panels.
-const RARITY_COLORS: Array[Color] = [Palette.INK, Palette.HP_GREEN, Palette.ACCENT, Color("b8600c")]
-
 ## A flat ink-bordered card, the theme's InnerPanel (same box the equipment window uses).
 static func card() -> PanelContainer:
 	var panel := PanelContainer.new()

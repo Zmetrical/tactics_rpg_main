@@ -33,7 +33,7 @@ func _init() -> void:
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
-func _gear(fields: Dictionary, type: int = Item.ItemType.RING) -> Item:
+func _gear(fields: Dictionary, type: int = Item.ItemType.MAIN) -> Item:
 	var it := Item.new()
 	it.display_name = "Test"
 	it.item_type = type
@@ -46,7 +46,6 @@ func _member(file: String) -> Object:
 	m.unit_data = load("res://data/units/%s.tres" % file)
 	m.current_hp = m.unit_data.max_hp
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([5, 5, 5, 5, 5])
 	Classes.apply_limits(m.equipment, Classes.id_of(m))
 	return m
 
@@ -66,11 +65,8 @@ func _test_stats() -> void:
 	var ap := u.ap
 	u.start_turn()
 	_check("ap_max_bonus", is_equal_approx(u.max_ap, 6.0))
-	var slot := u.equipment.pick_ring_slot()
-	for s: int in [Equipment.Slot.RING_1, Equipment.Slot.RING_2]:
-		if u.equipment.get_item(s) == ring:
-			slot = s
-	_check("damage_flat", Rules.scaling_bonus(u, u.equipment.get_item(Equipment.Slot.MAIN_HAND).ability) >= 2)
+	var slot := _slot_of(u.equipment, ring)
+	_check("damage_flat", Rules.scaling_bonus(u, u.equipment.get_item(Equipment.Slot.PRIMARY).ability) >= 2)
 	for i in 3:
 		u.equipment.unequip(slot)
 		u.equipment.try_equip(ring, slot)
@@ -78,9 +74,10 @@ func _test_stats() -> void:
 	_check("swapping_gear_changes_nothing_permanent", u.move_range == base["move"] and u.jump == base["jump"] and u.spd == base["spd"] and u.ac == base["ac"] and u.max_hp == base["hp"] and u.skill_slots == base["slots"] and is_equal_approx(u.physical_resistance, base["pr"]))
 	var low := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	low.hp = 3
-	low.equipment.try_equip(_gear({"hp_bonus": -100}))
+	var low_item := _gear({"hp_bonus": -100})
+	low.equipment.try_equip(low_item)
 	_check("hp_penalty_never_kills", low.hp >= 1 and low.max_hp >= 1)
-	var penalised_slot := Equipment.Slot.RING_1
+	var penalised_slot := _slot_of(low.equipment, low_item)
 	low.equipment.unequip(penalised_slot)
 	_check("hp returns when removed", low.max_hp == int(low.data.max_hp))
 	var fast := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
@@ -100,6 +97,12 @@ func _test_stats() -> void:
 	var c := _gear({"cursed": true, "ac_bonus": -2, "damage_flat": 4})
 	_check("cursed_is_labelled_in_the_summary", c.stat_summary().contains("Cursed") and c.stat_summary().contains("-2 AC") and c.stat_summary().contains("+4 damage"))
 	_check("plain gear has no summary", Item.new().stat_summary() == "")
+
+func _slot_of(eq: Equipment, item: Item) -> int:
+	for s: int in Equipment.ALL_SLOTS:
+		if eq.get_item(s) == item:
+			return s
+	return Equipment.Slot.NONE
 
 func _all_items() -> Array[Item]:
 	var out: Array[Item] = []
@@ -206,24 +209,15 @@ func _test_gaps() -> void:
 	var built := PartyUnit.build(armored, Vector2i.ZERO)
 	_check("party_units_start_fights_with_full_armor", built.max_physical_armor > 0 and built.physical_armor == built.max_physical_armor)
 	var mage_unit := Unit.new(load("res://data/units/mage.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
-	_check("negative_stat_can_still_equip: the Mage holds its staff", mage_unit.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
-	var checker := Equipment.new()
-	checker.mods.assign([-1, 0, 0, 0, 0])
-	_check("negative_stat_can_still_equip: no requirement, no refusal", checker.requirement_error(_item("copper_ring")) == "")
-	_check("negative_stat_still_fails_a_real_requirement", checker.requirement_error(_item("spear")) != "")
+	_check("negative_stat_can_still_equip: the Mage holds its staff", mage_unit.equipment.get_item(Equipment.Slot.PRIMARY) != null)
 	var m := _member("fighter")
 	var full: int = m.unit_data.max_hp
-	m.equipment.try_equip(_item("glass_charm"))
+	var charm := _item("glass_charm")
+	m.equipment.try_equip(charm)
 	_check("member_max_hp_counts_gear: progression", Progression.max_hp(m) == full - 6)
 	_check("member_max_hp_counts_gear: member", m.max_hp() == full - 6)
 	_check("member_max_hp_counts_gear: checks", Checks.max_hp(m) == full - 6)
-	m.equipment.unequip(Equipment.Slot.AMULET)
+	m.equipment.unequip(_slot_of(m.equipment, charm))
 	_check("member_max_hp_returns", Progression.max_hp(m) == full)
 	var weak := _member("mage")
-	_check("usable_by_reads_stats: mage can't lift a greataxe class-wise", not Loot.usable_by(_item("greataxe"), [weak]))
-	var scout := _member("ranger")
-	var needs := _item("shortbow").duplicate() as Item
-	needs.req_dex = 9
-	_check("usable_by_reads_stats: needs more DEX", not Loot.usable_by(needs, [scout]))
-	scout.stat_bonus[&"dex"] = 9
-	_check("usable_by_reads_stats: counts level-up stats", Loot.usable_by(needs, [scout]))
+	_check("usable_by is a class check: mage can't lift a greataxe", not Loot.usable_by(_item("greataxe"), [weak]))

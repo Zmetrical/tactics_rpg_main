@@ -36,7 +36,7 @@ func _make_row(entry: Dictionary) -> PanelContainer:
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	RunUi.label(text, "%s  (%s)" % [item.display_name, item.kind_label()], RunUi.RARITY_COLORS[int(item.get_meta("rarity", 0))])
+	RunUi.label(text, "%s  (%s)" % [item.display_name, item.kind_label()], Palette.INK)
 	RunUi.label(text, _details(item), Palette.INK_LIGHT)
 	var button := Button.new()
 	button.custom_minimum_size.x = BUY_W

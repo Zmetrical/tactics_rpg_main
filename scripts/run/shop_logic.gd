@@ -9,8 +9,7 @@ const RunMap = preload("res://scripts/world/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 
 static func price_of(item: Item) -> int:
-	var rarity := int(item.get_meta("rarity", 0))
-	return roundi(RunTuning.SLOT_BASE_PRICE[item.item_type] * RunTuning.RARITY_PRICE_MULT[rarity])
+	return item.total_price()
 
 ## The node's stock, rolled from `rng` only the first time.
 static func stock_for(node: RunMap.MapNode, rng: RandomNumberGenerator) -> Array:

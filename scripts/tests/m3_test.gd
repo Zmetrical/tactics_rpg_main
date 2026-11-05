@@ -1,8 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/m3_test.gd  (docs/direction/polish_roadmap.md M3). Expect FAILS 0
-## Random growth, rolled affixes and uniques, the bench's EXP. Never touches the run save.
+## Random growth, the bench's EXP. Never touches the run save.
 const Equipment = preload("res://scripts/inventory/equipment.gd")
-const Loot = preload("res://scripts/run/loot.gd")
 const P = preload("res://data/run/progression_tuning.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const Progression = preload("res://scripts/progression/progression.gd")
@@ -56,32 +55,6 @@ func _init() -> void:
 	bench.benched = true
 	Progression.grant([field, bench], 10, rng)
 	_check("the bench earns half", field.exp == 10 and bench.exp == 5)
-
-	# Rolls: names, numbers, uniques.
-	var by_rarity := {0: 0, 1: 0, 2: 0, 3: 0}
-	var plain_common := true
-	var rolled_rare := true
-	var unique_names := {}
-	var same_base_differ := {}
-	for i in 4000:
-		var it = Loot.roll_item(rng, 11, 6)
-		var r := int(it.get_meta("rarity"))
-		by_rarity[r] += 1
-		if r == 0 and it.display_name.begins_with("Common"):
-			plain_common = false
-		if r == 2 and it.stat_summary() == "":
-			rolled_rare = false
-		if r == 3:
-			unique_names[it.display_name] = true
-		if r == 2:
-			same_base_differ[it.display_name] = true
-	print("rarities %s, %d different rare names, uniques %s" % [str(by_rarity), same_base_differ.size(), str(unique_names.keys())])
-	_check("no item is called Common", plain_common)
-	_check("every rare shows rolled numbers", rolled_rare)
-	_check("rares have many different rolls", same_base_differ.size() > 50)
-	_check("every unique can drop", unique_names.size() == Loot.UNIQUES.size())
-	for path: String in Loot.UNIQUES:
-		_check("unique base exists: %s" % path, ResourceLoader.exists(path))
 
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)

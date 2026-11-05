@@ -42,10 +42,6 @@ const SHOP_CONSUMABLES: Array[String] = [
 	"res://data/items/board/fixed_die.tres",
 	"res://data/items/board/lucky_die.tres",
 ]
-## Base price by slot, indexed by Item.ItemType (WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE, KEY). Keys are never sold.
-const SLOT_BASE_PRICE: Array[int] = [30, 18, 25, 18, 10, 22, 22, 10, 0]
-## Price multiplier by Loot.Rarity (COMMON, UNCOMMON, RARE, UNIQUE).
-const RARITY_PRICE_MULT: Array[float] = [1.0, 1.5, 2.2, 4.0]
 
 # --- Recovery ---
 const CAMPFIRE_HEAL := 0.4    # fraction of max HP

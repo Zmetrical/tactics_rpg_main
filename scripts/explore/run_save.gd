@@ -147,7 +147,7 @@ static func load_run() -> bool:
 		return false
 	var d: Dictionary = v
 	if version == 1:
-		var err := _backup_v1()
+		var err := SaveMigration.backup_once(ITEM_DIR.get_base_dir(), BACKUP_DIR, PATH)
 		if err != OK:   # the next save would overwrite the only copy, so don't start one
 			push_error("run_save: could not back up the old save (%s), not loading it" % error_string(err))
 			return false
@@ -212,15 +212,6 @@ static func load_run() -> bool:
 	RunState.set_meta(&"pending_actors", d["actors"])
 	print("run_save: loaded seed %d, tick %d, location %d" % [RunState.seed, st.round, exs.location])
 	return true
-
-
-## The first load of a version 1 save copies it and its items aside. An existing backup is never overwritten.
-static func _backup_v1() -> Error:
-	var err := SaveMigration.backup_once("user://save", BACKUP_DIR)
-	var dat := BACKUP_DIR.path_join(PATH.get_file())
-	if err == OK and not FileAccess.file_exists(dat):
-		err = DirAccess.copy_absolute(PATH, dat)
-	return err
 
 
 static func _load_item(path: String):

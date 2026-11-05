@@ -21,12 +21,54 @@ const GONE := "res://data/items/removed_long_ago.tres"
 
 const TMP := "user://_mig_test"
 
+## Item files as the old code wrote them: raw old item_type, old fields the Item script no longer has, rarity in the meta.
+const OLD_FILES := {
+	"helm.tres": """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Fine Iron Helm"
+item_type = 1
+armor_type = 2
+grid_size = Vector2i(2, 2)
+physical_armor = 5
+req_str = 2
+metadata/rarity = 2
+""",
+	"sword.tres": """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Swift Longsword of Haste"
+handedness = 0
+weapon_type = 1
+req_dex = 1
+metadata/rarity = 1
+""",
+	"unique.tres": """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Kingsbane"
+handedness = 1
+weapon_type = 3
+metadata/rarity = 3
+""",
+}
+
 # Gold the fixture's party earns: helm 18, Kingsbane 120 (30 x 4), rare ring 33 (22 x 1.5), cuirass 25, missing legs 18 by slot,
 # potion 10, crystal ring 33, no gold for the key.
 const EXPECTED_REFUND := 18 + 120 + 33 + 25 + 18 + 10 + 33
 
 var fails := 0
 var _user_items := {}
+var _gone: Array = []   # paths the fake loader treats as deleted files
 
 
 func _check(label: String, ok: bool) -> void:
@@ -51,7 +93,13 @@ func _init() -> void:
 	_test_full_stash()
 	_test_real_save_shape()
 	_test_stack_copy()
+	_test_primary_fill()
+	_test_gone_files()
+	_test_old_prices()
+	_test_twice()
+	_test_old_format()
 	_test_backup()
+	_test_failed_backup_retries()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -78,20 +126,26 @@ func _old(raw_type: int, rarity: int, name := "Old", weapon_type := 0) -> Item:
 
 
 func _fake_loader(path: String) -> Item:
+	if _gone.has(path):
+		return null
 	if path.begins_with("res://"):
 		return load(path) if ResourceLoader.exists(path) else null
 	return _user_items.get(path)
 
 
-func _member(equip: Dictionary) -> Dictionary:
-	return {"unit": "res://data/units/fighter.tres", "hp": 10, "level": 1, "equip": equip}
+## The unit's class is fighter (swords and spears) unless `class_id` says otherwise.
+func _member(equip: Dictionary, class_id := "") -> Dictionary:
+	var md := {"unit": "res://data/units/fighter.tres", "hp": 10, "level": 1, "equip": equip}
+	if class_id != "":
+		md["class"] = class_id
+	return md
 
 
 func fixture_v1() -> Dictionary:
 	return {
 		"version": 1, "seed": 7, "gold": 100,
 		"party": [
-			_member({0: HELM, 4: LONGSWORD, 5: "user://f/swift_dagger.tres"}),
+			_member({0: HELM, 4: LONGSWORD, 5: "user://f/swift_dagger.tres"}, "assassin"),
 			_member({4: "user://f/kingsbane.tres", 6: "user://f/rare_ring.tres", 1: CUIRASS, 2: GONE}),
 			_member({4: SHORTSWORD, 9: RAPIER, 10: SPEAR, 11: MACE, 12: HATCHET}),
 		],
@@ -229,6 +283,124 @@ func _test_stack_copy() -> void:
 	_check("stack file saved", ResourceSaver.save(copy, path) == OK)
 	var back: Item = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	_check("the copy keeps its count", back != null and back.count == 3)
+	_remove_tmp()
+
+
+## One member's gear through migration, with a bare run around it.
+func _one(equip: Dictionary) -> Dictionary:
+	var d := {"gold": 0, "party": [_member(equip)], "bag": [], "board_extra": {}, "actors": []}
+	return SaveMigration.migrate_v1(d, _fake_loader)
+
+
+func _test_primary_fill() -> void:
+	var off_only := _one({5: LONGSWORD})
+	_check("off hand only fills primary", _slot(off_only, 0, Equipment.Slot.PRIMARY) == LONGSWORD and off_only["party"][0]["equip"].size() == 1)
+	var pack_only := _one({9: RAPIER, 10: SPEAR})
+	_check("backpack only fills primary", _slot(pack_only, 0, Equipment.Slot.PRIMARY) == RAPIER)
+	_check("the rest stay in the backpack", _slot(pack_only, 0, Equipment.Slot.BACK_1) == SPEAR and pack_only["party"][0]["equip"].size() == 2)
+	var unique_main := _one({4: "user://f/kingsbane.tres", 5: LONGSWORD})
+	_check("a refunded main hand leaves the off hand as primary", _slot(unique_main, 0, Equipment.Slot.PRIMARY) == LONGSWORD and unique_main["gold"] == 120)
+
+	var barred_main := _one({4: DAGGER, 5: LONGSWORD})
+	_check("a class-refused main hand gives way to an allowed weapon", _slot(barred_main, 0, Equipment.Slot.PRIMARY) == LONGSWORD)
+	_check("the refused weapon rides in the backpack", _slot(barred_main, 0, Equipment.Slot.BACK_1) == DAGGER and barred_main["party"][0]["equip"].size() == 2)
+	var barred_off := _one({4: LONGSWORD, 5: DAGGER})
+	_check("a class-refused off hand leaves secondary empty", _slot(barred_off, 0, Equipment.Slot.SECONDARY) == "" and _slot(barred_off, 0, Equipment.Slot.BACK_1) == DAGGER)
+	var extra_allowed := _one({4: DAGGER, 9: MACE, 10: SPEAR})
+	_check("an allowed extra is picked past a refused one", _slot(extra_allowed, 0, Equipment.Slot.PRIMARY) == SPEAR)
+	_check("no weapon is lost picking it", extra_allowed["party"][0]["equip"].values().has(DAGGER) and extra_allowed["party"][0]["equip"].values().has(MACE))
+	var none_allowed := _one({4: DAGGER, 5: MACE})
+	_check("with nothing allowed primary stays empty", _slot(none_allowed, 0, Equipment.Slot.PRIMARY) == "")
+	_check("and both are kept", none_allowed["party"][0]["equip"].values().has(DAGGER) and none_allowed["party"][0]["equip"].values().has(MACE))
+	var many := _one({4: DAGGER, 5: MACE, 9: HATCHET, 10: "res://data/items/shortbow.tres"})
+	_check("refused weapons past the backpack reach the stash", many["party"][0]["equip"].size() == 3 and many["bag"].size() == 1)
+
+
+func _test_gone_files() -> void:
+	const RING := "res://data/items/silver_ring.tres"     # 22
+	const COAT := "res://data/items/chain_coat.tres"      # 25
+	const COPPER := "res://data/items/copper_ring.tres"   # 22
+	const SHIELD := "res://data/items/tower_shield.tres"  # 30, a weapon-slot item in the old code
+	var unknown := "res://data/items/never_heard_of.tres"
+	_gone = [HELM, CUIRASS, POTION, RING, COAT, COPPER, SHIELD, unknown]
+	var d := {
+		"gold": 100,
+		"party": [_member({0: HELM, 1: unknown, 4: LONGSWORD})],   # helm 18 by name, the unknown 25 by its old torso slot
+		"bag": [{"item": POTION, "pos": Vector2i.ZERO}, {"item": SHIELD, "pos": Vector2i.ONE}, {"item": unknown, "pos": Vector2i.ZERO}],   # 10, 30, unknown 0
+		"board_extra": {
+			"caches": {1: {"name": "c", "gold": 1, "items": [COAT]}},
+			"crystals": {0: [{"name": "x", "cell": Vector2i.ZERO, "items": [RING]}]},
+		},
+		"actors": [{"id": 1, "kind": &"rival", "gold": 5, "items": [COPPER], "party": [_member({1: CUIRASS})]}],
+	}
+	var v2 := SaveMigration.migrate_v1(d, _fake_loader)
+	_gone = []
+	_check("gone files refund worn, bag and crystal alike", v2["gold"] == 100 + 18 + 25 + 10 + 30 + 22)
+	_check("a gone file in a cache pays the cache", v2["board_extra"]["caches"][1]["gold"] == 1 + 25 and v2["board_extra"]["caches"][1]["items"].is_empty())
+	_check("gone files in a rival's loot and gear pay the rival", v2["actors"][0]["gold"] == 5 + 22 + 25)
+	_check("nothing gone is kept", v2["bag"].is_empty() and v2["board_extra"]["crystals"][0][0]["items"].is_empty())
+
+
+func _test_old_prices() -> void:
+	var cases := {CUIRASS: 25, HELM: 18, POTION: 10, "res://data/items/tower_shield.tres": 30, "res://data/items/board/double_die.tres": 10, LONGSWORD: 30}
+	for path: String in cases:
+		var it: Item = load(path)
+		var kept := it.price
+		it.price = 999
+		_check("%s refunds its old price after a re-price" % path.get_file(), SaveMigration.refund(it) == cases[path])
+		it.price = kept
+
+
+func _test_twice() -> void:
+	var input := fixture_v1()
+	_check("migrating twice gives the same result", SaveMigration.migrate_v1(input, _fake_loader) == SaveMigration.migrate_v1(input, _fake_loader))
+	_check("and the same as a fresh copy", SaveMigration.migrate_v1(input, _fake_loader) == _migrated())
+
+
+## Writes the old-format item files to `dir`. Also used by save_migration_real.gd.
+static func write_old_items(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	for f: String in OLD_FILES:
+		var out := FileAccess.open(dir.path_join(f), FileAccess.WRITE)
+		out.store_string(OLD_FILES[f])
+		out.close()
+
+
+func _test_old_format() -> void:
+	var dir := TMP + "/old"
+	write_old_items(dir)
+	var helm := ResourceLoader.load(dir + "/helm.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as Item
+	var sword := ResourceLoader.load(dir + "/sword.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as Item
+	var unique := ResourceLoader.load(dir + "/unique.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as Item
+	_check("old-format files load", helm != null and sword != null and unique != null)
+	_check("an old helm keeps its raw type and rarity", int(helm.item_type) == 1 and int(helm.get_meta("rarity", 0)) == 2)
+	_check("an old helm refunds", SaveMigration.refund(helm) == 40)
+	_check("an old helm is not a weapon", SaveMigration.match_weapon(helm) == null)
+	_check("an old rolled sword matches its base", SaveMigration.match_weapon(sword) != null and SaveMigration.match_weapon(sword).resource_path == LONGSWORD)
+	_check("an old rolled sword prices by its rarity", SaveMigration.refund(sword) == 45)
+	_check("an old unique has no base", SaveMigration.match_weapon(unique) == null)
+	_check("an old unique refunds", SaveMigration.refund(unique) == 120)
+	_remove_tmp()
+
+
+func _test_failed_backup_retries() -> void:
+	var from := TMP + "/from"
+	var to := TMP + "/to"
+	var dat := TMP + "/run_save.dat"
+	DirAccess.make_dir_recursive_absolute(from + "/items")
+	_write(from + "/items/a.txt", "item")
+	_check("a backup with a missing file fails", SaveMigration.backup_once(from, to, dat) != OK)
+	_check("a failed backup leaves no finished folder", not DirAccess.dir_exists_absolute(to))
+	_check("a failed backup leaves no temp folder", not DirAccess.dir_exists_absolute(to + ".tmp"))
+	_write(dat, "save")
+	DirAccess.make_dir_recursive_absolute(to + ".tmp")
+	_write(to + ".tmp/stale.txt", "from a crash")
+	_check("the retry succeeds", SaveMigration.backup_once(from, to, dat) == OK)
+	_check("the retry copied the items", FileAccess.get_file_as_string(to + "/items/a.txt") == "item")
+	_check("the retry copied the file", FileAccess.get_file_as_string(to + "/run_save.dat") == "save")
+	_check("nothing stale came along", not FileAccess.file_exists(to + "/stale.txt") and not DirAccess.dir_exists_absolute(to + ".tmp"))
+	_remove_dir(to)
+	_check("a trailing slash still lands in the folder", SaveMigration.backup_once(from + "/", to + "/") == OK and DirAccess.dir_exists_absolute(to) and not DirAccess.dir_exists_absolute(to + ".tmp"))
 	_remove_tmp()
 
 

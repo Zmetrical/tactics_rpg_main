@@ -52,12 +52,14 @@ const STATUS_OBSCURED := &"obscured"
 ## Item actives. Still: no stacks and no bad statuses. Reflect: melee attackers are hit back. Both end on the unit's next turn.
 const STATUS_STILL := &"still"
 const STATUS_REFLECT := &"reflect"
+## An item's on-hit: physical resist is down while it lasts (Unit.resistance).
+const STATUS_RUSTED := &"rusted"
 ## Attacking a target with any of these = Advantage. stun / silence come from Broken.
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
-const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple"]
+const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0

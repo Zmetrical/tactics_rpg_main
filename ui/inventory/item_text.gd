@@ -36,6 +36,10 @@ static func tooltip(item: Item) -> Dictionary:
 		keywords.append("Physical")
 	if item.magic_barrier != 0:
 		keywords.append("Magical")
+	var effects: Array[String] = []
+	for p in item.passives:
+		effects.append(ItemEffects.passive_text(p))
+	_add(sections, "EFFECTS", Palette.ACCENT, effects)
 	if item.ability != null and item.ability.item_effect != &"":
 		_add(sections, "ACTIVE", Palette.ACCENT, [_active_line(item.ability)])
 	elif item.ability != null:

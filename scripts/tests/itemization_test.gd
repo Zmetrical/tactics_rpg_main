@@ -5,6 +5,7 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
+const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const UnitView = preload("res://ui/hud/unit_view.gd")
@@ -38,6 +39,7 @@ func _init() -> void:
 	_test_no_rolls()
 	_test_actives()
 	_test_hotbar_clicks()
+	_test_passives()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -657,3 +659,371 @@ func _stack_label(u: Unit, bar: VBoxContainer) -> String:
 	u.equipment.get_item(Equipment.Slot.MAIN_1).count = 2
 	bar.show_data(UnitView.hotbar(u, true))
 	return bar._item_slots[0]._cost.text
+
+# --- Passives -------------------------------------------------------------------
+
+func _passive(id: StringName, amount := 0.0, radius := 0, every := 0, max_charges := 0) -> ItemPassive:
+	var p := ItemPassive.new()
+	p.id = id
+	p.amount = amount
+	p.radius = radius
+	p.every = every
+	p.max_charges = max_charges
+	return p
+
+func _passive_item(p: ItemPassive) -> Item:
+	var it := Item.new()
+	it.display_name = "Charm of %s" % p.id
+	it.item_type = Item.ItemType.MAIN
+	it.passives = [p]
+	return it
+
+func _wear(u: Unit, p: ItemPassive) -> Unit:
+	u.equipment.try_equip(_passive_item(p))
+	return u
+
+func _go_down(u: Unit) -> void:
+	u.hp = 0
+	u.go_down(3)
+
+## `times` hits of `amount` from attacker on victim; the die forced to land. Fresh AP each time.
+func _hit(b: Battle, attacker: Unit, victim: Unit, amount: int, times := 1, face := 15) -> void:
+	Rules.forced_d20 = face
+	b.current = attacker
+	for _i in times:
+		attacker.ap = 4.0
+		b.use_ability(attacker, _strike(amount), victim.cell)
+	Rules.forced_d20 = 0
+
+func _pair(first := Vector2i(1, 1), second := Vector2i(2, 1)) -> Array:
+	var a := _bare(Unit.Side.PLAYER, first)
+	var v := _bare(Unit.Side.ENEMY, second)
+	return [a, v, _arena([a, v, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])]
+
+func _test_passives() -> void:
+	var h := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var near := _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	var far := _bare(Unit.Side.PLAYER, Vector2i(3, 2))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(1, 2))
+	var b := _arena([h, near, far, foe])
+	_wear(h, _passive(&"aura_hp_regen", 1.0, 2))
+	_check("aura reaches 2 tiles", ItemEffects.aura_amount(b, near, &"aura_hp_regen") == 1.0)
+	_check("aura stops at 3", ItemEffects.aura_amount(b, far, &"aura_hp_regen") == 0.0)
+	_check("a carrier gets its own aura", ItemEffects.aura_amount(b, h, &"aura_hp_regen") == 1.0)
+	_check("an ally's aura skips enemies", ItemEffects.aura_amount(b, foe, &"aura_hp_regen") == 0.0)
+	var twin := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	b.units.append(twin)
+	_wear(twin, _passive(&"aura_hp_regen", 1.0, 2))
+	_check("copies don't stack", ItemEffects.aura_amount(b, near, &"aura_hp_regen") == 1.0)
+	b.units.erase(twin)
+	near.hp = 30
+	near.start_turn()
+	_check("aura regen lands at turn start", near.hp == 31)
+	h.equipment.move(Equipment.Slot.MAIN_1, Equipment.Slot.BACK_1)
+	_check("backpacked aura stops", ItemEffects.aura_amount(b, near, &"aura_hp_regen") == 0.0)
+	h.equipment.move(Equipment.Slot.BACK_1, Equipment.Slot.MAIN_1)
+	_go_down(h)
+	_check("a Down carrier's aura stops", ItemEffects.aura_amount(b, near, &"aura_hp_regen") == 0.0)
+	h.down_turns = 0
+	_check("a dead carrier's aura stops", ItemEffects.aura_amount(b, near, &"aura_hp_regen") == 0.0)
+	h.hp = 40
+
+	var worn := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	_wear(worn, _passive(&"lifesteal", 0.2))
+	_wear(worn, _passive(&"lifesteal", 0.3))
+	_check("two copies: the strongest counts", is_equal_approx(ItemEffects.passive(worn, &"lifesteal").amount, 0.3))
+	_check("no such passive", ItemEffects.passive(worn, &"tier_discount") == null)
+
+	var resist := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var ward := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	b = _arena([resist, ward, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	_wear(ward, _passive(&"aura_physical_resist", 0.5, 2))
+	_wear(ward, _passive(&"aura_magic_resist", 0.25, 2))
+	resist.take_damage(10, Ability.DamageType.PHYSICAL)
+	_check("physical aura reduces the hit", resist.hp == 35)
+	resist.take_damage(8, Ability.DamageType.MAGICAL)
+	_check("magic aura reduces the hit", resist.hp == 29)
+	ward.physical_resistance = 0.8
+	_check("resistance stays capped", is_equal_approx(resist.resistance(true), 0.5) and is_equal_approx(ward.resistance(true), Tuning.RESISTANCE_MAX))
+
+	var slowed := _bare(Unit.Side.ENEMY, Vector2i(1, 1))
+	var winter := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	var rate := slowed.tiles_per_ap()
+	b = _arena([slowed, winter])
+	_wear(winter, _passive(&"aura_enemy_slow", 1.0, 2))
+	_check("enemies walk 1 fewer tile per AP", is_equal_approx(slowed.tiles_per_ap(), rate - 1.0))
+	_check("the carrier's side is not slowed", is_equal_approx(winter.tiles_per_ap(), rate))
+	slowed.cell = Vector2i(6, 6)
+	_check("the slow ends out of reach", is_equal_approx(slowed.tiles_per_ap(), rate))
+	slowed.cell = Vector2i(1, 1)
+	slowed.move_range = 1
+	_check("the slow never stops a unit dead", slowed.tiles_per_ap() >= 1.0 or is_equal_approx(slowed.tiles_per_ap(), float(1) * Tuning.AP_WALK_PER_MOVE))
+
+	var rows := _pair()
+	var attacker: Unit = rows[0]
+	var victim: Unit = rows[1]
+	b = rows[2]
+	_wear(attacker, _passive(&"slow_every_n", 1.0, 0, 3))
+	var slow_id: StringName = Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]
+	_hit(b, attacker, victim, 1, 2)
+	_check("two hits don't slow yet", not victim.has_status(slow_id))
+	_check("forecast names the third hit", " ".join(Rules.explain(attacker, victim, _strike(1), b.units)).contains("third"))
+	_hit(b, attacker, victim, 1, 1, 1)
+	_check("a miss doesn't count", not victim.has_status(slow_id))
+	_hit(b, attacker, victim, 1)
+	_check("every third hit slows", victim.has_status(slow_id))
+	victim.statuses.clear()
+	_hit(b, attacker, victim, 1, 2)
+	_check("the count starts over", not victim.has_status(slow_id))
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(attacker, _passive(&"lifesteal", 0.2))
+	attacker.hp = 20
+	_hit(b, attacker, victim, 10)
+	_check("lifesteal heals 20% of core damage", attacker.hp == 22)
+	victim.physical_armor = 10
+	_hit(b, attacker, victim, 10)
+	_check("lifesteal: nothing through to Core, no heal", attacker.hp == 22)
+	var magic_strike := _strike(10)
+	magic_strike.damage_type = Ability.DamageType.MAGICAL
+	Rules.forced_d20 = 15
+	attacker.ap = 4.0
+	b.use_ability(attacker, magic_strike, victim.cell)
+	Rules.forced_d20 = 0
+	_check("lifesteal reads physical damage only", attacker.hp == 22)
+	var blood := _give(attacker, _active(&"lifesteal_up", 2))
+	b.current = attacker
+	attacker.ap = 4.0
+	b.use_ability(attacker, blood, attacker.cell)
+	victim.physical_armor = 0
+	attacker.hp = 20
+	_hit(b, attacker, victim, 10)
+	_check("the active doubles lifesteal", attacker.hp == 24)
+	attacker.start_turn()
+	attacker.hp = 20
+	_hit(b, attacker, victim, 10)
+	_check("doubled lifesteal ends on its next turn", attacker.hp == 22)
+
+	var tally := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var caster := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	var far_caster := _bare(Unit.Side.ENEMY, Vector2i(7, 7))
+	b = _arena([tally, caster, far_caster])
+	_wear(tally, _passive(&"charge_on_enemy_skill", 1.0, 3, 0, 6))
+	var skill := SkillDef.new()
+	skill.skill_id = &"test_skill"
+	skill.display_name = "Test Skill"
+	for _i in 8:
+		b.ability_used.emit(caster, skill, tally.cell)
+	_check("charges cap", ItemEffects.charges(tally) == 6)
+	tally.item_state.erase(&"charges")
+	b.ability_used.emit(far_caster, skill, tally.cell)
+	_check("too far: no charge", ItemEffects.charges(tally) == 0)
+	b.ability_used.emit(caster, _strike(1), tally.cell)
+	_check("a plain attack is no skill", ItemEffects.charges(tally) == 0)
+	b.ability_used.emit(tally, skill, tally.cell)
+	_check("its own skill gives none", ItemEffects.charges(tally) == 0)
+	var tally_active := _give(tally, _active(&"spend_charges", 1, 0, 3))
+	_check("no charges, nothing to spend", not ItemEffects.can_aim(b, tally, tally_active, tally.cell))
+	b.ability_used.emit(caster, skill, tally.cell)
+	b.ability_used.emit(caster, skill, tally.cell)
+	b.current = tally
+	tally.hp = 30
+	b.use_ability(tally, tally_active, tally.cell)
+	_check("charges spend per charge", tally.hp == 32 and tally.magic_barrier == 2 and ItemEffects.charges(tally) == 0)
+	b.ability_used.emit(caster, skill, tally.cell)
+	ItemEffects.on_battle_start(tally)
+	_check("charges reset each battle", ItemEffects.charges(tally) == 0)
+	_check("a tally's cell shows its charges", int(UnitView.hotbar(_tally_two(b, tally, caster, skill), true)["items"][0]["count"]) == 2)
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(victim, _passive(&"first_hit_less", 3.0))
+	var first_hits := []
+	for _i in 2:
+		var hp0 := victim.hp
+		_hit(b, attacker, victim, 8)
+		first_hits.append(hp0 - victim.hp)
+	_check("first hit deals 3 less, then normal", first_hits == [5, 8])
+	victim.start_turn()
+	var hp1 := victim.hp
+	_hit(b, attacker, victim, 8)
+	_check("a new round: 3 less again", hp1 - victim.hp == 5)
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(victim, _passive(&"first_hit_no_shred"))
+	victim._uncapped_hp = 200
+	victim.max_hp = 40
+	_hit(b, attacker, victim, 30)
+	_check("first hit adds no Shred", victim.armor_shred_stacks == 0 and victim.physical_impact_pool == 0.0)
+	victim.hp = 40
+	_hit(b, attacker, victim, 30)
+	_check("the second hit adds Shred", victim.armor_shred_stacks > 0)
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(attacker, _passive(&"shred_first_hit", 1.0))
+	_hit(b, attacker, victim, 1, 2)
+	_check("first landed hit each turn adds 1 Shred, once", victim.armor_shred_stacks == 1)
+	attacker.start_turn()
+	_hit(b, attacker, victim, 1)
+	_check("next turn it adds again", victim.armor_shred_stacks == 2)
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(attacker, _passive(&"shred_each_bolt", 1.0))
+	_hit(b, attacker, victim, 1, 2)
+	_check("each landed bolt adds 1 Shred", victim.armor_shred_stacks == 2)
+	var calm := _give(victim, _active(&"still"))
+	b.current = victim
+	b.use_ability(victim, calm, victim.cell)
+	_hit(b, attacker, victim, 1)
+	_check("Still stops an item's Shred too", victim.armor_shred_stacks == 2)
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	_wear(attacker, _passive(&"resist_down_on_hit", 0.05, 0, 2, 3))
+	_hit(b, attacker, victim, 1)
+	_check("a hit lowers physical resist 5%", is_equal_approx(victim.resistance(true), -0.05))
+	_hit(b, attacker, victim, 1, 5)
+	_check("it stops at 15%", is_equal_approx(victim.resistance(true), -0.15))
+	victim.start_turn()
+	victim.start_turn()
+	_check("it wears off after 2 turns", is_equal_approx(victim.resistance(true), 0.0))
+
+	rows = _pair()
+	attacker = rows[0]
+	victim = rows[1]
+	b = rows[2]
+	victim.add_status(Tuning.STATUS_OBSCURED, 2)
+	_check("Obscured gives Disadvantage", Rules.get_roll_mode(attacker, victim, _strike(1), b.units) == Rules.Mode.DIS)
+	_wear(attacker, _passive(&"ignore_obscured"))
+	_check("the passive ignores Obscured", Rules.get_roll_mode(attacker, victim, _strike(1), b.units) == Rules.Mode.NORMAL)
+	_check("the forecast drops the Obscured line", not " ".join(Rules.explain(attacker, victim, _strike(1), b.units)).contains("Disadvantage: target obscured"))
+
+	var mage := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	_wear(mage, _passive(&"tier_discount", 1.0))
+	var tiered := Ability.new()
+	tiered.energy_cost = 1
+	tiered.ap_cost = 1.0
+	mage.battery = [mage.energy_type, mage.energy_type]
+	_check("base tier pays in full", mage.energy_cost_of(tiered, 1) == 1)
+	_check("first tier-up costs 1 less", mage.energy_cost_of(tiered, 2) == tiered.energy_cost_for_tier(2) - 1)
+	mage.spend(tiered, 2)
+	_check("the discount is really spent", mage.battery.size() == 2 - (tiered.energy_cost_for_tier(2) - 1))
+	_check("only the first each turn", mage.energy_cost_of(tiered, 2) == tiered.energy_cost_for_tier(2))
+	mage.start_turn()
+	_check("a new turn, a new discount", mage.energy_cost_of(tiered, 2) == tiered.energy_cost_for_tier(2) - 1)
+
+	var walker := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var guard := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	guard.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	b = _arena([walker, guard])
+	_check("a walker draws an opportunity attack", b._can_opportunity_attack(guard, walker, Vector2i(1, 1), Vector2i(0, 1)))
+	_wear(walker, _passive(&"no_opportunity"))
+	_check("the passive draws none", not b._can_opportunity_attack(guard, walker, Vector2i(1, 1), Vector2i(0, 1)))
+
+	var pike := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var runner := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	pike.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	_wear(pike, _passive(&"free_opportunity"))
+	b = _arena([runner, pike])
+	b.oa_decider = func(_r: Unit, _m: Unit) -> bool: return true
+	pike.ap = 0.0
+	_check("the first opportunity attack needs no AP", b._can_opportunity_attack(pike, runner, runner.cell, Vector2i(3, 1)))
+	b._offer_opportunity_attacks(runner, runner.cell, Vector2i(3, 1))
+	_check("it spent none", is_equal_approx(pike.ap, 0.0))
+	_check("the second one costs again", not b._can_opportunity_attack(pike, runner, runner.cell, Vector2i(3, 1)))
+	pike.start_turn()
+	pike.ap = 0.0
+	_check("a new round, a free one again", b._can_opportunity_attack(pike, runner, runner.cell, Vector2i(3, 1)))
+
+	var keen := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var keen_foe := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	keen_foe.add_status(&"exposed", 2)
+	var keen_strike := _strike(5)
+	b = _arena([keen, keen_foe, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var plain_info := Rules.resolve_attack(b.rng, 15, keen, keen_foe, keen_strike, Rules.Mode.ADV)
+	_wear(keen, _passive(&"advantage_damage", 2.0))
+	var keen_info := Rules.resolve_attack(b.rng, 15, keen, keen_foe, keen_strike, Rules.Mode.ADV)
+	_check("a hit with Advantage deals +2", int(keen_info["damage"]) == int(plain_info["damage"]) + 2)
+	_check("no Advantage, no +2", int(Rules.resolve_attack(b.rng, 15, keen, keen_foe, keen_strike, Rules.Mode.NORMAL)["damage"]) == 5)
+
+	var maul := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var shoved := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var mace: Item = load("res://data/items/mace.tres")
+	maul.equipment.try_equip(mace, Equipment.Slot.PRIMARY)
+	_wear(maul, _passive(&"push_extra", 1.0))
+	_wear(maul, _passive(&"bump_damage", 5.0))
+	b = _arena([maul, shoved, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	Rules.forced_d20 = 15
+	b.use_ability(maul, mace.ability, shoved.cell)
+	_check("the maul pushes 2 tiles", shoved.cell == Vector2i(4, 1))
+	shoved.cell = Vector2i(7, 1)
+	maul.cell = Vector2i(6, 1)
+	var bump_before := shoved.hp
+	maul.ap = 4.0
+	b.use_ability(maul, mace.ability, shoved.cell)
+	_check("a bump deals 5", bump_before - shoved.hp >= 5 and shoved.cell == Vector2i(7, 1))
+	Rules.forced_d20 = 0
+
+	var bowman := _bare(Unit.Side.PLAYER, Vector2i(0, 0))
+	var bow: Item = load("res://data/items/longbow.tres")
+	bowman.equipment.try_equip(bow, Equipment.Slot.PRIMARY)
+	var reach := bow.ability.range_tiles
+	var beyond := Vector2i(reach + 1, 0)
+	_check("a bow stops at its range", not Rules.legal_aim(bowman, bow.ability, bowman.cell, beyond))
+	_wear(bowman, _passive(&"range_bonus", 1.0))
+	_check("+1 maximum range", Rules.legal_aim(bowman, bow.ability, bowman.cell, beyond) and not Rules.legal_aim(bowman, bow.ability, bowman.cell, beyond + Vector2i(1, 0)))
+	_check("a skill keeps its own range", not Rules.legal_aim(bowman, _strike(1, reach), bowman.cell, beyond))
+
+	var ash := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var ash_foe := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var staff: Item = load("res://data/items/ember_staff.tres")
+	ash.equipment.try_equip(staff, Equipment.Slot.PRIMARY)
+	var leaves := _passive(&"spell_leaves_surface")
+	leaves.surface = &"fire"
+	_wear(ash, leaves)
+	b = _arena([ash, ash_foe, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var distance_ok := Rules.legal_aim(ash, staff.ability, ash.cell, ash_foe.cell)
+	if not distance_ok:
+		ash_foe.cell = Vector2i(3, 1)
+	Rules.forced_d20 = 15
+	b.use_ability(ash, staff.ability, ash_foe.cell)
+	Rules.forced_d20 = 0
+	_check("the basic spell leaves its surface", b.field.surface_at(ash_foe.cell) == &"fire")
+
+	var card_item := _passive_item(_passive(&"aura_hp_regen", 1.0, 2))
+	_check("the card states a passive from its numbers", _card_text(card_item).contains("2") and _card_text(card_item).contains("+1 HP"))
+	var every_id: Array[StringName] = [&"aura_hp_regen", &"aura_magic_resist", &"aura_physical_resist", &"aura_enemy_slow", &"first_hit_less", &"first_hit_no_shred", &"shred_first_hit", &"shred_each_bolt", &"resist_down_on_hit", &"slow_every_n", &"lifesteal", &"ignore_obscured", &"tier_discount", &"no_opportunity", &"advantage_damage", &"free_opportunity", &"push_extra", &"bump_damage", &"range_bonus", &"spell_leaves_surface", &"charge_on_enemy_skill"]
+	var all_said := true
+	for id: StringName in every_id:
+		all_said = all_said and ItemEffects.passive_text(_passive(id, 1.0, 1, 3, 3)) != ""
+	_check("every passive id has a card sentence", all_said)
+	var wall := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	_wear(wall, _passive(&"first_hit_less", 3.0))
+	var opener := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	_check("the forecast number takes off the first hit", int(load("res://ui/hud/attack_forecast.gd").build(opener, wall, _strike(8), Rules.Mode.NORMAL)["dmg"]) == 5)
+	_check("the forecast says so", " ".join(Rules.explain(opener, wall, _strike(8), [opener, wall])).contains("3 less"))
+
+## Two charges on a tally that was just reset.
+func _tally_two(b: Battle, tally: Unit, caster: Unit, skill: Ability) -> Unit:
+	b.ability_used.emit(caster, skill, tally.cell)
+	b.ability_used.emit(caster, skill, tally.cell)
+	for slot in Equipment.MAIN_SLOTS:
+		if slot != Equipment.Slot.MAIN_1:
+			tally.equipment.unequip(slot)
+	return tally

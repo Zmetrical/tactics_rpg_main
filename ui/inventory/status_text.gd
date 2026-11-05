@@ -10,6 +10,7 @@ const INFO := {
 	&"exposed": {"name": "Exposed", "short": "EXPO", "text": "Attacks against this unit have Advantage."},
 	&"restrained": {"name": "Restrained", "short": "RSTR", "text": "Attacks against this unit have Advantage."},
 	&"obscured": {"name": "Obscured", "short": "OBSC", "text": "Attacks against this unit have Disadvantage."},
+	&"rusted": {"name": "Rusted", "short": "RUST", "text": "An item's hits have lowered this unit's physical resist while this lasts."},
 	&"still": {"name": "Still", "short": "STIL", "text": "Gains no stacks and no bad statuses until its next turn."},
 	&"reflect": {"name": "Spines", "short": "SPIN", "text": "Melee attackers are hurt by a share of the damage they deal, until its next turn."},
 	&"wet": {"name": "Wet", "short": "WET", "text": "Soaked. Some water and ice skills hit it harder."},

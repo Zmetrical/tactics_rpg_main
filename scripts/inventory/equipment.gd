@@ -177,6 +177,15 @@ func item_actives() -> Array[Ability]:
 			out.append(item.ability)
 	return out
 
+## Every passive of the items that count: Primary and Main.
+func active_passives() -> Array:
+	var out: Array = []
+	for s in ACTIVE_SLOTS:
+		var item: Item = _items[s]
+		if item != null:
+			out.append_array(item.passives)
+	return out
+
 ## Sum of one defense property ("physical_armor" or "magic_barrier") over Primary and Main.
 func total_defense(property: StringName) -> float:
 	var total := 0.0

@@ -295,7 +295,7 @@ func _fly_cost(ability: Ability, tier: int) -> void:
 		t.tween_property(flying, "position", flying.position + Vector2(0.0, -FLY_RISE), FLY_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		t.parallel().tween_property(flying, "modulate:a", 0.0, FLY_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t.tween_callback(flying.queue_free)
-	_spent_energy = ability.energy_cost_for_tier(tier)
+	_spent_energy = _active.energy_cost_of(ability, tier) if _active != null else ability.energy_cost_for_tier(tier)
 	if _spent_energy > 0:
 		sound_cue.emit(&"card_spend")
 

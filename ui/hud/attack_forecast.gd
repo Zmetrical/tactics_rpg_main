@@ -3,6 +3,7 @@ extends RefCounted
 ## Mirrors Rules.resolve_attack / resolve_save. Attacks read Rules.hit_chance; saves are worked out here (d20 + mod + PROF vs DC).
 
 const Ability = preload("res://scripts/battle/ability.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -19,10 +20,13 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability)
 	if stepped:
 		bonus += Rules.step_bonus(ability.damage_dice)
+	if mode == Rules.Mode.ADV and ability.roll == Ability.Roll.ATTACK:
+		bonus += ItemEffects.advantage_bonus(attacker)
 	var matchup := Rules.matchup_mult(attacker, defender, ability)
-	var dmg_min := roundi(maxi(dice.x + bonus, 0) * matchup)
-	var dmg_max := roundi(maxi(dice.x * dice.y + bonus, 0) * matchup)
-	var dmg_avg := roundi(maxi(roundi(dice.x * (dice.y + 1) / 2.0) + bonus, 0) * matchup)
+	var less := ItemEffects.first_hit_less(defender)   # an item on the target takes this off the first hit
+	var dmg_min := maxi(roundi(maxi(dice.x + bonus, 0) * matchup) - less, 0)
+	var dmg_max := maxi(roundi(maxi(dice.x * dice.y + bonus, 0) * matchup) - less, 0)
+	var dmg_avg := maxi(roundi(maxi(roundi(dice.x * (dice.y + 1) / 2.0) + bonus, 0) * matchup) - less, 0)
 	var explain := Rules.explain(attacker, defender, ability, all_units)
 
 	var hit := 100

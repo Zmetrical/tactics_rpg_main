@@ -50,7 +50,7 @@ static func roll_damage_parts(rng: RandomNumberGenerator, ability: Ability, doub
 	var dice := ability.damage_dice
 	var bonus := ability.damage_bonus + scaling_bonus(attacker, ability)
 	if mode == Mode.ADV:
-		bonus += step_bonus(dice)
+		bonus += step_bonus(dice) + ItemEffects.advantage_bonus(attacker)
 		dice = step_dice(dice)
 	var base := roll_dice(rng, dice)
 	var crit := roll_dice(rng, dice) if double_dice else 0
@@ -108,12 +108,19 @@ static func form_of(user: Unit, ability: Ability) -> Dictionary:
 		return {}
 	return Weapons.FORMS.get(weapon.weapon_type, {})
 
+## How far `ability` reaches for this unit: a weapon's own attack can gain range from an item.
+static func range_of(user: Unit, ability: Ability) -> int:
+	var weapon := user.weapon_for(ability)
+	if weapon != null and weapon.ability == ability:
+		return ability.range_tiles + ItemEffects.range_bonus(user)
+	return ability.range_tiles
+
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
 	if move_aim.is_valid() and Opportunities.is_move_action(ability):
 		return move_aim.call(user, ability, from, aim)
 	var d := Grid.distance(from, aim)
-	if d > ability.range_tiles:
+	if d > range_of(user, ability):
 		return false
 	var form := form_of(user, ability)
 	if form.is_empty():
@@ -136,7 +143,7 @@ static func hit_cells(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 	var dir := (aim - from).clampi(-1, 1)
 	match form.get("shape", &""):
 		&"line", &"first":
-			for i in range(1, ability.range_tiles + 1):
+			for i in range(1, range_of(user, ability) + 1):
 				var c := from + dir * i
 				if map != null and (not map.has_tile(c) or map.walls.has(c)):
 					break
@@ -224,7 +231,7 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 			if back_blocked(attacker, target, all_units):
 				return "target's back is blocked"
 		Weapons.Type.BOW:
-			if Grid.distance(attacker.cell, target.cell) >= ability.range_tiles:
+			if Grid.distance(attacker.cell, target.cell) >= range_of(attacker, ability):
 				return "at maximum range"
 		Weapons.Type.CROSSBOW:
 			if attacker.height > target.height:
@@ -262,7 +269,7 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 			adv = true
 	if attacker.height - target.height <= -1:
 		dis = true
-	if target.has_status(Tuning.STATUS_OBSCURED):
+	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 		dis = true
 	if ability.range_tiles > 1 and not ability.reach:
 		for u: Unit in all_units:
@@ -318,13 +325,14 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 			lines.append("High ground: %+d" % above)
 		if attacker.height - target.height <= -1:
 			lines.append("Disadvantage: uphill")
-		if target.has_status(Tuning.STATUS_OBSCURED):
+		if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 			lines.append("Disadvantage: target obscured")
 		if ability.range_tiles > 1 and not ability.reach:
 			for u: Unit in all_units:
 				if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
 					lines.append("Disadvantage: enemy adjacent")
 					break
+	lines.append_array(ItemEffects.forecast_lines(attacker, target, ability))
 	return lines
 
 ## What this attack would do for the Battery, for the forecast: the pip it earns, or why it earns none.

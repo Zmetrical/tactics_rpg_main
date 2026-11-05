@@ -4,6 +4,7 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
@@ -66,6 +67,11 @@ var acted := false
 var statuses: Dictionary = {}
 ## What its items remember in this fight, never on the shared Item: uses spent, charges, hit counts, an active still running (ItemEffects).
 var item_state: Dictionary = {}
+## What item_state forgets when this unit's turn begins: this turn's or this round's "first" flags and what its actives keep going until then.
+const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult", &"hit_taken", &"shred_hit", &"free_opp", &"tier_up_used"]
+## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
+var item_passives: Array = []
+var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
 ## Stun costs this unit AP instead of its turn (the boss: EncounterBuilder.scale_enemy).
 var stun_resist := false
 ## Attacked with a Dagger this turn: walking away draws no opportunity attack.
@@ -285,7 +291,15 @@ func set_scene_actions(list: Array[Ability]) -> void:
 	_scene_actions = list
 	_rebuild_abilities()
 
+## The fight it is in: Battle sets this. Null outside one, where no aura reaches it.
+func set_fight(battle: Object) -> void:
+	_fight = weakref(battle)
+
+func fight() -> Object:
+	return _fight.get_ref() if _fight != null else null
+
 func _rebuild_abilities() -> void:
+	item_passives = equipment.active_passives()
 	abilities.clear()
 	abilities.append_array(_scene_actions)
 	for a in equipment.granted_abilities():
@@ -412,7 +426,8 @@ func mod(stat: int) -> int:
 
 ## Phase 1. Order: (1) ablative mitigation, (2) threshold accumulation, (3) stack generation. Returns a report for the log/HUD.
 ## `attacker` (optional) brings its STR Shred bonus, DEX Pierce and INT Magic Pen into it.
-func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker = null) -> Dictionary:  # attacker is a Unit (untyped: a script can't name itself as a type)
+## `no_stacks`: an item made this one hit add none. Damage still lands.
+func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker = null, no_stacks := false) -> Dictionary:  # attacker is a Unit (untyped: a script can't name itself as a type)
 	var report := {"incoming": amount, "after_resistance": 0, "to_defense": 0, "to_core": 0, "stacks_gained": 0, "pierced": 0, "crossed": 0, "new_mark": 0}
 	if amount <= 0 or not is_alive():
 		return report
@@ -421,8 +436,7 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 	# Optional pre-step, OFF by default so the order is exactly: ablative, accumulate, stacks.
 	var dealt := amount
 	if Tuning.APPLY_RESISTANCE_IN_TAKE_DAMAGE:
-		var resistance := physical_resistance if physical else magic_resistance
-		dealt = maxi(roundi(amount * (1.0 - resistance)), 0)
+		dealt = maxi(roundi(amount * (1.0 - resistance(physical))), 0)
 	report["after_resistance"] = dealt
 
 	# 1. Ablative mitigation: defense absorbs first, the remainder hits Core Health.
@@ -446,7 +460,7 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 	if attacker != null and physical:
 		impact *= 1.0 + attacker.shred_bonus()
 	impact *= 1.0 - resolve()
-	if has_status(Tuning.STATUS_STILL):
+	if has_status(Tuning.STATUS_STILL) or no_stacks:
 		impact = 0.0
 	if physical:
 		physical_impact_pool += impact
@@ -483,6 +497,21 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 	if dealt > 0 and stacks_now >= Tuning.TIER2_STACK_COST:
 		report["crossed"] = stacks_now
 	return report
+
+## What the hit is scaled by, right now: its own resistance, the strongest aura around it, and any Rusted on it, within the caps.
+func resistance(physical: bool) -> float:
+	var value := physical_resistance if physical else magic_resistance
+	value += ItemEffects.aura_amount(fight(), self, &"aura_physical_resist" if physical else &"aura_magic_resist")
+	if physical and has_status(Tuning.STATUS_RUSTED):
+		value -= float(item_state.get(&"rust", 0.0))
+	return clampf(value, Tuning.RESISTANCE_MIN, Tuning.RESISTANCE_MAX)
+
+## An item adds Armor Shred directly. Still turns it away.
+func add_shred(stacks: int) -> void:
+	if has_status(Tuning.STATUS_STILL) or stacks <= 0:
+		return
+	armor_shred_stacks = mini(armor_shred_stacks + stacks, Tuning.MAX_STACKS)
+	shred_fed = true
 
 # --- Stat effects (values in combat_tuning.gd) -----------------------------
 ## STR: extra physical impact fed to Armor Shred by this unit's hits (0.2 = +20%).
@@ -580,10 +609,10 @@ func start_turn() -> void:
 	acted = false
 	ap_before_turn = ap
 	ap = minf(ap + Tuning.AP_REGEN + float(item_state.get(&"rally_ap", 0)), max_ap)
-	item_state.erase(&"rally_ap")
-	item_state.erase(&"haste")
+	for key: StringName in TURN_STATE:
+		item_state.erase(key)
 	if is_alive():
-		hp = mini(hp + roundi(equipment.total_defense(&"hp_regen")), max_hp)
+		hp = mini(hp + roundi(equipment.total_defense(&"hp_regen") + ItemEffects.aura_amount(fight(), self, &"aura_hp_regen")), max_hp)
 		physical_armor = mini(physical_armor + roundi(equipment.total_defense(&"armor_regen")), max_physical_armor)
 		magic_barrier = mini(magic_barrier + roundi(equipment.total_defense(&"barrier_regen")), max_magic_barrier)
 	free_walk = false
@@ -594,9 +623,10 @@ func start_turn() -> void:
 	_tick_cooldowns()
 	_tick_statuses()
 
-## Tiles one AP buys. Slowed halves it, an item's haste multiplies it.
+## Tiles one AP buys. Slowed halves it, an item's haste multiplies it, an enemy's aura takes tiles off, though never below one tile.
 func tiles_per_ap() -> float:
 	var rate := float(move_range) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
+	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
 	return rate * 0.5 if has_status(Tuning.EFFECT_TIER2[StatusCategory.PHYSICAL]) else rate
 
 ## How far every AP left would take it, part-tile included.
@@ -641,7 +671,7 @@ func is_drained() -> bool:
 ## The first must match the skill's type or be this unit's own. The borrowed pip goes first, since it can't be passed on.
 func pips_for(a: Ability, tier: int = 1) -> Array[int]:
 	var out: Array[int] = []
-	var cost := a.energy_cost_for_tier(tier)
+	var cost := energy_cost_of(a, tier)
 	if cost <= 0 or energy_held() < cost:
 		return out
 	var order: Array[int] = []
@@ -663,10 +693,21 @@ func pips_for(a: Ability, tier: int = 1) -> Array[int]:
 	return out
 
 func can_pay_energy(a: Ability, tier: int = 1) -> bool:
-	return a.energy_cost_for_tier(tier) <= 0 or not pips_for(a, tier).is_empty()
+	return energy_cost_of(a, tier) <= 0 or not pips_for(a, tier).is_empty()
+
+## What `a` at `tier` costs this unit: an item can take Energy off its first tier-up each turn.
+func energy_cost_of(a: Ability, tier: int = 1) -> int:
+	var cost := a.energy_cost_for_tier(tier)
+	if tier > 1 and not item_state.has(&"tier_up_used"):
+		var discount = ItemEffects.passive(self, &"tier_discount")
+		if discount != null:
+			cost = maxi(cost - roundi(discount.amount), 0)
+	return cost
 
 func _pay_energy(a: Ability, tier: int) -> void:
 	var used := pips_for(a, tier)
+	if tier > 1:
+		item_state[&"tier_up_used"] = true
 	used.sort()
 	used.reverse()
 	for i in used:

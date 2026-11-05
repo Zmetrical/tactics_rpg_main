@@ -148,6 +148,9 @@ func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
 	Rules.map = p_grid
 	Rules.move_aim = _move_aim_legal
 	units.assign(p_units)
+	for u in units:
+		u.set_fight(self)
+	ability_used.connect(_on_ability_used)
 	rng = p_rng
 
 # --- Start / turn order ------------------------------------------------------
@@ -678,12 +681,15 @@ func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vecto
 		if not take:
 			continue
 		var melee := _melee_ability(reactor)
-		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_afford(Tuning.AP_OPPORTUNITY_COST):
+		var swing_cost := ItemEffects.opportunity_cost(reactor)
+		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_afford(swing_cost):
 			break
 		_undo = {}   # they got their swing at it: no taking that back
-		reactor.ap -= Tuning.AP_OPPORTUNITY_COST
+		reactor.ap -= swing_cost
+		if swing_cost <= 0.0:
+			reactor.item_state[&"free_opp"] = true
 		opportunity_attack.emit(reactor, mover)
-		log_message.emit("%s makes an opportunity attack on %s (-%s AP)" % [reactor.unit_name, mover.unit_name, ap_str(Tuning.AP_OPPORTUNITY_COST)])
+		log_message.emit("%s makes an opportunity attack on %s (-%s AP)" % [reactor.unit_name, mover.unit_name, ap_str(swing_cost)])
 		_resolve(reactor, melee, [mover], mover.cell, "reaction")
 		var opened := _resolve_opened
 		if presenting:
@@ -843,9 +849,9 @@ func _can_opportunity_attack(reactor: Unit, mover: Unit, from_cell: Vector2i, to
 	if reactor == mover or not reactor.is_alive() or reactor.side == mover.side:
 		return false
 	var melee := _melee_ability(reactor)
-	if melee == null or is_charging(reactor) or not reactor.can_afford(Tuning.AP_OPPORTUNITY_COST):
+	if melee == null or is_charging(reactor) or not reactor.can_afford(ItemEffects.opportunity_cost(reactor)):
 		return false
-	if mover.free_walk:
+	if mover.free_walk or ItemEffects.passive(mover, &"no_opportunity") != null:
 		return false
 	return Grid.distance(reactor.cell, from_cell) == 1 and Grid.distance(reactor.cell, to_cell) > 1
 
@@ -1055,18 +1061,25 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
+		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
 		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
-		if v.side != user.side and amount > 0:
+		if v.side != user.side and dealt > 0 and not info.get("success", false):
+			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"])))
+		if v.side != user.side and dealt > 0:
 			if yielder == null:
 				yielder = v
 			killed = killed or not v.is_alive()
 		_apply_skill_status(ability, v, info)
 		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, hit_row))
 		if tag != "reaction" and int(Rules.form_of(user, ability).get("push", 0)) > 0 and info.get("hit", false) and v.is_alive():
-			var bump := _push(user, v, hit_row)
-			if not bump.is_empty():
-				results.append(bump)
-		var spines := ItemEffects.reflect_row(self, user, v, ability, amount)
+			for _tile in int(Rules.form_of(user, ability).get("push", 0)) + ItemEffects.extra_push(user):
+				var bump := _push(user, v, hit_row)
+				if not bump.is_empty():
+					results.append(bump)
+					break
+				if not v.is_alive():
+					break
+		var spines := ItemEffects.reflect_row(self, user, v, ability, dealt)
 		if not spines.is_empty():
 			results.append(spines)
 	if Rules.form_of(user, ability).get("slip", false):
@@ -1083,6 +1096,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		_undo = {}
 		action_executed.emit(user, ability, cell, results, tag)
 	_leave_ground(user, ability, cell)
+	ItemEffects.leave_spell_surface(self, user, ability, cell)
 	_resolve_opened = false
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_resolve_opened = true
@@ -1126,6 +1140,9 @@ func _rupture(victim: Unit) -> void:
 			row["tier_word"] = "RUPTURE"
 			_rupture_rows.append(row)
 
+func _on_ability_used(user: Unit, ability: Ability, _cell: Vector2i) -> void:
+	ItemEffects.note_skill_used(self, user, ability)
+
 func _take_ruptures() -> Array:
 	var rows := _rupture_rows
 	_rupture_rows = []
@@ -1136,7 +1153,7 @@ func _take_ruptures() -> Array:
 func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
 	if Rules.back_blocked(user, victim, units):
 		log_message.emit("%s slams into what's behind it" % victim.unit_name)
-		return _apply_damage(user, victim, Tuning.PUSH_BUMP_DAMAGE, {}, Ability.DamageType.PHYSICAL)
+		return _apply_damage(user, victim, ItemEffects.bump_damage(user), {}, Ability.DamageType.PHYSICAL)
 	var gap := victim.cell - user.cell
 	if gap.x != 0 and gap.y != 0:
 		return {}
@@ -1177,7 +1194,9 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> vo
 		log_message.emit("%s is %s" % [victim.unit_name, String(id).capitalize()])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
-	var report := victim.take_damage(amount, damage_type, attacker)
+	var taken := ItemEffects.before_hit(attacker, victim, amount, damage_type)
+	amount = taken["amount"]
+	var report := victim.take_damage(amount, damage_type, attacker, taken["no_stacks"])
 	damage_dealt.emit(attacker, victim, amount, info)
 	# Two short lines instead of one long one: what was rolled, then what it did.
 	var who := victim.unit_name
@@ -1248,6 +1267,7 @@ func add_reinforcement(data: Resource, near: Vector2i) -> Unit:
 	if best_d == 1 << 30:
 		return null
 	var u := Unit.new(data, Unit.Side.ENEMY, best)
+	u.set_fight(self)
 	u.grant_role_instant()
 	u.height = grid.height_at(best)
 	units.append(u)
@@ -1595,7 +1615,7 @@ func _run_ai(unit: Unit) -> void:
 				use_ability(unit, rescue, plan["aim"])
 			continue
 		var ability: Ability = plan["ability"]
-		if ability == null or not (unit.can_use(ability) or ability is Opportunities.Action) or Grid.distance(unit.cell, plan["aim"]) > ability.range_tiles:
+		if ability == null or not (unit.can_use(ability) or ability is Opportunities.Action) or Grid.distance(unit.cell, plan["aim"]) > Rules.range_of(unit, ability):
 			break
 		var target := unit_at(plan["aim"])
 		attack_lineup.emit(unit, target if target != null else unit, ability)

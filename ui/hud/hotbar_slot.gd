@@ -35,7 +35,8 @@ var accent: Color = Palette.INK
 var faint := false
 ## GEAR only: the item's active, as an index into unit.abilities, or -1. A click then aims it.
 var action_id := -1
-var _count := 0   # GEAR only: how many are in the stack
+var _count := 0   # GEAR only: how many are in the stack, or the charges it holds
+var _charged := false   # GEAR only: a count of charges, which shows from 1
 
 ## AP this ability spends (0 for blank / gear cells). The hotbar previews it on the AP bar.
 var ap_cost := 0.0
@@ -124,6 +125,7 @@ func set_data(d: Dictionary) -> void:
 		_cooldown = int(d.get("cooldown", 0))
 		action_id = int(d.get("action_id", -1))
 		_count = int(d.get("count", 0))
+		_charged = bool(d.get("charged", false))
 		_cost.text = _cooldown_text()   # the AP cost is not drawn on the slot (tooltip and AP bar preview show it); turns of cooldown left are
 		_usable = bool(d.get("usable", true))
 		_has_item = bool(d.get("has_item", true))
@@ -146,7 +148,7 @@ func _pop_ready() -> void:
 func _cooldown_text() -> String:
 	if _cooldown > 0:
 		return str(_cooldown)
-	return "x%d" % _count if _count > 1 else ""
+	return "x%d" % _count if _count > 1 or (_charged and _count > 0) else ""
 
 func is_blank() -> bool:
 	return _blank

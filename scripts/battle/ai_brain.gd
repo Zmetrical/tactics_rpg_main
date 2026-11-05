@@ -189,7 +189,7 @@ static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dict
 			if Rules.form_of(unit, a).has("shape") or Rules.form_of(unit, a).has("min_range"):
 				formed.append(a)
 			else:
-				ranges[a.range_tiles + a.area_radius] = true
+				ranges[Rules.range_of(unit, a) + a.area_radius] = true
 	for r: int in ranges:
 		for from: Vector2i in move:
 			for dx in range(-r, r + 1):
@@ -200,7 +200,7 @@ static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dict
 						attack[c] = true
 	for a: Ability in formed:
 		for from: Vector2i in ([unit.cell] if Rules.form_of(unit, a).get("still", false) else move.keys()):
-			for c: Vector2i in _diamond(from, a.range_tiles):
+			for c: Vector2i in _diamond(from, Rules.range_of(unit, a)):
 				if grid.has_tile(c) and Rules.legal_aim(unit, a, from, c, true):
 					for hit: Vector2i in Rules.hit_cells(unit, a, from, c):
 						if grid.has_tile(hit):
@@ -345,6 +345,8 @@ static func _average(attacker: Unit, target: Unit, ability: Ability, units: Arra
 	var dice := Rules.step_dice(ability.damage_dice) if stepped else ability.damage_dice
 	var parts := dice.to_lower().split("d")
 	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability) + (Rules.step_bonus(ability.damage_dice) if stepped else 0)
+	if stepped and ability.roll == Ability.Roll.ATTACK:
+		bonus += Rules.ItemEffects.advantage_bonus(attacker)
 	return maxf(parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + bonus, 0.0) * Rules.matchup_mult(attacker, target, ability)
 
 ## `h`'s strongest usable attack on `target`, wherever each stands now. Cheap enough to call per cell.
@@ -368,7 +370,7 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 		return out
 	var form := Rules.form_of(unit, ability)
 	if form.has("shape") or form.has("min_range") or form.has("still"):
-		for c: Vector2i in _diamond(cell, ability.range_tiles):
+		for c: Vector2i in _diamond(cell, Rules.range_of(unit, ability)):
 			if battle.grid.has_tile(c) and Rules.legal_aim(unit, ability, cell, c):
 				for hit: Vector2i in Rules.hit_cells(unit, ability, cell, c):
 					var fallen: Unit = battle.down_at(hit)
@@ -378,15 +380,15 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 		return out
 	if ability.area_radius <= 0:
 		for u: Unit in battle.units:
-			if u.is_down() and u.side != unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
+			if u.is_down() and u.side != unit.side and Grid.distance(cell, u.cell) <= Rules.range_of(unit, ability):
 				out.append(u.cell)
 	for h in hostiles:
-		if Grid.distance(cell, h.cell) <= ability.range_tiles:
+		if Grid.distance(cell, h.cell) <= Rules.range_of(unit, ability):
 			out.append(h.cell)
 		if ability.area_radius > 0:
 			for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
 				var c: Vector2i = h.cell + d
-				if Grid.distance(cell, c) <= ability.range_tiles and battle.grid.has_tile(c) and not out.has(c):
+				if Grid.distance(cell, c) <= Rules.range_of(unit, ability) and battle.grid.has_tile(c) and not out.has(c):
 					out.append(c)
 	return out
 
@@ -413,7 +415,7 @@ static func _best_range(u: Unit) -> int:
 	var best := 1
 	for a: Ability in u.abilities:
 		if a.damage_dice != "" and not (a is SpellDef) and a.get("heals") != true and not (a is Opportunities.Action):
-			best = maxi(best, a.range_tiles)
+			best = maxi(best, Rules.range_of(u, a))
 	return best
 
 static func _has_ranged(u: Unit) -> bool:

@@ -4,6 +4,7 @@ extends Resource
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 
 enum ItemType { WEAPON = 0, MAIN = 1, CONSUMABLE = 7, KEY = 8 }
 ## Shop and recipe grouping (docs/inventory/itemization.md).
@@ -71,6 +72,8 @@ const TYPE_NAMES: Dictionary = {0: "Weapon", 1: "Item", 7: "Consumable", 8: "Key
 @export var hp_regen: int = 0
 @export var armor_regen: int = 0
 @export var barrier_regen: int = 0
+## Effects that aren't a number on a stat line. On while the item is in Primary or Main.
+@export var passives: Array[ItemPassive] = []
 
 const STAT_LABELS: Array[String] = ["STR", "DEX", "CON", "INT", "WIS"]
 

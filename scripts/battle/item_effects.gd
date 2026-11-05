@@ -6,6 +6,7 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -24,6 +25,32 @@ static func holder_slot(u: Unit, a: Ability) -> int:
 		if item != null and item.ability == a:
 			return slot
 	return Equipment.Slot.NONE
+
+## The one passive of this id it has on, the strongest if it wears copies: they never stack. Null when it has none.
+static func passive(u: Unit, id: StringName) -> ItemPassive:
+	var best: ItemPassive = null
+	for p: ItemPassive in u.item_passives:
+		if p.id == id and (best == null or p.amount > best.amount):
+			best = p
+	return best
+
+static func _amount(u: Unit, id: StringName) -> int:
+	var p := passive(u, id)
+	return roundi(p.amount) if p != null else 0
+
+## The strongest aura of this id reaching `unit`, from a carrier who is up: a Down, dead or backpacked one gives nothing. 0 outside a fight.
+static func aura_amount(battle: Object, unit: Unit, id: StringName) -> float:
+	if battle == null:
+		return 0.0
+	var hostile_aura := id == &"aura_enemy_slow"
+	var best := 0.0
+	for u: Unit in battle.units:
+		if u.item_passives.is_empty() or not u.is_alive() or u.is_down() or (u.side != unit.side) != hostile_aura:
+			continue
+		var p := passive(u, id)
+		if p != null and Grid.distance(u.cell, unit.cell) <= p.radius:
+			best = maxf(best, p.amount)
+	return best
 
 ## One use of a consumable comes off its stack. The last one empties the slot.
 static func _consume(u: Unit, slot: int) -> void:
@@ -47,6 +74,8 @@ static func on_battle_start(u: Unit) -> void:
 ## Who an active would act on from `cell`. Empty for a surface, which aims at ground.
 static func targets(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> Array:
 	var out: Array = []
+	if a.item_effect == &"spend_charges" and charges(user) <= 0:
+		return out
 	if ON_SELF.has(a.item_effect):
 		out.append(user)
 	elif ON_ALLIES.has(a.item_effect):
@@ -167,6 +196,17 @@ static func _apply_to(battle: Object, user: Unit, a: Ability, v: Unit) -> Dictio
 		&"haste_walk":
 			v.item_state[&"haste"] = amount
 			return _word_row(v, "HASTE")
+		&"lifesteal_up":
+			v.item_state[&"lifesteal_mult"] = amount
+			return _word_row(v, "LIFESTEAL x%d" % amount)
+		&"spend_charges":
+			var spent := charges(v)
+			v.item_state.erase(&"charges")
+			var mended: Dictionary = battle._heal(user, v, a, spent * amount)
+			var warded := mini(spent * amount, v.max_magic_barrier - v.magic_barrier)
+			v.magic_barrier += warded
+			battle.log_message.emit("%s spends %d charges: +%d HP, +%d Barrier" % [v.unit_name, spent, int(mended["gain"]), warded])
+			return mended
 		&"rally_ap":
 			v.item_state[&"rally_ap"] = amount
 			return _word_row(v, "+%d AP NEXT TURN" % amount)
@@ -197,6 +237,110 @@ static func _apply_to(battle: Object, user: Unit, a: Ability, v: Unit) -> Dictio
 ## A row with no blow in it: only a word over the unit.
 static func _word_row(v: Unit, word: String) -> Dictionary:
 	return {"unit": v, "amount": 0, "effect": true, "tier_word": word, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
+
+# --- Passives in a fight ---------------------------------------------------------
+
+## What a blow really deals, and whether it adds stacks. The target's first hit since its own turn began meets its shield and its plate.
+## Round means that: the game's clock has no rounds of its own. The ground and a Rupture have no attacker and don't count.
+static func before_hit(attacker: Unit, victim: Unit, amount: int, damage_type: int) -> Dictionary:
+	var out := {"amount": amount, "no_stacks": false}
+	if attacker == null or amount <= 0 or victim.item_state.has(&"hit_taken"):
+		return out
+	if not victim.item_passives.is_empty():
+		out["amount"] = maxi(amount - first_hit_less(victim), 0)
+		out["no_stacks"] = damage_type == Ability.DamageType.PHYSICAL and passive(victim, &"first_hit_no_shred") != null
+		victim.item_state[&"hit_taken"] = true
+	return out
+
+## What the target's item would take off the next blow: 0 once it has been hit this round. The forecast reads this too.
+static func first_hit_less(victim: Unit) -> int:
+	return 0 if victim.item_state.has(&"hit_taken") else _amount(victim, &"first_hit_less")
+
+## A blow landed on an enemy and did damage: on-hit effects, never a chance. Rows for what the fight should show.
+static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Ability, dealt_to_core: int) -> Array:
+	var rows: Array = []
+	if attacker.item_passives.is_empty():
+		return rows
+	var physical := a.damage_type == Ability.DamageType.PHYSICAL
+	var steal := passive(attacker, &"lifesteal")
+	if steal != null and physical and dealt_to_core > 0 and attacker.is_alive():
+		var gain := mini(roundi(dealt_to_core * steal.amount * float(attacker.item_state.get(&"lifesteal_mult", 1))), attacker.max_hp - attacker.hp)
+		if gain > 0:
+			attacker.hp += gain
+			battle.log_message.emit("%s drinks %d HP from the blow" % [attacker.unit_name, gain])
+			rows.append({"unit": attacker, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": attacker.hp, "report": {}})
+	if not victim.is_alive():
+		return rows
+	if physical:
+		var first := passive(attacker, &"shred_first_hit")
+		if first != null and not attacker.item_state.has(&"shred_hit"):
+			attacker.item_state[&"shred_hit"] = true
+			victim.add_shred(roundi(first.amount))
+		var bolt := passive(attacker, &"shred_each_bolt")
+		if bolt != null:
+			victim.add_shred(roundi(bolt.amount))
+	var rust := passive(attacker, &"resist_down_on_hit")
+	if rust != null:
+		var had := int(victim.item_state.get(&"rust_stacks", 0)) if victim.has_status(Tuning.STATUS_RUSTED) else 0
+		if victim.add_status(Tuning.STATUS_RUSTED, rust.every):
+			var stacks := mini(had + 1, maxi(rust.max_charges, 1))
+			victim.item_state[&"rust_stacks"] = stacks
+			victim.item_state[&"rust"] = stacks * rust.amount
+	var slow := passive(attacker, &"slow_every_n")
+	if slow != null and slow.every > 0:
+		var count := int(attacker.item_state.get(&"slow_hits", 0)) + 1
+		if count >= slow.every:
+			count = 0
+			if victim.add_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL], roundi(slow.amount)):
+				battle.log_message.emit("%s is Slowed" % victim.unit_name)
+		attacker.item_state[&"slow_hits"] = count
+	return rows
+
+## A skill or spell was used: every enemy of the user carrying a tally, close enough, gains a charge.
+static func note_skill_used(battle: Object, user: Unit, a: Ability) -> void:
+	if a.get("skill_id") == null and a.get("spell_id") == null:
+		return
+	for u: Unit in battle.units:
+		if u.item_passives.is_empty() or u.side == user.side or not u.is_alive():
+			continue
+		var p := passive(u, &"charge_on_enemy_skill")
+		if p != null and Grid.distance(u.cell, user.cell) <= p.radius:
+			u.item_state[&"charges"] = mini(charges(u) + maxi(roundi(p.amount), 1), p.max_charges)
+
+static func charges(u: Unit) -> int:
+	return int(u.item_state.get(&"charges", 0))
+
+static func holds_charges(item: Item) -> bool:
+	for p: ItemPassive in item.passives:
+		if p.id == &"charge_on_enemy_skill":
+			return true
+	return false
+
+static func opportunity_cost(u: Unit) -> float:
+	return 0.0 if passive(u, &"free_opportunity") != null and not u.item_state.has(&"free_opp") else Tuning.AP_OPPORTUNITY_COST
+
+static func advantage_bonus(u: Unit) -> int:
+	return _amount(u, &"advantage_damage") if u != null else 0
+
+static func extra_push(u: Unit) -> int:
+	return _amount(u, &"push_extra")
+
+static func bump_damage(u: Unit) -> int:
+	var extra := _amount(u, &"bump_damage")
+	return extra if extra > 0 else Tuning.PUSH_BUMP_DAMAGE
+
+static func range_bonus(u: Unit) -> int:
+	return _amount(u, &"range_bonus")
+
+## A staff's basic spell, the wielded weapon's own attack, leaves ground behind if an item says so. Hit or miss, like a skill's ground.
+static func leave_spell_surface(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> void:
+	var p := passive(user, &"spell_leaves_surface")
+	if p == null or p.surface == &"" or a.damage_type != Ability.DamageType.MAGICAL:
+		return
+	var weapon: Item = user.weapon_for(a)
+	if weapon != null and weapon.ability == a:
+		battle.field.apply(p.surface, [cell])
+		battle._ground_changed()
 
 # --- Reflect ---------------------------------------------------------------------
 
@@ -269,8 +413,99 @@ static func active_text(a: Ability) -> String:
 			line = "An ally is Obscured until their next turn."
 		&"rescue":
 			line = "Stands a Down ally up at %d%% HP, with no flask charge." % roundi(Tuning.RESCUE_HP_RATIO * 100.0)
+		&"spend_charges":
+			line = "Spends every charge: heal %d HP and restore %d Magic Barrier per charge." % [n, n]
+		&"lifesteal_up":
+			line = "Until your next turn, this item's lifesteal is multiplied by %d." % n
 	if a.uses_per_battle == 1:
 		line += " Once per battle."
 	elif a.uses_per_battle > 1:
 		line += " %d times per battle." % a.uses_per_battle
 	return line
+
+const ORDINALS := {2: "second", 3: "third", 4: "fourth", 5: "fifth"}
+
+static func _percent(fraction: float) -> int:
+	return roundi(fraction * 100.0)
+
+## One sentence for an item's card, written from the passive's numbers.
+static func passive_text(p: ItemPassive) -> String:
+	var whole := roundi(p.amount)
+	match p.id:
+		&"aura_hp_regen":
+			return "Aura %d: allies +%d HP each turn." % [p.radius, whole]
+		&"aura_magic_resist":
+			return "Aura %d: allies +%d%% magic resist." % [p.radius, _percent(p.amount)]
+		&"aura_physical_resist":
+			return "Aura %d: allies +%d%% physical resist." % [p.radius, _percent(p.amount)]
+		&"aura_enemy_slow":
+			return "Aura %d: enemies walk %d fewer tile%s per AP." % [p.radius, whole, "" if whole == 1 else "s"]
+		&"first_hit_less":
+			return "The first hit each round deals %d less." % whole
+		&"first_hit_no_shred":
+			return "The first hit each round adds no Armor Shred."
+		&"shred_first_hit":
+			return "Your first landed physical hit each turn adds %d Armor Shred." % whole
+		&"shred_each_bolt":
+			return "Each landed physical hit adds %d Armor Shred." % whole
+		&"resist_down_on_hit":
+			return "A landed hit lowers the target's physical resist %d%% for %d turns, up to %d%%." % [_percent(p.amount), p.every, _percent(p.amount * p.max_charges)]
+		&"slow_every_n":
+			return "Every %s landed hit leaves the target Slowed %d turn%s." % [ORDINALS.get(p.every, "%dth" % p.every), whole, "" if whole == 1 else "s"]
+		&"lifesteal":
+			return "Heals %d%% of the physical damage you deal to Core Health." % _percent(p.amount)
+		&"ignore_obscured":
+			return "Ignores Obscured."
+		&"tier_discount":
+			return "Your first tier-up each turn costs %d less Energy." % whole
+		&"no_opportunity":
+			return "Walking away draws no opportunity attack."
+		&"advantage_damage":
+			return "A hit with Advantage deals +%d." % whole
+		&"free_opportunity":
+			return "The first opportunity attack each round costs no AP."
+		&"push_extra":
+			return "Pushes %d more tile%s." % [whole, "" if whole == 1 else "s"]
+		&"bump_damage":
+			return "A bump deals %d." % whole
+		&"range_bonus":
+			return "+%d maximum range." % whole
+		&"spell_leaves_surface":
+			return "The basic spell leaves %s on the target's tile." % String(p.surface).capitalize()
+		&"charge_on_enemy_skill":
+			return "Gains %d charge when an enemy within %d tiles uses a skill, up to %d." % [whole, p.radius, p.max_charges]
+	return ""
+
+## Every line the forecast adds for what items would do on this blow, on either side.
+static func forecast_lines(attacker: Unit, target: Unit, a: Ability) -> Array[String]:
+	var lines: Array[String] = []
+	var physical := a.damage_type == Ability.DamageType.PHYSICAL
+	var hostile := attacker.side != target.side
+	if hostile:
+		var slow := passive(attacker, &"slow_every_n")
+		if slow != null and slow.every > 0:
+			lines.append("Every %s hit Slows: this is hit %d" % [ORDINALS.get(slow.every, "%dth" % slow.every), int(attacker.item_state.get(&"slow_hits", 0)) + 1])
+		var steal := passive(attacker, &"lifesteal")
+		if steal != null and physical:
+			lines.append("Heals %d%% of Core damage" % _percent(steal.amount * float(attacker.item_state.get(&"lifesteal_mult", 1))))
+		var first := passive(attacker, &"shred_first_hit")
+		if first != null and physical and not attacker.item_state.has(&"shred_hit"):
+			lines.append("First hit this turn: +%d Armor Shred" % roundi(first.amount))
+		var bolt := passive(attacker, &"shred_each_bolt")
+		if bolt != null and physical:
+			lines.append("On hit: +%d Armor Shred" % roundi(bolt.amount))
+		var rust := passive(attacker, &"resist_down_on_hit")
+		if rust != null:
+			lines.append("On hit: physical resist -%d%% for %d turns" % [_percent(rust.amount), rust.every])
+		var extra := advantage_bonus(attacker)
+		if extra > 0 and Rules.get_roll_mode(attacker, target, a, []) == Rules.Mode.ADV:
+			lines.append("Advantage: +%d damage" % extra)
+		if first_hit_less(target) > 0:
+			lines.append("Target's first hit this round: %d less" % first_hit_less(target))
+		if physical and passive(target, &"first_hit_no_shred") != null and not target.item_state.has(&"hit_taken"):
+			lines.append("Target's first hit this round: no Armor Shred")
+		if target.has_status(Tuning.STATUS_REFLECT) and is_melee(a):
+			lines.append("Spines: %d%% comes back at you" % int(target.item_state.get(&"reflect", 0)))
+		if target.has_status(Tuning.STATUS_STILL):
+			lines.append("Target is Still: no stacks")
+	return lines

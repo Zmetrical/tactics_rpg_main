@@ -182,7 +182,8 @@ static func _gear_cell(u: Unit, slot: int, can_act: bool) -> Dictionary:
 		"action_id": u.abilities.find(active) if active != null else -1,
 		"usable": active != null and can_act and u.can_use(active),
 		"cooldown": u.cooldown_left(active) if active != null else 0,
-		"count": item.count if item != null else 0,
+		"charged": item != null and ItemEffects.holds_charges(item),
+		"count": ItemEffects.charges(u) if item != null and ItemEffects.holds_charges(item) else (item.count if item != null else 0),
 		"ap_cost": active.ap_cost_for_tier(1) if active != null else 0.0,
 	}
 
@@ -294,8 +295,7 @@ static func _soak(defender: Unit, ability: Ability, amount: int, attacker: Unit 
 	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
 	var dealt := amount
 	if Tuning.APPLY_RESISTANCE_IN_TAKE_DAMAGE:
-		var resistance := defender.physical_resistance if physical else defender.magic_resistance
-		dealt = maxi(roundi(amount * (1.0 - resistance)), 0)
+		dealt = maxi(roundi(amount * (1.0 - defender.resistance(physical))), 0)
 	var defense := defender.physical_armor if physical else defender.magic_barrier
 	var absorbed := mini(dealt - defender.pierced_amount(attacker, dealt, ability.damage_type), defense)
 	return {
@@ -308,7 +308,6 @@ static func _core_damage(defender: Unit, ability: Ability, amount: int, attacker
 	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
 	var dealt := amount
 	if Tuning.APPLY_RESISTANCE_IN_TAKE_DAMAGE:
-		var resistance := defender.physical_resistance if physical else defender.magic_resistance
-		dealt = maxi(roundi(amount * (1.0 - resistance)), 0)
+		dealt = maxi(roundi(amount * (1.0 - defender.resistance(physical))), 0)
 	var defense := defender.physical_armor if physical else defender.magic_barrier
 	return dealt - mini(dealt - defender.pierced_amount(attacker, dealt, ability.damage_type), defense)

@@ -111,6 +111,7 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/combat/spell_system.md` | Spell framework |
 | `docs/ui/hotbar.md` | Battle hotbar |
 | `docs/combat/seamless_combat.md` | On-map attack playback |
+| `docs/inventory/itemization.md` | Slots, recipes and item catalog: designed, not yet built |
 | `docs/exploration/exploration_mode.md` | Exploration design and phases |
 | `docs/art/terrain_tileset.md`, `docs/art/unit_sprites.md` | Terrain tiles, unit sprites |
 

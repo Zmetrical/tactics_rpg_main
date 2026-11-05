@@ -2,6 +2,8 @@
 
 The one HUD bar, in the same place while exploring and fighting.
 
+Planned to change: `docs/inventory/itemization.md` replaces the gear box and hands with an item grid, backpack row, Primary and Secondary. The rest of this page is the running game.
+
 **While exploring:** abilities stay on the bar, greyed. The big button reads USE, and the small buttons are ESC, BAG, MAP, LVL, HEAL and GRP. There are no zoom buttons; the mouse wheel zooms.
 
 ```

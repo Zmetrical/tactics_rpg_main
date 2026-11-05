@@ -2,6 +2,8 @@
 
 Owner answers of 2026-11-02 for roadmap Phase 6. All numbers are starting values for testing.
 
+**Superseded where they differ by `docs/decisions/party/2026-11-05-itemization.md`:** rule-changing gear is now in, and rarity and affixes go out once that design is built.
+
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | What makes items differ | Gear only moves numbers the game already has, in more kinds than damage and armor: Move, Jump, SPD, AP regen, memory slots, charge speed, weapon grade, range, accuracy, resistances | Answers the roadmap's "Loot's hook" without rule-changing gear | Choices don't feel different in play |

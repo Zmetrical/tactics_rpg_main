@@ -45,6 +45,8 @@ A hit that leaves a unit at 3 or more stacks also opens a reaction window: `docs
   existing units behave exactly as before until you give them values).
 
 ## Gear: Physical Armor = physical health, Magic Barrier = magic health
+Planned to change: `docs/inventory/itemization.md` gives each class a baseline for both pools, with items adding on top and a new item list. The table below is the running game.
+
 `Item.physical_armor` / `Item.magic_barrier`, summed by `Equipment.total_defense(property)`. Gear sets the pool ceiling
 (`max_physical_armor` / `max_magic_barrier`). A unit spawns full. Mid-battle equipping only raises the ceiling;
 unequipping lowers it and clamps the current value. Re-equipping never refills, so swapping gear

@@ -67,6 +67,8 @@ Pierced damage goes straight to Core Health but still feeds the impact pools. DE
 
 ## Gear requirements
 
+Planned to go: `docs/inventory/itemization.md` removes stat requirements and armor limits on items. Class weapon limits stay.
+
 - `Item.req_str`, `req_dex`, `req_con`, `req_int`, `req_wis` are minimum stat mods. 0 = none.
 - `Equipment.mods` is set by `Unit`. `try_equip` and `preview` fail with "<item> needs STR 2 (has 1)." when a mod is too low.
 - A class also limits weapon families, armor and off-hand items (`data/run/class_table.gd`).

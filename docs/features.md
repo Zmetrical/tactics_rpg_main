@@ -107,6 +107,8 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 
 ## Loot and gear
 
+This section still describes the running game. Its replacement is designed in `docs/inventory/itemization.md`, not yet built, and gets written here stage by stage.
+
 | Feature | How it works | Code |
 |---|---|---|
 | Rewards | Choose 1 of 3 cards, or skip for gold. At least 2 are usable, and about 1 in 6 is cursed. The boss gives everything | `scripts/run/loot.gd`, `reward_screen.gd` |

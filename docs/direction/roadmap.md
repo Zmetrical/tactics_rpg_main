@@ -19,12 +19,13 @@ Fixes the findings of the first game review (November 2026, now only in git hist
 - **Phase 7 (death that matters) is built and awaits the owner's test.** Decisions: `docs/decisions/party/2026-11-02-death-that-matters.md`.
 - **Phase 8 (campaign and replay) is built as found, not told, and awaits the owner's read and test.** No plot told, no rival faces or lines: `docs/decisions/story/2026-11-02-found-not-told.md`.
 - **The AP and Energy economy is built and awaits the owner's test:** `docs/decisions/combat/2026-11-03-ap-energy-economy.md`, rules as built in `docs/combat/action_points.md`.
+- **Itemization is designed and not yet built,** on branch `itemization`: `docs/inventory/itemization.md`, decisions in `docs/decisions/party/2026-11-05-itemization.md`. It replaces the Phase 6 gear and reverses the rejection of rule-changing gear.
 - **Next step: `docs/direction/polish_roadmap.md`,** which takes over from Phase 9 (draft for the owner's review).
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.
 2. **Attachment without bonds.** Permadeath only hurts if players care about the unit.
-3. **Loot's hook.** Rule-changing gear was rejected and nothing replaced it, so what makes 1 of 3 choices feel different?
+3. **Loot's hook.** Rule-changing gear was rejected and nothing replaced it, so what makes 1 of 3 choices feel different? Decided 2026-11-05: the owner reversed that rejection, see `docs/inventory/itemization.md`.
 4. **Weapons and classes.** Half the combat identity; should come before surfaces. Decided, see `docs/decisions/combat/2026-11-02-weapons-and-classes.md`.
 5. **Production plan.** Who makes sprites, portraits, animation, effects and music.
 6. **Length targets.** Target run length and fight length.
@@ -51,7 +52,7 @@ From 8 to 10 comes from watching real people play.
 **How the owner wants to work:**
 - New mechanics must grow out of existing systems and never feel shoved in. Question them on design choices before building.
 - Be fully critical. Don't assume "FE" or other short names: confirm them.
-- Don't re-propose rejected ideas: posture break, punish the wind-up, plan the fight before it starts, rule-changing gear, bonds, enemy intent display, XCOM, Battle Brothers, Hades.
+- Don't re-propose rejected ideas: posture break, punish the wind-up, plan the fight before it starts, bonds, enemy intent display, XCOM, Battle Brothers, Hades.
 - Undecided, not rejected: shove and knock off ledges, spend less act sooner, weather from moods, weak points by facing, scars that stay, party composition traits.
 
 **Careful with:**
@@ -126,7 +127,7 @@ These are starting values for testing.
 | Scene opportunities | Hitman |
 | Class-only event choices | FTL |
 
-**Rejected by you:** plan the fight before it starts, posture break, punish the wind-up, rule-changing gear.
+**Rejected by you:** plan the fight before it starts, posture break, punish the wind-up. Rule-changing gear was rejected too, then reversed on 2026-11-05 (`docs/decisions/party/2026-11-05-itemization.md`).
 
 **Not yet decided:** spend less, act sooner (FF Tactics), weather from your moods (Advance Wars), weak points by facing (Monster Hunter), scars that stay (Noita), party composition traits (Teamfight Tactics).
 

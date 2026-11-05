@@ -232,16 +232,27 @@ func try_equip(item: Item, target_slot: int = Slot.NONE) -> Result:
 		return _fail(error)
 	return _place(item, slot)
 
-## Move the item in `from_slot` to `to_slot`. A full target swaps back if that item fits `from_slot`; same consumables merge.
-func move(from_slot: int, to_slot: int) -> Result:
+## Why move(from_slot, to_slot) would fail, "" when it wouldn't.
+func move_error(from_slot: int, to_slot: int) -> String:
 	var item: Item = _items.get(from_slot)
 	if item == null:
-		return _fail("Nothing in the %s slot." % slot_label(from_slot))
+		return "Nothing in the %s slot." % slot_label(from_slot)
 	if from_slot == to_slot:
-		return _fail("Already there.")
+		return "Already there."
 	var error := _slot_error(item, to_slot)
 	if error != "":
+		return error
+	var other: Item = _items[to_slot]
+	if other == null or (_stacks_with(other, item) and other.count < other.stack_limit()):
+		return ""
+	return _slot_error(other, from_slot)
+
+## Move the item in `from_slot` to `to_slot`. A full target swaps back if that item fits `from_slot`; same consumables merge.
+func move(from_slot: int, to_slot: int) -> Result:
+	var error := move_error(from_slot, to_slot)
+	if error != "":
 		return _fail(error)
+	var item: Item = _items[from_slot]
 	var other: Item = _items[to_slot]
 	var result := Result.new()
 	if other == null:
@@ -254,9 +265,6 @@ func move(from_slot: int, to_slot: int) -> Result:
 		elif not _dry:
 			item.count = rest
 	else:
-		var back_error := _slot_error(other, from_slot)
-		if back_error != "":
-			return _fail(back_error)
 		_set_item(from_slot, other)
 		_set_item(to_slot, item)
 	result.slot = to_slot

@@ -971,28 +971,31 @@ func undo_move() -> bool:
 func _is_equipment_key(event: InputEvent) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I
 
-## Opens the equipment window for `unit` (null = whoever's turn it is). Your units are editable on
-## your turn while idle; enemies, and your units at any other time, are a read-only preview.
+## Opens the equipment window for `unit` (null = whoever's turn it is). The unit whose turn it is can be edited
+## while idle, paying AP; enemies, and your other units, are a read-only preview, since a move spends the mover's AP.
 func _open_equipment(unit: Unit) -> void:
 	if battle == null:
 		if external and unit != null:   # exploring: gear can be changed freely
-			equipment_window.open(unit, party_bag, true)
+			equipment_window.open(unit, party_bag, true, false)
 		return
 	if _busy():
 		return
 	var target: Unit = unit if unit != null else battle.current
 	if target == null:
 		return
-	var editable := target.side == Unit.Side.PLAYER and _player_turn() and battle.state != Battle.State.MOVING
+	var editable := target == battle.current and target.side == Unit.Side.PLAYER and _player_turn() and battle.state != Battle.State.MOVING
 	var note := ""
 	if target.side == Unit.Side.PLAYER and not editable:
-		note = "Preview only. Gear can be changed on your turn."
+		note = "Preview only. A unit's gear can be changed on its own turn."
 	elif target.side == Unit.Side.ENEMY:
 		note = "Enemy gear is preview only."
 	if editable and battle.state == Battle.State.TARGETING:
 		battle.cancel_targeting()
 		hud.aim_cancelled()
-	equipment_window.open(target, party_bag, editable, note)
+	equipment_window.set_battle(battle)
+	equipment_window.open(target, party_bag, editable)
+	if note != "":
+		equipment_window.show_note(note)
 
 ## Gear changed: the unit's ability list was rebuilt, so any aim in progress is stale.
 func _on_equipment_changed(_unit: Unit) -> void:

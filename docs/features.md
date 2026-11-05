@@ -116,7 +116,7 @@ This section still describes the running game. Its replacement is designed in `d
 | Affixes | 11 number-only affixes by slot. Gear never changes a rule | `loot.gd` |
 | Uniques | 7 named pieces with extreme number trade-offs | `loot.gd` |
 | Cursed items | A labelled number trade-off, always removable. Never in shops | `loot.gd` |
-| Equipment | 13 paper-doll slots and a Diablo-style bag grid. Gear can change freely while exploring | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
+| Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units, and the stash stays closed | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
 | Shops | 5 gear items, rolled once per shop. Buying only. No consumables are stocked, because potions have no effect yet | `scripts/run/shop_logic.gd` |
 
 ## Enemies and rivals

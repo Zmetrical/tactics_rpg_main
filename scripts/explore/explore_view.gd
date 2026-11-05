@@ -867,7 +867,7 @@ func _open_bag() -> void:
 	hud.hint("")
 	hud.say("", 0.01)
 	battle_view.equipment_window.set_party(units)
-	battle_view.equipment_window.open(units[selected], RunState.bag, true)
+	battle_view.equipment_window.open(units[selected], RunState.bag, true, false)
 
 
 func _on_bag_closed() -> void:

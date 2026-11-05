@@ -67,12 +67,12 @@ Pierced damage goes straight to Core Health but still feeds the impact pools. DE
 
 ## Gear requirements
 
-Planned to go: `docs/inventory/itemization.md` removes stat requirements and armor limits on items. Class weapon limits stay.
+Items have no stat requirements and no armor weight limits. Only the class limits what a unit can use (`data/run/class_table.gd`):
 
-- `Item.req_str`, `req_dex`, `req_con`, `req_int`, `req_wis` are minimum stat mods. 0 = none.
-- `Equipment.mods` is set by `Unit`. `try_equip` and `preview` fail with "<item> needs STR 2 (has 1)." when a mod is too low.
-- A class also limits weapon families, armor and off-hand items (`data/run/class_table.gd`).
-- Examples: Greataxe STR 2, Tower Shield STR 2, Iron Cuirass STR 1, Longsword STR 1, Shortbow DEX 1, Spellbook INT 2.
+- Weapon families, for Primary and Secondary.
+- Shields and tomes, for Main slots (`Item.off_hand_kind`).
+
+`Equipment.equip_error` and `try_equip` give the reason, such as "Knight can't use Crossbows." The Backpack carries anything, weapons included, whatever the class. A unit's armor type comes from its class and not from what it wears.
 
 ## UI
 

@@ -105,8 +105,6 @@ func _make_card(item: Item, added: bool, show_bag := true) -> PanelContainer:
 		RunUi.label(box, item.defense_summary(), Palette.INK_LIGHT)
 	if item.ability != null and not item.ability.damage_dice.is_empty():
 		RunUi.label(box, "Damage: %s%+d" % [item.ability.damage_dice, item.ability.damage_bonus], Palette.INK_LIGHT)
-	var reqs := item.requirement_summary()
-	RunUi.label(box, "Requires: %s" % (reqs if not reqs.is_empty() else "nothing"), Palette.INK_LIGHT)
 	if show_bag and added:
 		RunUi.label(box, "Added to bag", Palette.ACCENT)
 	elif show_bag:

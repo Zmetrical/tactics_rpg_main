@@ -52,9 +52,6 @@ func _details(item: Item) -> String:
 		parts.append(item.defense_summary())
 	if item.ability != null and not item.ability.damage_dice.is_empty():
 		parts.append("%s%+d" % [item.ability.damage_dice, item.ability.damage_bonus])
-	var reqs := item.requirement_summary()
-	if not reqs.is_empty():
-		parts.append("Req " + reqs)
 	return "  |  ".join(parts) if not parts.is_empty() else "-"
 
 func _on_buy(entry: Dictionary) -> void:

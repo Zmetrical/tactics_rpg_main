@@ -2,9 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://b13buca2qhtpo" path="res://ui/theme/tactics_theme.tres" id="1_theme"]
 [ext_resource type="Script" uid="uid://c1bqt3c87er5n" path="res://ui/inventory/equipment_window.gd" id="2_script"]
-[ext_resource type="PackedScene" path="res://ui/inventory/paper_doll.tscn" id="3_doll"]
 [ext_resource type="Script" uid="uid://dvpy48ey7i040" path="res://ui/hud/vitals_bar.gd" id="9_vitals"]
-[ext_resource type="Script" uid="uid://cc2t3e7bbe8ky" path="res://ui/inventory/bag_grid.gd" id="10_grid"]
 
 [node name="EquipmentWindow" type="Control" unique_id=267091309]
 visible = false
@@ -112,28 +110,80 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 
-[node name="PaperDoll" parent="Center/Window/Rows/Body" unique_id=987032345 instance=ExtResource("3_doll")]
+[node name="EquipPanel" type="PanelContainer" parent="Center/Window/Rows/Body"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(412, 0)
 layout_mode = 2
 
-[node name="BagPanel" type="PanelContainer" parent="Center/Window/Rows/Body" unique_id=1205449910]
+[node name="EquipRows" type="VBoxContainer" parent="Center/Window/Rows/Body/EquipPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="EquipTitle" type="Label" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Equipment"
+
+[node name="WeaponRow" type="HBoxContainer" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 8
+
+[node name="Swap" type="Button" parent="Center/Window/Rows/Body/EquipPanel/EquipRows/WeaponRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 44)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "SWAP"
+
+[node name="MainGrid" type="GridContainer" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 3
+
+[node name="BackCaption" type="Label" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+layout_mode = 2
+text = "Backpack: gives nothing until moved"
+horizontal_alignment = 1
+
+[node name="BackRow" type="HBoxContainer" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 8
+
+[node name="Keys" type="Label" parent="Center/Window/Rows/Body/EquipPanel/EquipRows"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="StashPanel" type="PanelContainer" parent="Center/Window/Rows/Body"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(352, 0)
 layout_mode = 2
 
-[node name="BagRows" type="VBoxContainer" parent="Center/Window/Rows/Body/BagPanel" unique_id=2019892825]
+[node name="StashRows" type="VBoxContainer" parent="Center/Window/Rows/Body/StashPanel"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="BagTitle" type="Label" parent="Center/Window/Rows/Body/BagPanel/BagRows" unique_id=307151991]
-layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "Bag"
-
-[node name="BagGrid" type="Control" parent="Center/Window/Rows/Body/BagPanel/BagRows" unique_id=872145440]
+[node name="StashTitle" type="Label" parent="Center/Window/Rows/Body/StashPanel/StashRows"]
 unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("10_grid")
+theme_type_variation = &"TitleLabel"
+text = "Stash"
+
+[node name="StashList" type="VBoxContainer" parent="Center/Window/Rows/Body/StashPanel/StashRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
 
 [node name="Status" type="Label" parent="Center/Window/Rows" unique_id=180223717]
 unique_name_in_owner = true

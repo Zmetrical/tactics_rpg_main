@@ -86,6 +86,7 @@ Avoid linear motion except in shakes and bars. Avoid elastic and bounce: they re
 | Turn passes | chips move up one place, the old first lifts away, a tab drops and types whose turn it is | `TurnOrderBar`, `ui/hud/turn_tab.gd` |
 | Turn starts | AP blocks fill one at a time, each tick a step higher in pitch | `ApBar.play_refill`, `BattleUI._flush_refill` |
 | Panel appears | grows out from beside its unit | `UnitPanel3D._slide_out_of_unit` |
+| Press an equipment cell | the cell goes white for 0.06 s, on the same frame | `ui/inventory/equipment_slot.gd` |
 | Log types | a soft tick every third letter | `BattleLog.blip` |
 | Dice land | kept die slams down, a natural 20 turns gold, a natural 1 red | `CombatDirector._slam_die` |
 | Stacks change | new pip flashes on a gain, the whole strip flashes when spent, status word spells itself out | `StatBar.set_stacks`, `_float_text` |

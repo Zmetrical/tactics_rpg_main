@@ -1,12 +1,12 @@
 extends Control
 ## Modal equipment window for one unit. One Stats / Skills tab row switches BOTH panels:
-## Stats tab:  left = vitals, attributes, status effects.   right = paper doll.
+## Stats tab:  left = vitals, attributes, status effects.   right = two weapon cells, a 3 by 2 main grid, a dim backpack row.
 ## Skills tab: left = the unit's skill attributes (hover one for its card).   right = memory slots + every learned skill.
-## The party bag (editable units only) stays on the far right of both tabs.
+## The party stash (only when opened with stash_open) stays on the far right of both tabs.
 ## Player units are editable; enemy units are a read-only preview.
-## Owns no battle rules. It edits the unit's Equipment and the shared bag grid (inventory.gd) it is handed,
-## then tells battle_view what changed. Diablo 2 rules: wearing an item takes it out of the bag, taking it off
-## puts it back, and an equip or unequip that would not leave room in the bag is refused.
+## Owns no battle rules. Outside a fight it edits the unit's Equipment and the stash (inventory.gd) it is handed. In a fight
+## (set_battle) every move goes through Battle.swap_weapons and Battle.move_item, the stash stays hidden and items can't change
+## units. Then it tells battle_view what changed. Nothing is ever lost: a move with nowhere to go is refused and says why.
 
 signal closed
 signal equipment_changed(unit: Unit)
@@ -21,10 +21,12 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const HotbarSlot = preload("res://ui/hud/hotbar_slot.gd")
 const HudDivider = preload("res://ui/hud/hud_divider.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
-const BagGrid = preload("res://ui/inventory/bag_grid.gd")
+const ItemButton = preload("res://ui/inventory/item_button.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Item = preload("res://scripts/inventory/item.gd")
-const PaperDollScript = preload("res://ui/inventory/paper_doll.gd")
+const SlotScene = preload("res://ui/inventory/equipment_slot.tscn")
+const SlotView = preload("res://ui/inventory/equipment_slot.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const SideTint = preload("res://ui/shared/side_tint.gd")
 const StatHeader = preload("res://ui/inventory/stat_header.gd")
 const StatTooltip = preload("res://ui/inventory/stat_tooltip.gd")
@@ -41,9 +43,15 @@ const TURN_CHIP_SCENE: PackedScene = preload("res://ui/hud/turn_chip.tscn")
 @onready var _unit_name: Label = %UnitName
 @onready var _side_tag: Label = %SideTag
 @onready var _close: Button = %Close
-@onready var _doll: PaperDollScript = %PaperDoll
-@onready var _bag_panel: Control = %BagPanel
-@onready var _bag_grid: BagGrid = %BagGrid
+@onready var _equip_panel: Control = %EquipPanel
+@onready var _weapon_row: HBoxContainer = %WeaponRow
+@onready var _swap: Button = %Swap
+@onready var _main_grid: GridContainer = %MainGrid
+@onready var _back_row: HBoxContainer = %BackRow
+@onready var _keys: Label = %Keys
+@onready var _stash_panel: Control = %StashPanel
+@onready var _stash_title: Label = %StashTitle
+@onready var _stash_list: VBoxContainer = %StashList
 @onready var _vitals: VitalsBar = %Vitals
 @onready var _ability_grid: GridContainer = %AbilityGrid
 @onready var _stat_grid: GridContainer = %StatGrid
@@ -53,6 +61,9 @@ const TURN_CHIP_SCENE: PackedScene = preload("res://ui/hud/turn_chip.tscn")
 @onready var _tabs: HBoxContainer = %UnitTabs
 
 const ABILITY_HEADERS: Array[String] = ["STR", "DEX", "CON", "INT", "WIS"]
+## Cell sizes, in the 44 px grid the hotbar uses. A weapon or main cell has room for a name; a backpack cell shows short words.
+const BIG_CELL := Vector2(88, 88)
+const BACK_CELL := Vector2(56, 56)
 ## Both tab pages get this much height so the window does not jump when you switch tabs.
 const PAGE_MIN_HEIGHT := 300.0
 const STAT_HEADERS: Array[String] = ["AC", "PROF", "SPD", "MOVE", "JUMP", "CT"]
@@ -64,16 +75,19 @@ const STAT_TIPS := {
 }
 
 var _unit: Unit = null
-## The party's shared bag. Shared by reference with battle_view: this window adds and removes items.
-var _bag: Inventory = null
-## The bag placement being dragged or quick-equipped right now. Its cells count as free when checking room.
-var _held: Inventory.Placement = null
+## The party's shared stash. Shared by reference with battle_view: this window adds and removes items.
+var _stash: Inventory = null
+var _stash_open := false
+## The fight this window's moves are charged to; null while exploring. Cleared by close().
+var _battle = null
+var _equipment: Equipment = null
+var _views: Dictionary = {}   # Equipment.Slot -> SlotView
 ## The party tabs: one turn-order chip per player unit, in party order. Built by set_party(). They sit in a strip
 ## OUTSIDE the window panel, above it (see _move_tabs_outside()).
 var _party: Array[Unit] = []
 var _tab_chips: Array[TurnChip] = []
 ## The window-level Stats / Skills tabs. Built by _build_stats_tabs().
-## Left panel pages: _stats_page / _discipline_page. Right side: _doll (+ bag) / _skills_panel.
+## Left panel pages: _stats_page / _discipline_page. Right side: _equip_panel (+ stash) / _skills_panel.
 var _left_title: Label
 var _stats_page: VBoxContainer
 var _discipline_page: VBoxContainer
@@ -92,19 +106,13 @@ func _ready() -> void:
 	_build_grid(_stat_grid, STAT_HEADERS)
 	# A rule under each panel title, and one above the help line.
 	_rule_after(_build_stats_tabs())
-	_rule_after(get_node("Center/Window/Rows/Body/BagPanel/BagRows/BagTitle"))
-	_rule_after(_doll.get_node("Rows/Title"))
+	_rule_after(_stash_title)
+	_rule_after(%EquipTitle)
 	_rule_before(_status)
 	_close.pressed.connect(close)
-	_doll.equip_gate = _equip_gate
-	_doll.unequip_gate = _unequip_gate
-	_doll.equip_attempted.connect(_on_equip_attempted)
-	_doll.unequip_blocked.connect(func(reason: String) -> void: _status.text = reason)
-	_bag_grid.item_dropped.connect(_on_grid_drop)
-	_bag_grid.right_clicked.connect(_on_grid_right_click)
-	_bag_grid.drag_started.connect(func(p: Inventory.Placement) -> void: _held = p)
-	_bag_grid.drag_ended.connect(func() -> void: _held = null)
-	_doll.unequipped.connect(_on_unequipped)
+	_build_cells()
+	_build_stash_rows()
+	_swap.pressed.connect(_swap_pressed)
 	_move_tabs_outside()
 
 ## Lifts the party strip out of the window panel and stacks it above the panel, like the action bar and movement bar
@@ -120,24 +128,22 @@ func _move_tabs_outside() -> void:
 	_tabs.reparent(stack, false)
 	window.reparent(stack, false)
 
-## editable false = preview only. note: shown instead of the usual hint when set.
-func open(unit: Unit, bag: Inventory, editable: bool, note: String = "") -> void:
+## editable false = preview only. stash_open shows the stash; a fight and a preview never show it.
+## In a fight, call set_battle() first.
+func open(unit: Unit, stash: Inventory, editable: bool, stash_open: bool = false) -> void:
 	_unit = unit
-	_bag = bag
 	_editable = editable
+	_stash_open = stash_open and editable and _battle == null
 	_unit_name.text = unit.unit_name
 	_side_tag.text = String(UnitView.build(unit)["team"])   # class and armor, as on the unit panel
 	_side_tag.add_theme_color_override("font_color", SideTint.color_for(unit.side))
-	_doll.bind(unit.equipment)
-	_doll.set_read_only(not editable)
-	_bag_panel.visible = editable
-	if note != "":
-		_status.text = note
-	elif editable:
-		_status.text = "Drag to move or equip. Right-click to equip or unequip."
-	else:
-		_status.text = "Preview only."
-	_bag_grid.bind(bag)
+	_bind_equipment(unit.equipment)
+	_bind_stash(stash)
+	_stash_panel.visible = _stash_open
+	_swap.visible = editable
+	_swap.text = "SWAP\n%s AP" % AbilityText.ap_str(Tuning.AP_SWAP_COST) if _battle != null else "SWAP"
+	_swap.tooltip_text = "Primary and Secondary trade places. Only Primary counts."
+	_status.text = _hint()
 	_refresh_info()
 	_sync_tabs()
 	visible = true
@@ -146,9 +152,36 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	_doll.bind(null)
+	_bind_equipment(null)
+	_bind_stash(null)
+	_battle = null
 	_unit = null
 	closed.emit()
+
+## The fight moves are charged to. Holds until close().
+func set_battle(battle) -> void:
+	_battle = battle
+
+## Replaces the help line.
+func show_note(text: String) -> void:
+	_status.text = text
+
+## What the help line says now.
+func note() -> String:
+	return _status.text
+
+## The cell for one Equipment.Slot.
+func slot_view(slot: int) -> SlotView:
+	return _views.get(slot)
+
+func _hint() -> String:
+	if not _editable:
+		return "Preview only."
+	if _battle != null:
+		return "Drag to move: %s AP a move. Items can't change hands in a fight." % AbilityText.ap_str(Tuning.AP_ITEM_MOVE_COST)
+	if _stash_open:
+		return "Drag to move. Right-click sends to the stash. Drag onto a party tab to hand over."
+	return "Drag to move. Right-click sends to the backpack. Drag onto a party tab to hand over."
 
 # --- party tabs ------------------------------------------------------------------
 
@@ -168,6 +201,7 @@ func set_party(units: Array[Unit]) -> void:
 		chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		chip.tooltip_text = "Show %s (key %d, or Tab to cycle)" % [unit.unit_name, i + 1]
 		chip.gui_input.connect(_on_chip_input.bind(unit))
+		chip.set_drag_forwarding(Callable(), _chip_can_drop.bind(unit), _chip_drop.bind(unit))
 		_tabs.add_child(chip)
 		chip.set_entry(unit, str(i + 1))
 		_tab_chips.append(chip)
@@ -286,7 +320,7 @@ func _fill_row(grid: GridContainer, values: Array[String]) -> void:
 # --- Stats / Skills tabs ------------------------------------------------------------
 
 ## One tab row for the whole window (between the party tabs and the two panels). Each tab changes both panels:
-## Stats = stat page + paper doll, Skills = skill-attribute page + memory / learned skills. Returns the left panel's
+## Stats = stat page + equipment, Skills = skill-attribute page + memory / learned skills. Returns the left panel's
 ## title so the caller can put a rule under it.
 func _build_stats_tabs() -> Control:
 	var window_rows: VBoxContainer = get_node("Center/Window/Rows")
@@ -316,7 +350,7 @@ func _build_stats_tabs() -> Control:
 	_discipline_page = _new_page()
 	rows.add_child(_discipline_page)
 
-	# Right, Skills panel: sits next to the paper doll and takes its place on the Skills tab. It scrolls vertically
+	# Right, Skills panel: sits next to the equipment and takes its place on the Skills tab. It scrolls vertically
 	# when the skills don't fit, never horizontally, so rows wrap instead of widening the window.
 	_skills_panel = PanelContainer.new()
 	var panel_rows := VBoxContainer.new()
@@ -338,7 +372,7 @@ func _build_stats_tabs() -> Control:
 	_skills_box.add_theme_constant_override("separation", 8)
 	scroll.add_child(_skills_box)
 	body.add_child(_skills_panel)
-	body.move_child(_skills_panel, _doll.get_index() + 1)
+	body.move_child(_skills_panel, _equip_panel.get_index() + 1)
 
 	_show_page(0)
 	return _left_title
@@ -349,16 +383,16 @@ func _new_page() -> VBoxContainer:
 	page.custom_minimum_size = Vector2(0, PAGE_MIN_HEIGHT)
 	return page
 
-## Switches the left panel and the doll / skills panel. The bag is not touched: it stays on both tabs.
-## The Skills panel is held to the paper doll's size so the window does not jump.
+## Switches the left panel and the equipment / skills panel. The stash is not touched: it stays on both tabs.
+## The Skills panel is held to the equipment's size so the window does not jump.
 func _show_page(index: int) -> void:
 	_page = index
 	var skills := index == 1
 	_left_title.text = "Skill Attributes" if skills else "Stats"
 	_stats_page.visible = not skills
 	_discipline_page.visible = skills
-	_skills_panel.custom_minimum_size = _doll.get_combined_minimum_size()
-	_doll.visible = not skills
+	_skills_panel.custom_minimum_size = _equip_panel.get_combined_minimum_size()
+	_equip_panel.visible = not skills
 	_skills_panel.visible = skills
 	for i in _page_tabs.size():
 		_page_tabs[i].set_pressed_no_signal(i == index)
@@ -582,76 +616,254 @@ func _rule_before(node: Control) -> void:
 	parent.add_child(_rule())
 	parent.move_child(parent.get_child(parent.get_child_count() - 1), node.get_index())
 
-# --- bag <-> equipment ------------------------------------------------------------
+# --- cells -----------------------------------------------------------------------
 
-## The placement that `item` is coming out of: the one being dragged, else any copy.
-func _source_for(item: Item) -> Inventory.Placement:
-	if _held != null and _held.item == item:
-		return _held
-	return _bag.placement_of(item)
+func _build_cells() -> void:
+	_add_cell(Equipment.Slot.PRIMARY, _weapon_row, BIG_CELL)
+	_weapon_row.move_child(_views[Equipment.Slot.PRIMARY], 0)
+	_add_cell(Equipment.Slot.SECONDARY, _weapon_row, BIG_CELL)
+	for s: int in Equipment.MAIN_SLOTS:
+		_add_cell(s, _main_grid, BIG_CELL)
+	for s: int in Equipment.BACK_SLOTS:
+		_add_cell(s, _back_row, BACK_CELL).dim = true
 
-## Called by the paper doll before every equip. "" = go ahead. The equip rules run on a copy to see what would
-## come off, and all of it has to fit in the bag once the item being equipped has left it.
-func _equip_gate(item: Item, target_slot: int, selected_ring: int) -> String:
-	var preview := _unit.equipment.preview(item, target_slot, selected_ring)
-	if not preview.ok:
-		return ""   # the real equip reports the same reason
-	if not _bag.can_fit_all(preview.displaced, _source_for(item)):
-		return "No room in the bag for what would come off."
-	return ""
+func _add_cell(slot: int, parent: Control, cell_size: Vector2) -> SlotView:
+	var view: SlotView = SlotScene.instantiate()
+	view.custom_minimum_size = cell_size
+	view.compact = cell_size.x < 60.0
+	parent.add_child(view)
+	view.set_slot(slot)
+	view.can_accept = _can_accept
+	view.can_drag = func() -> bool: return _editable
+	view.clicked.connect(_on_cell_clicked)
+	view.item_dropped.connect(_on_cell_dropped)
+	_views[slot] = view
+	return view
 
-func _unequip_gate(item: Item) -> String:
-	if _bag.find_space(item) == Inventory.NO_SPACE:
-		return "No room in the bag for %s." % item.display_name
-	return ""
+func _bind_equipment(equipment: Equipment) -> void:
+	if _equipment != null:
+		_equipment.slot_changed.disconnect(_refresh_cell)
+	_equipment = equipment
+	if _equipment != null:
+		_equipment.slot_changed.connect(_refresh_cell)
+	for slot: int in _views:
+		_refresh_cell(slot)
 
-## Right-click an item in the bag: equip it where it fits.
-func _on_grid_right_click(placement: Inventory.Placement) -> void:
-	_held = placement
-	_doll.equip(placement.item)
-	_held = null
+func _refresh_cell(slot: int) -> void:
+	(_views[slot] as SlotView).show_contents(_equipment.get_item(slot) if _equipment != null else null)
 
-## Something was dropped on the bag grid: a bag item moving, or a worn item coming off.
-func _on_grid_drop(payload: Dictionary, pos: Vector2i) -> void:
-	var item: Item = payload["item"]
-	if payload.has("placement"):
-		_bag.move(payload["placement"], pos)
-	elif payload.has("slot"):
-		var slot: int = payload["slot"]
-		if _unit.equipment.get_item(slot) != item:
-			return
-		_unit.equipment.unequip(slot)
-		_bag.place(item, pos)
-		_status.text = "%s removed from %s." % [item.display_name, Equipment.slot_label(slot)]
-		_after_change()
+## Green or red while dragging over a cell. The drop itself still gets the final word and says why.
+func _can_accept(data: Dictionary, slot: int) -> bool:
+	if _equipment == null:
+		return false
+	if data.has("slot"):
+		return _equipment.move_error(data["slot"], slot) == ""
+	return _equipment.preview(data["item"], slot).ok
 
-func _on_equip_attempted(item: Item, result) -> void:
-	if not result.ok:
-		_status.text = "Can't equip %s: %s" % [item.display_name, result.reason]
-		Sound.play(&"ui_error")
+func _on_cell_dropped(slot: int, data: Dictionary) -> void:
+	if data.has("slot"):
+		_move(data["slot"], slot)
+	else:
+		_wear_from_stash(data["item"], slot)
+
+## A backpack cell's click and any cell's right-click move the item the short way. Dragging picks the place instead.
+func _on_cell_clicked(slot: int, button: int) -> void:
+	if button == MOUSE_BUTTON_RIGHT or (button == MOUSE_BUTTON_LEFT and Equipment.is_back_slot(slot)):
+		_quick_move(slot)
+
+func _quick_move(slot: int) -> void:
+	if not _editable or _equipment == null:
 		return
+	var item := _equipment.get_item(slot)
+	if item == null:
+		return
+	if Equipment.is_back_slot(slot):
+		var to := _equipment.first_free_for(item)
+		if to == Equipment.Slot.NONE or Equipment.is_back_slot(to):
+			_refuse("No free %s slot for %s." % ["weapon" if item.is_weapon() else "main", item.display_name])
+		else:
+			_move(slot, to)
+	elif _stash_open:
+		_send_to_stash(slot)
+	else:
+		for to: int in Equipment.BACK_SLOTS:
+			if _equipment.get_item(to) == null:
+				_move(slot, to)
+				return
+		_refuse("No free backpack slot for %s. The stash opens only at campfires and shops." % item.display_name)
+
+## One item moves between this unit's slots. Weapon cell onto weapon cell is the swap.
+func _move(from: int, to: int) -> void:
+	if not _editable or _equipment == null or from == to:
+		return
+	if Equipment.is_weapon_slot(from) and Equipment.is_weapon_slot(to):
+		_swap_pressed()
+		return
+	var item := _equipment.get_item(from)
+	var why := _equipment.move_error(from, to)
+	if why == "":
+		why = _cannot_pay(Tuning.AP_ITEM_MOVE_COST)
+	if why != "":
+		_refuse(why)
+		return
+	var moved: bool = _battle.move_item(_unit, from, to) if _battle != null else _equipment.move(from, to).ok
+	if not moved:
+		_refuse("%s can't move now." % item.display_name)
+		return
+	_views[to].flash()
+	_changed("%s -> %s.%s" % [item.display_name, Equipment.slot_label(to), _spent(Tuning.AP_ITEM_MOVE_COST)])
+
+func _swap_pressed() -> void:
+	if not _editable or _equipment == null:
+		return
+	var why := _cannot_pay(Tuning.AP_SWAP_COST)
+	if why != "":
+		_refuse(why)
+		return
+	if _battle != null:
+		if not _battle.swap_weapons(_unit):
+			_refuse("Can't swap now.")
+			return
+	else:
+		_equipment.swap_weapons()
+	_views[Equipment.Slot.PRIMARY].flash()
+	_views[Equipment.Slot.SECONDARY].flash()
+	_changed("Weapons swapped.%s" % _spent(Tuning.AP_SWAP_COST))
+
+## "" when the move can be paid for: always while exploring.
+func _cannot_pay(cost: float) -> String:
+	if _battle != null and not _unit.can_afford(cost):
+		return "Not enough AP: this costs %s AP." % AbilityText.ap_str(cost)
+	return ""
+
+func _spent(cost: float) -> String:
+	return " %s AP spent." % AbilityText.ap_str(cost) if _battle != null else ""
+
+func _refuse(why: String) -> void:
+	_status.text = why
+	Sound.play(&"ui_error")
+
+func _changed(text: String) -> void:
+	_status.text = text
 	Sound.play(&"ui_equip")
-	# The item leaves the bag, then whatever it pushed off a slot takes its place (the gate checked it fits).
-	var source := _source_for(item)
-	if source != null:
-		_bag.remove(source)
+	_after_change()
+
+# --- stash ------------------------------------------------------------------------
+
+func _build_stash_rows() -> void:
+	for i in Inventory.SIZE:
+		var row := ItemButton.new()
+		row.focus_mode = Control.FOCUS_NONE
+		row.setup(null)
+		row.set_drag_forwarding(_row_drag.bind(row), _stash_can_drop, _stash_drop)
+		row.gui_input.connect(_on_row_input.bind(row))
+		_stash_list.add_child(row)
+	_stash_panel.set_drag_forwarding(Callable(), _stash_can_drop, _stash_drop)
+
+func _bind_stash(stash: Inventory) -> void:
+	if _stash != null:
+		_stash.changed.disconnect(_refresh_stash)
+	_stash = stash
+	if _stash != null:
+		_stash.changed.connect(_refresh_stash)
+		_refresh_stash()
+
+## The rows update in place, so a row's own click or drag is never cut off by a rebuild.
+func _refresh_stash() -> void:
+	var items := _stash.items()
+	_stash_title.text = "Stash %d/%d" % [items.size(), Inventory.SIZE]
+	for i in Inventory.SIZE:
+		(_stash_list.get_child(i) as ItemButton).setup(items[i] if i < items.size() else null)
+	var names: Array[String] = []
+	for k: Item in _stash.keys():
+		names.append(k.display_name)
+	_keys.visible = not names.is_empty()
+	_keys.text = "Keys: %s" % ", ".join(names)
+
+func _row_drag(_at: Vector2, row: ItemButton) -> Variant:
+	if row.item == null:
+		return null
+	Sound.play(&"ui_pickup")
+	var preview := Label.new()
+	preview.text = row.item.display_name
+	row.set_drag_preview(preview)
+	return {"item": row.item}
+
+func _on_row_input(event: InputEvent, row: ItemButton) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and row.item != null:
+		_wear_from_stash(row.item, Equipment.Slot.NONE)
+		row.accept_event()
+
+func _stash_can_drop(_at: Vector2, data: Variant) -> bool:
+	return _stash_open and data is Dictionary and data.has("slot")
+
+func _stash_drop(_at: Vector2, data: Dictionary) -> void:
+	_send_to_stash(data["slot"])
+
+func _send_to_stash(slot: int) -> void:
+	var item := _equipment.get_item(slot)
+	if not _stash_open or item == null:
+		return
+	if not _stash.can_add(item):
+		_refuse("The stash is full: no room for %s." % item.display_name)
+		return
+	_equipment.unequip(slot)
+	_stash.add(item)
+	_changed("%s -> stash." % item.display_name)
+
+## The item leaves the stash, and whatever it replaces, or what a full stack leaves over, goes in. Taking one out always leaves room.
+func _wear_from_stash(item: Item, slot: int) -> void:
+	if not _stash_open or _equipment == null:
+		return
+	var preview := _equipment.preview(item, slot)
+	if not preview.ok:
+		_refuse("Can't equip %s: %s" % [item.display_name, preview.reason])
+		return
+	_stash.remove(item)
+	var result := _equipment.try_equip(item, slot)
 	var names: Array[String] = []
 	for d: Item in result.displaced:
-		names.append(d.display_name)
-		if _bag.add(d) == null:
-			push_warning("Bag full: %s was lost" % d.display_name)
+		_stash.add(d)
+		if d != item:
+			names.append(d.display_name)
+	_views[result.slot].flash()
 	var text := "%s -> %s." % [item.display_name, Equipment.slot_label(result.slot)]
 	if not names.is_empty():
 		text += " Replaced: %s." % ", ".join(names)
-	_status.text = text
-	_after_change()
+	_changed(text)
 
-func _on_unequipped(item: Item, slot: int) -> void:
-	Sound.play(&"ui_equip")
-	if _bag.add(item) == null:
-		push_warning("Bag full: %s was lost" % item.display_name)
-	_status.text = "%s removed from %s." % [item.display_name, Equipment.slot_label(slot)]
-	_after_change()
+# --- between units ----------------------------------------------------------------
+
+## Any item may be dropped on another unit's tab, so a refusal can say why.
+func _chip_can_drop(_at: Vector2, data: Variant, unit: Unit) -> bool:
+	return _editable and unit != _unit and data is Dictionary and data.get("item") is Item
+
+func _chip_drop(_at: Vector2, data: Dictionary, unit: Unit) -> void:
+	if not _editable or unit == _unit:
+		return
+	var item: Item = data["item"]
+	if _battle != null:
+		_refuse("Items can't change hands in a fight.")
+		return
+	if not unit.is_alive():
+		_refuse("%s can't take %s." % [unit.unit_name, item.display_name])
+		return
+	if unit.equipment.first_free_for(item) == Equipment.Slot.NONE:
+		_refuse("%s has no free slot for %s." % [unit.unit_name, item.display_name])
+		return
+	var from: int = data.get("slot", Equipment.Slot.NONE)
+	if from != Equipment.Slot.NONE:
+		_equipment.unequip(from)
+	else:
+		_stash.remove(item)
+	var result := unit.equipment.try_equip(item)
+	for d: Item in result.displaced:   # only what a full stack left over: it goes back where it came from
+		if from != Equipment.Slot.NONE:
+			_equipment.try_equip(d, from)
+		else:
+			_stash.add(d)
+	_changed("%s -> %s, %s." % [item.display_name, unit.unit_name, Equipment.slot_label(result.slot)])
+	equipment_changed.emit(unit)
 
 func _after_change() -> void:
 	_refresh_info()

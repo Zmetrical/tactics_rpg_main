@@ -286,10 +286,10 @@ func _setup_arena() -> void:
 	elif choice["height"] == "Lower":
 		grid.set_tile(TARGET_CELL, 1)
 	attacker = _unit(ATTACKER_BY_STAT.get(ab.stat, "fighter"), Unit.Side.PLAYER, at, grid)
-	attacker.equipment.mods = [5, 5, 5, 5, 5]   # any weapon can be tried in any hands
-	attacker.equipment.unequip(Equipment.Slot.MAIN_HAND)
-	attacker.equipment.unequip(Equipment.Slot.OFF_HAND)
-	attacker.equipment.try_equip(weapon, Equipment.Slot.MAIN_HAND)
+	attacker.equipment.limit_label = ""   # any weapon can be tried in any hands
+	attacker.equipment.unequip(Equipment.Slot.PRIMARY)
+	attacker.equipment.unequip(Equipment.Slot.SECONDARY)
+	attacker.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
 	attacker.facing = Vector2i(1, 0)
 	attacker.ap = attacker.max_ap
 	attacker.moved = choice["moved"] == "Yes"
@@ -871,7 +871,6 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 	m.known_skills = []
 	m.unit_data = load("res://data/units/%s.tres" % file)
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	Progression.set_level(m, level)
@@ -980,10 +979,9 @@ func _hint_shots(path: String) -> void:
 			foe = u
 			break
 	if OS.get_environment("COMBAT_PREVIEW_WEAPON") != "":
-		cur.equipment.mods = [5, 5, 5, 5, 5]
-		cur.equipment.unequip(Equipment.Slot.MAIN_HAND)
-		cur.equipment.unequip(Equipment.Slot.OFF_HAND)
-		cur.equipment.force_place(load("res://data/items/%s.tres" % OS.get_environment("COMBAT_PREVIEW_WEAPON")), Equipment.Slot.MAIN_HAND)   # any class, for the picture
+		cur.equipment.unequip(Equipment.Slot.PRIMARY)
+		cur.equipment.unequip(Equipment.Slot.SECONDARY)
+		cur.equipment.force_place(load("res://data/items/%s.tres" % OS.get_environment("COMBAT_PREVIEW_WEAPON")), Equipment.Slot.PRIMARY)   # any class, for the picture
 	foe.cell = cur.cell + Vector2i(3, 0)
 	foe.height = b.grid.height_at(foe.cell)
 	view.stage.settle_unit(foe)

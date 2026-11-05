@@ -45,19 +45,28 @@ A hit that leaves a unit at 3 or more stacks also opens a reaction window: `docs
   existing units behave exactly as before until you give them values).
 
 ## Gear: Physical Armor = physical health, Magic Barrier = magic health
-Planned to change: `docs/inventory/itemization.md` gives each class a baseline for both pools, with items adding on top and a new item list. The table below is the running game.
+A class gives a baseline for both pools, by its armor type (`POOL_BASELINE` in `data/run/class_table.gd`). Enemies keep their own values in `UnitData`.
 
-`Item.physical_armor` / `Item.magic_barrier`, summed by `Equipment.total_defense(property)`. Gear sets the pool ceiling
-(`max_physical_armor` / `max_magic_barrier`). A unit spawns full. Mid-battle equipping only raises the ceiling;
-unequipping lowers it and clamps the current value. Re-equipping never refills, so swapping gear
-can't heal. Gear does not touch resistance.
+| Class armor | Physical Armor | Magic Barrier |
+|---|---|---|
+| Unarmored | 2 | 4 |
+| Mail | 8 | 3 |
+| Plate | 14 | 2 |
+
+Items add on top: `Item.physical_armor` / `Item.magic_barrier`, summed over Primary and the Main slots by `Equipment.total_defense(property)`.
+Secondary and the Backpack add nothing. Baseline and items set the pool ceiling (`max_physical_armor` / `max_magic_barrier`). A unit spawns full.
+Moving an item into a Main slot mid-battle only raises the ceiling; moving it out lowers the ceiling and clamps the current value.
+Moving it back never refills, so moving gear can't heal.
 
 | Item | Physical Armor | Magic Barrier |
 |---|---|---|
+| Heavy Plate | 20 | |
+| Steel Plate | 12 | |
 | Iron Cuirass | 8 | |
+| Leaden Ring | 8 | |
+| Tower Shield | 6 | |
 | Iron Greaves | 4 | |
 | Iron Helm | 3 | |
-| Tower Shield | 6 | |
 | Leather Brace | 2 | |
 | Sun Amulet | | 6 |
 | Spellbook | | 4 |
@@ -65,4 +74,4 @@ can't heal. Gear does not touch resistance.
 | Silver Ring | | 3 |
 | Copper Ring | | 2 |
 
-Tooltips on equipment slots show the bonus (`Item.defense_summary()`).
+Item cards show the bonus (`Item.defense_summary()`).

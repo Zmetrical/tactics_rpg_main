@@ -317,14 +317,8 @@ func _pool_colours(mage: Unit) -> void:
 func view_accent(who: Unit) -> Color:
 	return UnitView.build(who)["accent"]
 
-## Names in the bag: readable, and inside their box for every item in the game.
+## Names in a small slot: readable, and inside their box for every item in the game.
 func _labels() -> void:
-	_check("a long box takes whole words", str(ItemText.bag_label("Tower Shield", 8, 4)) == str(["TOWER", "SHIELD"]))
-	_check("words share a line when they fit", str(ItemText.bag_label("Iron Helm", 9, 2)) == str(["IRON HELM"]))
-	_check("a compound splits where it joins", str(ItemText.bag_label("Spellbook", 8, 4)) == str(["SPELL", "BOOK"]))
-	_check("and is cut to fit", str(ItemText.bag_label("Longsword", 4, 3)) == str(["LONG", "SWOR"]))
-	_check("another word is cut, not carried over", str(ItemText.bag_label("Copper Ring", 4, 3)) == str(["COPP", "RING"]))
-	_check("a small box keeps the main words", str(ItemText.bag_label("Boots of Haste", 4, 2)) == str(["BOOT", "HAST"]))
 	var bad: Array[String] = []
 	var dir := DirAccess.open("res://data/items")
 	var count := 0
@@ -335,10 +329,9 @@ func _labels() -> void:
 		if item == null or String(item.get("display_name")) == "":
 			continue
 		count += 1
-		var cells: Vector2i = item.bag_size()
-		var chars := int((cells.x * 44 - 8) / 9)   # the bag's cell, inset, and the 12 px font's glyph
-		var rows := int((cells.y * 44 - 8) / 14)
-		var lines := ItemText.bag_label(item.display_name, chars, rows)
+		var chars := int((44 - 8) / 9)   # a 44 px slot, inset, and the 12 px font's glyph
+		var rows := int((44 - 8) / 14)
+		var lines: PackedStringArray = UnitView._short(item.display_name).split("\n")
 		var joined := "".join(lines)
 		if lines.size() > rows or joined.length() < mini(3, item.display_name.length()):
 			bad.append(item.display_name)

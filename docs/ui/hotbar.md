@@ -2,15 +2,12 @@
 
 The one HUD bar, in the same place while exploring and fighting.
 
-Planned to change: `docs/inventory/itemization.md` replaces the gear box and hands with an item grid, backpack row, Primary and Secondary. The rest of this page is the running game.
-
 **While exploring:** abilities stay on the bar, greyed. The big button reads USE, and the small buttons are ESC, BAG, MAP, LVL, HEAL and GRP. There are no zoom buttons; the mouse wheel zooms.
 
 ```
     [ AP ]  [ BATTERY ]                                       <- two tabs, no bottom edge, open into the box
- [hands MH OH] <> [weapon actions] <> [        spells        ]   [ END TURN ]  [armor] <> [rings]
-   2 x 2 cells      2 cols x 2 rows     6 cols x 2 rows           [ESC][BAG]     2 x 2     R1 R2
-                                                                                            AM
+ [items 3 x 2]   [hands P S] <> [weapon actions] <> [        spells        ]   [ END TURN ]
+ [backpack 3 ]    2 x 2 cells     2 cols x 2 rows     6 cols x 2 rows           [ESC][BAG]
 ```
 `<>` is a divider (`ui/hud/hud_divider.gd`: ink groove with diamond end caps and a centre stud).
 
@@ -18,16 +15,16 @@ Planned to change: `docs/inventory/itemization.md` replaces the gear box and han
   (`frame()`), with a tighter content margin. Slots and buttons are flat like the theme's buttons: usable slots
   white with an ink / accent border, unusable ones grey, empty ones flat BG, the aimed ability ink-filled. No bevel.
 - **Tabs**: the AP bar and the Battery bar sit in containers with no bottom edge (`HudStyle.tab()`), overlapping the main box's top border so they read as tabs of the box.
-- **Hands**: Main Hand and Off Hand, two big slots side by side (each 2 x 2 cells).
-- **Weapon actions**: abilities granted by worn weapons. 2 columns x 2 rows.
+- **Hands**: Primary and Secondary, two big slots side by side (each 2 x 2 cells). Only Primary counts.
+- **Weapon actions**: the attack Primary grants. 2 columns x 2 rows.
 - **Spells**: every other ability. 6 columns x 2 rows (12 max; raise `SPELL_COLS` if a unit has more).
 - **AP bar** (`ui/hud/ap_bar.gd`): one block per AP, in whole points; ink-outlined, white empty, green filled.
 - **Battery bar** (`ui/hud/battery_bar.gd`): one block per pip plus the Borrow slot, coloured by Energy type. Clicking a pip aims Pass Energy.
 - **Move actions**: Dash, Jump, Disengage and Pass Energy always take the last 4 slots.
 - **Spent previews** (all dark gray, `Palette.SPENT_PREVIEW`): the AP bar (a hovered walk, the ability under the mouse, else the aimed one, else the keyboard cursor; the blocks it would empty turn gray), the Battery bar (the pips a hovered skill would spend) and, on the target panel, the HP / Magic Barrier / Armor bars (the part of the average roll each would lose; armor or shield soaks first, the rest hits HP, same order as `Unit.take_damage`).
-- **Gear box**: the leftmost box, before the hands: armor (Head, Torso, Legs, Brace), rings and amulet.
+- **Gear box**: the leftmost box, before the hands: the 6 Main slots in a 3 x 2 grid, then a divider and a dim row of the 3 Backpack slots. The Backpack gives nothing until moved, and its cards say so.
 - **End box**: the big button (END TURN, or USE while exploring) and the small buttons: ESC (back, take back this turn's walk, or pause) and BAG (gear and skills).
-- Sizes: `WEAPON_COLS`, `SPELL_COLS`, `ARMOR_COLS`, `JEWELRY_COLS`, `ROWS`, `CELL` in `ui/hud/hotbar.gd`.
+- Sizes: `WEAPON_COLS`, `SPELL_COLS`, `ITEM_COLS`, `ROWS`, `CELL` in `ui/hud/hotbar.gd`.
 
 ## Tooltips replace the description box
 
@@ -63,10 +60,19 @@ The AP bar, Battery bar, END TURN and the small buttons use ordinary text toolti
   slot previews the next tier's cost. Keys 1 / 2 / 3 still pick a tier directly.
 - **Esc resets it.** Esc / right click / the Esc button goes up one layer: undo an aim step, else drop a raised tier back to
   Base (the spell stays aimed), else leave targeting, else take back this turn's walk, else pause.
-- Clicking a worn item opens the equipment window.
+- Clicking a gear, hand or backpack slot opens the equipment window, on the same frame.
 - Keyboard: the first arrow key shows a cursor over the usable abilities, arrows move it, Enter picks.
 - The old ATTACK_MENU state is gone from `BattleUI` (ROOT_MENU goes straight to TARGET_SELECT).
 - The battle log now sits above the hotbar instead of replacing the menu; the bar is locked while it plays.
+
+## Equipment window
+
+`ui/inventory/equipment_window.gd`, opened by BAG, I or any gear slot. Next to the stats it shows the two weapon cells with a SWAP button between them, the 3 x 2 Main grid and the dim Backpack row. When the party holds keys, a line under them names the key pouch.
+
+- **Moving.** Drag a cell onto another cell. A right-click, or a left click on a Backpack cell, moves the item the short way: into the Backpack, or out of it. A press flashes the cell at once, and the line at the bottom says what happened or why not.
+- **In a fight.** Only the unit whose turn it is can change gear. Every move goes through `Battle.swap_weapons` and `Battle.move_item` and costs 1 AP. The stash is hidden, and items can't change hands. Your other units and enemies are a preview.
+- **While exploring.** Moves are free. Drop an item on a party tab to hand it to that unit. The stash stays hidden, so an item with no free slot to go to is refused and stays where it is.
+- **Stash.** `open(unit, stash, editable, stash_open)` shows the 12-row stash list when `stash_open` is true and it isn't a fight or a preview. Drag to and from it, and right-click to send an item either way.
 
 ## Tile / Unit lock buttons (forecast box)
 

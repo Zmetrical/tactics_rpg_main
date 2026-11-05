@@ -1,7 +1,7 @@
 extends PanelContainer
 ## Top bar of the run map: one battle unit panel (ui/hud/unit_panel_3d.tscn, docked) per party member,
 ## a separator, then the gold. Clicking a panel opens the battle's equipment window (ui/inventory/equipment_window.tscn,
-## Stats / Skills, paper doll and bag; without its unit tabs or grey overlay here) on that member.
+## Stats / Skills and the equipment cells; without its unit tabs or grey overlay here) on that member.
 ## No run rules here: data comes from RunState and gear edits are written back to RunState.party.
 ## The window edits RunState.bag in place. RunState has no signals, so the bar compares a small signature
 ## every frame (while the window is closed) and refreshes itself after a fight, a campfire or a shop.

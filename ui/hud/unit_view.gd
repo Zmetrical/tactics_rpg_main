@@ -81,23 +81,24 @@ static func actions(u: Unit, can_act: bool) -> Array[Dictionary]:
 		})
 	return rows
 
-## Short text for a slot that has no icon: "MAIN" for an empty Main Hand.
+## Short text for a slot that has no icon: "MAIN" for an empty Main slot.
 const SLOT_SHORT := {
-	Equipment.Slot.HEAD: "HEAD", Equipment.Slot.TORSO: "BODY", Equipment.Slot.LEGS: "LEGS", Equipment.Slot.BRACE: "ARMS",
-	Equipment.Slot.MAIN_HAND: "MAIN", Equipment.Slot.OFF_HAND: "OFF",
-	Equipment.Slot.RING_1: "RING", Equipment.Slot.RING_2: "RING", Equipment.Slot.AMULET: "NECK",
+	Equipment.Slot.PRIMARY: "PRIM", Equipment.Slot.SECONDARY: "SEC",
+	Equipment.Slot.MAIN_1: "MAIN", Equipment.Slot.MAIN_2: "MAIN", Equipment.Slot.MAIN_3: "MAIN",
+	Equipment.Slot.MAIN_4: "MAIN", Equipment.Slot.MAIN_5: "MAIN", Equipment.Slot.MAIN_6: "MAIN",
+	Equipment.Slot.BACK_1: "BACK", Equipment.Slot.BACK_2: "BACK", Equipment.Slot.BACK_3: "BACK",
 }
 
 ## Everything the bottom hotbar draws for the current unit. Plain data, no Unit inside:
-##   hands           main hand + off hand cells (big slots)
+##   weapons         Primary + Secondary cells (big slots)
 ##   weapon_actions  abilities granted by worn weapons, in the unit's own order
 ##   spells          every other ability
-##   armor           head / torso / legs / brace cells
-##   jewelry         ring 1 / ring 2 / amulet cells
+##   items           the 6 Main cells
+##   backpack        the 3 Backpack cells
 ##   battery, borrowed  the Battery bar
 ##   walk_text  the AP bar's tooltip
 ## An ability row: id (index into unit.abilities), name, short, cost, usable, icon, tip (tooltip data).
-## A gear cell: slot, has_item, locked, short, icon, tip.
+## A gear cell: slot, has_item, short, long, icon, tip.
 static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 	var granted := u.equipment.granted_abilities()
 	var weapon_rows: Array[Dictionary] = []
@@ -116,18 +117,9 @@ static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 	while spell_rows.size() < SPELL_SLOTS - move_rows.size():
 		spell_rows.append({})
 	spell_rows.append_array(move_rows)
-	var hands: Array[Dictionary] = []
-	for slot in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
-		hands.append(_gear_cell(u, slot))
-	var armor: Array[Dictionary] = []
-	for slot in [Equipment.Slot.HEAD, Equipment.Slot.TORSO, Equipment.Slot.LEGS, Equipment.Slot.BRACE]:
-		armor.append(_gear_cell(u, slot))
-	var jewelry: Array[Dictionary] = []
-	for slot in [Equipment.Slot.RING_1, Equipment.Slot.RING_2, Equipment.Slot.AMULET]:
-		jewelry.append(_gear_cell(u, slot))
 	return {
-		"hands": hands, "weapon_actions": weapon_rows, "spells": spell_rows,
-		"armor": armor, "jewelry": jewelry,
+		"weapons": _gear_cells(u, Equipment.WEAPON_SLOTS), "weapon_actions": weapon_rows, "spells": spell_rows,
+		"items": _gear_cells(u, Equipment.MAIN_SLOTS), "backpack": _gear_cells(u, Equipment.BACK_SLOTS),
 		"battery": u.battery.duplicate(), "borrowed": u.borrowed, "walk_text": _walk_text(u),
 		"ap": u.ap, "max_ap": u.max_ap,
 		"skills_used": u.skill_slots_used(), "skills_max": u.skill_slots,
@@ -166,28 +158,37 @@ static func _ability_row(u: Unit, a: Ability, index: int, can_act: bool) -> Dict
 		"tip": AbilityText.tooltip(u, a, can_act),
 	}
 
+static func _gear_cells(u: Unit, slots: Array[int]) -> Array[Dictionary]:
+	var cells: Array[Dictionary] = []
+	for slot in slots:
+		cells.append(_gear_cell(u, slot))
+	return cells
+
 static func _gear_cell(u: Unit, slot: int) -> Dictionary:
 	var item: Item = u.equipment.get_item(slot)
-	var locked := u.equipment.is_locked(slot)
 	return {
 		"slot": slot,
 		"has_item": item != null,
-		"locked": locked,
 		"short": _short(item.display_name) if item != null else SLOT_SHORT[slot],
 		"long": slot_name(item.display_name) if item != null else Equipment.slot_label(slot),
 		"icon": item.icon if item != null else null,
-		"tip": _gear_tip(slot, item, locked),
+		"tip": _gear_tip(slot, item),
 	}
 
-static func _gear_tip(slot: int, item: Item, locked: bool) -> Dictionary:
-	var label := Equipment.slot_label(slot)
+## Secondary and the Backpack give nothing, and their cards say so.
+static func _gear_tip(slot: int, item: Item) -> Dictionary:
+	var carried := slot == Equipment.Slot.SECONDARY or Equipment.is_back_slot(slot)
 	if item == null:
 		return {
-			"title": label,
-			"subtitle": "LOCKED" if locked else "EMPTY",
-			"body": "A two-handed weapon is using both hands." if locked else "Nothing is worn here. Click to open the equipment window.",
+			"title": Equipment.slot_label(slot),
+			"subtitle": "EMPTY",
+			"body": "%sClick to open the equipment window." % ("Gives nothing until moved. " if carried else ""),
 		}
-	return ItemText.tooltip(item)
+	var tip := ItemText.tooltip(item)
+	if carried:
+		var footer: Array = tip["footer"]
+		footer.append("Carried in %s: gives nothing until moved." % Equipment.slot_label(slot))
+	return tip
 
 ## A name without its rarity word, for a slot big enough to hold it.
 static func _plain_name(text: String) -> String:

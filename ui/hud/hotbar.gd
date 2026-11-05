@@ -1,11 +1,11 @@
 extends VBoxContainer
 ## The bottom hotbar, 2 rows tall, in three boxes drawn with the unit panel's frame. Left to right: gear box, main box, end box.
 ##   (listed below in the order they are built)
-##   main box     hands (Main Hand / Off Hand side by side) | weapon actions (2 cols) | spells (6 cols),
+##   main box     hands (Primary / Secondary side by side) | weapon actions (2 cols) | spells (6 cols),
 ##                with two tabs on top, each its own container with no bottom edge: the taller AP bar over
 ##                hands + weapon actions, the shorter movement bar over the spells
 ##   end box      the one big button (END TURN, or USE while exploring) plus small buttons (Esc, Bag, Map, Level, Flask, Regroup)
-##   gear box     armor (2 x 2: Head / Torso / Legs / Brace) | rings + amulet (Ring 1 / Ring 2 / Amulet)
+##   gear box     items (3 x 2: the Main slots) over a dim row of 3 Backpack slots
 ## Sections are split by ornate dividers (hud_divider.gd); boxes, slots and buttons are flat (hud_style.gd).
 ##
 ## There is no description box: hovering any slot shows a tooltip card (tooltip_card.gd).
@@ -54,8 +54,7 @@ const CELL := 44.0
 const GAP := 3
 const WEAPON_COLS := 2
 const SPELL_COLS := 6
-const ARMOR_COLS := 2
-const JEWELRY_COLS := 2
+const ITEM_COLS := 3
 ## A hand slot covers 2 x 2 cells, so it is as tall as the 2 rows beside it.
 const HAND_SIZE := Vector2(CELL * 2.0 + GAP, CELL * 2.0 + GAP)
 ## Gap between sections. The two tabs split over the middle divider, so this must leave room for both tabs' side margins:
@@ -65,10 +64,6 @@ const DIVIDER_W := 7
 ## Width of hands + weapon actions, so the AP bar ends exactly where the spells begin.
 const LEFT_W := HAND_SIZE.x * 2.0 + GAP + float(SECTION_GAP * 2 + DIVIDER_W) + CELL * WEAPON_COLS + GAP * (WEAPON_COLS - 1)
 
-const HAND_SLOTS: Array[int] = [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]
-const ARMOR_SLOTS: Array[int] = [Equipment.Slot.HEAD, Equipment.Slot.TORSO, Equipment.Slot.LEGS, Equipment.Slot.BRACE]
-const JEWELRY_SLOTS: Array[int] = [Equipment.Slot.RING_1, Equipment.Slot.RING_2, Equipment.Slot.AMULET]
-
 var mode: Mode = Mode.LOCKED
 
 var _battery_bar: Control
@@ -77,8 +72,8 @@ var _ap_bar: Control
 var _hand_slots: Array = []
 var _weapon_slots: Array = []
 var _spell_slots: Array = []
-var _armor_slots: Array = []
-var _jewelry_slots: Array = []
+var _item_slots: Array = []
+var _backpack_slots: Array = []
 var _action_slots: Array = []
 var _end_btn: Button
 var _confirm_box: VBoxContainer
@@ -163,7 +158,7 @@ func _ready() -> void:
 	hands.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hands.add_theme_constant_override("separation", GAP)
 	inner.add_child(hands)
-	for i in HAND_SLOTS.size():
+	for i in Equipment.WEAPON_SLOTS.size():
 		hands.add_child(_make_slot(HotbarSlot.Kind.GEAR, HAND_SIZE, _hand_slots))
 	inner.add_child(HudDivider.new())
 	inner.add_child(_grid(WEAPON_COLS, WEAPON_COLS * ROWS, _weapon_slots, Palette.INK))
@@ -183,16 +178,18 @@ func _ready() -> void:
 	gear.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(gear)
 	row.move_child(gear, 0)   # the gear box is the leftmost box
-	var gear_row := HBoxContainer.new()
-	gear_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gear_row.add_theme_constant_override("separation", SECTION_GAP)
-	gear.add_child(gear_row)
-	gear_row.add_child(_gear_grid(ARMOR_COLS, ARMOR_SLOTS.size(), _armor_slots))
-	gear_row.add_child(HudDivider.new())
-	gear_row.add_child(_gear_grid(JEWELRY_COLS, JEWELRY_SLOTS.size(), _jewelry_slots))
+	var gear_rows := VBoxContainer.new()
+	gear_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gear_rows.add_theme_constant_override("separation", 6)
+	gear.add_child(gear_rows)
+	gear_rows.add_child(_gear_grid(ITEM_COLS, Equipment.MAIN_SLOTS.size(), _item_slots))
+	gear_rows.add_child(_end_rule())
+	gear_rows.add_child(_gear_grid(ITEM_COLS, Equipment.BACK_SLOTS.size(), _backpack_slots))
+	for s: HotbarSlot in _backpack_slots:
+		s.faint = true
 
 	# Gear slots exist now: wire them.
-	for s: HotbarSlot in _hand_slots + _armor_slots + _jewelry_slots:
+	for s: HotbarSlot in _hand_slots + _item_slots + _backpack_slots:
 		if not s.picked.is_connected(_on_gear_picked):
 			s.picked.connect(_on_gear_picked)
 	show_end_confirm(false)
@@ -204,11 +201,11 @@ func _ready() -> void:
 func show_data(data: Dictionary) -> void:
 	if _battery_bar == null:
 		return
-	_fill(_hand_slots, data.get("hands", []))
+	_fill(_hand_slots, data.get("weapons", []))
 	_fill(_weapon_slots, data.get("weapon_actions", []))
 	_fill(_spell_slots, data.get("spells", []))
-	_fill(_armor_slots, data.get("armor", []))
-	_fill(_jewelry_slots, data.get("jewelry", []))
+	_fill(_item_slots, data.get("items", []))
+	_fill(_backpack_slots, data.get("backpack", []))
 	_battery_bar.set_values(data.get("battery", []), int(data.get("borrowed", -1)))
 	_ap_bar.set_values(float(data.get("ap", 0.0)), float(data.get("max_ap", 0.0)), String(data.get("walk_text", "")))
 	_order.clear()
@@ -257,7 +254,7 @@ func _apply_lock() -> void:
 	var idle := mode == Mode.LOCKED or mode == Mode.CONFIRM
 	for s: HotbarSlot in _action_slots:
 		s.set_locked(idle)
-	for s: HotbarSlot in _hand_slots + _armor_slots + _jewelry_slots:
+	for s: HotbarSlot in _hand_slots + _item_slots + _backpack_slots:
 		s.set_locked(mode != Mode.READY)
 	_ap_bar.set_enabled(not idle and not _exploring)
 	_battery_bar.set_enabled(not idle and not _exploring)

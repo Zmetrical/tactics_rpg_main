@@ -1,7 +1,7 @@
 extends Button
 ## One square of the bottom hotbar. Two kinds:
 ##   ACTION  an ability (weapon action or spell). Click picks it. Greyed when the unit can't pay for it.
-##   GEAR    a worn item (hands, armor, rings, amulet). Click opens the equipment window.
+##   GEAR    a carried item (weapons, main items, backpack). Click opens the equipment window.
 ## An ACTION slot given an empty dictionary is a blank cell, so the grid keeps its shape.
 ## Hovering shows a tooltip card (tooltip_card.gd) built from the data's "tip".
 ## Display only: the Hotbar decides what a click means.
@@ -16,7 +16,7 @@ const HudStyle = preload("res://ui/hud/hud_style.gd")
 
 const THIN := 2
 const THICK := 4
-## A slot this wide or less shows stacked 4-letter words; a wider one (the hands) shows the whole name.
+## A slot this wide or less shows stacked 4-letter words; a wider one (the weapons) shows the whole name.
 const SMALL_LIMIT := 60.0
 const SMALL_FONT := 12
 ## A slot coming off cooldown.
@@ -31,6 +31,8 @@ var kind: int = Kind.ACTION
 var key := -1
 ## Border colour of a usable slot (weapon actions use the ink colour, spells the accent colour).
 var accent: Color = Palette.INK
+## A slot whose item gives nothing (the backpack): always drawn grey, and it still answers hover and clicks.
+var faint := false
 
 ## AP this ability spends (0 for blank / gear cells). The hotbar previews it on the AP bar.
 var ap_cost := 0.0
@@ -199,7 +201,7 @@ func _apply_style() -> void:
 	if _icon == null:
 		return
 	var live := not _blank
-	var dim := live and (_locked or (kind == Kind.ACTION and not _usable) or (kind == Kind.GEAR and not _has_item))
+	var dim := live and (faint or _locked or (kind == Kind.ACTION and not _usable) or (kind == Kind.GEAR and not _has_item))
 	var border: Color = accent if live and not dim else Palette.INK_LIGHT
 	var text_color: Color = Palette.INK_LIGHT if dim else Palette.INK
 	var bg: Color = Palette.PANEL if live else Palette.BG

@@ -64,6 +64,8 @@ var earned_energy := false
 var acted := false
 ## Tier 2/3 effects currently on this unit: effect id (StringName) -> turns remaining.
 var statuses: Dictionary = {}
+## What its items remember in this fight, never on the shared Item: uses spent, charges, hit counts, an active still running (ItemEffects).
+var item_state: Dictionary = {}
 ## Stun costs this unit AP instead of its turn (the boss: EncounterBuilder.scale_enemy).
 var stun_resist := false
 ## Attacked with a Dagger this turn: walking away draws no opportunity attack.
@@ -292,6 +294,10 @@ func _rebuild_abilities() -> void:
 	for a in _memorized:
 		if not abilities.has(a) and has_weapon_for(a):
 			abilities.append(a)
+	# Last, so skills keep their places when an item comes and goes.
+	for a in equipment.item_actives():
+		if not abilities.has(a):
+			abilities.append(a)
 
 func _on_equipment_changed(_slot: int) -> void:
 	_rebuild_abilities()
@@ -376,6 +382,13 @@ func face_toward(target: Vector2i) -> void:
 func has_status(id: StringName) -> bool:
 	return int(statuses.get(id, 0)) > 0
 
+## The one way a status lands from outside. A longer one already there stays. False when Still turned a bad one away.
+func add_status(id: StringName, turns: int) -> bool:
+	if has_status(Tuning.STATUS_STILL) and Tuning.BAD_STATUSES.has(id):
+		return false
+	statuses[id] = maxi(int(statuses.get(id, 0)), turns)
+	return true
+
 func is_alive() -> bool:
 	return hp > 0
 
@@ -426,13 +439,15 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 	report["to_core"] = to_core
 	report["pierced"] = pierced
 
-	# 2. Accumulate. A unit that still had its armor / barrier up when the hit landed resists 30%.
+	# 2. Accumulate. A unit that still had its armor / barrier up when the hit landed resists 30%. A Still unit takes in nothing.
 	var impact := float(dealt)
 	if defense > 0:
 		impact *= 1.0 - Tuning.IMPACT_RESIST_WHILE_DEFENDED
 	if attacker != null and physical:
 		impact *= 1.0 + attacker.shred_bonus()
 	impact *= 1.0 - resolve()
+	if has_status(Tuning.STATUS_STILL):
+		impact = 0.0
 	if physical:
 		physical_impact_pool += impact
 	else:
@@ -564,7 +579,9 @@ func start_turn() -> void:
 	earned_energy = false
 	acted = false
 	ap_before_turn = ap
-	ap = minf(ap + Tuning.AP_REGEN, max_ap)
+	ap = minf(ap + Tuning.AP_REGEN + float(item_state.get(&"rally_ap", 0)), max_ap)
+	item_state.erase(&"rally_ap")
+	item_state.erase(&"haste")
 	if is_alive():
 		hp = mini(hp + roundi(equipment.total_defense(&"hp_regen")), max_hp)
 		physical_armor = mini(physical_armor + roundi(equipment.total_defense(&"armor_regen")), max_physical_armor)
@@ -577,9 +594,9 @@ func start_turn() -> void:
 	_tick_cooldowns()
 	_tick_statuses()
 
-## Tiles one AP buys. Slowed halves it.
+## Tiles one AP buys. Slowed halves it, an item's haste multiplies it.
 func tiles_per_ap() -> float:
-	var rate := float(move_range) * Tuning.AP_WALK_PER_MOVE
+	var rate := float(move_range) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
 	return rate * 0.5 if has_status(Tuning.EFFECT_TIER2[StatusCategory.PHYSICAL]) else rate
 
 ## How far every AP left would take it, part-tile included.
@@ -683,6 +700,8 @@ func can_afford(cost: float) -> bool:
 func can_use(a: Ability) -> bool:
 	if (dashed and a.get("op") == &"dash") or (battery.is_empty() and a.get("op") == &"pass"):
 		return false
+	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(a, 0)) >= a.uses_per_battle:
+		return false
 	if reacting and not instant_fits(a, react_defending, react_physical):
 		return false
 	return is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_afford(ap_cost_of(a, 1)) and can_pay_energy(a)
@@ -762,6 +781,11 @@ func spend(a: Ability, tier: int = 1) -> void:
 	var cd := a.cooldown_turns
 	if cd > 0:
 		cooldowns[a] = cd + 1
+
+## Counts toward Ability.uses_per_battle. ItemEffects.on_battle_start clears it.
+func note_item_use(a: Ability) -> void:
+	var uses: Dictionary = item_state.get_or_add(&"uses", {})
+	uses[a] = int(uses.get(a, 0)) + 1
 
 ## The ability waits its full cooldown, as after spend(): an item just moved into Main.
 func start_full_cooldown(a: Ability) -> void:

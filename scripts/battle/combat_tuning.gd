@@ -49,6 +49,9 @@ const CRIT_ROLL := 5
 const STATUS_EXPOSED := &"exposed"
 const STATUS_RESTRAINED := &"restrained"
 const STATUS_OBSCURED := &"obscured"
+## Item actives. Still: no stacks and no bad statuses. Reflect: melee attackers are hit back. Both end on the unit's next turn.
+const STATUS_STILL := &"still"
+const STATUS_REFLECT := &"reflect"
 ## Attacking a target with any of these = Advantage. stun / silence come from Broken.
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).

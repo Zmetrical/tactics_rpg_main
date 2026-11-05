@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Healing Draught"
+ap_cost = 1.0
+range_tiles = 0
+roll = 2
+aim_text = "Target: yourself."
+item_effect = &"heal"
+effect_amount = 10
+earns_energy = false

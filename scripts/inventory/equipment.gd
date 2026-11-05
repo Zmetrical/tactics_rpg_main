@@ -117,7 +117,7 @@ func force_place(item: Item, slot: int) -> void:
 	if not ALL_SLOTS.has(target) or _items.get(target) != null or not can_equip(item, target):
 		target = first_free_for(item)
 	if target != Slot.NONE:
-		_set_item(target, item)
+		_set_item(target, _own_copy(item))
 
 func get_item(slot: int) -> Item:
 	return _items.get(slot)
@@ -315,10 +315,14 @@ func _place(item: Item, slot: int) -> Result:
 		result.ok = true
 		return result
 	_take_into(result, slot)
-	_set_item(slot, item)
+	_set_item(slot, _own_copy(item))
 	result.slot = slot
 	result.ok = true
 	return result
+
+## A stack's count changes as it is used, so a slot never holds a file's shared copy. Other items are never changed, so they stay shared.
+func _own_copy(item: Item) -> Item:
+	return item.duplicate() if item.stack_limit() > 1 and item.resource_path != "" and not _dry else item
 
 func _fail(reason: String) -> Result:
 	var result := Result.new()

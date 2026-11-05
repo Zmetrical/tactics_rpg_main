@@ -4,6 +4,10 @@ extends SceneTree
 const Ability = preload("res://scripts/battle/ability.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
+const ItemText = preload("res://ui/inventory/item_text.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
+const UnitView = preload("res://ui/hud/unit_view.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
@@ -32,6 +36,8 @@ func _init() -> void:
 	_test_battle_slots()
 	_test_stash()
 	_test_no_rolls()
+	_test_actives()
+	_test_hotbar_clicks()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -289,3 +295,365 @@ func _test_no_rolls() -> void:
 	_check("rolled items carry no rarity", plain)
 	var helm: Item = load("res://data/items/iron_helm.tres")
 	_check("shop price is the item's price", ShopLogic.price_of(helm) == helm.price and helm.price > 0)
+
+# --- Item actives ---------------------------------------------------------------
+
+## A goblin stripped of gear, with a round number of HP and no armor, on `side`.
+func _bare(side: int, cell: Vector2i) -> Unit:
+	var u := Unit.new(load("res://data/units/goblin.tres"), side, cell)
+	for slot in Equipment.ALL_SLOTS:
+		u.equipment.unequip(slot)
+	u.mods = [0, 0, 0, 0, 0]
+	u._uncapped_hp = 40
+	u.max_hp = 40
+	u.hp = 40
+	u.max_physical_armor = 10
+	u.physical_armor = 0
+	u.max_magic_barrier = 10
+	u.magic_barrier = 0
+	u.ap = 4.0
+	return u
+
+func _arena(units: Array) -> Battle:
+	var g := Grid.new()
+	for x in 8:
+		for y in 8:
+			g.set_tile(Vector2i(x, y), 0)
+	var b := Battle.new(g, units, RandomNumberGenerator.new())
+	b.current = units[0]
+	b.state = Battle.State.WAIT_INPUT
+	return b
+
+func _active(effect: StringName, amount := 0, range_tiles := 0, cooldown := 0) -> Ability:
+	var a := Ability.new()
+	a.display_name = String(effect).capitalize()
+	a.item_effect = effect
+	a.effect_amount = amount
+	a.ap_cost = 1.0
+	a.range_tiles = range_tiles
+	a.cooldown_turns = cooldown
+	a.roll = Ability.Roll.AUTO
+	a.earns_energy = false
+	return a
+
+func _active_item(a: Ability, consumable := false) -> Item:
+	var it := Item.new()
+	it.display_name = a.display_name
+	it.item_type = Item.ItemType.CONSUMABLE if consumable else Item.ItemType.MAIN
+	it.ability = a
+	return it
+
+func _give(u: Unit, a: Ability) -> Ability:
+	u.equipment.try_equip(_active_item(a))
+	return a
+
+## A plain strike with no weapon behind it: `amount` damage, landing on a forced 15.
+func _strike(amount: int, range_tiles := 1) -> Ability:
+	var a := Ability.new()
+	a.display_name = "Strike"
+	a.ap_cost = 1.0
+	a.range_tiles = range_tiles
+	a.damage_bonus = amount
+	a.accuracy = 95
+	a.roll = Ability.Roll.ATTACK
+	return a
+
+func _card_text(item: Item) -> String:
+	var out := ""
+	for section: Dictionary in ItemText.tooltip(item)["sections"]:
+		for line in section["lines"]:
+			out += String(line) + " "
+	return out
+
+func _test_actives() -> void:
+	var raw: Item = load("res://data/items/health_potion.tres")
+	_check("the potion carries an active", raw.ability != null and raw.ability.item_effect == &"heal")
+	_check("item actives earn no Energy", not raw.ability.earns_energy)
+	var u := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var b := _arena([u, foe])
+	u.equipment.try_equip(raw, Equipment.Slot.MAIN_1)
+	var held := u.equipment.get_item(Equipment.Slot.MAIN_1)
+	_check("a loaded consumable goes in as a copy", held != raw and held.ability == raw.ability)
+	held.count = 2
+	_check("the file's count stays 1", raw.count == 1)
+	_check("an active joins the abilities", u.abilities.has(raw.ability))
+	u.hp = 20
+	_check("draught is used", b.use_ability(u, held.ability, u.cell))
+	_check("draught heals 10", u.hp == 30)
+	_check("draught takes 1 AP", is_equal_approx(u.ap, 3.0))
+	_check("count drops from 2 to 1", held.count == 1 and raw.count == 1)
+	b.use_ability(u, held.ability, u.cell)
+	_check("the slot empties at 0", u.equipment.get_item(Equipment.Slot.MAIN_1) == null)
+	_check("an emptied stack leaves the abilities", not u.abilities.has(raw.ability))
+	u.equipment.try_equip(raw, Equipment.Slot.BACK_1)
+	var ap0 := u.ap
+	_check("a backpack draught isn't offered", not u.abilities.has(raw.ability))
+	_check("a backpack draught can't be used", not b.use_ability(u, raw.ability, u.cell) and is_equal_approx(u.ap, ap0))
+	u.equipment.unequip(Equipment.Slot.BACK_1)
+
+	var cd := _give(u, _active(&"heal", 1, 0, 2))
+	u.ap = 4.0
+	b.use_ability(u, cd, u.cell)
+	_check("an active goes on its cooldown", u.cooldown_left(cd) == 3)
+	_check("an active earns no pip", u.battery.is_empty() and not u.earned_energy)
+	_check("a cooling active refuses", not b.use_ability(u, cd, u.cell))
+
+	var oil := _active(&"place_surface", 0, 4)
+	oil.surface = &"oil"
+	oil.effect_radius = 1
+	_give(u, oil)
+	_check("an active aims at an empty tile", ItemEffects.can_aim(b, u, oil, Vector2i(3, 3)))
+	_check("out of range refuses", not ItemEffects.can_aim(b, u, oil, Vector2i(7, 7)))
+	b.use_ability(u, oil, Vector2i(3, 3))
+	_check("surface active lands radius 1", b.field.surface_at(Vector2i(3, 3)) == &"oil" and b.field.surface_at(Vector2i(4, 3)) == &"oil" and b.field.surface_at(Vector2i(5, 3)) == &"")
+
+	var once := _give(u, _active(&"heal", 1))
+	once.uses_per_battle = 1
+	u.ap = 4.0
+	_check("a once-a-battle active works once", b.use_ability(u, once, u.cell))
+	_check("a once-a-battle active refuses again", not b.use_ability(u, once, u.cell) and not u.can_use(once))
+	ItemEffects.on_battle_start(u)
+	_check("a new battle gives the use back and ends cooldowns", u.can_use(once) and not u.on_cooldown(cd))
+
+	var fresh := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	b = _arena([fresh, _bare(Unit.Side.ENEMY, Vector2i(2, 1))])
+	var still := _give(fresh, _active(&"still"))
+	b.use_ability(fresh, still, fresh.cell)
+	var report := fresh.take_damage(30, Ability.DamageType.PHYSICAL)
+	_check("still blocks stacks", int(report["stacks_gained"]) == 0 and fresh.armor_shred_stacks == 0 and fresh.physical_impact_pool == 0.0)
+	_check("still blocks a bad status", not fresh.add_status(&"exposed", 2) and not fresh.has_status(&"exposed"))
+	_check("still lets a good status through", fresh.add_status(&"blessed", 1))
+	var stacked := SkillDef.new()
+	stacked.consumes_stacks = true
+	fresh.armor_shred_stacks = 5
+	_check("still blocks a tier landing", b._consume_stacks(stacked, fresh, {}, {}) == 0 and fresh.armor_shred_stacks == 5 and not fresh.has_status(&"stun"))
+	fresh.armor_shred_stacks = 0
+	fresh.start_turn()
+	_check("still ends on its next own turn", not fresh.has_status(Tuning.STATUS_STILL))
+	report = fresh.take_damage(30, Ability.DamageType.PHYSICAL)
+	_check("stacks come back after still", int(report["stacks_gained"]) > 0)
+
+	var wall := _bare(Unit.Side.PLAYER, Vector2i(3, 3))
+	var melee := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
+	var archer := _bare(Unit.Side.ENEMY, Vector2i(3, 6))
+	b = _arena([wall, melee, archer])
+	var spikes := _give(wall, _active(&"reflect", 30))
+	b.use_ability(wall, spikes, wall.cell)
+	Rules.forced_d20 = 15
+	b.current = melee
+	b.use_ability(melee, _strike(10), wall.cell)
+	_check("reflect returns 30% of a melee hit", melee.hp == 37)
+	b.current = archer
+	b.use_ability(archer, _strike(10, 3), wall.cell)
+	_check("reflect ignores a ranged hit", archer.hp == 40)
+	wall.start_turn()
+	b.current = melee
+	var before_melee := melee.hp
+	b.use_ability(melee, _strike(10), wall.cell)
+	_check("reflect ends on its next own turn", melee.hp == before_melee)
+	Rules.forced_d20 = 0
+
+	var runner := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	b = _arena([runner, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var boots := _give(runner, _active(&"haste_walk", 2))
+	var rate := runner.tiles_per_ap()
+	b.use_ability(runner, boots, runner.cell)
+	_check("haste doubles tiles per AP", is_equal_approx(runner.tiles_per_ap(), rate * 2.0))
+	runner.start_turn()
+	_check("haste lasts this turn only", is_equal_approx(runner.tiles_per_ap(), rate))
+
+	var horn_user := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var near := _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	var far := _bare(Unit.Side.PLAYER, Vector2i(5, 5))
+	b = _arena([horn_user, near, far, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var horn := _active(&"rally_ap", 1)
+	horn.effect_radius = 2
+	_give(horn_user, horn)
+	b.use_ability(horn_user, horn, horn_user.cell)
+	near.max_ap = 20.0
+	near.ap = 1.0
+	far.ap = 1.0
+	near.start_turn()
+	far.start_turn()
+	_check("rally gives +1 AP at the next turn start", is_equal_approx(near.ap, 1.0 + Tuning.AP_REGEN + 1.0))
+	_check("rally stops at its radius", is_equal_approx(far.ap, 1.0 + Tuning.AP_REGEN))
+	near.ap = 1.0
+	near.start_turn()
+	_check("rally does not repeat", is_equal_approx(near.ap, 1.0 + Tuning.AP_REGEN))
+	near.item_state[&"rally_ap"] = 1
+	near.ap = near.max_ap
+	near.start_turn()
+	_check("rally stops at the maximum", is_equal_approx(near.ap, near.max_ap))
+
+	var saver := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var fallen := _bare(Unit.Side.PLAYER, Vector2i(3, 1))
+	b = _arena([saver, fallen, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var flask_calls := [0]
+	b.rescue_flask = func(_u: Unit, _spend: bool) -> bool:
+		flask_calls[0] += 1
+		return true
+	fallen.hp = 0
+	fallen.go_down(3)
+	var light := _active(&"rescue", 0, 3)
+	light.uses_per_battle = 1
+	_give(saver, light)
+	_check("rescue can aim at a Down ally", ItemEffects.can_aim(b, saver, light, fallen.cell))
+	_check("rescue raises at 25%", b.use_ability(saver, light, fallen.cell) and fallen.hp == 10 and not fallen.is_down())
+	_check("rescue leaves the flask alone", flask_calls[0] == 0)
+
+	var doer := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(1, 2))
+	b = _arena([doer, mate, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	doer.ap = 6.0
+	var chalk := _give(doer, _active(&"restore_armor", 8))
+	b.use_ability(doer, chalk, doer.cell)
+	_check("restore armor adds its amount", doer.physical_armor == 8)
+	var ward := _give(doer, _active(&"restore_barrier", 20))
+	b.use_ability(doer, ward, doer.cell)
+	_check("restore barrier stops at the maximum", doer.magic_barrier == 10)
+	var vial := _give(doer, _active(&"gain_pip", 1))
+	b.use_ability(doer, vial, doer.cell)
+	_check("gain pip adds own Energy", doer.battery == [doer.energy_type] and not doer.earned_energy)
+	mate.statuses = {&"exposed": 2, &"wet": 2, &"blessed": 2}
+	var salts := _give(doer, _active(&"cleanse", 1, 3))
+	b.use_ability(doer, salts, mate.cell)
+	_check("cleanse of 1 takes one bad status", mate.statuses.size() == 2 and mate.has_status(&"blessed"))
+	var bell := _give(doer, _active(&"cleanse", 0, 3))
+	b.use_ability(doer, bell, mate.cell)
+	_check("cleanse of 0 takes them all, and only bad ones", mate.statuses.keys() == [&"blessed"])
+	var veil := _give(doer, _active(&"obscure", 1, 4))
+	b.use_ability(doer, veil, mate.cell)
+	_check("obscure lands on an ally", mate.has_status(Tuning.STATUS_OBSCURED))
+
+	var pusher := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var shoved := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	var off_line := _bare(Unit.Side.ENEMY, Vector2i(2, 2))
+	b = _arena([pusher, shoved, off_line])
+	var gale := _give(pusher, _active(&"push", 2, 4))
+	_check("push needs a straight line", not ItemEffects.can_aim(b, pusher, gale, off_line.cell))
+	b.use_ability(pusher, gale, shoved.cell)
+	_check("push moves 2 tiles", shoved.cell == Vector2i(5, 1))
+	var edge := _bare(Unit.Side.ENEMY, Vector2i(7, 1))
+	b.units.append(edge)
+	pusher.cell = Vector2i(4, 1)
+	b.use_ability(pusher, gale, edge.cell)
+	_check("push into the edge bumps", edge.cell == Vector2i(7, 1) and edge.hp == 40 - Tuning.PUSH_BUMP_DAMAGE)
+
+	var hush := _active(&"silence_save", 1, 4)
+	hush.roll = Ability.Roll.SAVE
+	var quiet := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var mute := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	mute.prof = -50
+	b = _arena([quiet, mute])
+	_give(quiet, hush)
+	b.use_ability(quiet, hush, mute.cell)
+	_check("a failed save means Silenced", mute.has_status(&"silence"))
+
+	var dies := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
+	var thorny := _bare(Unit.Side.PLAYER, Vector2i(3, 3))
+	var other := _bare(Unit.Side.PLAYER, Vector2i(0, 0))
+	other.ct = 100
+	b = _arena([dies, thorny, other, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
+	var dies_spikes := _give(thorny, _active(&"reflect", 100))
+	b.current = thorny
+	b.use_ability(thorny, dies_spikes, thorny.cell)
+	b.current = dies
+	dies.hp = 1
+	var dies_strike := _strike(10)
+	dies_strike.damage_dice = "1d1"   # the AI looks only at attacks with dice
+	dies.abilities.insert(0, dies_strike)
+	Rules.forced_d20 = 15
+	b._run_ai(dies)
+	Rules.forced_d20 = 0
+	_check("an attacker killed by reflect passes its turn", not dies.is_alive() and b.current != dies)
+
+	var carrier := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	carrier.equipment.try_equip(raw, Equipment.Slot.MAIN_2)
+	carrier.equipment.get_item(Equipment.Slot.MAIN_2).count = 2
+	var bar := UnitView.hotbar(carrier, true)
+	var cell: Dictionary = bar["items"][1]
+	_check("an item cell knows its active", int(cell["action_id"]) == carrier.abilities.find(raw.ability))
+	_check("an item cell shows its stack", int(cell["count"]) == 2)
+	_check("the active is not a spell row", not bar["spells"].any(func(r: Dictionary) -> bool: return not r.is_empty() and r["name"] == raw.ability.display_name))
+	carrier.spend(_give(carrier, _active(&"heal", 1, 0, 3)))
+	var cooling: Dictionary = UnitView.hotbar(carrier, true)["items"][0]
+	_check("an item cell shows its cooldown", int(cooling["cooldown"]) == 4 and not bool(cooling["usable"]))
+	var potion_card := _card_text(raw)
+	_check("the item card states the active", potion_card.contains("Heal") and potion_card.contains("10") and potion_card.contains("1 AP"))
+	var spiked_card := _card_text(_active_item(_active(&"reflect", 30, 0, 3)))
+	_check("the card says the cooldown and the numbers", spiked_card.contains("3 turns") and spiked_card.contains("30%"))
+	var explain := Rules.explain(carrier, carrier, raw.ability, [carrier])
+	_check("the forecast states what it does", " ".join(explain).contains("10"))
+	_check("the forecast promises no Energy", not " ".join(explain).contains("Energy"))
+
+	var hurt := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	hurt.equipment.try_equip(raw, Equipment.Slot.MAIN_1)
+	hurt.equipment.try_equip(raw, Equipment.Slot.BACK_1)
+	hurt.equipment.try_equip(_active_item(_active(&"reflect", 30)), Equipment.Slot.MAIN_2)
+	hurt.hp = 35
+	_check("a draught is free while exploring", ItemEffects.use_exploring(hurt, Equipment.Slot.MAIN_1) and hurt.hp == 40 and is_equal_approx(hurt.ap, 4.0))
+	_check("it empties the stack at 0", hurt.equipment.get_item(Equipment.Slot.MAIN_1) == null)
+	hurt.hp = 30
+	_check("a backpack draught doesn't work while exploring", not ItemEffects.use_exploring(hurt, Equipment.Slot.BACK_1) and hurt.hp == 30)
+	_check("other actives don't work while exploring", not ItemEffects.use_exploring(hurt, Equipment.Slot.MAIN_2))
+	hurt.hp = 40
+	hurt.equipment.try_equip(raw, Equipment.Slot.MAIN_3)
+	_check("a draught at full HP is not wasted", not ItemEffects.use_exploring(hurt, Equipment.Slot.MAIN_3) and hurt.equipment.get_item(Equipment.Slot.MAIN_3) != null)
+
+func _test_hotbar_clicks() -> void:
+	var u := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	u.equipment.try_equip(load("res://data/items/health_potion.tres"), Equipment.Slot.MAIN_1)
+	u.equipment.try_equip(_active_item(_active(&"reflect", 30, 0, 3)), Equipment.Slot.MAIN_2)
+	u.equipment.try_equip(load("res://data/items/iron_helm.tres"), Equipment.Slot.MAIN_3)
+	var bar: VBoxContainer = load("res://ui/hud/hotbar.gd").new()
+	bar._ready()   # no tree is needed to build it and click it
+	var chosen := []
+	var gear := []
+	var swaps := []
+	bar.ability_chosen.connect(func(id: int) -> void: chosen.append(id))
+	bar.gear_chosen.connect(func(slot: int) -> void: gear.append(slot))
+	bar.swap_requested.connect(func() -> void: swaps.append(true))
+	bar.show_data(UnitView.hotbar(u, true))
+	bar.set_mode(bar.Mode.READY, true)
+	var draught_id: int = u.abilities.find(u.equipment.get_item(Equipment.Slot.MAIN_1).ability)
+	bar._on_gear_picked(Equipment.Slot.MAIN_1)
+	_check("clicking an active's cell aims it", chosen == [draught_id] and gear.is_empty())
+	bar._on_gear_picked(Equipment.Slot.MAIN_3)
+	_check("clicking a plain item opens the window", gear == [Equipment.Slot.MAIN_3])
+	gear.clear()
+	bar._on_gear_picked(Equipment.Slot.SECONDARY)
+	_check("an empty Secondary opens the window, it doesn't swap", gear == [Equipment.Slot.SECONDARY] and swaps.is_empty())
+	gear.clear()
+	u.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.SECONDARY)
+	bar.show_data(UnitView.hotbar(u, true))
+	bar._on_gear_picked(Equipment.Slot.SECONDARY)
+	_check("clicking a held Secondary asks to swap", swaps.size() == 1 and gear.is_empty())
+	chosen.clear()
+	bar.set_mode(bar.Mode.AIMING, true)
+	bar._on_gear_picked(Equipment.Slot.MAIN_1)
+	bar._on_gear_picked(Equipment.Slot.MAIN_3)
+	bar._on_gear_picked(Equipment.Slot.SECONDARY)
+	_check("while aiming, only an active's cell answers", chosen == [draught_id] and gear.is_empty() and swaps.size() == 1)
+	_check("the cell of the aimed active is marked", _aim_marks(bar, draught_id))
+	bar.set_mode(bar.Mode.LOCKED, false)
+	chosen.clear()
+	bar._on_gear_picked(Equipment.Slot.MAIN_1)
+	_check("a locked bar ignores it", chosen.is_empty())
+	var spiked: Ability = u.equipment.get_item(Equipment.Slot.MAIN_2).ability
+	u.spend(spiked)
+	bar.show_data(UnitView.hotbar(u, true))
+	bar.set_mode(bar.Mode.READY, true)
+	bar._on_gear_picked(Equipment.Slot.MAIN_2)
+	_check("a cooling active doesn't aim", chosen.is_empty())
+	_check("a stack shows its count", bar._item_slots[0]._cost.text == "" and _stack_label(u, bar) == "x2")
+	bar.free()
+
+func _aim_marks(bar: VBoxContainer, id: int) -> bool:
+	bar.set_aiming(id)
+	return bar._item_slots[0]._aiming
+
+func _stack_label(u: Unit, bar: VBoxContainer) -> String:
+	u.equipment.get_item(Equipment.Slot.MAIN_1).count = 2
+	bar.show_data(UnitView.hotbar(u, true))
+	return bar._item_slots[0]._cost.text

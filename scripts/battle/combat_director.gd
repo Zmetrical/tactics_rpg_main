@@ -537,6 +537,15 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 	var kind: int = ctx["kind"]
 	for cue in sound_cues(r, ctx["ability"], sound_weapon(ctx["user"], ctx["ability"])):
 		sound_cue.emit(cue)
+	if r.get("effect", false):   # an item's active with no blow in it: a word over the unit, and a shove if there is one
+		stage.update_hp(u, int(r["hp_after"]))
+		unit_hit.emit(u)
+		if r.has("tier_word"):
+			_float_text(chest, {"text": r["tier_word"], "color": COLOR_WEAPON, "size": 0.9, "typed": true})
+		if r.has("pushed_from"):
+			stage.release_rest(u)
+			await _move_holder(u, stage.unit_rest(u), PUSH_SLIDE, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+		return
 	if r.get("healed", false):
 		stage.update_hp(u, int(r["hp_after"]))
 		unit_hit.emit(u)

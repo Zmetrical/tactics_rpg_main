@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared wording for abilities, used by the command menu and the inspect panel.
 
 const Ability = preload("res://scripts/battle/ability.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Keywords = preload("res://scripts/spells/keywords.gd")
@@ -172,10 +173,14 @@ static func damage_text(a: Ability) -> String:
 
 ## How an ability is aimed when it has no `aim_text` of its own.
 static func _default_aim(a: Ability) -> String:
+	if a.item_effect != &"" and a.range_tiles <= 0:
+		return "Target: yourself."
 	return "Target: a tile." if a.area_radius > 0 else "Target: one unit."
 
 ## What an ability does when it has no `effect_text` of its own. {dmg} is filled in by description_lines().
 static func _default_effect(a: Ability) -> String:
+	if a.item_effect != &"":
+		return ItemEffects.active_text(a)
 	if a.area_radius > 0:
 		return "Deals {dmg} to every unit within radius %d of the target tile." % a.area_radius
 	return "Deals {dmg} to the target."

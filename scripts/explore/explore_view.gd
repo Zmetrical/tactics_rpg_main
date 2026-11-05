@@ -18,6 +18,7 @@ const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const FoundText = preload("res://data/run/found_text.gd")
 const Crystals = preload("res://scripts/progression/crystals.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Loader = preload("res://scripts/explore/location_loader.gd")
@@ -107,6 +108,7 @@ func _ready() -> void:
 	battle_view.hud.inventory_requested.connect(func() -> void:
 		if mode == Mode.EXPLORE:
 			_open_bag())
+	battle_view.hud.explore_item_used.connect(_use_item)
 	battle_view.equipment_window.closed.connect(_on_bag_closed)
 	battle_view.equipment_window.equipment_changed.connect(func(_u: Unit) -> void:
 		if _bag_open:
@@ -877,6 +879,21 @@ func _on_bag_closed() -> void:
 	_sync_worn()
 	hud.show_explore(true)
 	mode = Mode.EXPLORE
+	_refresh_hud()
+
+
+## A healing consumable clicked on the bar: free while exploring. Its HP and the smaller stack go back to the party at once.
+func _use_item(slot: int) -> void:
+	if mode != Mode.EXPLORE or units.is_empty():
+		return
+	var u := units[clampi(selected, 0, units.size() - 1)]
+	if not ItemEffects.use_exploring(u, slot):
+		hud.say("%s doesn't need that." % u.unit_name)
+		return
+	var index: int = member_index[units.find(u)]
+	if index >= 0:
+		RunState.party[index].current_hp = u.hp
+	_sync_worn()
 	_refresh_hud()
 
 

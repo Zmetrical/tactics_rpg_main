@@ -3,6 +3,7 @@ extends RefCounted
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
@@ -164,6 +165,7 @@ func start() -> void:
 	for u in units:
 		u.height = grid.height_at(u.cell)
 		_face_nearest_enemy(u)
+		ItemEffects.on_battle_start(u)
 		if u.side == Unit.Side.ENEMY:
 			u.grant_role_instant()
 		if surprise_side >= 0:
@@ -420,6 +422,8 @@ func reachable_cells(unit: Unit) -> Dictionary:
 ## Single target: the hostile unit on the cell. Area: every living unit within the radius
 ## of the cell, friendly fire (and the caster) included. Lightning also finds everyone in water joined to the area.
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
+	if ability.item_effect != &"":
+		return ItemEffects.targets(self, user, ability, cell)
 	var out: Array = _base_victims(user, ability, cell)
 	if ability.get("ground") == &"lightning":
 		var wet := {}
@@ -885,6 +889,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		if Opportunities.MOVE_OPS.has(ability.op):
 			return _use_move_action(user, ability, cell)
 		return _use_rescue(user, ability, cell) if ability.op == &"rescue" else _use_opportunity(user, ability, cell)
+	if ability.item_effect != &"":
+		return ItemEffects.run_active(self, user, ability, cell)
 	if not Rules.legal_aim(user, ability, user.cell, cell):
 		log_message.emit("Out of range")
 		return false
@@ -1048,17 +1054,21 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
 		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
-		_note_crossing(user, v, results[-1], ability.damage_type == Ability.DamageType.PHYSICAL)
+		var hit_row: Dictionary = results[-1]
+		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
 		if v.side != user.side and amount > 0:
 			if yielder == null:
 				yielder = v
 			killed = killed or not v.is_alive()
 		_apply_skill_status(ability, v, info)
-		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, results[-1]))
+		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, hit_row))
 		if tag != "reaction" and int(Rules.form_of(user, ability).get("push", 0)) > 0 and info.get("hit", false) and v.is_alive():
-			var bump := _push(user, v, results[-1])
+			var bump := _push(user, v, hit_row)
 			if not bump.is_empty():
 				results.append(bump)
+		var spines := ItemEffects.reflect_row(self, user, v, ability, amount)
+		if not spines.is_empty():
+			results.append(spines)
 	if Rules.form_of(user, ability).get("slip", false):
 		user.free_walk = true
 	if ability.get("consumes_stacks") == true:
@@ -1081,7 +1091,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 ## At most one pip per turn, none while reacting. A hit from a skill that spent no Energy takes one from the first enemy it landed on, unless that enemy is Drained. A kill gives one anyway.
 ## True when a pip went into the Battery.
 func _earn_energy(user: Unit, ability: Ability, yielder: Unit, killed: bool, tier: int) -> bool:
-	if yielder == null or not user.is_alive() or user.reacting or user.earned_energy:
+	if yielder == null or not user.is_alive() or user.reacting or user.earned_energy or not ability.earns_energy:
 		return false
 	var spent := ability.energy_cost_for_tier(tier) > 0
 	if not killed and (spent or yielder.is_drained()):
@@ -1130,8 +1140,9 @@ func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
 	var gap := victim.cell - user.cell
 	if gap.x != 0 and gap.y != 0:
 		return {}
-	result["pushed_from"] = victim.cell
-	result["pushed_height"] = victim.height
+	if not result.has("pushed_from"):   # a push of several tiles slides from where it began
+		result["pushed_from"] = victim.cell
+		result["pushed_height"] = victim.height
 	victim.cell += gap.clampi(-1, 1)
 	victim.height = grid.height_at(victim.cell)
 	_sync_follow_casts(victim)
@@ -1144,7 +1155,7 @@ func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
 func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: Dictionary) -> int:
 	if ability.get("consumes_stacks") != true or not victim.is_alive():
 		return 0
-	if (info.has("hit") and not info["hit"]) or info.get("success", false):
+	if (info.has("hit") and not info["hit"]) or info.get("success", false) or victim.has_status(Tuning.STATUS_STILL):
 		return 0
 	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
 	var landed := victim.apply_cascading_status(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)
@@ -1162,8 +1173,8 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> vo
 		return
 	if info.get("success", false):
 		return
-	victim.statuses[id] = maxi(int(victim.statuses.get(id, 0)), int(ability.get("apply_status_turns")))
-	log_message.emit("%s is %s" % [victim.unit_name, String(id).capitalize()])
+	if victim.add_status(id, int(ability.get("apply_status_turns"))):
+		log_message.emit("%s is %s" % [victim.unit_name, String(id).capitalize()])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
 	var report := victim.take_damage(amount, damage_type, attacker)
@@ -1380,8 +1391,9 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	var row := {"unit": v, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
 	if ability.damage_dice != "":
 		log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, gain])
-	var armor := mini(int(ability.get("restores_armor")), v.max_physical_armor - v.physical_armor)
-	var barrier := mini(int(ability.get("restores_barrier")), v.max_magic_barrier - v.magic_barrier)
+	# An item's heal is a plain Ability, with none of a skill's riders.
+	var armor := mini(int(ability.get("restores_armor") if ability.get("restores_armor") != null else 0), v.max_physical_armor - v.physical_armor)
+	var barrier := mini(int(ability.get("restores_barrier") if ability.get("restores_barrier") != null else 0), v.max_magic_barrier - v.magic_barrier)
 	if armor > 0:
 		v.physical_armor += armor
 		row["tier_word"] = "+%d ARMOR" % armor
@@ -1392,7 +1404,7 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 		log_message.emit("%s restores %d Barrier" % [v.unit_name, barrier])
 	var buff: Variant = ability.get("apply_status")
 	if buff != null and buff != &"":
-		v.statuses[buff] = maxi(int(v.statuses.get(buff, 0)), int(ability.get("apply_status_turns")))
+		v.add_status(buff, int(ability.get("apply_status_turns")))
 		row["tier_word"] = String(ability.display_name).to_upper()
 		log_message.emit("%s gains %s" % [v.unit_name, ability.display_name])
 	return row
@@ -1546,15 +1558,15 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 			rows.append_array(_take_ruptures())
 			ground_hurt.emit(rows)
 		&"water":
-			unit.statuses[Tuning.STATUS_WET] = maxi(int(unit.statuses.get(Tuning.STATUS_WET, 0)), Tuning.GROUND_STATUS_TURNS)
+			unit.add_status(Tuning.STATUS_WET, Tuning.GROUND_STATUS_TURNS)
 		&"smoke":
-			unit.statuses[Tuning.STATUS_OBSCURED] = maxi(int(unit.statuses.get(Tuning.STATUS_OBSCURED, 0)), Tuning.GROUND_STATUS_TURNS)
+			unit.add_status(Tuning.STATUS_OBSCURED, Tuning.GROUND_STATUS_TURNS)
 		&"brambles":
 			if not standing:
-				unit.statuses[Tuning.STATUS_RESTRAINED] = maxi(int(unit.statuses.get(Tuning.STATUS_RESTRAINED, 0)), 1)
+				unit.add_status(Tuning.STATUS_RESTRAINED, 1)
 		&"ice":
 			if standing:
-				unit.statuses[Tuning.STATUS_EXPOSED] = maxi(int(unit.statuses.get(Tuning.STATUS_EXPOSED, 0)), 1)
+				unit.add_status(Tuning.STATUS_EXPOSED, 1)
 
 func _stand_on_ground(unit: Unit) -> void:
 	_enter_ground(unit, true)
@@ -1601,7 +1613,10 @@ func _run_ai(unit: Unit) -> void:
 			await tree.process_frame
 		if windows_active:
 			await reactions_done
-		if state == State.ENDED or current != unit or not unit.is_alive():
+		if state != State.ENDED and current == unit and not unit.is_alive():   # its own blow came back at it
+			end_turn()
+			return
+		if state == State.ENDED or current != unit:
 			return
 	await _pace(AI_DELAY * 0.5)
 	if state != State.ENDED and current == unit:

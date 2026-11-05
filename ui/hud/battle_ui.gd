@@ -16,6 +16,10 @@ signal energy_pip_chosen(index: int)
 signal target_confirmed(unit: Unit)
 signal end_turn_requested
 signal inventory_requested
+## Hotbar: the held Secondary was clicked in a fight.
+signal swap_requested
+## Hotbar: a healing consumable was clicked while exploring.
+signal explore_item_used(slot: int)
 ## Esc / right-click / B while picking a target: the game undoes one aim step, or cancels targeting
 ## and then calls aim_cancelled().
 signal aim_back_requested
@@ -65,6 +69,7 @@ const SideTint = preload("res://ui/shared/side_tint.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const CostPipsScript = preload("res://ui/hud/cost_pips.gd")
 const TurnTabScript = preload("res://ui/hud/turn_tab.gd")
 ## The log's text blip: a small step in pitch by letter, so a line doesn't drone.
@@ -144,7 +149,10 @@ func _ready() -> void:
 	_log.finished.connect(_on_log_finished)
 	_bar.ability_chosen.connect(_on_action_picked)
 	_bar.energy_pip_clicked.connect(func(index: int) -> void: energy_pip_chosen.emit(index))
-	_bar.gear_chosen.connect(func(_slot: int) -> void: _on_inventory_pressed())
+	_bar.gear_chosen.connect(_on_gear_chosen)
+	_bar.swap_requested.connect(func() -> void:
+		if state == State.ROOT_MENU and not _exploring:
+			swap_requested.emit())
 	_bar.inventory_pressed.connect(_on_inventory_pressed)
 	_bar.end_turn_pressed.connect(_on_end_turn_pressed)
 	_bar.end_turn_answered.connect(_on_end_turn_answered)
@@ -655,6 +663,12 @@ func _on_end_turn_pressed() -> void:
 	# No confirmation: END TURN ends the turn right away.
 	_go(State.IDLE)
 	end_turn_requested.emit()
+
+func _on_gear_chosen(slot: int) -> void:
+	if _exploring and _explore_live and _active != null and ItemEffects.free_while_exploring(_active, slot):
+		explore_item_used.emit(slot)
+		return
+	_on_inventory_pressed()
 
 func _on_inventory_pressed() -> void:
 	if _exploring:

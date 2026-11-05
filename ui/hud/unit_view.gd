@@ -15,6 +15,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
 const AttackForecast = preload("res://ui/hud/attack_forecast.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const SideTint = preload("res://ui/shared/side_tint.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -101,11 +102,14 @@ const SLOT_SHORT := {
 ## A gear cell: slot, has_item, short, long, icon, tip.
 static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 	var granted := u.equipment.granted_abilities()
+	var item_actives := u.equipment.item_actives()
 	var weapon_rows: Array[Dictionary] = []
 	var spell_rows: Array[Dictionary] = []
 	var move_rows: Array[Dictionary] = []
 	for i in u.abilities.size():
 		var a: Ability = u.abilities[i]
+		if item_actives.has(a):
+			continue   # it shows on its item's cell
 		var row := _ability_row(u, a, i, can_act)
 		if granted.has(a):
 			weapon_rows.append(row)
@@ -118,8 +122,8 @@ static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 		spell_rows.append({})
 	spell_rows.append_array(move_rows)
 	return {
-		"weapons": _gear_cells(u, Equipment.WEAPON_SLOTS), "weapon_actions": weapon_rows, "spells": spell_rows,
-		"items": _gear_cells(u, Equipment.MAIN_SLOTS), "backpack": _gear_cells(u, Equipment.BACK_SLOTS),
+		"weapons": _gear_cells(u, Equipment.WEAPON_SLOTS, can_act), "weapon_actions": weapon_rows, "spells": spell_rows,
+		"items": _gear_cells(u, Equipment.MAIN_SLOTS, can_act), "backpack": _gear_cells(u, Equipment.BACK_SLOTS, can_act),
 		"battery": u.battery.duplicate(), "borrowed": u.borrowed, "walk_text": _walk_text(u),
 		"ap": u.ap, "max_ap": u.max_ap,
 		"skills_used": u.skill_slots_used(), "skills_max": u.skill_slots,
@@ -158,14 +162,16 @@ static func _ability_row(u: Unit, a: Ability, index: int, can_act: bool) -> Dict
 		"tip": AbilityText.tooltip(u, a, can_act),
 	}
 
-static func _gear_cells(u: Unit, slots: Array[int]) -> Array[Dictionary]:
+static func _gear_cells(u: Unit, slots: Array[int], can_act: bool) -> Array[Dictionary]:
 	var cells: Array[Dictionary] = []
 	for slot in slots:
-		cells.append(_gear_cell(u, slot))
+		cells.append(_gear_cell(u, slot, can_act))
 	return cells
 
-static func _gear_cell(u: Unit, slot: int) -> Dictionary:
+## A Main item with an active aims like an ability: action_id is its index into unit.abilities, -1 for anything else.
+static func _gear_cell(u: Unit, slot: int, can_act: bool) -> Dictionary:
 	var item: Item = u.equipment.get_item(slot)
+	var active: Ability = item.ability if item != null and Equipment.is_main_slot(slot) and item.ability != null else null
 	return {
 		"slot": slot,
 		"has_item": item != null,
@@ -173,6 +179,11 @@ static func _gear_cell(u: Unit, slot: int) -> Dictionary:
 		"long": slot_name(item.display_name) if item != null else Equipment.slot_label(slot),
 		"icon": item.icon if item != null else null,
 		"tip": _gear_tip(slot, item),
+		"action_id": u.abilities.find(active) if active != null else -1,
+		"usable": active != null and can_act and u.can_use(active),
+		"cooldown": u.cooldown_left(active) if active != null else 0,
+		"count": item.count if item != null else 0,
+		"ap_cost": active.ap_cost_for_tier(1) if active != null else 0.0,
 	}
 
 ## Secondary and the Backpack give nothing, and their cards say so.
@@ -249,6 +260,7 @@ static func forecast(row: Dictionary, ability: Ability, tier: int, extra_targets
 		"to_armor": split["armor"], "to_barrier": split["barrier"], "to_hp": mini(split["hp"], defender.hp),
 		"extra_targets": extra_targets,
 		"foot": foot,
+		"no_damage": ability.item_effect != &"" and ability.damage_dice == "",
 		# Charged casts commit to a tile or to the unit standing on it; the box shows the Tile / Unit buttons and the lock line.
 		"lockable": ability.is_charged(), "lock_ticks": ability.charge_ticks(),
 	}
@@ -260,13 +272,14 @@ static func forecast_empty(ability: Ability, tier: int, foot: String) -> Diction
 		"ability": ability.display_name, "tier": tier, "tiered": AbilityText.tier_count(ability) > 1, "chance_label": "HIT", "hit": -1, "crit": -1,
 		"dmg_min": maxi(dice.x + ability.damage_bonus, 0), "dmg_max": maxi(dice.x * dice.y + ability.damage_bonus, 0),
 		"hp_now": 0, "hp_after": 0, "to_armor": 0, "to_barrier": 0, "to_hp": 0, "extra_targets": 0, "foot": foot,
+		"no_damage": ability.item_effect != &"" and ability.damage_dice == "",
 		"lockable": ability.is_charged(), "lock_ticks": ability.charge_ticks(),
 	}
 
 ## What the forecast box shows the moment an ability is SELECTED, before any target is picked: its name, its tier
 ## (tiered spells only) and the damage range. `aim` tells the box to hide the hit / HP numbers and ask for a target.
 static func aim_forecast(ability: Ability, tier: int) -> Dictionary:
-	var fc := forecast_empty(ability, tier, "PICK A TARGET")
+	var fc := forecast_empty(ability, tier, "PICK A TARGET" if ability.item_effect == &"" else "PICK A TARGET\n" + ItemEffects.active_text(ability))
 	fc["aim"] = true
 	return fc
 

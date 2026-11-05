@@ -366,6 +366,7 @@ func _wire_hud() -> void:
 	hud.target_confirmed.connect(_on_target_confirmed)
 	hud.end_turn_requested.connect(_on_end_pressed)
 	hud.inventory_requested.connect(func() -> void: _open_equipment(battle.current if battle != null else null))
+	hud.swap_requested.connect(_on_swap_requested)
 	hud.aim_back_requested.connect(_aim_back)
 	hud.undo_requested.connect(func() -> void:
 		if not undo_move():
@@ -761,6 +762,14 @@ func _on_action_chosen(action_id: int) -> void:
 	if not battle.enter_targeting(cur.abilities[action_id]):
 		hud.aim_cancelled()
 
+## The hotbar's Secondary cell: the same swap as the equipment window's. The acting unit only: a reaction can't, as it can't in the window.
+func _on_swap_requested() -> void:
+	if battle == null or not _player_turn() or battle.reacting != null:
+		return
+	if not battle.swap_weapons(battle.current):
+		battle.log_message.emit("Swapping weapons needs %s AP" % Battle.ap_str(Tuning.AP_SWAP_COST))
+	_queue_refresh()
+
 func _on_battle_state_changed(s: int) -> void:
 	if _prev_battle_state == Battle.State.MOVING and s == Battle.State.WAIT_INPUT:
 		_center_on(battle.current)
@@ -793,7 +802,10 @@ func _target_click(cell: Vector2i) -> void:
 			battle.log_message.emit("No unit there to lock onto")
 			return
 	var rows := _forecast_rows(cur, a, cell)
-	if rows.is_empty() and not a.is_charged():
+	if a.item_effect != &"" and not Battle.ItemEffects.can_aim(battle, cur, a, cell):
+		battle.log_message.emit("No valid target there")
+		return
+	if rows.is_empty() and not a.is_charged() and a.item_effect == &"":
 		battle.log_message.emit("No valid target there")
 		return
 	_pending_cell = cell
@@ -828,8 +840,10 @@ func _open_confirm(cur: Unit, a: Ability, cell: Vector2i, rows: Array[Dictionary
 		primary = null
 	var foot := ""   # the Tile / Unit lock line is the forecast box's own; only a warning goes here
 	for r: Dictionary in rows:
-		if (r["defender"] as Unit).side == cur.side and a.get("heals") != true:
+		if (r["defender"] as Unit).side == cur.side and a.get("heals") != true and a.item_effect == &"":
 			foot = "FRIENDLY FIRE"
+	if rows.is_empty() and a.item_effect != &"":   # a surface aimed at bare ground
+		foot = Battle.ItemEffects.active_text(a)
 	if a.get("ground") == &"lightning":
 		var extra := battle.victims_at(cur, a, cell).size() - battle._base_victims(cur, a, cell).size()
 		if extra > 0:
@@ -891,6 +905,8 @@ func _run_confirmed_attack() -> void:
 		await battle.presentation_finished
 	if battle.state == Battle.State.TARGETING:
 		battle.cancel_targeting()   # the attack was refused (the reason is in the log)
+	if cur != null and battle.current == cur and not cur.is_alive() and battle.state != Battle.State.ENDED and battle.reacting == null:
+		battle.end_turn()   # its own blow came back at it
 	spell_session = null
 	_aim_spell = null
 	_queue_refresh()
@@ -1189,7 +1205,7 @@ func _rebuild_highlights() -> void:
 							colors[c] = range_color
 					if grid.can_aim_at(hover_cell) and Rules.legal_aim(cur, a, cur.cell, hover_cell):
 						for c: Vector2i in grid.heights.keys():
-							if grid.is_aim_tile(c) and Grid.distance(hover_cell, c) <= a.area_radius:
+							if grid.is_aim_tile(c) and Grid.distance(hover_cell, c) <= maxi(a.area_radius, a.effect_radius):
 								colors[c] = aim_color
 						for c: Vector2i in Rules.hit_cells(cur, a, cur.cell, hover_cell):   # a weapon's shape
 							if grid.is_aim_tile(c):

@@ -33,6 +33,9 @@ var key := -1
 var accent: Color = Palette.INK
 ## A slot whose item gives nothing (the backpack): always drawn grey, and it still answers hover and clicks.
 var faint := false
+## GEAR only: the item's active, as an index into unit.abilities, or -1. A click then aims it.
+var action_id := -1
+var _count := 0   # GEAR only: how many are in the stack
 
 ## AP this ability spends (0 for blank / gear cells). The hotbar previews it on the AP bar.
 var ap_cost := 0.0
@@ -102,6 +105,8 @@ func set_data(d: Dictionary) -> void:
 		_cooldown = 0
 		_usable = false
 		_has_item = false
+		action_id = -1
+		_count = 0
 		tooltip_text = ""
 	else:
 		var same_slot := key == (int(d["id"]) if kind == Kind.ACTION else int(d["slot"]))
@@ -117,6 +122,8 @@ func set_data(d: Dictionary) -> void:
 		_icon.texture = tex
 		_label.text = "" if tex != null else String(d.get("long", d.get("short", "")) if _big else d.get("short", ""))
 		_cooldown = int(d.get("cooldown", 0))
+		action_id = int(d.get("action_id", -1))
+		_count = int(d.get("count", 0))
 		_cost.text = _cooldown_text()   # the AP cost is not drawn on the slot (tooltip and AP bar preview show it); turns of cooldown left are
 		_usable = bool(d.get("usable", true))
 		_has_item = bool(d.get("has_item", true))
@@ -135,12 +142,21 @@ func _pop_ready() -> void:
 	t.tween_property(self, "offset_transform_position", Vector2.ZERO, READY_DOWN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(self, "offset_transform_scale", Vector2.ONE, READY_DOWN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-## Turns of cooldown left, drawn in the corner; empty when ready.
+## Turns of cooldown left, drawn in the corner; a stack's size when ready; empty otherwise.
 func _cooldown_text() -> String:
-	return str(_cooldown) if _cooldown > 0 else ""
+	if _cooldown > 0:
+		return str(_cooldown)
+	return "x%d" % _count if _count > 1 else ""
 
 func is_blank() -> bool:
 	return _blank
+
+func has_item() -> bool:
+	return _has_item
+
+## An item whose active could be aimed right now.
+func has_ready_active() -> bool:
+	return action_id >= 0 and is_usable()
 
 func is_usable() -> bool:
 	return not _blank and _usable
@@ -201,7 +217,7 @@ func _apply_style() -> void:
 	if _icon == null:
 		return
 	var live := not _blank
-	var dim := live and (faint or _locked or (kind == Kind.ACTION and not _usable) or (kind == Kind.GEAR and not _has_item))
+	var dim := live and (faint or _locked or (kind == Kind.ACTION and not _usable) or (kind == Kind.GEAR and (not _has_item or _cooldown > 0)))
 	var border: Color = accent if live and not dim else Palette.INK_LIGHT
 	var text_color: Color = Palette.INK_LIGHT if dim else Palette.INK
 	var bg: Color = Palette.PANEL if live else Palette.BG

@@ -4,6 +4,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const Energy = preload("res://scripts/battle/energy.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -283,6 +284,9 @@ static func save_mode(attacker: Unit, target: Unit, ability: Ability, all_units:
 ## Every line the forecast shows about why this attack's numbers are what they are.
 static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Array[String]:
 	var lines: Array[String] = []
+	if ability.item_effect != &"":
+		lines.append(ItemEffects.active_text(ability))
+		return lines
 	var weapon := attacker.weapon_for(ability)
 	var condition := weapon_condition(attacker, target, ability, all_units)
 	var is_attack := ability.roll == Ability.Roll.ATTACK

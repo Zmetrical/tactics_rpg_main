@@ -873,6 +873,10 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 	m.equipment = Equipment.new()
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
+	# Item actives to try: a stack of potions in the first free Main slot.
+	var potions: Item = load("res://data/items/health_potion.tres").duplicate()
+	potions.count = 2
+	m.equipment.try_equip(potions)
 	Progression.set_level(m, level)
 	m.hp_bonus = 0
 	m.stat_bonus = {}

@@ -3,8 +3,10 @@ extends RefCounted
 ## Order is what the player decides with: what it is, what it is good against, when it is better, what it adds, then the words.
 ## The rules are written from the item's own numbers, so they cannot drift. The description adds only the words.
 
+const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -34,7 +36,9 @@ static func tooltip(item: Item) -> Dictionary:
 		keywords.append("Physical")
 	if item.magic_barrier != 0:
 		keywords.append("Magical")
-	if item.ability != null:
+	if item.ability != null and item.ability.item_effect != &"":
+		_add(sections, "ACTIVE", Palette.ACCENT, [_active_line(item.ability)])
+	elif item.ability != null:
 		_add(sections, "GRANTS", Palette.ACCENT, ["%s (%s AP)" % [item.ability.display_name, AbilityText.ap_str(item.ability.ap_cost)]])
 	var words := lore(item)
 	return {
@@ -45,6 +49,15 @@ static func tooltip(item: Item) -> Dictionary:
 		"keywords": keywords,
 		"footer": [words] if words != "" else [],
 	}
+
+## "Healing Draught: 1 AP. Heals 10 HP." with the range and cooldown when it has them: all from its numbers.
+static func _active_line(a: Ability) -> String:
+	var costs: Array[String] = ["%s AP" % AbilityText.ap_str(a.ap_cost)]
+	if a.cooldown_turns > 0:
+		costs.append("cooldown %s" % AbilityText.turns_str(a.cooldown_turns))
+	if a.range_tiles > 0:
+		costs.append("range %d" % a.range_tiles)
+	return "%s: %s. %s" % [a.display_name, ", ".join(costs), ItemEffects.active_text(a)]
 
 ## "1D8 . RANGE 1 . 1.5 AP"
 static func _attack_stats(item: Item) -> String:

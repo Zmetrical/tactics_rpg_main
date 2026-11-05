@@ -56,6 +56,21 @@ enum Grade { NONE, E, D, C, B, A, S }
 ## Memory slots this skill / spell takes while memorized (1..3). Weapon attacks never use memory.
 @export_range(1, 3) var memory_cost: int = 1
 
+## An item's active. Empty on everything else. ItemEffects reads these; the card is written from them.
+@export_group("Item active")
+## What it does: one of ItemEffects' effect ids. Non-empty sends Battle.use_ability to ItemEffects.run_active.
+@export var item_effect: StringName = &""
+## The effect's one number: HP, percent, tiles or pips.
+@export var effect_amount: int = 0
+## 0 = the one unit or tile aimed at. >0 = everything this close to the aim.
+@export var effect_radius: int = 0
+## What a place_surface active leaves on the ground (Battlefield.apply).
+@export var surface: StringName = &""
+## 0 = no limit. Counted per unit per battle.
+@export var uses_per_battle: int = 0
+## False on item actives: a hit from one makes no Energy.
+@export var earns_energy: bool = true
+
 ## AP needed to use this. A tier changes only the Energy.
 func ap_cost_for_tier(_tier: int = 1) -> float:
 	return ap_cost

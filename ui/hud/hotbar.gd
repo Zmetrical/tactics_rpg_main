@@ -9,7 +9,7 @@ extends VBoxContainer
 ## Sections are split by ornate dividers (hud_divider.gd); boxes, slots and buttons are flat (hud_style.gd).
 ##
 ## There is no description box: hovering any slot shows a tooltip card (tooltip_card.gd).
-## Clicking an ability picks it; clicking a worn item opens the equipment window.
+## Clicking an ability picks it, and so does clicking an item with an active; clicking a held Secondary swaps it in; clicking any other worn item opens the equipment window.
 ## Keyboard / controller: navigate() moves a cursor over the usable abilities, accept() picks.
 ##
 ## Display and intent only. BattleUI feeds it UnitView.hotbar() data and decides what a choice means.
@@ -18,6 +18,8 @@ extends VBoxContainer
 signal ap_refill_tick(step: int)
 signal ability_chosen(action_id: int)
 signal gear_chosen(slot: int)
+## The held Secondary weapon was clicked: trade it with Primary.
+signal swap_requested
 signal end_turn_pressed
 signal end_turn_answered(yes: bool)
 signal back_pressed
@@ -192,6 +194,9 @@ func _ready() -> void:
 	for s: HotbarSlot in _hand_slots + _item_slots + _backpack_slots:
 		if not s.picked.is_connected(_on_gear_picked):
 			s.picked.connect(_on_gear_picked)
+	for s: HotbarSlot in _item_slots:
+		s.mouse_entered.connect(_on_item_hover.bind(s))
+		s.mouse_exited.connect(_on_action_unhover.bind(s))
 	show_end_confirm(false)
 	set_mode(Mode.LOCKED, false)
 
@@ -212,6 +217,9 @@ func show_data(data: Dictionary) -> void:
 	for s: HotbarSlot in _action_slots:
 		if s.is_usable():
 			_order.append(s.key)
+	for s: HotbarSlot in _item_slots:
+		if s.has_ready_active():
+			_order.append(s.action_id)
 	if not _order.has(_cursor_id):
 		_cursor_id = _order[0] if not _order.is_empty() else -1
 	_refresh_marks()
@@ -254,8 +262,10 @@ func _apply_lock() -> void:
 	var idle := mode == Mode.LOCKED or mode == Mode.CONFIRM
 	for s: HotbarSlot in _action_slots:
 		s.set_locked(idle)
-	for s: HotbarSlot in _hand_slots + _item_slots + _backpack_slots:
+	for s: HotbarSlot in _hand_slots + _backpack_slots:
 		s.set_locked(mode != Mode.READY)
+	for s: HotbarSlot in _item_slots:   # an active can be switched to while aiming, as a skill can
+		s.set_locked(mode != Mode.READY and not (mode == Mode.AIMING and s.action_id >= 0))
 	_ap_bar.set_enabled(not idle and not _exploring)
 	_battery_bar.set_enabled(not idle and not _exploring)
 
@@ -452,6 +462,9 @@ func _refresh_marks() -> void:
 	for s: HotbarSlot in _action_slots:
 		s.set_aiming(not s.is_blank() and s.key == _aim_id, _aim_tier)
 		s.set_cursor(_cursor_shown and not s.is_blank() and s.key == _cursor_id and (mode == Mode.READY or mode == Mode.AIMING))
+	for s: HotbarSlot in _item_slots:
+		s.set_aiming(s.action_id >= 0 and s.action_id == _aim_id, _aim_tier)
+		s.set_cursor(_cursor_shown and s.action_id >= 0 and s.action_id == _cursor_id and (mode == Mode.READY or mode == Mode.AIMING))
 	_refresh_ap_preview()
 
 ## The AP bar previews what the ability under the mouse would spend (over the aimed spell: the next tier, which is what
@@ -479,6 +492,9 @@ func _refresh_ap_preview() -> void:
 func _slot_cost(action_id: int, tier := 1) -> float:
 	for s: HotbarSlot in _action_slots:
 		if not s.is_blank() and s.key == action_id:
+			return s.cost_for_tier(tier)
+	for s: HotbarSlot in _item_slots:
+		if s.action_id >= 0 and s.action_id == action_id:
 			return s.cost_for_tier(tier)
 	return 0.0
 
@@ -510,9 +526,28 @@ func _on_action_hover(slot: HotbarSlot) -> void:
 		_refresh_marks()
 	_refresh_ap_preview()
 
+func _on_item_hover(slot: HotbarSlot) -> void:
+	_hover_slot = slot if slot.has_ready_active() else null
+	if slot.has_ready_active() and (mode == Mode.READY or mode == Mode.AIMING):
+		_cursor_id = slot.action_id
+		_cursor_shown = false
+		_refresh_marks()
+	_refresh_ap_preview()
+
 func _on_gear_picked(slot: int) -> void:
-	if mode == Mode.READY:
-		gear_chosen.emit(slot)
+	if mode != Mode.READY and mode != Mode.AIMING:
+		return
+	for s: HotbarSlot in _item_slots:
+		if s.key == slot and s.has_ready_active():
+			_cursor_id = s.action_id
+			ability_chosen.emit(s.action_id)
+			return
+	if mode != Mode.READY:
+		return
+	if slot == Equipment.Slot.SECONDARY and not _exploring and (_hand_slots[1] as HotbarSlot).has_item():
+		swap_requested.emit()
+		return
+	gear_chosen.emit(slot)
 
 func _on_end_pressed() -> void:
 	if mode == Mode.READY:

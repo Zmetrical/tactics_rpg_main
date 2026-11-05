@@ -67,7 +67,7 @@ func show_forecast(fc: Dictionary) -> void:
 	var aim := bool(fc.get("aim", false))
 	custom_minimum_size = Vector2(460, 0) if aim else Vector2(702, 136)
 	_hit.visible = not aim
-	_dmg.visible = not aim   # the hover box is just the name and the prompt
+	_dmg.visible = not aim and not bool(fc.get("no_damage", false))   # the hover box is just the name and the prompt; an item's active says what it does in the foot
 	_title_sep.visible = not aim   # line between the action name and its numbers
 	_crit.visible = not aim
 	_hp.visible = false   # the target panel already shows the target's HP

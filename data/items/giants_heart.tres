@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
+[ext_resource type="Resource" path="res://data/items/ox_belt.tres" id="part_ox_belt"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Giant's Heart"
+item_type = 1
+description = "A stone that beats, slowly, in the dark."
+category = 8
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_hearty_belt"), ExtResource("part_hearty_belt"), ExtResource("part_ox_belt")])
+combine_gold = 80
+hp_bonus = 16
+con_bonus = 1
+hp_regen = 2

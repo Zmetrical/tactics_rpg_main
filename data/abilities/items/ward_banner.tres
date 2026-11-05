@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Ward Banner"
+ap_cost = 1.0
+range_tiles = 0
+roll = 2
+cooldown_turns = 4
+aim_text = "Target: allies within 2 of you."
+item_effect = &"restore_barrier"
+effect_amount = 6
+effect_radius = 2
+earns_energy = false

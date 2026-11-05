@@ -1,0 +1,31 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/abilities/gravel_maul.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/war_hammer.tres" id="part_war_hammer"]
+[ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"push_extra"
+amount = 1.0
+
+[sub_resource type="Resource" id="passive_1"]
+script = ExtResource("2_passive")
+id = &"bump_damage"
+amount = 5.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Gravel Maul"
+item_type = 0
+ability = ExtResource("3_ability")
+description = "A quarry stone on a quarry handle."
+weapon_type = 4
+category = 12
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_war_hammer"), ExtResource("part_war_pick_head")])
+combine_gold = 100
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0"), SubResource("passive_1")])

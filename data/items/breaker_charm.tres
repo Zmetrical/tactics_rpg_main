@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
+[ext_resource type="Resource" path="res://data/items/steady_grip.tres" id="part_steady_grip"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"slow_every_n"
+every = 3
+amount = 1.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Breaker Charm"
+item_type = 1
+description = "Knuckle bones on a cord."
+category = 9
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_war_pick_head"), ExtResource("part_steady_grip")])
+combine_gold = 70
+damage_flat = 2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

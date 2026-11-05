@@ -1,25 +1,28 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="1_qvt2l"]
-[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="2_e27xm"]
-[ext_resource type="Resource" path="res://data/items/sun_amulet.tres" id="3_gwfrj"]
-[ext_resource type="Resource" path="res://data/items/warded_cloak.tres" id="4_u4mxv"]
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/abilities/items/last_light.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/ward_banner.tres" id="part_ward_banner"]
+[ext_resource type="Resource" path="res://data/items/menders_censer.tres" id="part_menders_censer"]
 
-[sub_resource type="Resource" id="Resource_bx4ax"]
-script = ExtResource("1_qvt2l")
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
 id = &"aura_hp_regen"
 radius = 2
 amount = 1.0
 
 [resource]
-script = ExtResource("2_e27xm")
+script = ExtResource("1_item")
 display_name = "Last Light"
 item_type = 1
+ability = ExtResource("3_ability")
 description = "A lantern from the last watchtower to fall. Its wick was never trimmed."
 category = 10
 tier = 3
-recipe = Array[ExtResource("2_e27xm")]([ExtResource("3_gwfrj"), ExtResource("4_u4mxv")])
-combine_gold = 353
-magic_barrier = 8
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_ward_banner"), ExtResource("part_menders_censer")])
+combine_gold = 170
 ap_max_bonus = 1.0
-passives = Array[ExtResource("1_qvt2l")]([SubResource("Resource_bx4ax")])
+magic_barrier = 8
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

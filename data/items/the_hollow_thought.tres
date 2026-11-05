@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/memory_codex.tres" id="part_memory_codex"]
+[ext_resource type="Resource" path="res://data/items/sages_lens.tres" id="part_sages_lens"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"tier_discount"
+amount = 1.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "The Hollow Thought"
+item_type = 1
+description = "A skull of glass. Something thinks in it."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_memory_codex"), ExtResource("part_sages_lens")])
+combine_gold = 130
+memory_bonus = 2
+int_bonus = 2
+hp_bonus = -5
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

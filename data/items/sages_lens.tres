@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/scribes_quill.tres" id="part_scribes_quill"]
+[ext_resource type="Resource" path="res://data/items/focus_lens.tres" id="part_focus_lens"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Sage's Lens"
+item_type = 1
+description = "Through it, a spell's shape is plain."
+category = 7
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_scribes_quill"), ExtResource("part_scribes_quill"), ExtResource("part_focus_lens")])
+combine_gold = 55
+int_bonus = 2
+charge_bonus = 0.15

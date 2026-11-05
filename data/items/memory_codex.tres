@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/mind_knot.tres" id="part_mind_knot"]
+[ext_resource type="Resource" path="res://data/items/scribes_quill.tres" id="part_scribes_quill"]
+[ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"tier_discount"
+amount = 1.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Memory Codex"
+item_type = 1
+description = "Every page in a different hand."
+category = 7
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_mind_knot"), ExtResource("part_scribes_quill"), ExtResource("part_pilgrims_token")])
+combine_gold = 93
+memory_bonus = 1
+int_bonus = 1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

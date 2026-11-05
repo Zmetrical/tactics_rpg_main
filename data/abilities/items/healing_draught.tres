@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
 
@@ -8,7 +8,9 @@ display_name = "Healing Draught"
 ap_cost = 1.0
 range_tiles = 0
 roll = 2
+cooldown_turns = 0
 aim_text = "Target: yourself."
 item_effect = &"heal"
 effect_amount = 10
+effect_radius = 0
 earns_energy = false

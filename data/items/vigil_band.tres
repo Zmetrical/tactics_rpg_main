@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/owl_feather.tres" id="part_owl_feather"]
+[ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Vigil Band"
+item_type = 1
+description = "For those who keep the night watch."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_owl_feather"), ExtResource("part_pilgrims_token")])
+combine_gold = 18
+wis_bonus = 1
+magic_barrier = 4
+barrier_regen = 1

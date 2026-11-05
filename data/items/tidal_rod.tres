@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/tidal_rod.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/quarterstaff.tres" id="part_quarterstaff"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Tidal Rod"
+item_type = 0
+ability = ExtResource("3_ability")
+description = "Driftwood, always faintly damp."
+weapon_type = 8
+school = &"torrent"
+category = 12
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_quarterstaff")])
+combine_gold = 60

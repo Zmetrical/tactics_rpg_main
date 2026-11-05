@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/marching_boots.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/stout_boots.tres" id="part_stout_boots"]
+[ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Marching Boots"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "Thirty miles a day, and the drummer behind."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_stout_boots"), ExtResource("part_hearty_belt")])
+combine_gold = 25
+move_bonus = 1
+hp_bonus = 6

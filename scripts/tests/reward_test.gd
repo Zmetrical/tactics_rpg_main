@@ -119,7 +119,7 @@ func _test_pool() -> void:
 	var cursed := items.filter(func(i: Item) -> bool: return i.cursed)
 	var plain := items.size() - cursed.size()
 	print("note  %d items, %d cursed" % [plain, cursed.size()])
-	_check("about_40_items", plain >= 38 and plain <= 47)   # 47 with the stand-in Last Light; Task 16 replaces the catalog
+	_check("the catalog and the retired items are all here", plain >= 120)   # 130 when the catalog was generated: its items, the weapon lines and the retired items
 	_check("six cursed items", cursed.size() == 6)
 	var families := {}
 	for it in items:

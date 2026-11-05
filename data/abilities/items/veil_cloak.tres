@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Veil Cloak"
+ap_cost = 1.0
+range_tiles = 4
+roll = 2
+cooldown_turns = 4
+aim_text = "Target: an ally within 4."
+item_effect = &"obscure"
+effect_amount = 1
+effect_radius = 0
+earns_energy = false

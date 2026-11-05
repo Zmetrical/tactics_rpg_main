@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/chain_shirt.tres" id="part_chain_shirt"]
+[ext_resource type="Resource" path="res://data/items/iron_plates.tres" id="part_iron_plates"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Bastion Coat"
+item_type = 1
+description = "Mail over plate over padding. Hot in summer."
+category = 8
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_chain_shirt"), ExtResource("part_iron_plates")])
+combine_gold = 45
+physical_armor = 14
+physical_resist = 0.05

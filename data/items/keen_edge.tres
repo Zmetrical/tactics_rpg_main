@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
+[ext_resource type="Resource" path="res://data/items/steady_grip.tres" id="part_steady_grip"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Keen Edge"
+item_type = 1
+description = "Honed on the stone of a ruined chapel."
+category = 9
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_war_pick_head"), ExtResource("part_steady_grip")])
+combine_gold = 90
+damage_flat = 2
+crit_range = 1

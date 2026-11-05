@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/smoke_pot.tres" id="3_ability"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Smoke Pot"
+item_type = 7
+ability = ExtResource("3_ability")
+description = "Clay, pitch, and wet straw."
+category = 1
+tier = 1
+price = 20

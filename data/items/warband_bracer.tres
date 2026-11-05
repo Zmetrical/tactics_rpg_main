@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/bull_gauntlet.tres" id="part_bull_gauntlet"]
+[ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Warband Bracer"
+item_type = 1
+description = "The warband's mark, burned into the strap."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_bull_gauntlet"), ExtResource("part_pilgrims_token")])
+combine_gold = 18
+str_bonus = 1
+hp_bonus = 4
+damage_flat = 1

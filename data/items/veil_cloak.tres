@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/veil_cloak.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/silk_mantle.tres" id="part_silk_mantle"]
+[ext_resource type="Resource" path="res://data/items/fox_slippers.tres" id="part_fox_slippers"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Veil Cloak"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "Grey as fog, and as hard to hold."
+category = 6
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_silk_mantle"), ExtResource("part_fox_slippers")])
+combine_gold = 50
+dex_bonus = 1
+magic_barrier = 4

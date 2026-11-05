@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/fox_slippers.tres" id="part_fox_slippers"]
+[ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Skirmisher Band"
+item_type = 1
+description = "Worn by those who strike and are gone."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_fox_slippers"), ExtResource("part_pilgrims_token")])
+combine_gold = 18
+dex_bonus = 1
+hp_bonus = 4
+accuracy_bonus = 5

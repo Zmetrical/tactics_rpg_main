@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/field_primer.tres" id="part_field_primer"]
+[ext_resource type="Resource" path="res://data/items/silk_mantle.tres" id="part_silk_mantle"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Warded Tome"
+item_type = 1
+description = "Bound in silk, shut with a silver clasp."
+off_hand_kind = &"tome"
+category = 8
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_field_primer"), ExtResource("part_silk_mantle")])
+combine_gold = 45
+memory_bonus = 1
+magic_barrier = 10

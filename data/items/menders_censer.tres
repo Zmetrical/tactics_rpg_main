@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/abilities/items/menders_censer.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/mending_moss.tres" id="part_mending_moss"]
+[ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"aura_hp_regen"
+radius = 2
+amount = 1.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Mender's Censer"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "Its smoke smells of pine and clean bandages."
+category = 6
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_mending_moss"), ExtResource("part_hearty_belt")])
+combine_gold = 50
+hp_bonus = 4
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

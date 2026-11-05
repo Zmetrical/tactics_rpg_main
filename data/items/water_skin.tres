@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/water_skin.tres" id="3_ability"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Water Skin"
+item_type = 7
+ability = ExtResource("3_ability")
+description = "Stream water, carried a long way."
+category = 1
+tier = 1
+price = 10

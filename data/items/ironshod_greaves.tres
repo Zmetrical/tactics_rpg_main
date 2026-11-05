@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/stout_boots.tres" id="part_stout_boots"]
+[ext_resource type="Resource" path="res://data/items/iron_plates.tres" id="part_iron_plates"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Ironshod Greaves"
+item_type = 1
+description = "Loud on stone. Nobody argues."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_stout_boots"), ExtResource("part_iron_plates")])
+combine_gold = 25
+move_bonus = 1
+physical_armor = 6

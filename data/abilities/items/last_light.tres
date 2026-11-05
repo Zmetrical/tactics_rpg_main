@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Last Light"
+ap_cost = 2.0
+range_tiles = 3
+roll = 2
+cooldown_turns = 0
+aim_text = "Target: a Down ally within 3."
+item_effect = &"rescue"
+effect_amount = 0
+effect_radius = 0
+uses_per_battle = 1
+earns_energy = false

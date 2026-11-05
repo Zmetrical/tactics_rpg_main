@@ -1,0 +1,17 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Fire Pot"
+ap_cost = 1.0
+range_tiles = 4
+roll = 2
+cooldown_turns = 0
+aim_text = "Target: a tile within 4."
+item_effect = &"place_surface"
+effect_amount = 0
+effect_radius = 0
+surface = &"fire"
+earns_energy = false

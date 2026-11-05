@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/thornroot_wand.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/focus_lens.tres" id="part_focus_lens"]
+[ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Thornroot Wand"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "Still putting out shoots."
+category = 7
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_focus_lens"), ExtResource("part_hearty_belt")])
+combine_gold = 70
+hp_bonus = 3

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/steady_grip.tres" id="part_steady_grip"]
+[ext_resource type="Resource" path="res://data/items/fox_slippers.tres" id="part_fox_slippers"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"ignore_obscured"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Hunter's Eye"
+item_type = 1
+description = "A hawk's eye set in amber."
+category = 9
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_steady_grip"), ExtResource("part_fox_slippers")])
+combine_gold = 80
+dex_bonus = 1
+accuracy_bonus = 10
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

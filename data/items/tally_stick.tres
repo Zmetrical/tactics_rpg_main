@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/abilities/items/tally_stick.tres" id="3_ability"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"charge_on_enemy_skill"
+radius = 3
+max_charges = 6
+amount = 1.0
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Tally Stick"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "A notch for every spell it has heard."
+category = 4
+tier = 1
+price = 30
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/cinder_rod.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/ember_staff.tres" id="part_ember_staff"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Cinder Rod"
+item_type = 0
+ability = ExtResource("3_ability")
+description = "Blackened oak, banded with copper."
+weapon_type = 8
+school = &"cinder"
+category = 12
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_ember_staff")])
+combine_gold = 60

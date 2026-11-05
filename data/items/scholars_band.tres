@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/scribes_quill.tres" id="part_scribes_quill"]
+[ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Scholar's Band"
+item_type = 1
+description = "Ink-stained, and proud of it."
+category = 5
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_scribes_quill"), ExtResource("part_pilgrims_token")])
+combine_gold = 18
+int_bonus = 1
+magic_barrier = 4
+charge_bonus = 0.05

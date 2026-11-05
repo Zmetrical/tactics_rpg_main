@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Pilgrim's Token"
+item_type = 1
+description = "Pressed tin from a shrine nobody visits now."
+category = 2
+tier = 1
+price = 12
+hp_bonus = 2
+physical_armor = 1
+magic_barrier = 1

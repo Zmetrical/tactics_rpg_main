@@ -402,7 +402,7 @@ func _test_catalog_panel() -> void:
 	_check("the catalog shows 10 category tabs", panel.tab_count() == 10)
 	panel.select(last_light)
 	var tree := panel.tree_text()
-	_check("an artifact shows what it builds from", tree.contains("Sun Amulet") and tree.contains("Warded Cloak") and tree.contains("353"))
+	_check("an artifact shows what it builds from", tree.contains("Ward Banner") and tree.contains("Mender's Censer") and tree.contains("170"))
 	_check("a shop offers buy missing and combine", panel.can_buy_selected())
 	var shortsword: Item = load("res://data/items/shortsword.tres")
 	panel.select(shortsword)

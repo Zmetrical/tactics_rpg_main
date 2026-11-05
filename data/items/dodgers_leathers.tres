@@ -1,0 +1,18 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/items/fox_slippers.tres" id="part_fox_slippers"]
+[ext_resource type="Resource" path="res://data/items/hide_patch.tres" id="part_hide_patch"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Dodger's Leathers"
+item_type = 1
+description = "Cut close. Nothing to grab."
+category = 8
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_fox_slippers"), ExtResource("part_hide_patch")])
+combine_gold = 60
+dex_bonus = 1
+ac_bonus = 2

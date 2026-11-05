@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Resource" path="res://data/abilities/items/rally_horn.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://data/items/breath_charm.tres" id="part_breath_charm"]
+[ext_resource type="Resource" path="res://data/items/quick_ring.tres" id="part_quick_ring"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Rally Horn"
+item_type = 1
+ability = ExtResource("3_ability")
+description = "One long note, and tired legs remember."
+category = 6
+tier = 2
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_breath_charm"), ExtResource("part_quick_ring")])
+combine_gold = 50
+spd_bonus = 1

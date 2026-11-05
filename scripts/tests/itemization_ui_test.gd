@@ -34,6 +34,8 @@ func _ready() -> void:
 	_test_exploring_moves()
 	_test_stash()
 	await _test_answers()
+	await _test_undo_and_empty_swap()
+	_test_wheel()
 	await _test_real_battle()
 	await _test_preview_fight()
 	for path: String in ["res://scripts/explore/explore_view.gd", "res://scripts/world/map_top_bar.gd", "res://scripts/run/reward_screen.gd", "res://scripts/run/shop_screen.gd"]:
@@ -247,6 +249,68 @@ func _test_stash() -> void:
 	_check("the key pouch is readable", window.get_node("%Keys").visible and window.get_node("%Keys").text.contains("Iron Key"))
 	window.close()
 	bag.add(_trinket("Late"))   # the closed window must not be listening
+
+## A walked unit on an open grid, with the walk still able to be taken back.
+func _walked(u: Unit) -> Battle:
+	var g := Grid.new()
+	for x in 4:
+		g.set_tile(Vector2i(x, 0), 0)
+	var b := Battle.new(g, [u], RandomNumberGenerator.new())
+	b.current = u
+	b.state = Battle.State.WAIT_INPUT
+	u.ap = 3.0
+	await b.move_unit(u, Vector2i(1, 0))
+	return b
+
+func _test_undo_and_empty_swap() -> void:
+	var u := _unit()
+	var b: Battle = await _walked(u)
+	_check("a plain walk can be taken back", b.can_undo_move())
+	var after_walk := u.ap
+	_check("swap after a walk is paid", b.swap_weapons(u) and is_equal_approx(u.ap, after_walk - Tuning.AP_SWAP_COST))
+	var spent := u.ap
+	_check("the walk can't refund a swap", not b.undo_move() and is_equal_approx(u.ap, spent) and u.equipment.get_item(S.SECONDARY) != null and u.cell == Vector2i(1, 0))
+	var v := _unit()
+	var plates := _trinket()
+	v.equipment.try_equip(plates, S.MAIN_1)
+	b = await _walked(v)
+	after_walk = v.ap
+	_check("a move after a walk is paid", b.move_item(v, S.MAIN_1, S.BACK_1) and is_equal_approx(v.ap, after_walk - Tuning.AP_ITEM_MOVE_COST))
+	spent = v.ap
+	_check("the walk can't refund a move", not b.undo_move() and is_equal_approx(v.ap, spent) and v.equipment.get_item(S.BACK_1) == plates and v.cell == Vector2i(1, 0))
+	var w := _unit()
+	b = _battle_for(w)
+	w.ap = 3.0
+	w.equipment.unequip(S.PRIMARY)
+	_check("Battle refuses a swap with no weapons", not b.swap_weapons(w) and is_equal_approx(w.ap, 3.0))
+	window.set_battle(b)
+	window.open(w, stash, true)
+	window._swap_pressed()
+	_check("the window refuses it and says why", is_equal_approx(w.ap, 3.0) and window.note().contains("No weapon"))
+	var sword: Item = load("res://data/items/longsword.tres")
+	w.equipment.try_equip(sword, S.SECONDARY)
+	window._swap_pressed()
+	_check("an empty Primary with a Secondary still swaps", is_equal_approx(w.ap, 2.0) and w.equipment.get_item(S.PRIMARY) == sword and w.equipment.get_item(S.SECONDARY) == null)
+	window.close()
+
+## The wheel over a cell is not a click.
+func _test_wheel() -> void:
+	var u := _unit()
+	var plates := _trinket()
+	u.equipment.try_equip(plates, S.BACK_1)
+	window.open(u, stash, true)
+	var cell: Control = window.slot_view(S.BACK_1)
+	var heard := [false]
+	var on_click := func(_slot: int, _button: int) -> void: heard[0] = true
+	cell.clicked.connect(on_click)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = Vector2(4, 4)
+	cell._gui_input(wheel)
+	_check("the wheel doesn't click, flash or move a cell", not heard[0] and not cell.is_flashing() and u.equipment.get_item(S.BACK_1) == plates)
+	cell.clicked.disconnect(on_click)
+	window.close()
 
 ## The real scene's wiring: a standalone battle, no run and no save.
 func _test_real_battle() -> void:

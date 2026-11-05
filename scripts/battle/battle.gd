@@ -353,12 +353,13 @@ func cancel_targeting() -> void:
 	if state == State.TARGETING:
 		_set_state(State.WAIT_INPUT)
 
-## Primary and Secondary trade places for AP_SWAP_COST. False, and nothing changes, when the unit can't pay.
+## Primary and Secondary trade places for AP_SWAP_COST. False, and nothing changes, when the unit can't pay or holds no weapon to swap.
 func swap_weapons(unit: Unit) -> bool:
-	if unit == null or not unit.is_alive() or not unit.can_afford(Tuning.AP_SWAP_COST):
+	if unit == null or not unit.is_alive() or not unit.can_afford(Tuning.AP_SWAP_COST) or not unit.equipment.can_swap_weapons():
 		return false
 	cancel_targeting()
 	unit.ap -= Tuning.AP_SWAP_COST
+	_undo = {}   # the AP is spent: a walk taken back must not refund it
 	unit.equipment.swap_weapons()
 	return true
 
@@ -371,6 +372,7 @@ func move_item(unit: Unit, from_slot: int, to_slot: int) -> bool:
 		return false
 	cancel_targeting()
 	unit.ap -= Tuning.AP_ITEM_MOVE_COST
+	_undo = {}   # the AP is spent: a walk taken back must not refund it
 	for slot: int in [from_slot, to_slot]:
 		var item := unit.equipment.get_item(slot)
 		var other := to_slot if slot == from_slot else from_slot

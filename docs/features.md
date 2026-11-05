@@ -107,14 +107,11 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 
 ## Loot and gear
 
-This section still describes the running game. Its replacement is designed in `docs/inventory/itemization.md`, not yet built, and gets written here stage by stage.
+Items are fixed: there is no rarity, no affixes and no rolled names. The new slots, stash and key pouch are built. Item effects, recipes, the catalog and the new items are designed in `docs/inventory/itemization.md` and follow in later stages.
 
 | Feature | How it works | Code |
 |---|---|---|
 | Rewards | Choose 1 of 3 cards, or skip for gold. At least 2 are usable, and about 1 in 6 is cursed. The boss gives everything | `scripts/run/loot.gd`, `reward_screen.gd` |
-| Rarity | Common, Uncommon (1 affix), Rare (2 affixes), Unique. Deeper fights roll rarer | `loot.gd` |
-| Affixes | 11 number-only affixes by slot. Gear never changes a rule | `loot.gd` |
-| Uniques | 7 named pieces with extreme number trade-offs | `loot.gd` |
 | Cursed items | A labelled number trade-off, always removable. Never in shops | `loot.gd` |
 | Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units, and the stash stays closed | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
 | Shops | 5 gear items, rolled once per shop. Buying only. No consumables are stocked, because potions have no effect yet | `scripts/run/shop_logic.gd` |

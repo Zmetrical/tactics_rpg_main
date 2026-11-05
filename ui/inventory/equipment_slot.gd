@@ -139,7 +139,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _left_held and Rect2(Vector2.ZERO, size).has_point(event.position):
 			clicked.emit(slot, MOUSE_BUTTON_LEFT)
 		_left_held = false
-	elif event.pressed:
+	elif event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		Sound.play(&"ui_click")
 		if _item != null and _draggable():
 			flash()

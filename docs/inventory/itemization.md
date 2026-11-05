@@ -1,6 +1,6 @@
 # Itemization
 
-**Status: design, not built.** This replaces the paper doll, bag grid, rarity and affixes. Until each stage ships, `docs/features.md` describes the running game. Decisions and why: `docs/decisions/party/2026-11-05-itemization.md`.
+**Status: Stage 1 (slots and stats) is built. Stages 2 to 4 are not.** This replaces the paper doll, bag grid, rarity and affixes. `docs/features.md` describes the running game. Decisions and why: `docs/decisions/party/2026-11-05-itemization.md`.
 
 Dota 2 and League of Legends are the template for the shape only. Every item here is written for this game's grid, AP, Energy, surfaces and stacks. All numbers are starting values.
 

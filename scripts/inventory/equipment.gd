@@ -271,6 +271,10 @@ func move(from_slot: int, to_slot: int) -> Result:
 	result.ok = true
 	return result
 
+## Is there anything to swap? One weapon is enough: an empty Primary with a Secondary still swaps.
+func can_swap_weapons() -> bool:
+	return _items[Slot.PRIMARY] != null or _items[Slot.SECONDARY] != null
+
 ## Swap Primary and Secondary (either may be empty).
 func swap_weapons() -> void:
 	var a: Item = _items[Slot.PRIMARY]

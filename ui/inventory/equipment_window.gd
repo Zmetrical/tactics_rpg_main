@@ -716,7 +716,9 @@ func _move(from: int, to: int) -> void:
 func _swap_pressed() -> void:
 	if not _editable or _equipment == null:
 		return
-	var why := _cannot_pay(Tuning.AP_SWAP_COST)
+	var why := "" if _equipment.can_swap_weapons() else "No weapon to swap."
+	if why == "":
+		why = _cannot_pay(Tuning.AP_SWAP_COST)
 	if why != "":
 		_refuse(why)
 		return

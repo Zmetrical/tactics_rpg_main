@@ -20,6 +20,7 @@ const UnitView = preload("res://ui/hud/unit_view.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
@@ -873,10 +874,8 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 	m.equipment = Equipment.new()
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
-	# Item actives to try: a stack of potions in the first free Main slot.
-	var potions: Item = load("res://data/items/health_potion.tres").duplicate()
-	potions.count = 2
-	m.equipment.try_equip(potions)
+	for sample: Item in _sample_items():
+		m.equipment.try_equip(sample)
 	Progression.set_level(m, level)
 	m.hp_bonus = 0
 	m.stat_bonus = {}
@@ -890,6 +889,38 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 			PartyUnit.take_skill(m, offer[rng.randi() % offer.size()])
 	m.current_hp = Progression.max_hp(m)
 	return m
+
+
+## Item effects to try here, until the catalog arrives: a potion stack, an active, an aura and an on-hit, in the first free slots.
+func _sample_items() -> Array[Item]:
+	var potions: Item = load("res://data/items/health_potion.tres").duplicate()
+	potions.count = 2
+	var spines := Ability.new()
+	spines.display_name = "Spined Mail"
+	spines.ap_cost = 1.0
+	spines.range_tiles = 0
+	spines.roll = Ability.Roll.AUTO
+	spines.cooldown_turns = 3
+	spines.earns_energy = false
+	spines.item_effect = &"reflect"
+	spines.effect_amount = 30
+	var aura := ItemPassive.new()
+	aura.id = &"aura_hp_regen"
+	aura.radius = 2
+	aura.amount = 1.0
+	var breaker := ItemPassive.new()
+	breaker.id = &"slow_every_n"
+	breaker.amount = 1.0
+	breaker.every = 3
+	var samples: Array[Item] = [potions]
+	for row: Array in [["Spined Mail", spines, []], ["Mender's Censer", null, [aura]], ["Breaker Charm", null, [breaker]]]:
+		var item := Item.new()
+		item.display_name = row[0]
+		item.item_type = Item.ItemType.MAIN
+		item.ability = row[1]
+		item.passives.assign(row[2])
+		samples.append(item)
+	return samples
 
 
 func _on_fight_ended(won: bool) -> void:

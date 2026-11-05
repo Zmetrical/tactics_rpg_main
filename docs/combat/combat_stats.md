@@ -65,6 +65,25 @@ Only positive mods count.
 
 Pierced damage goes straight to Core Health but still feeds the impact pools. DEX also sets hit chance.
 
+## Item effects
+
+Passives and auras work while the item is in Primary or Main, and never from Secondary or the Backpack. Copies of a named effect don't stack: the strongest counts (`ItemEffects.passive`). Every number is on the item (`scripts/inventory/item_passive.gd`), and its card and the forecast are written from that number.
+
+| Effect | Rule |
+|---|---|
+| Aura | Reaches allies within N tiles, the carrier included, or enemies for a slow. The strongest in reach counts. It stops at once if the carrier goes Down, dies or backpacks it |
+| HP aura | Adds HP at the ally's own turn start, up to the maximum |
+| Resist aura | Adds to the resistance a hit is scaled by. The total stays within `RESISTANCE_MIN` and `RESISTANCE_MAX` (`Unit.resistance`) |
+| First hit each round | The first blow from an attacker since the unit's own turn began deals less, or adds no Armor Shred. The ground and a Rupture don't count as a blow |
+| On-hit | Only a hit that landed and dealt damage to an enemy. Never a chance: "every third hit" counts hits, and a miss doesn't count |
+| Lifesteal | Heals a share of the physical damage dealt to Core Health |
+| Rusted | An on-hit status: lowers physical resist while it lasts, stacking to the item's limit. A bad status, so Cleanse removes it and Still blocks it |
+| Charges | Start at 0 each battle, build when an enemy in reach uses a skill or spell, stop at the maximum, and the active spends them all. They live on the unit (`Unit.item_state`) |
+| Still (active) | Until the unit's next turn: no stacks, no impact, no bad statuses, and no status landing from a skill's tier. Damage still lands |
+| Spines (active) | Until the unit's next turn, a melee attacker takes the stated share of what it dealt, as physical damage. A spell or a shot doesn't count |
+
+Item actives ignore Silence, since they have no school. Effects a player can trigger show in the forecast or on the card, and the target's first-hit reduction lowers the forecast's damage numbers too.
+
 ## Gear requirements
 
 Items have no stat requirements and no armor weight limits. Only the class limits what a unit can use (`data/run/class_table.gd`):

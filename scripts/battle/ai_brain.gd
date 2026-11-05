@@ -6,6 +6,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const AiRoles = preload("res://scripts/battle/ai_roles.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
@@ -29,6 +30,7 @@ const APPROACH := 2.0           # per tile from the nearest hostile, when not ac
 const ENERGY_GAIN_VALUE := 1.5  # an attack that would make a pip
 const RUPTURE_AVERAGE := 4.5    # Tuning.RUPTURE_DICE, on average
 const RUPTURE_AVERAGE_BIG := 9.0
+const STILL_PER_STACK := 6.0    # per Shred or Fracture stack a Still would keep it from being spent
 
 ## -> {cell, ability (null = none), aim, score}
 static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
@@ -40,7 +42,7 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 				cells.append(c)
 	var abilities: Array[Ability] = []
 	for a: Ability in unit.abilities:
-		if a.damage_dice != "" and not (a is SpellDef) and not (a is Opportunities.Action) and unit.can_use(a):
+		if (a.damage_dice != "" or a.item_effect != &"") and not (a is SpellDef) and not (a is Opportunities.Action) and unit.can_use(a):
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
@@ -75,7 +77,7 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 ## A second attack is worth a reaction's AP when it finishes someone.
 static func _would_kill(battle: Object, unit: Unit, ability: Ability, aim: Vector2i) -> bool:
 	var v: Unit = battle.unit_at(aim)
-	return v != null and v.side != unit.side and _average(unit, v, ability, battle.units) >= v.hp
+	return ability.damage_dice != "" and v != null and v.side != unit.side and _average(unit, v, ability, battle.units) >= v.hp
 
 ## The best reaction `unit` can pay for in full: the activation, the walk and the cast. {} = not worth it, or no way to do it.
 ## -> {cell, ability, aim, score}. Reads as if the reaction had begun: its walk starts fresh.
@@ -124,6 +126,21 @@ static func _support_value(battle: Object, unit: Unit, a: Ability, aim: Vector2i
 	var ally: Unit = battle.unit_at(aim)
 	if ally == null or ally.side != unit.side:
 		return 0.0
+	match a.item_effect:
+		&"restore_armor":
+			return float(mini(a.effect_amount, ally.max_physical_armor - ally.physical_armor))
+		&"restore_barrier":
+			return float(mini(a.effect_amount, ally.max_magic_barrier - ally.magic_barrier))
+		&"obscure":
+			return 0.0 if ally.has_status(battle.Tuning.STATUS_OBSCURED) else float(battle.Tuning.AI_BUFF_VALUE)
+		&"rally_ap":
+			return 0.0 if ally.item_state.has(&"rally_ap") else float(battle.Tuning.AI_BUFF_VALUE)
+		&"cleanse":
+			var bad := 0
+			for id: StringName in battle.Tuning.BAD_STATUSES:
+				if ally.has_status(id):
+					bad += 1
+			return float(bad) * float(battle.Tuning.AI_BUFF_VALUE)
 	var value := float(mini(int(a.get("restores_armor")), ally.max_physical_armor - ally.physical_armor))
 	value += float(mini(int(a.get("restores_barrier")), ally.max_magic_barrier - ally.magic_barrier))
 	var buff: Variant = a.get("apply_status")
@@ -220,6 +237,10 @@ static func _diamond(from: Vector2i, r: int) -> Array[Vector2i]:
 ## What using `ability` at `aim` from `cell` is worth to this unit. Evaluated as if it stood on `cell`.
 static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ability, aim: Vector2i, w: Dictionary) -> float:
 	var saved := _stand(battle, unit, cell)
+	if ability.item_effect != &"":
+		var worth := _item_value(battle, unit, ability, aim, w)
+		_restore(unit, saved)
+		return worth
 	var total := 0.0
 	if ability.get("heals") == true:
 		for v: Unit in battle.victims_at(unit, ability, aim):
@@ -254,6 +275,55 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		total += ENERGY_GAIN_VALUE   # a pip now is a strong skill later, for a unit that will see later
 	_restore(unit, saved)
 	return total * (CHARGED_VALUE if ability.is_charged() else 1.0)
+
+## What an item's active is worth as things stand. Elites and bosses carry these (Stage 3). 0 means it won't be used.
+static func _item_value(battle: Object, unit: Unit, a: Ability, aim: Vector2i, w: Dictionary) -> float:
+	var buff := float(battle.Tuning.AI_BUFF_VALUE)
+	var total := 0.0
+	var victims: Array = battle.victims_at(unit, a, aim)
+	match a.item_effect:
+		&"heal":
+			for v: Unit in victims:
+				var missing := v.max_hp - v.hp
+				if missing > 0:
+					total += float(w["damage"]) * minf(float(a.effect_amount), float(missing))
+					if v.hp * 2 < v.max_hp:
+						total += HEAL_LOW_BONUS
+		&"restore_armor", &"restore_barrier", &"obscure", &"rally_ap", &"cleanse":
+			for v: Unit in victims:
+				total += _support_value(battle, unit, a, v.cell)
+		&"still":
+			var stacks := maxi(unit.armor_shred_stacks, unit.fracture_stacks)
+			if stacks >= battle.Tuning.TIER2_STACK_COST and not unit.has_status(battle.Tuning.STATUS_STILL):
+				total = STILL_PER_STACK * stacks
+		&"reflect":
+			if not unit.has_status(battle.Tuning.STATUS_REFLECT):
+				for h: Unit in _hostiles(battle, unit):
+					if Grid.distance(h.cell, unit.cell) == 1:
+						total += buff
+		&"gain_pip":
+			if unit.battery.size() < battle.Tuning.BATTERY_SLOTS:
+				total = ENERGY_GAIN_VALUE
+		&"spend_charges":
+			total = float(mini(ItemEffects.charges(unit) * a.effect_amount, unit.max_hp - unit.hp))
+		&"lifesteal_up":
+			if unit.hp * 2 < unit.max_hp and not unit.item_state.has(&"lifesteal_mult"):
+				total = buff
+		&"push":
+			for v: Unit in victims:
+				if v.side != unit.side:
+					total += _push_value(battle, unit, v)
+		&"silence_save":
+			for v: Unit in victims:
+				if _is_caster(v) and not v.has_status(battle.Tuning.EFFECT_TIER3[Unit.StatusCategory.MAGICAL]):
+					total += buff
+		&"place_surface":
+			for u: Unit in battle.units:
+				if u.is_alive() and Grid.distance(u.cell, aim) <= a.effect_radius:
+					total += float(GROUND_STAND.get(a.surface, 0.0)) * (1.0 if u.side != unit.side else -ALLY_HIT_COST)
+		&"rescue":
+			total = RESCUE_VALUE if not victims.is_empty() else 0.0
+	return total
 
 ## What killing `v` costs if it would explode: the blast on its own side counts for, on this unit's side (itself included) against.
 static func _rupture_cost(battle: Object, unit: Unit, v: Unit) -> float:
@@ -363,6 +433,8 @@ static func _power(h: Unit, target: Unit) -> float:
 ## Tiles worth aiming at from `cell`: each hostile in range; an area also tries the tiles beside it, to spare allies.
 static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, hostiles: Array[Unit]) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	if ability.item_effect != &"":
+		return _item_aims(battle, unit, ability, cell, hostiles)
 	if ability.get("heals") == true:
 		for u: Unit in battle.units:
 			if u.is_alive() and u.side == unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
@@ -390,6 +462,27 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 				var c: Vector2i = h.cell + d
 				if Grid.distance(cell, c) <= Rules.range_of(unit, ability) and battle.grid.has_tile(c) and not out.has(c):
 					out.append(c)
+	return out
+
+## An active's aims from `cell`: itself, an ally, a Down ally, or a hostile, as its effect wants. Only what is in reach.
+static func _item_aims(battle: Object, unit: Unit, a: Ability, cell: Vector2i, hostiles: Array[Unit]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var reach := a.range_tiles
+	if ItemEffects.ON_SELF.has(a.item_effect) or (ItemEffects.ON_ALLIES.has(a.item_effect) and a.effect_radius > 0 and reach <= 0):
+		out.append(cell)
+	elif ItemEffects.ON_ALLIES.has(a.item_effect):
+		for u: Unit in battle.units:
+			var at: Vector2i = cell if u == unit else u.cell
+			if u.is_alive() and u.side == unit.side and Grid.distance(cell, at) <= reach:
+				out.append(at)
+	elif a.item_effect == &"rescue":
+		for u: Unit in battle.units:
+			if u.is_down() and u.side == unit.side and Grid.distance(cell, u.cell) <= reach:
+				out.append(u.cell)
+	else:
+		for h: Unit in hostiles:
+			if Grid.distance(cell, h.cell) <= reach:
+				out.append(h.cell)
 	return out
 
 static func _hostile_at(hostiles: Array[Unit], cell: Vector2i) -> bool:

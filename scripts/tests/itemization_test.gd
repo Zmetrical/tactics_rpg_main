@@ -2,6 +2,7 @@ extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/itemization_test.gd  Expect FAILS 0.
 ## Item model and equipment slots (docs/inventory/itemization.md). Pure logic, never touches the run save.
 const Ability = preload("res://scripts/battle/ability.gd")
+const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
@@ -40,6 +41,7 @@ func _init() -> void:
 	_test_actives()
 	_test_hotbar_clicks()
 	_test_passives()
+	_test_ai_items()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -1027,3 +1029,52 @@ func _tally_two(b: Battle, tally: Unit, caster: Unit, skill: Ability) -> Unit:
 		if slot != Equipment.Slot.MAIN_1:
 			tally.equipment.unequip(slot)
 	return tally
+
+# --- The AI and item actives ------------------------------------------------------
+
+func _weak_strike() -> Ability:
+	var a := _strike(0)
+	a.damage_dice = "1d2"   # the AI looks only at attacks with dice
+	return a
+
+func _test_ai_items() -> void:
+	var healer := _bare(Unit.Side.ENEMY, Vector2i(1, 1))
+	var hurt := _bare(Unit.Side.ENEMY, Vector2i(1, 2))
+	var player := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	var b := _arena([healer, hurt, player])
+	healer.abilities.insert(0, _weak_strike())
+	var salve := _give(healer, _active(&"heal", 10, 3, 3))
+	hurt.hp = 8
+	var plan := AiBrain.plan_turn(b, healer)
+	_check("the AI heals a low ally over a weak attack", plan["ability"] == salve and plan["aim"] == hurt.cell)
+	hurt.hp = hurt.max_hp
+	_check("the AI won't heal a full ally", AiBrain.plan_turn(b, healer)["ability"] != salve)
+
+	var calm := _bare(Unit.Side.ENEMY, Vector2i(1, 1))
+	var near := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	b = _arena([calm, near])
+	calm.abilities.insert(0, _weak_strike())
+	var still := _give(calm, _active(&"still", 0, 0, 4))
+	_check("no stacks: the AI keeps Still", AiBrain.plan_turn(b, calm)["ability"] != still)
+	calm.armor_shred_stacks = 4
+	var plan2 := AiBrain.plan_turn(b, calm)
+	_check("4 Armor Shred stacks: the AI uses Still", plan2["ability"] == still and plan2["aim"] == plan2["cell"])
+	calm.statuses[Tuning.STATUS_STILL] = 1
+	_check("already Still: it doesn't use it again", AiBrain.plan_turn(b, calm)["ability"] != still)
+	calm.statuses.clear()
+
+	var mender := _bare(Unit.Side.ENEMY, Vector2i(1, 1))
+	var wounded := _bare(Unit.Side.ENEMY, Vector2i(1, 2))
+	var other := _bare(Unit.Side.PLAYER, Vector2i(6, 6))
+	other.ct = 100
+	b = _arena([mender, wounded, other])
+	var plate := _give(mender, _active(&"restore_armor", 8, 3))
+	wounded.physical_armor = 0
+	var plan3 := AiBrain.plan_turn(b, mender)
+	_check("the AI restores armor through support scoring", plan3["ability"] == plate)
+	_give(mender, _active(&"heal", 10, 3))
+	wounded.hp = 8
+	wounded.physical_armor = wounded.max_physical_armor
+	mender.physical_armor = mender.max_physical_armor
+	b._run_ai(mender)
+	_check("the AI really uses it: the ally is healed", wounded.hp > 8)

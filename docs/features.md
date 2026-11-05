@@ -107,14 +107,17 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 
 ## Loot and gear
 
-Items are fixed: there is no rarity, no affixes and no rolled names. The new slots, stash and key pouch are built. Item effects, recipes, the catalog and the new items are designed in `docs/inventory/itemization.md` and follow in later stages.
+Items are fixed: there is no rarity, no affixes and no rolled names. The new slots, stash, key pouch and item effects are built. Recipes, the catalog and the new items are designed in `docs/inventory/itemization.md` and follow in later stages.
 
 | Feature | How it works | Code |
 |---|---|---|
 | Rewards | Choose 1 of 3 cards, or skip for gold. At least 2 are usable, and about 1 in 6 is cursed. The boss gives everything | `scripts/run/loot.gd`, `reward_screen.gd` |
 | Cursed items | A labelled number trade-off, always removable. Never in shops | `loot.gd` |
 | Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units, and the stash stays closed | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
-| Shops | 5 gear items, rolled once per shop. Buying only. No consumables are stocked, because potions have no effect yet | `scripts/run/shop_logic.gd` |
+| Item actives | Click an item's cell on the hotbar to aim its active, like an ability. It costs AP, has a cooldown shown on the cell and earns no Energy. Surfaces use the usual reactions. The AI scores them too | `scripts/battle/item_effects.gd`, `ui/hud/hotbar.gd` |
+| Consumables | Item actives that use up their stack, shown on the cell. A healing one is free while exploring. Only the Health Potion has an effect so far | `item_effects.gd`, `data/abilities/items/` |
+| Passives and auras | Always on from Primary or Main: auras, first-hit effects, deterministic on-hit effects, charges. Copies don't stack. The card and forecast state them. No item in a real run has one until the catalog arrives; `combat_preview` gives samples. Rules: `docs/combat/combat_stats.md` | `scripts/inventory/item_passive.gd`, `item_effects.gd` |
+| Shops | 5 gear items, rolled once per shop. Buying only. No consumables are stocked yet | `scripts/run/shop_logic.gd` |
 
 ## Enemies and rivals
 
@@ -172,7 +175,7 @@ The voxel island is built from the board graph: terrain, regions, sites, castle,
 
 - **Dice board play:** `dice.gd` and `board_space_markers.gd` remain for tests. `EXPLORE_MODE` in `data/run/explore_tuning.gd` sends new runs to exploration. `turn_director.gd` is marked the same way, but exploration still reuses its handlers.
 - **Sample Aeromancy spells:** off in real play. The spell framework stays: `docs/combat/spell_system.md`.
-- **Potions and dice items:** the items exist, but shops don't stock them.
+- **Dice items:** the items exist, but shops don't stock them. Nor do they stock potions, which work once found.
 
 ## Dev tools
 

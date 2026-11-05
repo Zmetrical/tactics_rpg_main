@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _test_preview_fight()
 	_test_catalog_panel()
 	await _test_shop_screens()
+	await _test_counter_blocks_under_window()
 	for path: String in ["res://scripts/explore/explore_view.gd", "res://scripts/world/map_top_bar.gd", "res://scripts/run/reward_screen.gd", "res://scripts/run/shop_screen.gd"]:
 		_check("the screens that show items compile: %s" % path.get_file(), (load(path) as GDScript).can_instantiate())
 	print("FAILS %d" % failed)
@@ -447,3 +448,17 @@ func _test_shop_screens() -> void:
 		_check("%s offers Buy only at a shop" % path.get_file(), counter != null and counter.panel.sell_visible() == path.contains("shop"))
 		screen.queue_free()
 		await get_tree().process_frame
+
+## Review fix: the catalog edits party members while the window edits Units copied from them, so the two must never both take input.
+func _test_counter_blocks_under_window() -> void:
+	var screen: Control = (load("res://scenes/run/shop.tscn") as PackedScene).instantiate()
+	add_child(screen)
+	await get_tree().process_frame
+	var counter = screen.get("counter")
+	counter._open_window()
+	_check("the catalog can't be used while the gear window is open", not counter.panel.visible or counter.panel.mouse_filter == Control.MOUSE_FILTER_IGNORE and not counter.panel.is_visible_in_tree())
+	var window = screen.get_children().filter(func(c: Node) -> bool: return c.has_method("set_battle"))[0]
+	window.close()
+	_check("the catalog comes back when the window closes", counter.panel.is_visible_in_tree())
+	screen.queue_free()
+	await get_tree().process_frame

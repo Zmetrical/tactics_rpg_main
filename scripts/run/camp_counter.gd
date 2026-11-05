@@ -49,6 +49,8 @@ func setup(depth: int, can_buy: bool, window) -> void:
 	_window.equipment_changed.connect(_write_back)
 	_window.unit_requested.connect(func(u: Unit) -> void: _window.open(u, RunState.bag, true, true))
 	_window.closed.connect(func() -> void:
+		_member_row.visible = true
+		panel.visible = true
 		if not _members.is_empty():
 			panel.set_unit(_members[_member]))
 
@@ -76,6 +78,9 @@ func _open_window() -> void:
 				u.equipment.force_place(worn, slot)
 		u.hp = clampi(m.current_hp, 1, u.max_hp)
 		_units.append(u)
+	# The catalog edits the members and the window edits these copies: only one may take input at a time.
+	_member_row.visible = false
+	panel.visible = false
 	_window.set_party(_units)
 	_window.open(_units[_member], RunState.bag, true, true)
 

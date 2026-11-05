@@ -127,7 +127,7 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 |---|---|---|
 | Roster | Goblin, Goblin Archer, Orc Brute, Orc Warlord (boss), Bandit, Deserter, Crossbowman, Knight, Hedge Mage, War Priest | `data/units/`, `data/biomes/` |
 | AI | One scoring brain with 6 role weightings: brawler, hunter, coward, marksman, guard, caster. It weighs targets, position, height, ground and safety | `scripts/battle/ai_brain.gd`, `ai_roles.gd` |
-| Rivals | Kael, Mira and Sable race you for the Sigils and the boss, with GOAP planning and fog of their own. No faces or dialogue. At a shop each member buys the next affordable step of its class's build list, combining as it goes; only the party's first member buys the artifact at the end. The lists name current items until the catalog arrives | `scripts/rival/`, `data/rivals/build_lists.gd`, `board_ai.gd` |
+| Rivals | Kael, Mira and Sable race you for the Sigils and the boss, with GOAP planning and fog of their own. No faces or dialogue. At a shop each member buys the next affordable step of its class's build list, combining as it goes; only the party's first member buys the artifact at the end. A weapon step is bought only when it hits harder than the Primary, and is then wielded. The lists name current items until the catalog arrives | `scripts/rival/`, `data/rivals/build_lists.gd`, `board_ai.gd` |
 | Meeting a rival | Fight, or negotiate: Pass, Toll, Trade, Truce. Beaten rivals drop gold, keys, Sigils and gear | `scripts/rival/negotiation.gd` |
 | Wandering bands | Groups that spawn out of sight, move on ticks and hunt | `scripts/board/board_ai.gd` |
 | Abyss | From round 40, the boss grows 5% a round up to double, and encounters rise. 4 ticks make a round | `data/run/board_tuning.gd` |

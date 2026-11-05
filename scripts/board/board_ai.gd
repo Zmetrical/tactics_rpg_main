@@ -380,38 +380,67 @@ static func buy_next(a: RefCounted, depth := 99, reserve := 0) -> bool:
 		var m = a.party[i]
 		if m.current_hp <= 0 or m.equipment == null:
 			continue
-		var step := _next_step(m, BuildLists.FOR_CLASS.get(Classes.id_of(m), []), i == 0)
+		var step := _next_step(m, BuildLists.FOR_CLASS.get(Classes.id_of(m), []), i == 0, stash.items())
 		if step == null or not sold.has(step):
 			continue
 		var cost := ShopLogic.cost(step, m, stash)
 		if a.gold - cost < reserve or not ShopLogic.can_buy(step, m, stash, a.gold):
 			continue
 		a.gold = ShopLogic.buy(step, m, stash, a.gold)
+		if step.is_weapon():
+			_wield(m, step)
 		bought = true
 		break
 	a.items = aside + stash.items()
 	return bought
 
-## The first step on `list` the member doesn't have, counting a step as had when it, or anything it builds into, is held.
-static func _next_step(m, list: Array, may_buy_artifact: bool) -> ItemScript:
+## The first step on `list` the member doesn't have, counting a step as had when it, or anything it builds into, is worn
+## or carried. A weapon step is skipped unless it hits harder than the Primary (Power.ability_value): one that doesn't
+## would only be carried, and Power reads Primary alone.
+static func _next_step(m, list: Array, may_buy_artifact: bool, carried: Array = []) -> ItemScript:
 	for path: String in list:
 		var step: ItemScript = load(path)
 		if step == null or (step.category == ItemScript.Category.ARTIFACT and not may_buy_artifact):
 			continue
-		if not _holds_or_built(m, step, 0):
+		if step.is_weapon() and not _beats_primary(m, step):
+			continue
+		if not _holds_or_built(m, step, carried, 0):
 			return step
 	return null
 
-static func _holds_or_built(m, item: ItemScript, depth: int) -> bool:
+static func _beats_primary(m, weapon: ItemScript) -> bool:
+	if weapon.ability == null:
+		return false
+	var primary = m.equipment.get_item(Equipment.Slot.PRIMARY)
+	if primary == null or primary.ability == null:
+		return true
+	return Power.ability_value(m, weapon.ability) > Power.ability_value(m, primary.ability)
+
+## Puts a just-bought weapon in Primary, the old one going where the new one was.
+static func _wield(m, weapon: ItemScript) -> void:
+	for slot in Equipment.ALL_SLOTS:
+		var held = m.equipment.get_item(slot)
+		if slot == Equipment.Slot.PRIMARY or held == null or not ItemScript.same_base(held, weapon):
+			continue
+		if slot == Equipment.Slot.SECONDARY:
+			m.equipment.swap_weapons()
+		elif m.equipment.move_error(slot, Equipment.Slot.PRIMARY) == "":
+			m.equipment.move(slot, Equipment.Slot.PRIMARY)
+		return
+
+static func _holds_or_built(m, item: ItemScript, carried: Array, depth: int) -> bool:
 	const Catalog = preload("res://scripts/inventory/catalog.gd")
 	for slot in Equipment.ALL_SLOTS:
 		var held = m.equipment.get_item(slot)
 		if held != null and ItemScript.same_base(held, item):
 			return true
+	for held in carried:
+		if ItemScript.same_base(held, item):
+			return true
 	if depth > 4:
 		return false
 	for up in Catalog.builds_into(item):
-		if _holds_or_built(m, up, depth + 1):
+		if _holds_or_built(m, up, carried, depth + 1):
 			return true
 	return false
 

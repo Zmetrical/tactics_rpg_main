@@ -120,6 +120,7 @@ func _init() -> void:
 	_test_rival_power()
 	_test_rival_gear()
 	_test_rival_buys()
+	_test_rival_buy_fixes()
 	print("FAILS: ", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -212,3 +213,42 @@ func _test_rival_buys() -> void:
 	_check("every list step is a real item", BuildLists.FOR_CLASS.values().all(func(l: Array) -> bool: return l.all(func(p: String) -> bool: return ResourceLoader.exists(p))))
 	_check("every list ends in an artifact", BuildLists.FOR_CLASS.values().all(func(l: Array) -> bool: return (load(l[-1]) as Item).category == Item.Category.ARTIFACT))
 	_check("every class has a list", ClassTable.CLASSES.keys().all(func(k) -> bool: return BuildLists.FOR_CLASS.has(k)))
+
+## Review fixes: a step that lands in the carried items still counts as had, and a bought weapon is wielded when it hits harder.
+func _test_rival_buy_fixes() -> void:
+	var a := ActorScript.new()
+	var full = _member("res://data/units/fighter.tres")
+	for s in Equipment.ALL_SLOTS:
+		if full.equipment.get_item(s) == null:
+			var filler := Item.new()
+			filler.display_name = "Filler %d" % s
+			filler.item_type = Item.ItemType.WEAPON if Equipment.is_weapon_slot(s) else Item.ItemType.MAIN
+			full.equipment.force_place(filler, s)
+	a.party = [full]
+	a.gold = 500
+	var steps := 0
+	while BoardAI.buy_next(a) and steps < 30:
+		steps += 1
+	var copies := {}
+	for it in a.items:
+		copies[it.display_name] = int(copies.get(it.display_name, 0)) + 1
+	_check("a full rival never buys a step twice into its carried items", copies.values().all(func(n: int) -> bool: return n <= 1))
+
+	for pair: Array in [["res://data/units/ranger.tres", "res://data/items/longbow.tres"], ["res://data/units/mage.tres", "res://data/items/swift_staff.tres"]]:
+		var r := ActorScript.new()
+		var wielder = _member(pair[0])
+		r.party = [wielder]
+		r.gold = 500
+		var weapon: Resource = load(pair[1])
+		var before := Power.offense(wielder)
+		var probe = _member(pair[0])
+		probe.equipment.unequip(Equipment.Slot.PRIMARY)
+		probe.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
+		var with_new := Power.offense(probe)
+		var guard := 0
+		while guard < 10 and BoardAI.buy_next(r) and not Equipment.ALL_SLOTS.any(func(s) -> bool: return wielder.equipment.get_item(s) != null and Item.same_base(wielder.equipment.get_item(s), weapon)):
+			guard += 1
+		var wielded = wielder.equipment.get_item(Equipment.Slot.PRIMARY)
+		var owned := Equipment.ALL_SLOTS.any(func(s) -> bool: return wielder.equipment.get_item(s) != null and Item.same_base(wielder.equipment.get_item(s), weapon))
+		_check("%s: a rival buys a weapon only to wield it, and only when it hits harder (%.2f vs %.2f)" % [weapon.display_name, with_new, before], owned == (with_new > before) and (not owned or Item.same_base(wielded, weapon)))
+		_check("%s: a rival never wields a weaker weapon after buying" % weapon.display_name, Power.offense(wielder) >= before)

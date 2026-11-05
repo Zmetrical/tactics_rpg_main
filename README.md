@@ -114,6 +114,7 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/inventory/itemization.md` | Slots, recipes and item catalog: designed, not yet built |
 | `docs/exploration/exploration_mode.md` | Exploration design and phases |
 | `docs/art/terrain_tileset.md`, `docs/art/unit_sprites.md` | Terrain tiles, unit sprites |
+| `docs/ai_zip.md` | Pack a light zip for an AI to read (`tools/make_ai_zip.py`), and what it leaves out |
 
 **Decisions.** `docs/decisions/` records the owner's choices and why, in folders by topic: `combat/`, `exploration/`, `party/`, `story/`, `audio/`, `direction/`. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.
 

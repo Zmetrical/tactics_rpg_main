@@ -20,7 +20,6 @@ const UnitView = preload("res://ui/hud/unit_view.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
 const Item = preload("res://scripts/inventory/item.gd")
-const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
@@ -891,35 +890,11 @@ func _party_member(file: String, level: int, rng: RandomNumberGenerator) -> Obje
 	return m
 
 
-## Item effects to try here, until the catalog arrives: a potion stack, an active, an aura and an on-hit, in the first free slots.
+## Item effects to try here: a draught stack, an active, an aura and an on-hit from the catalog, in the first free slots.
 func _sample_items() -> Array[Item]:
-	var potions: Item = (load("res://data/items/health_potion.tres") as Item).instance()
-	potions.count = 2
-	var spines := Ability.new()
-	spines.display_name = "Spined Mail"
-	spines.ap_cost = 1.0
-	spines.range_tiles = 0
-	spines.roll = Ability.Roll.AUTO
-	spines.cooldown_turns = 3
-	spines.earns_energy = false
-	spines.item_effect = &"reflect"
-	spines.effect_amount = 30
-	var aura := ItemPassive.new()
-	aura.id = &"aura_hp_regen"
-	aura.radius = 2
-	aura.amount = 1.0
-	var breaker := ItemPassive.new()
-	breaker.id = &"slow_every_n"
-	breaker.amount = 1.0
-	breaker.every = 3
-	var samples: Array[Item] = [potions]
-	for row: Array in [["Spined Mail", spines, []], ["Mender's Censer", null, [aura]], ["Breaker Charm", null, [breaker]]]:
-		var item := Item.new()
-		item.display_name = row[0]
-		item.item_type = Item.ItemType.MAIN
-		item.ability = row[1]
-		item.passives.assign(row[2])
-		samples.append(item)
+	var samples: Array[Item] = []
+	for f: String in ["healing_draught", "healing_draught", "spined_mail", "menders_censer", "breaker_charm"]:
+		samples.append((load("res://data/items/%s.tres" % f) as Item).instance())
 	return samples
 
 

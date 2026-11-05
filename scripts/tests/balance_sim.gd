@@ -5,7 +5,13 @@ extends SceneTree
 ## SIM_PARTY=fighter,mage,... picks the party (unit file names) to hunt for one that wins everything; SIM_FIGHTS and SIM_CASES=boss,miniboss cut a run down.
 ## SIM_WEAPON=mace (an item file) arms the party's first member with it, ignoring class and stat limits, to compare weapon families on the same seeds.
 ## SIM_NO_TIERS=1 turns stack consuming off, to compare on the same seeds. The last columns count status tiers landed per fight, and party turns lost to Stun.
+## Level 7 cases wear castle gear: the party spends a run's gold (run_gold) down its build lists (data/rivals/build_lists.gd) through
+## BoardAI.buy_next, as a rival would. SIM_GEAR=start keeps the starting kit at every level. It judges shape only.
 const RunStateScript = preload("res://scripts/run/run_state.gd")
+const BoardActor = preload("res://scripts/board/board_actor.gd")
+const BoardAI = preload("res://scripts/board/board_ai.gd")
+const Item = preload("res://scripts/inventory/item.gd")
+const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
@@ -20,6 +26,8 @@ var FIGHTS := 30
 const FLASKS := 2   # rescue charges per unit
 const TURN_LIMIT := 150  # counts as a loss; also keeps the synchronous turn chain inside the call stack limit
 const LEVELS: Array[int] = [4, 7]
+## From this level a case's party wears castle gear.
+const CASTLE_LEVEL := 7
 const MAP_W := 12
 const MAP_H := 10
 var PARTY: Array[String] = ["res://data/units/fighter.tres", "res://data/units/ranger.tres", "res://data/units/mage.tres"]
@@ -46,6 +54,8 @@ func _init() -> void:
 		for s in SkillCatalog.all():
 			s.consumes_stacks = false
 	print("party %s" % ", ".join(PARTY.map(func(p: String) -> String: return p.get_file().get_basename())))
+	print("gold over a run (one fight a layer, castle layers elite, the boss): %d" % run_gold())
+	_print_castle_gear()
 	print("case | level | win% | HP left% | avg unit turns")
 	for c in CASES:
 		if not only.is_empty() and not only.has(String(c[0])):
@@ -91,6 +101,51 @@ func _flat_grid() -> Grid:
 			g.set_tile(Vector2i(x, y), 0)
 	return g
 
+## Gold a run pays on a path of one fight a layer: battles through the regular layers, elites on the castle layers, then the boss.
+static func run_gold() -> int:
+	var gold := RunTuning.START_GOLD
+	var avg := (RunTuning.BATTLE_GOLD_MIN + RunTuning.BATTLE_GOLD_MAX) / 2
+	for depth in RunTuning.BOSS_LAYER:
+		var fight := avg + RunTuning.GOLD_PER_LAYER * depth
+		gold += fight * (RunTuning.ELITE_GOLD_MULT if depth >= RunTuning.LAYERS else 1)
+	return gold + RunTuning.BOSS_GOLD
+
+## The party spends run_gold() down its build lists, one affordable step at a time, as a rival does.
+func _castle_gear(members: Array) -> void:
+	var buyer := BoardActor.new()
+	buyer.party = members
+	buyer.gold = run_gold()
+	var guard := 0
+	while guard < 200 and BoardAI.buy_next(buyer):
+		guard += 1
+
+## What a castle party ends up wearing: upgraded items and artifacts per member, and the gold left.
+func _print_castle_gear() -> void:
+	var rng := RandomNumberGenerator.new()
+	var members: Array = []
+	for p in PARTY:
+		members.append(_party_member(p, CASTLE_LEVEL, rng))
+	var buyer := BoardActor.new()
+	buyer.party = members
+	buyer.gold = run_gold()
+	while BoardAI.buy_next(buyer):
+		pass
+	for m in members:
+		var upgraded := 0
+		var artifacts := 0
+		var names: Array[String] = []
+		for slot in Equipment.ALL_SLOTS:
+			var it: Item = m.equipment.get_item(slot)
+			if it == null:
+				continue
+			names.append(it.display_name)
+			if it.category == Item.Category.ARTIFACT:
+				artifacts += 1
+			elif not it.recipe.is_empty():
+				upgraded += 1
+		print("castle gear %s: %d upgraded, %d artifact | %s" % [m.unit_data.display_name, upgraded, artifacts, ", ".join(names)])
+	print("castle gear gold left: %d" % buyer.gold)
+
 func _party_member(path: String, level: int, rng: RandomNumberGenerator) -> Object:
 	var m = RunStateScript.PartyMember.new()
 	m.known_skills = []
@@ -121,8 +176,13 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 	rng.seed = fight_seed
 	var units: Array[Unit] = []
 	var party: Array[Unit] = []
+	var members: Array = []
 	for k in PARTY.size():
-		var member := _party_member(PARTY[k], level, rng)
+		members.append(_party_member(PARTY[k], level, rng))
+	if level >= CASTLE_LEVEL and OS.get_environment("SIM_GEAR") != "start":
+		_castle_gear(members)
+	for k in PARTY.size():
+		var member = members[k]
 		if k == 0 and OS.get_environment("SIM_WEAPON") != "":
 			member.equipment.unequip(Equipment.Slot.PRIMARY)
 			member.equipment.unequip(Equipment.Slot.SECONDARY)

@@ -1,7 +1,7 @@
 [gd_resource type="Resource" format=3]
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
-[ext_resource type="Resource" path="res://data/items/spear.tres" id="i0"]
-[ext_resource type="Resource" path="res://data/items/iron_helm.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/spear.tres" id="kit_spear"]
+[ext_resource type="Resource" path="res://data/items/iron_plates.tres" id="kit_iron_plates"]
 [resource]
 script = ExtResource("1_data")
 display_name = "Deserter"
@@ -20,4 +20,4 @@ move = 4
 jump = 1
 skill_ids = Array[StringName]([])
 discipline_ranks = {  }
-starting_equipment = [ExtResource("i0"), ExtResource("i1")]
+starting_equipment = [ExtResource("kit_spear"), ExtResource("kit_iron_plates")]

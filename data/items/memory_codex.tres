@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Texture2D" path="res://art/items/magical.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/mind_knot.tres" id="part_mind_knot"]
 [ext_resource type="Resource" path="res://data/items/scribes_quill.tres" id="part_scribes_quill"]
 [ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
@@ -15,6 +16,7 @@ amount = 1.0
 script = ExtResource("1_item")
 display_name = "Memory Codex"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "Every page in a different hand."
 category = 7
 tier = 2

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
 [ext_resource type="Resource" path="res://data/abilities/items/menders_censer.tres" id="3_ability"]
+[ext_resource type="Texture2D" path="res://art/items/support.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/mending_moss.tres" id="part_mending_moss"]
 [ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
 
@@ -16,6 +17,7 @@ amount = 1.0
 script = ExtResource("1_item")
 display_name = "Mender's Censer"
 item_type = 1
+icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Its smoke smells of pine and clean bandages."
 category = 6

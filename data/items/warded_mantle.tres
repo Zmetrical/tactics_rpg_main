@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/armor.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/silk_mantle.tres" id="part_silk_mantle"]
 [ext_resource type="Resource" path="res://data/items/salt_charm.tres" id="part_salt_charm"]
 
@@ -8,6 +9,7 @@
 script = ExtResource("1_item")
 display_name = "Warded Mantle"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "Salt sewn into the hem."
 category = 8
 tier = 2

@@ -33,6 +33,7 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_catalog()
+	_test_kits()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -136,3 +137,56 @@ func _ids_known() -> bool:
 			print("note  unknown active %s on %s" % [i.ability.item_effect, i.display_name])
 			return false
 	return true
+
+## The spec's starting kits: [unit file, Primary, basic, consumable, how many].
+const KITS := [
+	["fighter", "Longsword", "Iron Plates", "Healing Draught", 2],
+	["ranger", "Shortbow", "Stout Boots", "Oil Flask", 2],
+	["mage", "Quarterstaff", "Field Primer", "Spark Vial", 1],
+	["acolyte", "Mace", "Warding Thread", "Healing Draught", 2],
+]
+const PLAIN := ["goblin", "goblin_archer", "bandit", "deserter", "crossbowman", "hedge_mage", "orc"]
+const ELITE := ["knight", "war_priest", "orc_warlord"]
+const Equipment = preload("res://scripts/inventory/equipment.gd")
+
+func _worn(unit_file: String) -> Equipment:
+	var eq := Equipment.new()
+	for it in (load("res://data/units/%s.tres" % unit_file)).starting_equipment:
+		eq.try_equip(it)
+	return eq
+
+func _test_kits() -> void:
+	for row: Array in KITS:
+		var eq := _worn(row[0])
+		var primary := eq.get_item(Equipment.Slot.PRIMARY)
+		_check("%s wields a %s" % [row[0], row[1]], primary != null and primary.display_name == row[1])
+		_check("%s's Secondary is empty" % row[0], eq.get_item(Equipment.Slot.SECONDARY) == null)
+		var basic := false
+		var stack := 0
+		var others := 0
+		for s in Equipment.MAIN_SLOTS + Equipment.BACK_SLOTS:
+			var it := eq.get_item(s)
+			if it == null:
+				continue
+			if it.display_name == row[2]:
+				basic = true
+			elif it.display_name == row[3]:
+				stack += it.count
+			else:
+				others += 1
+		_check("%s carries %s and %s x%d, nothing else" % [row[0], row[2], row[3], row[4]], basic and stack == row[4] and others == 0)
+	for f: String in PLAIN:
+		var items: Array = (load("res://data/units/%s.tres" % f)).starting_equipment.filter(func(i: Item) -> bool: return not i.is_weapon())
+		_check("%s: at most 2 stat items, no active" % f, items.size() <= 2 and items.all(func(i: Item) -> bool: return i.ability == null))
+	for f: String in ELITE:
+		var actives: Array = (load("res://data/units/%s.tres" % f)).starting_equipment.filter(func(i: Item) -> bool: return not i.is_weapon() and i.ability != null and i.ability.item_effect != &"")
+		_check("%s: 1 or 2 actives" % f, actives.size() in [1, 2])
+	_check("every unit kit names only sold or line items", _all_units().all(func(u) -> bool: return u.starting_equipment.all(func(i: Item) -> bool: return i.category != C.NONE or i.display_name == "Goblin Blade")))
+	_check("every catalog item has an icon", _sold().all(func(i: Item) -> bool: return i.icon != null))
+
+func _all_units() -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at("res://data/units"):
+		if f.ends_with(".tres"):
+			out.append(load("res://data/units/" + f))
+	return out

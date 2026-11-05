@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
 [ext_resource type="Resource" path="res://data/abilities/items/winters_crown.tres" id="3_ability"]
+[ext_resource type="Texture2D" path="res://art/items/artifact.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/frostglass_wand.tres" id="part_frostglass_wand"]
 [ext_resource type="Resource" path="res://data/items/warded_mantle.tres" id="part_warded_mantle"]
 
@@ -16,6 +17,7 @@ amount = 1.0
 script = ExtResource("1_item")
 display_name = "Winter's Crown"
 item_type = 1
+icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Frost forms on it in high summer."
 category = 10

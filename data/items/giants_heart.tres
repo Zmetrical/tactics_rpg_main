@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/armor.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/hearty_belt.tres" id="part_hearty_belt"]
 [ext_resource type="Resource" path="res://data/items/ox_belt.tres" id="part_ox_belt"]
 
@@ -8,6 +9,7 @@
 script = ExtResource("1_item")
 display_name = "Giant's Heart"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "A stone that beats, slowly, in the dark."
 category = 8
 tier = 2

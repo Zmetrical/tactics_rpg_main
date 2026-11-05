@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/items/silver_bell.tres" id="3_ability"]
+[ext_resource type="Texture2D" path="res://art/items/support.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/owl_feather.tres" id="part_owl_feather"]
 [ext_resource type="Resource" path="res://data/items/ward_pebble.tres" id="part_ward_pebble"]
 
@@ -9,6 +10,7 @@
 script = ExtResource("1_item")
 display_name = "Silver Bell"
 item_type = 1
+icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Its note clears the head like cold water."
 category = 6

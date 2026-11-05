@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Texture2D" path="res://art/items/weapons.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
 [ext_resource type="Resource" path="res://data/items/hide_patch.tres" id="part_hide_patch"]
 
@@ -16,6 +17,7 @@ amount = 0.05
 script = ExtResource("1_item")
 display_name = "Rust Talisman"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "Iron flakes off at its touch."
 category = 9
 tier = 2

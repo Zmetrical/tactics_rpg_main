@@ -169,7 +169,12 @@ func _test_rival_buys() -> void:
 	a.party = [fighter]
 	a.gold = 200
 	var list: Array = BuildLists.FOR_CLASS[Classes.id_of(fighter)]
-	var first: Resource = load(list[0])
+	# The first step the fighter doesn't already wear (its kit holds some list items), skipping weapons, which need to hit harder.
+	var first: Resource = null
+	for p: String in list:
+		var step: Item = load(p)
+		if first == null and not step.is_weapon() and not Equipment.ALL_SLOTS.any(func(s) -> bool: return fighter.equipment.get_item(s) != null and Item.same_base(fighter.equipment.get_item(s), step)):
+			first = step
 	var before := Power.party_power(a.party)
 	var cost := ShopLogic.cost(first, fighter, Inventory.new())
 	_check("the first step costs something", cost > 0)

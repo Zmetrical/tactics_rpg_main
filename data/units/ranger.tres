@@ -2,8 +2,9 @@
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
 [ext_resource type="Script" path="res://scripts/battle/ability.gd" id="2_ability"]
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="3_item"]
-[ext_resource type="Resource" path="res://data/items/shortbow.tres" id="i0"]
-[ext_resource type="Resource" path="res://data/items/leather_brace.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/shortbow.tres" id="kit_shortbow"]
+[ext_resource type="Resource" path="res://data/items/stout_boots.tres" id="kit_stout_boots"]
+[ext_resource type="Resource" path="res://data/items/oil_flask.tres" id="kit_oil_flask"]
 [resource]
 script = ExtResource("1_data")
 display_name = "Ranger"
@@ -20,5 +21,5 @@ move = 5
 jump = 1
 discipline_ranks = { &"ranger": 2 }
 abilities = Array[ExtResource("2_ability")]([])
-starting_equipment = Array[ExtResource("3_item")]([ExtResource("i0"), ExtResource("i1")])
+starting_equipment = Array[ExtResource("3_item")]([ExtResource("kit_shortbow"), ExtResource("kit_stout_boots"), ExtResource("kit_oil_flask"), ExtResource("kit_oil_flask")])
 class_id = &"scout"

@@ -14,7 +14,7 @@ const ClassTable = preload("res://data/run/class_table.gd")
 
 const STAT_KEYS: Array[StringName] = [&"str", &"dex", &"con", &"int", &"wis"]
 const SAVE_HIT := 0.75
-const FALLBACK_OFFENSE := 5.0
+const FALLBACK_OFFENSE := 3.0
 
 static func _mod(m: Object, stat: int) -> int:
 	var u = m.unit_data

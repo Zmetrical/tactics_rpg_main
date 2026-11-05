@@ -76,12 +76,13 @@ func _test_stats() -> void:
 	_check("swapping_gear_changes_nothing_permanent", u.move_range == base["move"] and u.jump == base["jump"] and u.spd == base["spd"] and u.ac == base["ac"] and u.max_hp == base["hp"] and u.skill_slots == base["slots"] and is_equal_approx(u.physical_resistance, base["pr"]))
 	var low := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	low.hp = 3
+	var kit_max := low.max_hp   # its kit may carry HP
 	var low_item := _gear({"hp_bonus": -100})
 	low.equipment.try_equip(low_item)
 	_check("hp_penalty_never_kills", low.hp >= 1 and low.max_hp >= 1)
 	var penalised_slot := _slot_of(low.equipment, low_item)
 	low.equipment.unequip(penalised_slot)
-	_check("hp returns when removed", low.max_hp == int(low.data.max_hp))
+	_check("hp returns when removed", low.max_hp == kit_max)
 	var fast := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	var a := Ability.new()
 	a.charge_speed = 10

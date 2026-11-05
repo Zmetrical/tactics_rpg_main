@@ -2,10 +2,11 @@
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
 [ext_resource type="Script" path="res://scripts/battle/ability.gd" id="2_ability"]
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="3_item"]
-[ext_resource type="Resource" path="res://data/items/greataxe.tres" id="i0"]
-[ext_resource type="Resource" path="res://data/items/iron_helm.tres" id="i1"]
-[ext_resource type="Resource" path="res://data/items/iron_cuirass.tres" id="i2"]
 [ext_resource type="Resource" path="res://data/units/orc.tres" id="horn"]
+[ext_resource type="Resource" path="res://data/items/greataxe.tres" id="kit_greataxe"]
+[ext_resource type="Resource" path="res://data/items/bastion_coat.tres" id="kit_bastion_coat"]
+[ext_resource type="Resource" path="res://data/items/stillheart_sigil.tres" id="kit_stillheart_sigil"]
+[ext_resource type="Resource" path="res://data/items/war_standard.tres" id="kit_war_standard"]
 [resource]
 script = ExtResource("1_data")
 display_name = "Orc Warlord"
@@ -21,7 +22,7 @@ spd = 8
 move = 4
 jump = 1
 abilities = Array[ExtResource("2_ability")]([])
-starting_equipment = Array[ExtResource("3_item")]([ExtResource("i0"), ExtResource("i1"), ExtResource("i2")])
+starting_equipment = Array[ExtResource("3_item")]([ExtResource("kit_greataxe"), ExtResource("kit_bastion_coat"), ExtResource("kit_stillheart_sigil"), ExtResource("kit_war_standard")])
 armor_type = 2
 ai_role = &"brawler"
 horn_unit = ExtResource("horn")

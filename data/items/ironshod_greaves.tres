@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/accessory.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/stout_boots.tres" id="part_stout_boots"]
 [ext_resource type="Resource" path="res://data/items/iron_plates.tres" id="part_iron_plates"]
 
@@ -8,6 +9,7 @@
 script = ExtResource("1_item")
 display_name = "Ironshod Greaves"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "Loud on stone. Nobody argues."
 category = 5
 tier = 2

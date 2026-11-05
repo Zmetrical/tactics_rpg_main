@@ -5,6 +5,9 @@ owns is rewritten whole. Run from anywhere:  python tools/make_items.py
 Prices are totals, as in the spec. An upgrade lists its parts and its combine fee; the tool checks that the parts plus
 the fee make the stated total, and stops on any mismatch before writing. Old items the catalog replaces are kept for
 the units, events and tests that still name them, with their shop category cleared (NONE: never sold, never a card).
+
+It also gives every sold item its category's icon (art/items/<category>.png, drawn by tools/make_item_icons.py), and
+writes the starting kits in KITS into data/units/*.tres.
 """
 import os
 import re
@@ -15,6 +18,7 @@ ITEMS = "data/items"
 ABIL = "data/abilities"
 ITEM_ABIL = "data/abilities/items"
 
+ICON_EXT = '[ext_resource type="Texture2D" path="res://art/items/%s.png" id="4_icon"]'
 CAT = {"CONSUMABLE": 1, "ATTRIBUTE": 2, "EQUIPMENT": 3, "MISC": 4, "ACCESSORY": 5, "SUPPORT": 6, "MAGICAL": 7,
        "ARMOR": 8, "WEAPONS": 9, "ARTIFACT": 10, "CURSED": 11, "WEAPON_LINE": 12}
 MAIN, CONSUMABLE, WEAPON = 1, 7, 0
@@ -168,6 +172,25 @@ T3 = [
 ## The existing T2 weapons (90 in all); every other existing line weapon is a T1 at 30.
 T2_EXISTING = ["rapier", "bastard_sword", "halberd", "greataxe", "war_hammer", "stiletto", "longbow", "arbalest", "swift_staff"]
 
+## Starting kits (spec "Starting kit" and "Enemies and rivals"): unit file -> item files, a repeated file stacks.
+## Plain enemies carry 0 to 2 stat items; the elite heavies and the boss carry 1 or 2 actives.
+KITS = {
+    "fighter": ["longsword", "iron_plates", "healing_draught", "healing_draught"],
+    "ranger": ["shortbow", "stout_boots", "oil_flask", "oil_flask"],
+    "mage": ["quarterstaff", "field_primer", "spark_vial"],
+    "acolyte": ["mace", "warding_thread", "healing_draught", "healing_draught"],
+    "goblin": ["goblin_blade", "pilgrims_token"],
+    "goblin_archer": ["shortbow"],
+    "bandit": ["dagger", "fox_slippers"],
+    "deserter": ["spear", "iron_plates"],
+    "crossbowman": ["crossbow", "steady_grip"],
+    "hedge_mage": ["ember_staff", "warding_thread"],
+    "orc": ["greataxe", "iron_plates", "hearty_belt"],
+    "knight": ["mace", "round_shield", "spined_mail"],
+    "war_priest": ["mace", "iron_plates", "menders_censer"],
+    "orc_warlord": ["greataxe", "bastion_coat", "stillheart_sigil", "war_standard"],
+}
+
 ## Old items the catalog replaces. They stay for the files and tests that name them, but are never sold or dealt.
 RETIRED = ["chain_coat", "iron_cuirass", "steel_plate", "tower_shield", "warded_cloak", "iron_helm", "iron_greaves",
            "leather_brace", "boots_of_haste", "copper_ring", "jade_ring", "mind_ring", "quickening_ring", "silver_ring",
@@ -215,6 +238,7 @@ def item_text(name, cat, item_type, price, parts, fee, stats, passives, ability_
         ext.append('[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]')
     if ability_path:
         ext.append('[ext_resource type="Resource" path="%s" id="3_ability"]' % ability_path)
+    ext.append(ICON_EXT % cat.lower())
     part_ids = []
     for p in parts:
         pid = "part_%s" % p
@@ -232,7 +256,8 @@ def item_text(name, cat, item_type, price, parts, fee, stats, passives, ability_
         if p["surface"]:
             body.append('surface = &"%s"' % p["surface"])
         subs.append("\n".join(body))
-    res = ["[resource]", 'script = ExtResource("1_item")', "display_name = %s" % q(name), "item_type = %d" % item_type]
+    res = ["[resource]", 'script = ExtResource("1_item")', "display_name = %s" % q(name), "item_type = %d" % item_type,
+           'icon = ExtResource("4_icon")']
     if ability_path:
         res.append('ability = ExtResource("3_ability")')
     res.append("description = %s" % q(flavor))
@@ -323,7 +348,53 @@ def main():
         text = re.sub(r"^tier = \d+\n", "", text, flags=re.M)
         with open(path(rel), "w", newline="\n", encoding="utf-8") as f:
             f.write(text)
-    print("wrote %d catalog items, %d rods, %d T3 weapons; retired %d" % (len(ROWS), len(RODS), len(T3), len(RETIRED)))
+    icons = give_icons(set(out))
+    write_kits()
+    print("wrote %d catalog items, %d rods, %d T3 weapons; retired %d; icons on %d older files; %d kits"
+          % (len(ROWS), len(RODS), len(T3), len(RETIRED), icons, len(KITS)))
+
+def give_icons(written):
+    """Sold items this tool doesn't write (the existing line weapons, the cursed items) get their category's icon too."""
+    names = {v: k for k, v in CAT.items()}
+    done = 0
+    for f in sorted(os.listdir(path(ITEMS))):
+        rel = "%s/%s" % (ITEMS, f)
+        if not f.endswith(".tres") or rel in written:
+            continue
+        text = read(rel)
+        cat = field(text, "category")
+        if cat is None or 'id="4_icon"' in text:
+            continue
+        ext = ICON_EXT % names[int(cat)].lower()
+        text = re.sub(r"^(\[ext_resource [^\n]*\]\n)(?!\[ext_resource)", lambda m: m.group(1) + ext + "\n", text, count=1, flags=re.M)
+        text = re.sub(r"^(script = ExtResource\(\"1_item\"\)\n)", r'\1icon = ExtResource("4_icon")\n', text, count=1, flags=re.M)
+        with open(path(rel), "w", newline="", encoding="utf-8") as fh:
+            fh.write(text)
+        done += 1
+    return done
+
+def write_kits():
+    for unit, files in KITS.items():
+        rel = "data/units/%s.tres" % unit
+        text = read(rel)
+        text = re.sub(r'^\[ext_resource type="Resource"[^\n]*path="res://data/items/[^\n]*\n', "", text, flags=re.M)
+        ids = []
+        lines = []
+        for f in files:
+            iid = "kit_%s" % f
+            if iid not in ids:
+                lines.append('[ext_resource type="Resource" path="res://%s/%s.tres" id="%s"]' % (ITEMS, f, iid))
+            ids.append(iid)
+        last_ext = list(re.finditer(r"^\[ext_resource [^\n]*\]\n", text, flags=re.M))[-1]
+        text = text[:last_ext.end()] + "\n".join(lines) + "\n" + text[last_ext.end():]
+        m = re.search(r"^starting_equipment = (Array\[ExtResource\(\"[^\"]+\"\)\]\(\[|\[)(.*?)(\]\)|\])$", text, flags=re.M)
+        if m is None:
+            print("no starting_equipment in %s" % rel)
+            sys.exit(1)
+        items = ", ".join('ExtResource("%s")' % i for i in ids)
+        text = text[:m.start()] + "starting_equipment = %s%s%s" % (m.group(1), items, m.group(3)) + text[m.end():]
+        with open(path(rel), "w", newline="", encoding="utf-8") as fh:
+            fh.write(text)
 
 if __name__ == "__main__":
     main()

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/items/cinder_wand.tres" id="3_ability"]
+[ext_resource type="Texture2D" path="res://art/items/magical.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/focus_lens.tres" id="part_focus_lens"]
 [ext_resource type="Resource" path="res://data/items/whetstone.tres" id="part_whetstone"]
 
@@ -9,6 +10,7 @@
 script = ExtResource("1_item")
 display_name = "Cinder Wand"
 item_type = 1
+icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Charred at the tip, warm to the end."
 category = 7

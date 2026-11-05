@@ -1,6 +1,7 @@
 [gd_resource type="Resource" format=3]
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
-[ext_resource type="Resource" path="res://data/items/crossbow.tres" id="i0"]
+[ext_resource type="Resource" path="res://data/items/crossbow.tres" id="kit_crossbow"]
+[ext_resource type="Resource" path="res://data/items/steady_grip.tres" id="kit_steady_grip"]
 [resource]
 script = ExtResource("1_data")
 display_name = "Crossbowman"
@@ -19,4 +20,4 @@ move = 4
 jump = 1
 skill_ids = Array[StringName]([&"aimed_shot"])
 discipline_ranks = { &"ranger": 1 }
-starting_equipment = [ExtResource("i0")]
+starting_equipment = [ExtResource("kit_crossbow"), ExtResource("kit_steady_grip")]

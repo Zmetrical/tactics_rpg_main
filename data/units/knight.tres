@@ -1,8 +1,8 @@
 [gd_resource type="Resource" format=3]
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_data"]
-[ext_resource type="Resource" path="res://data/items/mace.tres" id="i0"]
-[ext_resource type="Resource" path="res://data/items/tower_shield.tres" id="i1"]
-[ext_resource type="Resource" path="res://data/items/steel_plate.tres" id="i2"]
+[ext_resource type="Resource" path="res://data/items/mace.tres" id="kit_mace"]
+[ext_resource type="Resource" path="res://data/items/round_shield.tres" id="kit_round_shield"]
+[ext_resource type="Resource" path="res://data/items/spined_mail.tres" id="kit_spined_mail"]
 [resource]
 script = ExtResource("1_data")
 display_name = "Knight"
@@ -21,4 +21,4 @@ move = 3
 jump = 1
 skill_ids = Array[StringName]([&"anchor_smash"])
 discipline_ranks = { &"warrior": 2 }
-starting_equipment = [ExtResource("i0"), ExtResource("i1"), ExtResource("i2")]
+starting_equipment = [ExtResource("kit_mace"), ExtResource("kit_round_shield"), ExtResource("kit_spined_mail")]

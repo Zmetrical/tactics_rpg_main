@@ -1,11 +1,13 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/attribute.png" id="4_icon"]
 
 [resource]
 script = ExtResource("1_item")
 display_name = "Scribe's Quill"
 item_type = 1
+icon = ExtResource("4_icon")
 description = "Its last owner copied laws for forty years."
 category = 2
 tier = 1

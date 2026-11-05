@@ -111,6 +111,7 @@ func _init() -> void:
 	_check("no recruit at the party cap", not Recruit.can_recruit(offers[0], 999, P.PARTY_CAP))
 	_check("offers persist", Recruit.offers_for(node, 4, rng) == offers)
 	_test_rival_power()
+	_test_rival_gear()
 	print("FAILS: ", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -129,3 +130,26 @@ func _test_rival_power() -> void:
 
 func _gear(m: Object) -> int:
 	return int(m.equipment.total_defense(&"physical_armor") + m.equipment.total_defense(&"magic_barrier"))
+
+func _test_rival_gear() -> void:
+	var fighter = _member("res://data/units/fighter.tres")
+	fighter.equipment.unequip(Equipment.Slot.PRIMARY)
+	var short: Resource = load("res://data/items/shortsword.tres")
+	var long: Resource = load("res://data/items/longsword.tres")
+	fighter.equipment.try_equip(short, Equipment.Slot.PRIMARY)
+	var gain := Power.gear_gain([fighter], long)
+	var off = Power.auto_equip([fighter], long)
+	_check("a longsword gains over a shortsword in Primary", gain > 0.0)
+	_check("auto_equip wields it and returns the shortsword", off != null and off == [short] and fighter.equipment.get_item(Equipment.Slot.PRIMARY) == long)
+	var tank = _member("res://data/units/fighter.tres")
+	var ring: Resource = load("res://data/items/copper_ring.tres")
+	for s in Equipment.MAIN_SLOTS:
+		tank.equipment.unequip(s)
+		tank.equipment.try_equip(ring.duplicate(), s)
+	var plate: Resource = load("res://data/items/steel_plate.tres")
+	_check("a full Main gains from a clearly better item", Power.gear_gain([tank], plate) > 0.0)
+	var out = Power.auto_equip([tank], plate)
+	_check("it replaces one Main item and returns it", out != null and out.size() == 1 and out[0].display_name == ring.display_name and Equipment.MAIN_SLOTS.any(func(s) -> bool: return tank.equipment.get_item(s) == plate))
+	var mage = _member("res://data/units/mage.tres")
+	_check("a class-forbidden weapon still gives 0", Power.gear_gain([mage], long) == 0.0 and Power.auto_equip([mage], long) == null)
+	_check("a consumable is no gain", Power.gear_gain([fighter], load("res://data/items/health_potion.tres")) == 0.0)

@@ -208,7 +208,7 @@ func _test_roster() -> void:
 		_check("six_humans_load_with_sprite: %s" % file, UnitSprites.has_character(file) and UnitSprites.sheet_for(file) != null)
 		_check("human has a weapon: %s" % file, u.equipment.get_item(Equipment.Slot.PRIMARY) != null)
 	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("knight wears plate and a shield", knight.armor_type == 2 and knight.equipment.get_item(Equipment.Slot.MAIN_1) != null and knight.equipment.get_item(Equipment.Slot.MAIN_2) != null)
+	_check("knight wears plate and a shield", knight.armor_type == 2 and Equipment.MAIN_SLOTS.any(func(s: int) -> bool: var it = knight.equipment.get_item(s); return it != null and it.off_hand_kind != &""))
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"gale_lance")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)

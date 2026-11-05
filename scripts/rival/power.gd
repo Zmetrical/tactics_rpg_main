@@ -8,6 +8,7 @@ extends RefCounted
 const R = preload("res://data/run/rival_tuning.gd")
 const CombatTuning = preload("res://scripts/battle/combat_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const Item = preload("res://scripts/inventory/item.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 
@@ -134,52 +135,64 @@ static func resolve(members: Array, enemy: float, rng: RandomNumberGenerator, fl
 			m.current_hp = 0
 	return {"win": win, "p": p}
 
+## The slot `item` would be worn in on `m` and the power it adds there: a weapon replaces Primary, anything else takes a free Main slot, or when
+## Main is full replaces the Main item whose loss costs least. {"slot": NONE, "gain": 0.0} when it can't be worn or adds nothing.
+## Consumables and keys are never worn this way.
+static func _best_slot(members: Array, m: Object, item: Object, before: float) -> Dictionary:
+	var none := {"slot": Equipment.Slot.NONE, "gain": 0.0}
+	if m.equipment == null or m.current_hp <= 0 or item.item_type == Item.ItemType.CONSUMABLE or item.item_type == Item.ItemType.KEY:
+		return none
+	var saved = m.equipment
+	var candidates: Array[int] = []
+	if item.is_weapon():
+		candidates.append(Equipment.Slot.PRIMARY)
+	else:
+		for s in Equipment.MAIN_SLOTS:
+			if saved.get_item(s) == null:
+				candidates = [s]
+				break
+		if candidates.is_empty():
+			candidates.append_array(Equipment.MAIN_SLOTS)
+	var best := none
+	for slot in candidates:
+		var eq := Equipment.new()
+		eq.limit_label = saved.limit_label
+		eq.allowed_weapons = saved.allowed_weapons
+		eq.allowed_off_hand = saved.allowed_off_hand
+		for s in Equipment.ALL_SLOTS:
+			var it = saved.get_item(s)
+			if it != null:
+				eq.force_place(it, s)
+		if not eq.try_equip(item, slot).ok:
+			continue
+		m.equipment = eq
+		var gain := party_power(members) - before
+		m.equipment = saved
+		if gain > float(best["gain"]):
+			best = {"slot": slot, "gain": gain}
+	return best
+
 ## How much `item` would add to the party's power worn by the member it suits best (10: gear score). 0 = no gain or not wearable.
 static func gear_gain(members: Array, item: Object) -> float:
 	var before := party_power(members)
 	var best := 0.0
 	for m in members:
-		if m.equipment == null or m.current_hp <= 0:
-			continue
-		var saved = m.equipment
-		var eq := Equipment.new()
-		eq.limit_label = saved.limit_label
-		eq.allowed_weapons = saved.allowed_weapons
-		eq.allowed_off_hand = saved.allowed_off_hand
-		for slot in Equipment.ALL_SLOTS:
-			var it = saved.get_item(slot)
-			if it != null:
-				eq.try_equip(it, slot)
-		if not eq.try_equip(item).ok:
-			continue
-		m.equipment = eq
-		var after := party_power(members)
-		m.equipment = saved
-		best = maxf(best, after - before)
+		best = maxf(best, float(_best_slot(members, m, item, before)["gain"]))
 	return best
 
-## Equips `item` on the member it helps most (rival auto-equip, 10). Returns the items taken off (back to the bag), or null when no one
+## Equips `item` on the member it helps most (rival auto-equip, 10). Returns every item taken off (back to the bag), or null when no one
 ## gains from it.
 static func auto_equip(members: Array, item: Object) -> Variant:
 	var before := party_power(members)
 	var best_m = null
+	var best_slot := Equipment.Slot.NONE
 	var best := 0.0
 	for m in members:
-		if m.equipment == null or m.current_hp <= 0 or not m.equipment.preview(item).ok:
-			continue
-		var saved = m.equipment
-		var eq := Equipment.new()
-		for slot in Equipment.ALL_SLOTS:
-			var it = saved.get_item(slot)
-			if it != null:
-				eq.try_equip(it, slot)
-		eq.try_equip(item)
-		m.equipment = eq
-		var gain := party_power(members) - before
-		m.equipment = saved
-		if gain > best:
-			best = gain
+		var r := _best_slot(members, m, item, before)
+		if float(r["gain"]) > best:
+			best = float(r["gain"])
 			best_m = m
+			best_slot = int(r["slot"])
 	if best_m == null:
 		return null
-	return best_m.equipment.try_equip(item).displaced
+	return best_m.equipment.try_equip(item, best_slot).displaced

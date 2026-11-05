@@ -14,6 +14,9 @@ const NONE := Weapons.Armor.UNARMORED
 const MAIL := Weapons.Armor.MAIL
 const PLATE := Weapons.Armor.PLATE
 
+## Armor and barrier a class starts with before any item, by armor type: [armor, barrier]. Class units only; enemies keep their UnitData pools.
+const POOL_BASELINE := {NONE: [2, 4], MAIL: [8, 3], PLATE: [14, 2]}
+
 const CLASSES := {
 	&"fighter": {"name": "Fighter", "armor": MAIL, "weapons": [SWORD, SPEAR], "disciplines": [&"warrior"], "move": 4,
 		"promotes_to": [&"knight", &"champion"], "off_hand": [&"shield"]},

@@ -4,6 +4,14 @@ extends SceneTree
 const Ability = preload("res://scripts/battle/ability.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const Battle = preload("res://scripts/battle/battle.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
+const ClassTable = preload("res://data/run/class_table.gd")
+const Grid = preload("res://scripts/battle/grid.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
+const Rules = preload("res://scripts/battle/rules.gd")
+const Unit = preload("res://scripts/battle/unit.gd")
+const UnitData = preload("res://scripts/battle/unit_data.gd")
 
 var fails := 0
 
@@ -15,6 +23,7 @@ func _check(label: String, ok: bool) -> void:
 func _init() -> void:
 	_test_item_model()
 	_test_slots()
+	_test_battle_slots()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -79,3 +88,94 @@ func _test_slots() -> void:
 	for i in 4:
 		cap.try_equip(_stat_item(Ability.Stat.STR, 1))
 	_check("item stats cap at 3", cap.total_stat_bonus(Ability.Stat.STR) == 3)
+
+## A class unit with no run and no save: wearing only the longsword in Primary.
+func _test_unit(class_id: StringName) -> Unit:
+	var u := Unit.new(load("res://data/units/%s.tres" % class_id), Unit.Side.PLAYER, Vector2i.ZERO)
+	for slot in Equipment.ALL_SLOTS:
+		u.equipment.unequip(slot)
+	Classes.apply_to_unit(u, class_id)
+	u.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	u.refill_defense()
+	return u
+
+func _mod_with(u: Unit, item: Item, stat: int) -> int:
+	u.equipment.try_equip(item, Equipment.Slot.MAIN_2)
+	return u.mods[stat]
+
+func _test_battle_slots() -> void:
+	var u := _test_unit(&"fighter")
+	var sword: Item = u.equipment.get_item(Equipment.Slot.PRIMARY)
+	var g := Grid.new()
+	for x in 4:
+		for y in 4:
+			g.set_tile(Vector2i(x, y), 0)
+	var battle := Battle.new(g, [u], RandomNumberGenerator.new())
+	battle.current = u
+	battle.state = Battle.State.WAIT_INPUT
+	var active := Ability.new()
+	active.cooldown_turns = 2
+	var plates_8 := Item.new()
+	plates_8.item_type = Item.ItemType.MAIN
+	plates_8.display_name = "Plates"
+	plates_8.physical_armor = 8
+	plates_8.ability = active
+	var str_item := _stat_item(Ability.Stat.STR, 1)
+	var base_str := u.mods[Ability.Stat.STR]
+	_check("Mail baseline", u.max_physical_armor == 8 and u.max_magic_barrier == 3)
+	u.ap = 0.0
+	_check("no AP, no swap", not battle.swap_weapons(u))
+	_check("refused swap changes nothing", u.equipment.get_item(Equipment.Slot.PRIMARY) == sword)
+	u.ap = 4.0
+	_check("swap costs 1 AP", battle.swap_weapons(u) and is_equal_approx(u.ap, 3.0))
+	_check("empty primary after swap is allowed", u.equipment.get_item(Equipment.Slot.PRIMARY) == null)
+	u.equipment.try_equip(plates_8, Equipment.Slot.MAIN_1)
+	u.physical_armor = u.max_physical_armor
+	_check("plates raise the ceiling", u.max_physical_armor == 16)
+	_check("moving out costs 1 AP", battle.move_item(u, Equipment.Slot.MAIN_1, Equipment.Slot.BACK_1) and is_equal_approx(u.ap, 2.0))
+	_check("ceiling drops and clamps", u.physical_armor == 8)
+	battle.move_item(u, Equipment.Slot.BACK_1, Equipment.Slot.MAIN_1)
+	_check("moving back never refills", u.physical_armor == 8 and u.max_physical_armor == 16)
+	_check("stat item feeds mods", _mod_with(u, str_item, Ability.Stat.STR) == base_str + 1)
+	_check("moved active starts on cooldown", u.cooldown_left(active) == active.cooldown_turns)
+	u.ap = 0.5
+	_check("no AP, no item move", not battle.move_item(u, Equipment.Slot.MAIN_1, Equipment.Slot.BACK_1) and u.equipment.get_item(Equipment.Slot.MAIN_1) == plates_8)
+	var ac0 := u.ac
+	var ac_item := Item.new()
+	ac_item.item_type = Item.ItemType.MAIN
+	ac_item.ac_bonus = 1
+	u.equipment.try_equip(ac_item, Equipment.Slot.MAIN_3)
+	_check("AC item adds AC", u.ac == ac0 + 1)
+	var regen := Item.new()
+	regen.item_type = Item.ItemType.MAIN
+	regen.hp_regen = 3
+	regen.armor_regen = 2
+	regen.barrier_regen = 1
+	u.equipment.try_equip(regen, Equipment.Slot.MAIN_4)
+	u.hp = 10
+	u.physical_armor = 5
+	u.magic_barrier = 0
+	u.start_turn()
+	_check("regen at turn start", u.hp == 13 and u.physical_armor == 7 and u.magic_barrier == 1)
+	u.physical_armor = u.max_physical_armor - 1
+	u.start_turn()
+	_check("regen stops at the maximum", u.physical_armor == u.max_physical_armor)
+	var enemy := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
+	var goblin_data: UnitData = load("res://data/units/goblin.tres")
+	for slot in Equipment.ALL_SLOTS:
+		enemy.equipment.unequip(slot)
+	_check("no class, no baseline", enemy.max_physical_armor == goblin_data.physical_armor and enemy.max_magic_barrier == goblin_data.magic_barrier)
+	var foe := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i(1, 0))
+	var probe := Ability.new()
+	probe.accuracy = 50
+	var before := Rules.hit_chance(u, foe, probe)
+	var sights := Item.new()
+	sights.item_type = Item.ItemType.MAIN
+	sights.accuracy_bonus = 10
+	sights.crit_range = 1
+	u.equipment.try_equip(sights, Equipment.Slot.MAIN_5)
+	_check("accuracy feeds hit chance", Rules.hit_chance(u, foe, probe) == before + 10)
+	var rng := RandomNumberGenerator.new()
+	_check("crit range widens the crit", Rules.resolve_attack(rng, 19, u, foe, probe)["crit"] == Rules.resolve_attack(rng, 19, u, foe, probe)["hit"])
+	_check("tuning costs", Tuning.AP_SWAP_COST == 1.0 and Tuning.AP_ITEM_MOVE_COST == 1.0)
+	_check("pool baseline table", ClassTable.POOL_BASELINE[ClassTable.PLATE] == [14, 2] and ClassTable.POOL_BASELINE[ClassTable.NONE] == [2, 4])

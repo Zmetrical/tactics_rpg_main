@@ -31,7 +31,7 @@ static func _abilities(m: Object) -> Array:
 	var out: Array = []
 	out.append_array(m.unit_data.abilities)
 	if m.equipment != null:
-		var w = m.equipment.get_item(Equipment.Slot.MAIN_HAND)
+		var w = m.equipment.get_item(Equipment.Slot.PRIMARY)
 		if w != null and w.ability != null:
 			out.append(w.ability)
 	return out
@@ -139,10 +139,8 @@ static func gear_gain(members: Array, item: Object) -> float:
 			continue
 		var saved = m.equipment
 		var eq := Equipment.new()
-		eq.mods = saved.mods
 		eq.limit_label = saved.limit_label
 		eq.allowed_weapons = saved.allowed_weapons
-		eq.armor_limit = saved.armor_limit
 		eq.allowed_off_hand = saved.allowed_off_hand
 		for slot in Equipment.ALL_SLOTS:
 			var it = saved.get_item(slot)
@@ -167,7 +165,6 @@ static func auto_equip(members: Array, item: Object) -> Variant:
 			continue
 		var saved = m.equipment
 		var eq := Equipment.new()
-		eq.mods = saved.mods
 		for slot in Equipment.ALL_SLOTS:
 			var it = saved.get_item(slot)
 			if it != null:

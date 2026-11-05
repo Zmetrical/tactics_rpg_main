@@ -10,6 +10,7 @@ const Energy = preload("res://scripts/battle/energy.gd")
 const Battlefield = preload("res://scripts/battle/battlefield.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
+const Equipment = preload("res://scripts/inventory/equipment.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
 const SpellResult = preload("res://scripts/spells/spell_result.gd")
@@ -351,6 +352,31 @@ func enter_targeting(ability: Ability) -> bool:
 func cancel_targeting() -> void:
 	if state == State.TARGETING:
 		_set_state(State.WAIT_INPUT)
+
+## Primary and Secondary trade places for AP_SWAP_COST. False, and nothing changes, when the unit can't pay.
+func swap_weapons(unit: Unit) -> bool:
+	if unit == null or not unit.is_alive() or not unit.can_afford(Tuning.AP_SWAP_COST):
+		return false
+	cancel_targeting()
+	unit.ap -= Tuning.AP_SWAP_COST
+	unit.equipment.swap_weapons()
+	return true
+
+## Moves an item between slots for AP_ITEM_MOVE_COST. An active that arrives in a Main slot starts on full cooldown.
+func move_item(unit: Unit, from_slot: int, to_slot: int) -> bool:
+	if unit == null or not unit.is_alive() or not unit.can_afford(Tuning.AP_ITEM_MOVE_COST):
+		return false
+	var moved := unit.equipment.move(from_slot, to_slot)
+	if not moved.ok:
+		return false
+	cancel_targeting()
+	unit.ap -= Tuning.AP_ITEM_MOVE_COST
+	for slot: int in [from_slot, to_slot]:
+		var item := unit.equipment.get_item(slot)
+		var other := to_slot if slot == from_slot else from_slot
+		if Equipment.is_main_slot(slot) and not Equipment.is_main_slot(other) and item != null and item.ability != null:
+			unit.start_full_cooldown(item.ability)
+	return true
 
 func answer_reaction(take_it: bool) -> void:
 	reaction_answered.emit(take_it)

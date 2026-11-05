@@ -169,7 +169,7 @@ static func _school_of(ability: Ability, weapon) -> StringName:
 
 ## Percent chance to land one strike: accuracy + DEX + position, minus the target's AC above AC_BASE. Resistances are not part of it.
 static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy
 	raw -= maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
@@ -357,7 +357,7 @@ static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit
 	var chance := hit_chance(attacker, target, ability)
 	var need := need_for(attacker, target, ability)
 	var hit := roll >= need
-	var crit := roll == 20
+	var crit := hit and roll >= 20 - attacker.gear_crit_range
 	var damage := 0
 	var parts := {}
 	if hit:
@@ -368,7 +368,7 @@ static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit
 
 ## d20 + this meets the target's armor class to hit: accuracy, DEX and position, in points of the die (5% each). An accuracy of 55% is +0.
 static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
 	if attacker.height > target.height:
@@ -377,7 +377,7 @@ static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
 
 ## The same before any target is in mind: accuracy and DEX only, for the dice that stand beside the current unit.
 static func base_attack_bonus(attacker: Unit, ability: Ability) -> int:
-	return roundi((ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX) / 5.0) - 11
+	return roundi((ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy) / 5.0) - 11
 
 ## What the attack roll has to meet: the unit's AC as the fight counts it, in points of the die. Everything the player reads as AC comes from here.
 static func armor_class(target: Unit) -> int:

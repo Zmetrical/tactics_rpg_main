@@ -55,7 +55,7 @@ func _item(file: String) -> Item:
 func _test_weapon_data() -> void:
 	for f in DirAccess.get_files_at("res://data/items"):
 		var it := load("res://data/items/" + f.trim_suffix(".remap")) as Item
-		if it != null and it.is_weapon() and it.handedness != Item.Handedness.OFF_HAND_ONLY:
+		if it != null and it.is_weapon():
 			_check("weapon_families_are_set: %s" % f, it.weapon_type != Weapons.Type.NONE)
 	var want := {"spear": Weapons.Type.SPEAR, "mace": Weapons.Type.MACE, "dagger": Weapons.Type.DAGGER, "crossbow": Weapons.Type.CROSSBOW,
 			"ember_staff": Weapons.Type.STAFF, "storm_staff": Weapons.Type.STAFF, "thorn_staff": Weapons.Type.STAFF, "stone_staff": Weapons.Type.STAFF,
@@ -65,26 +65,23 @@ func _test_weapon_data() -> void:
 	_check("spear has reach 2", _item("spear").ability.reach and _item("spear").ability.range_tiles == 2)
 	_check("quarterstaff is Torrent", _item("quarterstaff").school == &"torrent")
 	_check("ember staff is Cinder", _item("ember_staff").school == &"cinder")
-	_check("steel plate is Plate", _item("steel_plate").armor_type == Weapons.Armor.PLATE)
-	_check("iron cuirass is Mail", _item("iron_cuirass").armor_type == Weapons.Armor.MAIL)
 	var armor := {"fighter": Weapons.Armor.MAIL, "ranger": Weapons.Armor.UNARMORED, "mage": Weapons.Armor.UNARMORED,
 			"goblin": Weapons.Armor.UNARMORED, "goblin_archer": Weapons.Armor.UNARMORED, "orc": Weapons.Armor.MAIL, "orc_warlord": Weapons.Armor.PLATE}
 	for f: String in armor:
 		_check("enemy_armor_matches_record: %s" % f, _unit(f).armor_type == armor[f])
 	var u := _unit("fighter")
-	var sword := u.equipment.get_item(Equipment.Slot.MAIN_HAND)
+	var sword := u.equipment.get_item(Equipment.Slot.PRIMARY)
 	_check("weapon_for_finds_the_granting_item", u.weapon_for(sword.ability) == sword)
 	_check("weapon_for a skill falls back to main hand", u.weapon_for(Ability.new()) == sword)
-	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	u.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("weapon_for with nothing wielded is null", u.weapon_for(Ability.new()) == null)
 
 ## A fighter wielding `weapon` against a goblin in front of it. Both at full health, flat ground.
 func _duel(weapon: String) -> Array:
 	var a := _unit("fighter")
 	var t := _unit("goblin", Unit.Side.ENEMY)
-	a.equipment.unequip(Equipment.Slot.MAIN_HAND)
-	a.equipment.mods = [5, 5, 5, 5, 5]
-	a.equipment.try_equip(_item(weapon), Equipment.Slot.MAIN_HAND)
+	a.equipment.unequip(Equipment.Slot.PRIMARY)
+	a.equipment.try_equip(_item(weapon), Equipment.Slot.PRIMARY)
 	a.cell = Vector2i(1, 0)
 	t.cell = Vector2i(0, 0)
 	t.facing = Vector2i(1, 0)
@@ -93,7 +90,7 @@ func _duel(weapon: String) -> Array:
 
 func _cond(label: String, pair: Array, want: bool, others: Array = []) -> void:
 	var a: Unit = pair[0]
-	var ab: Ability = a.equipment.get_item(Equipment.Slot.MAIN_HAND).ability
+	var ab: Ability = a.equipment.get_item(Equipment.Slot.PRIMARY).ability
 	var units: Array = [a, pair[1]] + others
 	_check("weapon condition: %s" % label, (Rules.weapon_condition(a, pair[1], ab, units) != "") == want)
 	_check("get_roll_mode: %s" % label, (Rules.get_roll_mode(a, pair[1], ab, units) == Rules.Mode.ADV) == want)
@@ -123,7 +120,7 @@ func _test_conditions() -> void:
 	d = _duel("shortbow")
 	d[1].cell = Vector2i(5, 0)   # not adjacent: a bow beside its target has Disadvantage too
 	_cond("bow, inside its range", d, false)
-	d[1].cell = d[0].cell + Vector2i(d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability.range_tiles, 0)
+	d[1].cell = d[0].cell + Vector2i(d[0].equipment.get_item(Equipment.Slot.PRIMARY).ability.range_tiles, 0)
 	_cond("bow, at maximum range", d, true)
 	d = _duel("crossbow")
 	d[1].cell = Vector2i(5, 0)
@@ -135,10 +132,12 @@ func _test_conditions() -> void:
 	d[1].facing = Vector2i(-1, 0)
 	_cond("dagger, behind", d, true)
 	d = _duel("quarterstaff")
+	d[1].cell = Vector2i(5, 0)   # a ranged staff beside an enemy has Disadvantage too
 	_cond("torrent staff, dry", d, false)
 	d[1].standing_on = &"water"
 	_cond("torrent staff, on water", d, true)
 	d = _duel("ember_staff")
+	d[1].cell = Vector2i(5, 0)
 	d[1].standing_on = &"water"
 	_cond("cinder staff ignores water", d, false)
 	# Another unit beside the target, so only the tested source can give Advantage.
@@ -148,7 +147,7 @@ func _test_conditions() -> void:
 	for id: StringName in [&"exposed", &"restrained", &"stun", &"silence"]:
 		d = _duel("longsword")
 		d[1].statuses[id] = 1
-		_check("status gives Advantage: %s" % id, Rules.get_roll_mode(d[0], d[1], d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [d[0], d[1], crowd]) == Rules.Mode.ADV)
+		_check("status gives Advantage: %s" % id, Rules.get_roll_mode(d[0], d[1], d[0].equipment.get_item(Equipment.Slot.PRIMARY).ability, [d[0], d[1], crowd]) == Rules.Mode.ADV)
 
 func _test_flat_bonuses() -> void:
 	var d := _duel("longsword")
@@ -196,10 +195,9 @@ func _test_scaling() -> void:
 	skill.stat = Ability.Stat.STR
 	skill.scaling_grade = Ability.Grade.S
 	_check("scaling_uses_wielded_grade: B longsword, STR 3", Rules.scaling_bonus(u, skill) == 3)
-	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	u.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("scaling_uses_wielded_grade: no weapon", Rules.scaling_bonus(u, skill) == 0)
-	u.equipment.mods = [5, 5, 5, 5, 5]
-	u.equipment.try_equip(_item("dagger"), Equipment.Slot.MAIN_HAND)
+	u.equipment.try_equip(_item("dagger"), Equipment.Slot.PRIMARY)
 	var spell := Ability.new()
 	spell.stat = Ability.Stat.STR
 	spell.damage_type = Ability.DamageType.MAGICAL
@@ -218,7 +216,7 @@ func _test_edges() -> void:
 	d = _duel("longsword")
 	a = d[0]
 	t = d[1]
-	var sword: Ability = a.equipment.get_item(Equipment.Slot.MAIN_HAND).ability
+	var sword: Ability = a.equipment.get_item(Equipment.Slot.PRIMARY).ability
 	t.height = 1   # uphill Disadvantage against the undamaged-target Advantage
 	var mode := Rules.get_roll_mode(a, t, sword, [a, t])
 	_check("cancelled_advantage_gives_no_step: mode", mode == Rules.Mode.NORMAL)
@@ -255,16 +253,16 @@ func _test_skill_weapons() -> void:
 	var u := _unit("ranger")
 	_check("ranger learns aimed shot", u.learn(aimed))
 	_check("skill_returns_with_weapon: usable with a bow", u.has_weapon_for(aimed) and u.abilities.has(aimed))
-	var bow := u.equipment.get_item(Equipment.Slot.MAIN_HAND)
-	u.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	var bow := u.equipment.get_item(Equipment.Slot.PRIMARY)
+	u.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("skill_returns_with_weapon: gone without it", not u.has_weapon_for(aimed) and not u.abilities.has(aimed))
 	_check("skill_returns_with_weapon: stays memorized", u.is_memorized(aimed))
-	u.equipment.try_equip(bow, Equipment.Slot.MAIN_HAND)
+	u.equipment.try_equip(bow, Equipment.Slot.PRIMARY)
 	_check("skill_returns_with_weapon: back on re-equip", u.abilities.has(aimed))
 	var caster := _unit("mage")
 	var arc := SkillCatalog.by_id(&"flame_arc")
 	caster.learn(arc)
-	caster.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	caster.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("casting works with no weapon", caster.abilities.has(arc))
 
 func _member(file: String, class_id: StringName = &"") -> Object:
@@ -273,7 +271,6 @@ func _member(file: String, class_id: StringName = &"") -> Object:
 	m.current_hp = m.unit_data.max_hp
 	m.class_id = class_id
 	m.equipment = Equipment.new()
-	m.equipment.mods.assign([5, 5, 5, 5, 5])
 	Classes.apply_limits(m.equipment, Classes.id_of(m))
 	return m
 
@@ -293,19 +290,13 @@ func _test_classes() -> void:
 	var mage := _member("mage")
 	_check("mage's class comes from its unit", Classes.id_of(mage) == &"mage")
 	_check("old goblin recruit is a Fighter", Classes.id_of(_member("goblin")) == &"fighter")
-	var refused: Equipment.Result = mage.equipment.try_equip(_item("longsword"))
+	var refused: Equipment.Result = mage.equipment.try_equip(_item("longsword"), Equipment.Slot.PRIMARY)
 	_check("class_limits_refuse_weapon", not refused.ok and refused.reason.contains("Mage"))
-	_check("class_limits_refuse_armor", not mage.equipment.try_equip(_item("iron_cuirass")).ok)
 	_check("class_limits_allow_staff", mage.equipment.try_equip(_item("quarterstaff")).ok)
 	var fighter := _member("fighter")
-	_check("class_limits_refuse_plate", not fighter.equipment.try_equip(_item("steel_plate")).ok)
-	_check("fighter wears mail", fighter.equipment.try_equip(_item("iron_cuirass")).ok)
-	_check("fighter takes a tower shield", fighter.equipment.try_equip(_item("tower_shield")).ok)
-	_check("fighter refuses a spellbook", not _member("fighter").equipment.try_equip(_item("spellbook")).ok)
-	_check("preview keeps the limits", not _member("mage").equipment.preview(_item("longsword")).ok)
+	_check("preview keeps the limits", not _member("mage").equipment.preview(_item("longsword"), Equipment.Slot.PRIMARY).ok)
 	var goblin := _unit("goblin", Unit.Side.ENEMY)
-	goblin.equipment.mods = [5, 5, 5, 5, 5]
-	goblin.equipment.unequip(Equipment.Slot.MAIN_HAND)
+	goblin.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("classless_unit_has_no_limits", goblin.equipment.try_equip(_item("crossbow")).ok and goblin.equipment.try_equip(_item("steel_plate")).ok)
 	var f := _member("fighter")
 	_check("home discipline always", Classes.can_spend(f, &"warrior"))
@@ -321,12 +312,11 @@ func _test_classes() -> void:
 	_check("promotion_needs_a_listed_class", not Classes.promote(g, &"stormcaller") and Classes.id_of(g) == &"fighter")
 	_check("promotes", Classes.promote(g, &"knight") and Classes.id_of(g) == &"knight")
 	_check("no second promotion", not Classes.can_promote(g))
-	g.equipment.try_equip(_item("mace"), Equipment.Slot.MAIN_HAND)
+	g.equipment.try_equip(_item("mace"), Equipment.Slot.PRIMARY)
 	var u := PartyUnit.build(g, Vector2i.ZERO)
 	_check("promotion_changes_move_armor", u.move_range == 3 and u.armor_type == Weapons.Armor.PLATE)
-	_check("promotion adds the weapon", u.equipment.get_item(Equipment.Slot.MAIN_HAND) != null)
-	_check("promotion_keeps_old_weapons", g.equipment.try_equip(_item("longsword"), Equipment.Slot.MAIN_HAND).ok)
-	_check("promotion allows plate", g.equipment.try_equip(_item("steel_plate")).ok)
+	_check("promotion adds the weapon", u.equipment.get_item(Equipment.Slot.PRIMARY) != null)
+	_check("promotion_keeps_old_weapons", g.equipment.try_equip(_item("longsword"), Equipment.Slot.PRIMARY).ok)
 	var plain := PartyUnit.build(_member("ranger"), Vector2i.ZERO)
 	_check("scout moves 5, unarmored", plain.move_range == 5 and plain.armor_type == Weapons.Armor.UNARMORED)
 
@@ -334,7 +324,7 @@ func _test_recruits_and_rivals() -> void:
 	var aco := _member("acolyte")
 	_check("acolyte_loads_with_class", Classes.id_of(aco) == &"acolyte" and aco.unit_data.discipline_ranks.get(&"verdant") == 2)
 	_check("acolyte_has_a_sprite", UnitSprites.has_character("acolyte") and UnitSprites.sheet_for("acolyte") != null)
-	_check("acolyte starts with a mace", _unit("acolyte").equipment.get_item(Equipment.Slot.MAIN_HAND).weapon_type == Weapons.Type.MACE)
+	_check("acolyte starts with a mace", _unit("acolyte").equipment.get_item(Equipment.Slot.PRIMARY).weapon_type == Weapons.Type.MACE)
 	_check("recruit_pool_is_human", P.RECRUIT_POOL.size() == 4 and P.RECRUIT_POOL.has("res://data/units/acolyte.tres") and not P.RECRUIT_POOL.has("res://data/units/orc.tres") and not P.RECRUIT_POOL.has("res://data/units/goblin.tres") and not P.RECRUIT_POOL.has("res://data/units/goblin_archer.tres"))
 	var f := _member("fighter")
 	f.discipline_points = 3
@@ -374,12 +364,12 @@ func _test_old_saves() -> void:
 	var m := _member("mage")
 	var long := _item("longsword")
 	var staff := _item("quarterstaff")
-	var gear := [{"item": long, "slot": Equipment.Slot.MAIN_HAND}, {"item": staff, "slot": Equipment.Slot.OFF_HAND}]
+	var gear := [{"item": long, "slot": Equipment.Slot.PRIMARY}, {"item": staff, "slot": Equipment.Slot.SECONDARY}]
 	var refused: Array = Classes.restore_gear(m, gear)
-	_check("load_moves_forbidden_gear_to_bag: refused", refused.size() == 1 and refused[0]["item"] == long and refused[0]["slot"] == Equipment.Slot.MAIN_HAND)
-	_check("load_moves_forbidden_gear_to_bag: legal gear worn", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == staff)
+	_check("load_moves_forbidden_gear_to_bag: refused", refused.size() == 1 and refused[0]["item"] == long and refused[0]["slot"] == Equipment.Slot.PRIMARY)
+	_check("load_moves_forbidden_gear_to_bag: legal gear worn", m.equipment.get_item(Equipment.Slot.SECONDARY) == staff)
 	Classes.keep_worn(m, refused[0])
-	_check("gear with no bag room stays on the member", m.equipment.get_item(Equipment.Slot.MAIN_HAND) == long or m.equipment.get_item(Equipment.Slot.OFF_HAND) == long)
+	_check("gear with no bag room stays on the member", m.equipment.get_item(Equipment.Slot.PRIMARY) == long or m.equipment.get_item(Equipment.Slot.SECONDARY) == long)
 
 func _has_line(lines: Array, part: String) -> bool:
 	return lines.any(func(l: String) -> bool: return l.contains(part))
@@ -409,7 +399,7 @@ func _test_forecast() -> void:
 	e[1].hp -= 1
 	e[0].height = 0
 	e[1].height = 1
-	_check("forecast names Disadvantage", _has_line(Array(Rules.explain(e[0], e[1], e[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [e[0], e[1]])), "Disadvantage: uphill"))
+	_check("forecast names Disadvantage", _has_line(Array(Rules.explain(e[0], e[1], e[0].equipment.get_item(Equipment.Slot.PRIMARY).ability, [e[0], e[1]])), "Disadvantage: uphill"))
 	var plain := _duel("mace")
 	plain[0].mods.assign([0, 0, 0, 0, 0])
 	plain[1].armor_type = Weapons.Armor.UNARMORED

@@ -23,20 +23,20 @@ const DAMAGE_BONUS: Array[int] = [0, 1, 3, 3]
 ## Rolled affixes, Diablo's chase with numbers only (docs/decisions/party/2026-11-02-rewards-and-builds.md): how many per rarity, then
 ## [Item field, either value, prefix, suffix, item types it can land on]. Move and range-like numbers change where you stand, so they matter most.
 const AFFIX_COUNT: Array[int] = [0, 1, 2]
-const ARMOR_TYPES: Array[int] = [Item.ItemType.HEAD, Item.ItemType.TORSO, Item.ItemType.LEGS, Item.ItemType.BRACE]
-const JEWEL_TYPES: Array[int] = [Item.ItemType.RING, Item.ItemType.AMULET]
+const ARMOR_TYPES: Array[int] = [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]
+const JEWEL_TYPES: Array[int] = [Item.ItemType.MAIN, Item.ItemType.MAIN]
 const AFFIXES := [
-	["move_bonus", 1, 1, "Swift", "of Haste", [Item.ItemType.LEGS, Item.ItemType.RING]],
-	["jump_bonus", 1, 1, "Climbing", "of the Goat", [Item.ItemType.LEGS, Item.ItemType.BRACE]],
-	["spd_bonus", 1, 2, "Quick", "of Speed", [Item.ItemType.WEAPON, Item.ItemType.LEGS, Item.ItemType.BRACE, Item.ItemType.RING, Item.ItemType.AMULET]],
-	["ac_bonus", 1, 2, "Guarding", "of Guarding", [Item.ItemType.HEAD, Item.ItemType.TORSO, Item.ItemType.LEGS, Item.ItemType.BRACE, Item.ItemType.AMULET]],
-	["hp_bonus", 3, 6, "Stout", "of Vigor", [Item.ItemType.HEAD, Item.ItemType.TORSO, Item.ItemType.LEGS, Item.ItemType.RING, Item.ItemType.AMULET]],
-	["memory_bonus", 1, 1, "Clever", "of Memory", [Item.ItemType.HEAD, Item.ItemType.AMULET]],
-	["damage_flat", 1, 2, "Cruel", "of Wounds", [Item.ItemType.WEAPON, Item.ItemType.RING, Item.ItemType.BRACE]],
-	["ap_max_bonus", 1.0, 1.0, "Tireless", "of Breath", [Item.ItemType.TORSO, Item.ItemType.RING, Item.ItemType.AMULET]],
-	["charge_bonus", 0.1, 0.2, "Hasty", "of Focus", [Item.ItemType.WEAPON, Item.ItemType.HEAD, Item.ItemType.AMULET]],
-	["physical_resist", 0.05, 0.1, "Hardened", "of Iron", [Item.ItemType.TORSO, Item.ItemType.LEGS, Item.ItemType.BRACE, Item.ItemType.AMULET]],
-	["magic_resist", 0.05, 0.1, "Warded", "of Warding", [Item.ItemType.HEAD, Item.ItemType.TORSO, Item.ItemType.RING, Item.ItemType.AMULET]],
+	["move_bonus", 1, 1, "Swift", "of Haste", [Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["jump_bonus", 1, 1, "Climbing", "of the Goat", [Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["spd_bonus", 1, 2, "Quick", "of Speed", [Item.ItemType.WEAPON, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["ac_bonus", 1, 2, "Guarding", "of Guarding", [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["hp_bonus", 3, 6, "Stout", "of Vigor", [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["memory_bonus", 1, 1, "Clever", "of Memory", [Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["damage_flat", 1, 2, "Cruel", "of Wounds", [Item.ItemType.WEAPON, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["ap_max_bonus", 1.0, 1.0, "Tireless", "of Breath", [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["charge_bonus", 0.1, 0.2, "Hasty", "of Focus", [Item.ItemType.WEAPON, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["physical_resist", 0.05, 0.1, "Hardened", "of Iron", [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
+	["magic_resist", 0.05, 0.1, "Warded", "of Warding", [Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN, Item.ItemType.MAIN]],
 ]
 ## Named uniques: a rare roll of these bases sometimes comes up as the named piece. Extreme number trade-offs, never a rule.
 const UNIQUE_CHANCE := 0.35

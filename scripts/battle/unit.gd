@@ -38,6 +38,8 @@ var max_physical_armor: int = 0
 var max_magic_barrier: int = 0
 var _gear_physical_armor: int = 0
 var _gear_magic_barrier: int = 0
+var _class_physical_armor := 0   # the class baseline inside the maximums
+var _class_magic_barrier := 0
 ## Fractions, see CombatTuning.RESISTANCE_MIN/MAX. They scale incoming damage, and only Weakened changes them.
 ## Gear does not touch them.
 var physical_resistance: float = 0.0
@@ -72,7 +74,7 @@ var title := ""   # the class name beside a person's name
 var down_turns := 0
 var is_crystal := false
 var ac: int
-const GEAR_STATS: Array[StringName] = [&"move_bonus", &"jump_bonus", &"spd_bonus", &"memory_bonus", &"ac_bonus", &"hp_bonus", &"damage_flat",
+const GEAR_STATS: Array[StringName] = [&"move_bonus", &"jump_bonus", &"spd_bonus", &"memory_bonus", &"hp_bonus", &"damage_flat",
 		&"ap_max_bonus", &"charge_bonus", &"physical_resist", &"magic_resist"]
 const MIN_MOVE := 1
 const MIN_SPD := 1
@@ -82,6 +84,11 @@ var _uncapped_spd := 0
 var _uncapped_hp := 0
 var _track_gear_caps := false
 var gear_damage := 0
+## Gear to-hit (percent points) and crit range (a d20 of 20 - this crits), set by _sync_gear_stats.
+var gear_accuracy := 0
+var gear_crit_range := 0
+var _gear_mods: Array[int] = [0, 0, 0, 0, 0]
+var _gear_ac := 0
 var gear_ap_max := 0.0
 var gear_charge := 0.0
 var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
@@ -157,7 +164,6 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 	discipline_ranks = p_data.discipline_ranks.duplicate()
 	for id in p_data.skill_ids:
 		learn(SkillCatalog.by_id(id))
-	equipment.mods = mods
 	for item in p_data.starting_equipment:
 		equipment.try_equip(item)
 	equipment.slot_changed.connect(_on_equipment_changed)
@@ -259,19 +265,10 @@ func on_cooldown(a: Ability) -> bool:
 	return cooldown_left(a) > 0
 
 ## Worn weapon attacks first (so the AI and the command menu lead with them), then innate extras.
-## The weapon behind `a`: the worn item granting it, else the main hand, else a real weapon in the off hand, else null.
+## The weapon behind `a`: the Primary item granting it, else whatever is in Primary, else null.
 func weapon_for(a: Ability) -> Item:
-	for slot: int in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
-		var worn: Item = equipment.get_item(slot)
-		if worn != null and worn.ability == a and a != null:
-			return worn
-	var main: Item = equipment.get_item(Equipment.Slot.MAIN_HAND)
-	if main != null:
-		return main
-	var off: Item = equipment.get_item(Equipment.Slot.OFF_HAND)
-	if off != null and off.is_weapon() and off.handedness != Item.Handedness.OFF_HAND_ONLY:
-		return off
-	return null
+	var primary: Item = equipment.get_item(Equipment.Slot.PRIMARY)
+	return primary
 
 ## False when `a` is a skill that needs a weapon type this unit isn't holding. It stays memorized.
 func has_weapon_for(a: Ability) -> bool:
@@ -318,7 +315,15 @@ func _sync_gear_stats() -> void:
 		max_hp = maxi(_uncapped_hp, 1)
 		hp = clampi(hp, mini(hp, 1), max_hp)
 	jump = maxi(jump + roundi(delta.call(&"jump_bonus")), 0)
-	ac += roundi(delta.call(&"ac_bonus"))
+	var ac_now := equipment.total_ac_bonus()
+	ac += ac_now - _gear_ac
+	_gear_ac = ac_now
+	for i in mods.size():
+		var stat_now := equipment.total_stat_bonus(i)
+		mods[i] += stat_now - _gear_mods[i]
+		_gear_mods[i] = stat_now
+	gear_accuracy = roundi(equipment.total_defense(&"accuracy_bonus"))
+	gear_crit_range = roundi(equipment.total_defense(&"crit_range"))
 	skill_slots = maxi(skill_slots + roundi(delta.call(&"memory_bonus")), 0)
 	physical_resistance += delta.call(&"physical_resist")
 	magic_resistance += delta.call(&"magic_resist")
@@ -326,6 +331,15 @@ func _sync_gear_stats() -> void:
 	gear_ap_max = now[&"ap_max_bonus"]
 	max_ap = maxf(Tuning.AP_MAX + gear_ap_max, Tuning.AP_ATTACK_COST)
 	gear_charge = now[&"charge_bonus"]
+
+## Sets the class pool baseline underneath gear and fills the pools: called once when a member's unit is built.
+func set_class_pools(armor: int, barrier: int) -> void:
+	max_physical_armor = maxi(max_physical_armor + armor - _class_physical_armor, 0)
+	max_magic_barrier = maxi(max_magic_barrier + barrier - _class_magic_barrier, 0)
+	_class_physical_armor = armor
+	_class_magic_barrier = barrier
+	physical_armor = max_physical_armor
+	magic_barrier = max_magic_barrier
 
 ## Sets class move underneath worn gear (Classes.apply_to_unit).
 func set_base_move(value: int) -> void:
@@ -551,6 +565,10 @@ func start_turn() -> void:
 	acted = false
 	ap_before_turn = ap
 	ap = minf(ap + Tuning.AP_REGEN, max_ap)
+	if is_alive():
+		hp = mini(hp + roundi(equipment.total_defense(&"hp_regen")), max_hp)
+		physical_armor = mini(physical_armor + roundi(equipment.total_defense(&"armor_regen")), max_physical_armor)
+		magic_barrier = mini(magic_barrier + roundi(equipment.total_defense(&"barrier_regen")), max_magic_barrier)
 	free_walk = false
 	stride = 0.0
 	moved = false
@@ -744,6 +762,11 @@ func spend(a: Ability, tier: int = 1) -> void:
 	var cd := a.cooldown_turns
 	if cd > 0:
 		cooldowns[a] = cd + 1
+
+## The ability comes back only after its full cooldown: an item just moved into Main.
+func start_full_cooldown(a: Ability) -> void:
+	if a != null and a.cooldown_turns > 0:
+		cooldowns[a] = a.cooldown_turns
 
 ## A higher status tier landed: `a` comes back `extra` turns later. Works on a skill with no cooldown of its own too.
 func lengthen_cooldown(a: Ability, extra: int) -> void:

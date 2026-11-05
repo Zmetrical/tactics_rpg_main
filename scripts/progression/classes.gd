@@ -34,7 +34,6 @@ static func keep_worn(m: Object, entry: Dictionary) -> void:
 ## they are returned through the second array of the caller's choosing (see explore_view._write_back).
 static func rebuild_worn(m: Object, u: Object) -> Object:
 	var worn = load("res://scripts/inventory/equipment.gd").new()
-	worn.mods.assign(u.mods)
 	apply_limits(worn, id_of(m))
 	for slot: int in worn.ALL_SLOTS:
 		var item = u.equipment.get_item(slot)
@@ -69,7 +68,6 @@ static func apply_limits(equipment: Object, id: StringName) -> void:
 	var c: Dictionary = ClassTable.CLASSES[id]
 	equipment.limit_label = String(c["name"])
 	equipment.allowed_weapons = c["weapons"]
-	equipment.armor_limit = int(c["armor"])
 	equipment.allowed_off_hand = c["off_hand"]
 
 ## Move, armor type and limits on a battle Unit built for this member.
@@ -79,6 +77,8 @@ static func apply_to_unit(u: Object, id: StringName) -> void:
 	u.title = String(c["name"])
 	u.set_base_move(int(c["move"]))
 	u.armor_type = int(c["armor"])
+	var pools: Array = ClassTable.POOL_BASELINE[int(c["armor"])]
+	u.set_class_pools(int(pools[0]), int(pools[1]))
 	apply_limits(u.equipment, id)
 
 static func _rank(m: Object, disc: StringName) -> int:

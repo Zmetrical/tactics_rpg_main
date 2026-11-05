@@ -113,6 +113,9 @@ const AP_ATTACK_COST := 2.0
 ## Dash, Jump, Disengage, and skills that deal no real damage.
 const AP_BONUS_COST := 1.0
 const AP_OPPORTUNITY_COST := 1.0
+## Swapping Primary and Secondary, and moving an item between slots, mid-battle.
+const AP_SWAP_COST := 1.0
+const AP_ITEM_MOVE_COST := 1.0
 ## Walking: AP_WALK_PER_MOVE of a unit's Move stat, in tiles, per AP. So 2 AP is a full Move's walk.
 const AP_WALK_PER_MOVE := 0.5
 const JUMP_TILES := 2

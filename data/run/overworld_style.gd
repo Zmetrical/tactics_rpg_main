@@ -4,8 +4,10 @@ extends RefCounted
 ## Colours are not stored here: they come from gbc_palette.gd (or shades of it) through the static
 ## functions below.
 const Palette = preload("res://ui/theme/gbc_palette.gd")
+## Same blue as a fight's reachable tiles (battle_view.gd HL_REACH). A copy: naming the battle view here stopped headless tests that extend
+## a test from loading, because the battle view names the RunState autoload.
+const REACH_TINT := Color(0.2, 0.5, 1.0, 0.35)
 const TerrainTiles = preload("res://scripts/battle/terrain_tiles.gd")
-const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Pal = preload("res://data/run/overworld_palette.gd")   # step 8a: world colours (grass, forest, rock, soil, water, bank) read it; the battle palette is untouched
 ## Noise seed = run seed ^ this. Never the layer index.
 const NOISE_SALT := 0xC0FFEE
@@ -231,7 +233,7 @@ static func road_color() -> Color:
 ## A road the player can take: the battle's blue "where you can walk" highlight laid over the sand tile,
 ## with the highlight's own alpha, the way the battle draws it.
 static func road_option_color() -> Color:
-	var hl: Color = BattleView.HL_REACH
+	var hl: Color = REACH_TINT
 	return road_color().lerp(Color(hl.r, hl.g, hl.b), hl.a)
 ## A road already walked: the palette's dark "spent" gray (the battle's movement-preview colour) over the sand.
 static func road_walked_color() -> Color:

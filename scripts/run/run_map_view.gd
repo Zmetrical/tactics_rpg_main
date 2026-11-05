@@ -53,7 +53,7 @@ const StampCfg = preload("res://data/run/overworld_stamp.gd")
 const OverworldCastleScript = preload("res://scripts/run/overworld_castle.gd")   # castle on a layered mountain (v4 section 0)
 const CastleCfg = preload("res://data/run/overworld_castle_cfg.gd")
 const CampaignText = preload("res://data/run/campaign_text.gd")
-const FogCfg = preload("res://data/run/overworld_fog_cfg.gd")   # fog of war + road segments (overworld_fog_roads.md)
+const FogCfg = preload("res://data/run/overworld_fog_cfg.gd")   # fog of war + road segments (docs/archive/overworld/overworld_fog_roads.md)
 const RoadSegmentsScript = preload("res://scripts/run/overworld_road_segments.gd")
 const RoadMarkersScript = preload("res://scripts/run/overworld_road_markers.gd")
 const FogScript = preload("res://scripts/run/overworld_fog.gd")
@@ -366,6 +366,9 @@ func _finish_ready(terrain: OverworldTerrain.Terrain) -> void:
 		skip_button.visible = false
 		if fog_button != null:
 			fog_button.visible = false
+		if RunState.has_meta(&"travel_to"):
+			_walk_to_next_room(int(RunState.get_meta(&"travel_to")))
+			return
 		var hint := Label.new()
 		hint.text = "OVERVIEW  -  tick %d  -  M or Esc: back" % RunState.board.round
 		hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -855,6 +858,9 @@ func _build_look() -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = Stage3D.CAM_FOV
 	camera.near = 0.5
+	if Stage3D.WATERCOLOR:
+		_build_watercolor_look()
+		return
 	var post := Ps1Post.new()
 	post.virtual_height = Stage3D.PS1_HEIGHT
 	post.color_levels = Stage3D.PS1_COLOR_LEVELS
@@ -882,6 +888,39 @@ func _build_look() -> void:
 	sun.light_energy = SUN_ENERGY
 	sun.rotation_degrees = SUN_ROTATION
 	sun.shadow_enabled = false
+
+## The exploration scenes' render: the watercolor pass and ink on a paper backdrop, in the same plain light.
+func _build_watercolor_look() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "WatercolorPost"
+	layer.layer = 0
+	add_child(layer)
+	var rect := ColorRect.new()
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = Stage3D.WATERCOLOR_SHADER
+	mat.set_shader_parameter("virtual_height", Stage3D.PS1_HEIGHT)
+	rect.material = mat
+	if camera.get_node_or_null("GbcInk") == null:
+		var ink := Stage3D.GbcInk.new()
+		ink.setup(Stage3D.PS1_HEIGHT)
+		camera.add_child(ink)
+	var env := world_env.environment
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Stage3D.PAPER_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Stage3D.WATERCOLOR_LIGHT
+	env.ambient_light_energy = Stage3D.WATERCOLOR_AMBIENT_ENERGY
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.fog_enabled = false
+	env.adjustment_enabled = false
+	sun.light_color = Stage3D.WATERCOLOR_LIGHT
+	sun.light_energy = SUN_ENERGY
+	sun.rotation_degrees = SUN_ROTATION
+	sun.shadow_enabled = false
+
 # --- camera: the battle's rig (perspective, pitch, Q/E yaw snaps) + pan and Space -----------
 ## Frames every marker (Look 7 auto-framing) below the top bar: the distance at which the farthest marker
 ## just fits the perspective frustum, and the rig centre that puts the map in the part of the screen the bar
@@ -1021,7 +1060,7 @@ func _apply_focus(tag: String, animate: bool) -> void:
 		Stage3D.CAM_MIN_DIST, maxf(Stage3D.CAM_MAX_DIST, _fit_distance * 1.05), _fit_distance])
 ## WASD / F are camera keys for the free map only: not while the encounter card, the equipment window or a text field is open.
 func _keys_blocked() -> bool:
-	if _revealing or top_bar.is_window_open():
+	if _traveling or _revealing or top_bar.is_window_open():
 		return true
 	if _card != null and _card.is_visible_in_tree():
 		return true
@@ -1202,6 +1241,8 @@ func _update_plate() -> void:
 		plate.set_text(text)
 # --- input and travel --------------------------------------------------------------------
 func _unhandled_input(event: InputEvent) -> void:
+	if _traveling:
+		return
 	if _revealing:
 		# The reveal sequence locks input; any key or click shows the rest at once.
 		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
@@ -1524,7 +1565,7 @@ func _apply_fog_off() -> void:
 	if _road_markers != null:
 		for id in _segments.point_count():
 			_road_markers.set_shown(id, _fog_off or _fog_points.has(id))
-# --- fog of war + road segments (overworld_fog_roads.md) ---------------------------------------------------------------
+# --- fog of war + road segments (docs/archive/overworld/overworld_fog_roads.md) ---------------------------------------------------------------
 ## Segment points along the existing roads (read only), their stone studs, the fog mask. Revealed: START, every room the party has been in,
 ## the roads that unfolded and their target rooms. A map state from before the fog (no ids yet) reveals everything up to the current room.
 func _setup_fog(cur, from_id: int) -> void:
@@ -1649,6 +1690,11 @@ var _director: Node = null
 ## Exploration mode overview (docs/exploration_mode.md 14.2): the board map read-only. Set by RunState meta "overview" before
 ## RunFlow.go("overview"); no turn director, no space rings, no landmark pins; rooms show only once visited; M / Esc go back.
 var _overview := false
+var _traveling := false   # walking to the next room between two exploration scenes: no input
+const ExploreSessionScript = preload("res://scripts/explore/explore_session.gd")
+const ROOM_TRAVEL_START := 0.6    # seconds on the map before the token sets off
+const ROOM_TRAVEL_TIME := 1.0     # seconds the token walks to the next room
+const ROOM_TRAVEL_END := 0.6      # seconds on the map after the token stops, before the room loads
 ## Prebuild (RunState meta "prebuild", with "overview"): the game start builds the island here once, behind the loading screen, makes
 ## the exploration world from the same data (or keeps the cached one), keeps the island in the overworld cache for M, and goes on
 ## to the exploration scene without showing the map.
@@ -1841,7 +1887,7 @@ func set_reach(reach: Dictionary) -> void:
 		_board_markers.set_highlight(reach, [], -1)
 
 ## Walks the token one space along the road (the road's own polyline between the two spaces; passages: a straight glide). Camera follows.
-func step_token(from_sid: int, to_sid: int) -> void:
+func step_token(from_sid: int, to_sid: int, time := BoardTuning.STEP_TIME) -> void:
 	var pts := _step_points(from_sid, to_sid)
 	_moving = true
 	var tween := create_tween()
@@ -1853,15 +1899,30 @@ func step_token(from_sid: int, to_sid: int) -> void:
 		var d := last.distance_to(p)
 		if d < 0.001:
 			continue
-		tween.tween_property(token, "position", p, BoardTuning.STEP_TIME * d / maxf(total, 0.001))
+		tween.tween_property(token, "position", p, time * d / maxf(total, 0.001))
 		last = p
 	if total < 0.001:
 		tween.tween_interval(0.01)
-	_follow(_space_pos(to_sid), BoardTuning.STEP_TIME)
+	_follow(_space_pos(to_sid), time)
 	await tween.finished
 	_squash()
 	await get_tree().create_timer(BoardTuning.STEP_PAUSE).timeout
 	_moving = false
+
+## Between two exploration scenes: the token walks to the next room on the map, then the run moves there and that room loads. No fade at the
+## end: the map stays on screen while the room builds.
+func _walk_to_next_room(to: int) -> void:
+	_traveling = true
+	RunState.remove_meta(&"travel_to")
+	RunState.remove_meta(&"overview")
+	var from: int = RunState.board.space
+	focus_token(false)
+	await get_tree().create_timer(ROOM_TRAVEL_START).timeout
+	await step_token(from, to, ROOM_TRAVEL_TIME)
+	await get_tree().create_timer(ROOM_TRAVEL_END).timeout
+	ExploreSessionScript.travel(from, to)
+	_detach_terrain()   # keep the built island in the overworld cache
+	RunFlow.go("explore")
 
 ## A little hop on landing each space.
 func _squash() -> void:

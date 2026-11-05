@@ -25,9 +25,15 @@ var _item: Item = null
 var _locked: bool = false
 var _selected: bool = false
 ## While a bag item is dragged over this cell: 0 = none, 1 = it can be equipped here (green), -1 = it cannot (red).
+const UnitView = preload("res://ui/hud/unit_view.gd")
+const ItemText = preload("res://ui/item_text.gd")
+const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
+const LABEL_FONT := 12
+
 var _drop_hint: int = 0
 
 func _ready() -> void:
+	_label.add_theme_font_size_override("font_size", LABEL_FONT)
 	_refresh()
 
 func set_slot(p_slot: int) -> void:
@@ -48,6 +54,7 @@ func set_selected(value: bool) -> void:
 		_refresh()
 
 func _refresh() -> void:
+	_label.autowrap_mode = TextServer.AUTOWRAP_OFF if compact else TextServer.AUTOWRAP_WORD_SMART
 	_icon.texture = _item.icon if _item != null else null
 	_label.text = _label_text()
 	_label.modulate.a = 1.0 if _item != null else 0.5
@@ -60,19 +67,17 @@ func _refresh() -> void:
 	else:
 		remove_theme_stylebox_override("panel")
 
-## A worn item shows its first two letters (nothing when it has an icon), like in the bag grid; the tooltip has the
-## name. An empty slot shows its own name, or two letters in a one-cell slot ("Ring 1" -> "R1").
+## A worn item shows its name (nothing when it has an icon), as stacked short words in a one-cell slot; the tooltip has the full
+## name. An empty slot shows its own name, or a short word in a one-cell slot ("Ring 1" -> "RING").
 func _label_text() -> String:
 	# A locked slot shows only the lock overlay, not its own name.
 	if _locked:
 		return ""
 	if _item != null:
-		return "" if _item.icon != null else _item.display_name.substr(0, 2).to_upper()
-	var full := Equipment.slot_label(slot)
-	if not compact:
-		return full
-	var words := full.split(" ", false)
-	return (words[0].substr(0, 1) + (words[1] if words.size() > 1 else words[0].substr(1, 1))).to_upper()
+		if _item.icon != null:
+			return ""
+		return UnitView._short(_item.display_name) if compact else UnitView.slot_name(_item.display_name)
+	return String(UnitView.SLOT_SHORT.get(slot, "")) if compact else Equipment.slot_label(slot)
 
 ## Gap between the slot edge and a worn item's box.
 const EQUIPPED_INSET := 4.0
@@ -100,18 +105,10 @@ func _notification(what: int) -> void:
 		_set_drop_hint(0)
 
 func _tooltip() -> String:
-	if _item == null:
-		return "%s (empty)" % Equipment.slot_label(slot)
-	var text := "%s\n%s" % [_item.display_name, _item.kind_label()]
-	if _item.defense_summary() != "":
-		text += "\n" + _item.defense_summary()
-	if _item.stat_summary() != "":
-		text += "\n" + _item.stat_summary()
-	if _item.requirement_summary() != "":
-		text += "\nRequires " + _item.requirement_summary()
-	if _item.description != "":
-		text += "\n" + _item.description
-	return text
+	return "%s (empty)" % Equipment.slot_label(slot) if _item == null else _item.display_name
+
+func _make_custom_tooltip(_for_text: String) -> Object:
+	return TooltipCard.build(ItemText.tooltip(_item)) if _item != null else null
 
 func _selected_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

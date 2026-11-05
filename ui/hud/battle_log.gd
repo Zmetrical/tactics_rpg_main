@@ -8,8 +8,11 @@ extends PanelContainer
 ## `finished` fires exactly once per burst of lines. is_busy() is true from the first push until then.
 
 signal finished
+## Typing reached a new letter worth a tick: `letter` is its character code. The HUD makes it a sound.
+signal blip(letter: int)
 
-const ARROW := "\u25bc"
+const ARROW := "▼"
+const BLIP_EVERY := 3
 ## Visible lines are set by the box height in the scene (3 lines of the 16 px font plus the frame).
 @export var chars_per_second := 60.0
 ## true = every line waits for a press (strict Pokemon). false = lines advance on their own.
@@ -46,6 +49,15 @@ func push_line(text: String) -> void:
 	_queue.append(text)
 	if not _typing and not _waiting:
 		_start_next()
+
+## Drops every line: the fight this log belonged to is over.
+func clear_text() -> void:
+	_queue.clear()
+	_typing = false
+	_waiting = false
+	_text.clear()
+	hold_last = false
+	set_process(false)
 
 func is_busy() -> bool:
 	return _typing or _waiting or not _queue.is_empty()
@@ -117,6 +129,14 @@ func _advance() -> void:
 	set_process(false)
 	finished.emit()
 
+## Every BLIP_EVERY letters typed, none on a space: quick enough to read as a voice, not a buzz.
+func _blip_at(shown: int) -> void:
+	if shown % BLIP_EVERY != 0:
+		return
+	var letter := _text.get_parsed_text().substr(shown - 1, 1)
+	if letter != "" and letter != " " and letter != "\n":
+		blip.emit(letter.unicode_at(0))
+
 func _process(delta: float) -> void:
 	if _typing:
 		_progress += delta * chars_per_second
@@ -124,6 +144,8 @@ func _process(delta: float) -> void:
 		if shown >= _text.get_total_character_count():
 			_finish_typing()
 		else:
+			if shown != _text.visible_characters:
+				_blip_at(shown)
 			_text.visible_characters = shown
 	elif _waiting:
 		_blink += delta

@@ -28,18 +28,22 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 	var hit := 100
 	var crit := NOT_APPLICABLE
 	var chance_label := "Hit"
+	var chance_text := "Always hits"   # one line, in the die's own words
 	var note := "Damage %d-%d" % [dmg_min, dmg_max]
 	match ability.roll:
 		Ability.Roll.ATTACK:
 			var chance := Rules.hit_chance(attacker, defender, ability)
-			hit = Rules.chance_with_mode(chance, mode)
+			hit = Rules.chance_with_mode(Rules.d20_chance(attacker, defender, ability), mode)
+			chance_text = "Roll %+d vs AC %d (%d%%)" % [Rules.attack_bonus(attacker, defender, ability), Rules.armor_class(defender), hit]
 			crit = Rules.chance_with_mode(mini(chance, Tuning.CRIT_ROLL), mode)
 		Ability.Roll.SAVE:
 			var save_bonus := defender.mod(ability.save_stat) + defender.prof
 			var dc := Rules.spell_dc(attacker, ability)
-			hit = _percent(Rules.Mode.NORMAL, func(d20: int) -> bool: return d20 + save_bonus < dc)
-			chance_label = "Fail"
-			note += "  (half on a passed save)"
+			var fails := func(d20: int) -> bool: return d20 + save_bonus < dc
+			var save_mode := Rules.save_mode(attacker, defender, ability, all_units)
+			hit = _percent(save_mode, fails)
+			chance_text = "Target rolls %+d vs DC %d (%d%% full damage)" % [save_bonus, dc, hit]
+			note += "  (half if resisted)"
 	if not explain.is_empty():
 		note += "\n" + "\n".join(explain)
 	return {
@@ -48,6 +52,7 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 		"weapon": ability.display_name,
 		"mode_name": Rules.mode_name(mode) if mode != Rules.Mode.NORMAL else "",
 		"chance_label": chance_label,
+		"chance_text": chance_text,
 		"hit": hit,
 		"crit": crit,
 		"dmg": dmg_avg,

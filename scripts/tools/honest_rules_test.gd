@@ -39,7 +39,7 @@ func _fighter() -> Unit:
 func _test_resistance() -> void:
 	var u := _fighter()
 	u.magic_resistance = -0.1
-	_check("Disrupt raises damage", int(u.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 11)
+	_check("Weakened raises damage", int(u.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 11)
 	var f := _fighter()
 	f.magic_resistance = Tuning.RESISTANCE_MIN
 	_check("floor is 1.5x", int(f.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 15)
@@ -109,4 +109,4 @@ func _test_ac() -> void:
 	target.ac = 99
 	_check("hit chance floor holds", Rules.hit_chance(attacker, target, a) == Tuning.HIT_CHANCE_MIN)
 	target.ac = 16
-	_check("forecast matches rules", int(AttackForecast.build(attacker, target, a, Rules.Mode.NORMAL)["hit"]) == base - 18)
+	_check("forecast matches rules", int(AttackForecast.build(attacker, target, a, Rules.Mode.NORMAL)["hit"]) == Rules.d20_chance(attacker, target, a))

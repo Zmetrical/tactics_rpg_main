@@ -14,6 +14,8 @@ const POOL_SIZE := 12
 const COOLDOWN_MSEC := 50          # a burst hitting six units in a frame plays one hit, not six
 const PITCH_SPREAD := 0.05
 const UI_CUES: Array[StringName] = [&"ui_click", &"ui_hover", &"ui_back", &"ui_error", &"ui_equip", &"ui_pickup", &"ui_gold", &"ui_turn"]
+## On the UI bus like the cues above, but they vary in pitch: they repeat on every attack.
+const CARD_CUES: Array[StringName] = [&"card_deal", &"card_return", &"card_spend", &"energy_gain", &"ap_tick", &"text_blip", &"dice_land"]
 ## A button with one of these labels sounds like going back, not like a click.
 const BACK_LABELS: Array[String] = ["back", "close", "cancel", "leave"]
 const FADE_TIME := 0.8
@@ -89,7 +91,7 @@ func _load_catalog() -> void:
 			ambience_streams[id] = load(SoundCatalog.AMBIENCE[id])
 
 ## False when the cue has no file, played under COOLDOWN_MSEC ago, or every pool player is busy.
-func play(cue: StringName) -> bool:
+func play(cue: StringName, pitch := 0.0) -> bool:
 	var list: Array = streams.get(cue, [])
 	if list.is_empty():
 		_warn_once(cue)
@@ -101,9 +103,9 @@ func play(cue: StringName) -> bool:
 		if not p.playing:
 			var is_ui := UI_CUES.has(cue)
 			p.stream = list[_rng.randi() % list.size()]
-			p.bus = "UI" if is_ui else "SFX"
+			p.bus = "UI" if is_ui or CARD_CUES.has(cue) else "SFX"
 			p.volume_db = SoundCatalog.GAIN_DB.get(cue, 0.0)
-			p.pitch_scale = 1.0 if is_ui else _rng.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
+			p.pitch_scale = pitch if pitch > 0.0 else (1.0 if is_ui else _rng.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD))
 			p.play()
 			_last_played[cue] = now
 			cue_played.emit(cue)
@@ -148,6 +150,9 @@ func get_volume(bus_key: String) -> float:
 	return float(_volumes.get(bus_key, SoundSettings.DEFAULTS.get(bus_key, 1.0)))
 
 ## Shows or hides the sliders (ui/sound_panel.gd). F10 does this on any screen.
+func panel_open() -> bool:
+	return _panel != null and _panel.visible
+
 func toggle_panel() -> void:
 	if _panel == null:
 		_panel = SoundPanel.new()

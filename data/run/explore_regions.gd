@@ -43,7 +43,7 @@ const HAS_BRIDGES: Array[StringName] = [&"RIVER_VALLEY", &"DEEP_FOREST", &"LAVEN
 
 ## Props that close an exit strip no link uses (scripts/explore/location_dress.gd): the region's frame, or a wall section in the castle.
 const CLOSED := {
-	&"DEEP_FOREST": ["wood_large_01", "wood_medium_01", "pine_01"],
+	&"DEEP_FOREST": ["pine_01", "pine_02", "tree_round_01"],
 	&"LAVENDER_GROVE": ["tree_round_01", "tree_thin_01", "hedge_01"],
 	&"RIVER_VALLEY": ["tree_thin_02", "tree_round_01", "hedge_01"],
 	&"VILLAGE_BASIN": ["tree_round_01", "hedge_01", "tree_thin_01"],
@@ -64,7 +64,7 @@ const MOODS := {
 ## Region look (scripts/explore/ground_paint.gd, docs/set_dressing_rules.md 7): lane_cover = props over unused room lanes; ground tones (soft patches between them), road, block sides,
 ## sky, ambient, sun.
 const LOOK := {
-	&"DEEP_FOREST": {"lane_cover": ["fern_01", "undergrowth_01", "undergrowth_02", "grass_short_01"], "ground": [Color("3f5a2e"), Color("4a6632"), Color("56703a")], "road": Color("6b5a3e"), "side": Color("4a3d2c"),
+	&"DEEP_FOREST": {"lane_cover": ["grass_tuft_01", "grass_tuft_02", "mushroom_group_01", "grass_short_01"], "ground": [Color("3f5a2e"), Color("4a6632"), Color("56703a")], "road": Color("6b5a3e"), "side": Color("4a3d2c"),
 		"sky": Color("9fb2a8"), "ambient": Color("8a9a8c"), "sun": Color("fff0d0"), "sun_energy": 0.95},
 	&"LAVENDER_GROVE": {"lane_cover": ["flowers_01", "flowers_02", "wildflowers_01", "grass_short_01"], "ground": [Color("5f7a45"), Color("6b8450"), Color("778d5a")], "road": Color("a58f6a"), "side": Color("6b5a44"),
 		"sky": Color("c4cde6"), "ambient": Color("a8a8c8"), "sun": Color("fff2dc"), "sun_energy": 1.05},

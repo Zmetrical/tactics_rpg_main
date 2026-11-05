@@ -16,6 +16,9 @@ var ground: StringName = &""
 var personal_to := ""
 var heals := false
 var cleanses := false
+## Support instants, aimed at an ally like healing. Restores Physical Armor / Magic Barrier, up to the ally's max.
+var restores_armor := 0
+var restores_barrier := 0
 ## Key into Discipline.DEFS.
 @export var discipline: StringName = &""
 ## Key into that discipline's archetypes.
@@ -31,6 +34,8 @@ var cleanses := false
 ## Optional status this skill puts on every victim it damages (Unit.statuses id -> turns). "" = none.
 ## Ids Rules already reads: exposed, restrained, obscured. `wet` is read by `vs_status` below.
 @export var apply_status: StringName = &""
+## Spends the target's Armor Shred (physical) or Fracture (magical) on a status tier when it lands: Battle._consume_stacks.
+@export var consumes_stacks := false
 @export var apply_status_turns: int = 1
 ## Optional rider: victims that have this status take their damage multiplied by `vs_status_mult`.
 @export var vs_status: StringName = &""

@@ -11,5 +11,7 @@ Owner answers of 2026-11-02 for roadmap Phase 6. All numbers are starting values
 | Cursed items | A visible, labelled number trade-off with a large upside and a real cost. Always removable. No hidden effects. About 1 card in 6 | A bad surprise would feel unfair with permadeath | Cursed items are always or never taken |
 | Item count and builds | About 40 items, by data alone. A heavy and a light variant per weapon family; armor and rings that each push one number. No sets | Sets would add a rule to track | The owner's playtest |
 
+| Rolled affixes (2026-11-03) | Uncommon rolls 1, rare rolls 2, from 11 number affixes by slot. Rare rolls of 7 bases can come up as named uniques with extreme number trade-offs. Still no rules on gear | Owner chose Diablo's chase with numbers only | Rolls don't feel different in play |
+
 ## Open / deferred
 - The roadmap's test, "two runs end with obviously different parties", needs the owner's playtest. The sim can't judge it.

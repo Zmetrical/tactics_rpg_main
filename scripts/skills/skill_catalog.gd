@@ -28,114 +28,142 @@ const BLADES: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD]
 const LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 
+## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
+const CONSUMERS: Array[StringName] = [&"anchor_smash", &"backstab", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
+
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
 static func _rows() -> Array:
 	return [
 		# --- Warrior / Vanguard (STR) ---
-		[&"leaping_strike", "Leaping Strike", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 4, 3, 0, 0, 1, 1.5,
+		[&"leaping_strike", "Leaping Strike", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 4, 3, 0, 0, 2, 2.0,
 			{"weapons": MELEE, "effect": "Strikes an enemy up to 3 tiles away for {dmg}. Builds Armor Shred."}],
-		[&"shockwave_slam", "Shockwave Slam", &"warrior", &"vanguard", 2, SAVE, STR, DEX, P, "2d6", 3, 2, 1, 0, 2, 2.5,
-			{"weapons": MELEE, "mem": 2, "effect": "Deals {dmg} to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn.",
+		[&"shockwave_slam", "Shockwave Slam", &"warrior", &"vanguard", 2, SAVE, STR, DEX, P, "2d6", 3, 2, 1, 0, 3, 2.0,
+			{"energy": 2, "weapons": MELEE, "mem": 2, "effect": "Deals {dmg} to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
 		# --- Warrior / Sentinel (STR, scales CON) ---
-		[&"iron_rebuke", "Iron Rebuke", &"warrior", &"sentinel", 1, ATK, CON, DEX, P, "1d6", 5, 1, 0, 0, 0, 1.5,
+		[&"iron_rebuke", "Iron Rebuke", &"warrior", &"sentinel", 1, ATK, CON, DEX, P, "1d6", 5, 1, 0, 0, 1, 2.0,
 			{"weapons": MELEE, "effect": "A retaliating blow for {dmg}. Damage scales with CON."}],
 		[&"anchor_smash", "Anchor Smash", &"warrior", &"sentinel", 2, ATK, STR, DEX, P, "1d10", 4, 1, 0, 0, 2, 2.0,
-			{"weapons": MELEE, "mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
 		# --- Rogue / Assassin (DEX) ---
-		[&"backstab", "Backstab", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "2d6", 4, 1, 0, 0, 1, 1.5,
-			{"weapons": BLADES, "effect": "A precise strike for {dmg}. Your weapon's Advantage condition applies."}],
-		[&"death_mark", "Death Mark", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d4", 2, 4, 0, 0, 2, 1.0,
-			{"weapons": LIGHT, "mem": 2, "effect": "Marks an enemy up to 4 tiles away for {dmg}. The target is Exposed for 2 turns, so attacks against it have Advantage.",
+		[&"backstab", "Backstab", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "2d6", 4, 1, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": BLADES, "effect": "A precise strike for {dmg}. Your weapon's Advantage condition applies."}],
+		[&"death_mark", "Death Mark", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d4", 2, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "Marks an enemy up to 4 tiles away for {dmg}. The target is Exposed for 2 turns, so attacks against it have Advantage.",
 			 "status": &"exposed", "turns": 2}],
 		# --- Rogue / Skirmisher (DEX) ---
-		[&"skirmish_cut", "Skirmish Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 0, 1.0,
-			{"weapons": BLADES, "effect": "A quick cut for {dmg}. Cheap enough to use twice a turn."}],
-		[&"sidearm_shot", "Sidearm Shot", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 4, 0, 0, 0, 1.0,
-			{"weapons": LIGHT, "mem": 2, "effect": "A mid-range shot for {dmg}.", "accuracy": 70}],
+		[&"skirmish_cut", "Skirmish Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 1, 2.0,
+			{"weapons": BLADES, "effect": "A quick cut for {dmg}."}],
+		[&"sidearm_shot", "Sidearm Shot", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "A mid-range shot for {dmg}.", "accuracy": 70}],
 		# --- Ranger / Deadeye (DEX) ---
-		[&"aimed_shot", "Aimed Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d10", 5, 8, 0, 0, 1, 2.0,
+		[&"aimed_shot", "Aimed Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d10", 5, 8, 0, 0, 2, 2.0,
 			{"weapons": SHOTS, "effect": "A steady shot up to 8 tiles for {dmg}. Your weapon's Advantage condition applies."}],
-		[&"headshot", "Headshot", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "2d8", 5, 7, 0, 0, 2, 3.0,
-			{"weapons": SHOTS, "mem": 3, "effect": "A devastating shot for {dmg}.", "accuracy": 65}],
+		[&"headshot", "Headshot", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "2d8", 5, 7, 0, 0, 4, 2.0,
+			{"energy": 3, "weapons": SHOTS, "mem": 3, "effect": "A devastating shot for {dmg}.", "accuracy": 65}],
 		# --- Ranger / Pathfinder (DEX) ---
-		[&"snare_shot", "Snare Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d4", 2, 6, 0, 0, 1, 1.5,
+		[&"snare_shot", "Snare Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d4", 2, 6, 0, 0, 2, 2.0,
 			{"weapons": SHOTS, "effect": "A pinning shot for {dmg}. The target is Restrained for 1 turn.", "status": &"restrained", "turns": 1}],
-		[&"briar_trap", "Briar Trap", &"ranger", &"pathfinder", 2, SAVE, DEX, DEX, P, "1d8", 3, 5, 1, 25, 2, 2.0,
-			{"weapons": LIGHT, "mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained for 1 turn.",
+		[&"briar_trap", "Briar Trap", &"ranger", &"pathfinder", 2, SAVE, DEX, DEX, P, "1d8", 3, 5, 1, 25, 3, 2.0,
+			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
-		[&"oil_flask", "Oil Flask", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "1d4", 2, 5, 1, 0, 1, 1.0,
+		[&"oil_flask", "Oil Flask", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "1d4", 2, 5, 1, 0, 2, 1.0,
 			{"weapons": LIGHT, "ground": &"oil", "effect": "Throws oil over every tile within 1 of the target for {dmg}. Oil slows, and fire races through it."}],
 		# --- Tempest (INT) ---
-		[&"gale_lance", "Gale Lance", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 0, 1.5,
-			{"ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
-		[&"static_field", "Static Field", &"tempest", &"tempest", 2, SAVE, INT, DEX, M, "1d8", 3, 7, 1, 16, 1, 2.5,
-			{"ground": &"lightning", "mem": 2, "effect": "Charges a tile, then deals {dmg} to every unit within 1 tile, and to every unit in water joined to it."}],
+		[&"gale_lance", "Gale Lance", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 1, 2.0,
+			{"energy": 1, "ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
+		[&"static_field", "Static Field", &"tempest", &"tempest", 2, SAVE, INT, DEX, M, "1d8", 3, 7, 1, 16, 2, 2.0,
+			{"energy": 1, "ground": &"lightning", "mem": 2, "effect": "Charges a tile, then deals {dmg} to every unit within 1 tile, and to every unit in water joined to it."}],
 		# --- Torrent (INT) ---
-		[&"drench", "Drench", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 2, 6, 0, 0, 0, 1.0,
+		[&"drench", "Drench", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 2, 6, 0, 0, 1, 1.0,
 			{"ground": &"water", "effect": "Soaks an enemy for {dmg} and leaves water on its tile. Wet for 2 turns.", "status": &"wet", "turns": 2}],
-		[&"glacial_spike", "Glacial Spike", &"torrent", &"torrent", 2, SAVE, INT, DEX, M, "3d8", 5, 6, 0, 14, 2, 3.0,
-			{"ground": &"cold", "mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet target takes 50% more, which shatters Magic Barrier.",
+		[&"glacial_spike", "Glacial Spike", &"torrent", &"torrent", 2, SAVE, INT, DEX, M, "3d8", 5, 6, 0, 14, 3, 2.0,
+			{"energy": 2, "ground": &"cold", "mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet target takes 50% more, which shatters Magic Barrier.",
 			 "vs": &"wet", "vs_mult": 1.5}],
 		# --- Cinder (INT) ---
-		[&"flame_arc", "Flame Arc", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d6", 3, 2, 1, 0, 0, 1.5,
+		[&"flame_arc", "Flame Arc", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d6", 3, 2, 1, 0, 1, 2.0,
 			{"ground": &"fire", "effect": "A sweep of flame within 2 tiles, dealing {dmg} to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too."}],
-		[&"pyre_burst", "Pyre Burst", &"cinder", &"cinder", 2, SAVE, INT, DEX, M, "3d6", 4, 3, 2, 18, 2, 3.0,
-			{"ground": &"fire", "mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
+		[&"pyre_burst", "Pyre Burst", &"cinder", &"cinder", 2, SAVE, INT, DEX, M, "3d6", 4, 3, 2, 18, 4, 2.0,
+			{"energy": 3, "ground": &"fire", "mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
 		# --- Verdant (WIS) ---
-		[&"thorn_lash", "Thorn Lash", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 4, 0, 0, 0, 1.0,
+		[&"thorn_lash", "Thorn Lash", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 4, 0, 0, 2, 2.0,
 			{"effect": "A whip of thorns for {dmg}. The target is Restrained for 1 turn.", "status": &"restrained", "turns": 1}],
-		[&"vine_snare", "Vine Snare", &"verdant", &"verdant", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 2, 2.5,
-			{"ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
+		[&"vine_snare", "Vine Snare", &"verdant", &"verdant", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 3, 2.0,
+			{"energy": 2, "ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
 			 "status": &"restrained", "turns": 2}],
-		[&"mend", "Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d8", 3, 4, 0, 0, 1, 1.5,
-			{"heals": true, "effect": "Restores {dmg} HP to an ally within 4 tiles."}],
-		[&"cleanse", "Cleanse", &"verdant", &"verdant", 2, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 2, 1.5,
-			{"heals": true, "cleanses": true, "mem": 2, "effect": "Restores {dmg} HP to an ally within 4 tiles and removes Exposed, Restrained, Wet, Obscured, Stunned and Silenced."}],
+		[&"mend", "Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "heals": true, "effect": "Restores {dmg} HP to an ally within 4 tiles."}],
+		[&"cleanse", "Cleanse", &"verdant", &"verdant", 2, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 3, 2.0,
+			{"energy": 2, "heals": true, "cleanses": true, "mem": 2, "effect": "Restores {dmg} HP to an ally within 4 tiles and removes Exposed, Restrained, Wet, Obscured, Stunned and Silenced."}],
 		# --- Tremor (WIS) ---
-		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"tremor", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 0, 1.5,
+		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"tremor", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 1, 2.0,
 			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
-		[&"rending_quake", "Rending Quake", &"tremor", &"tremor", 2, SAVE, WIS, CON, M, "2d6", 4, 5, 2, 14, 2, 3.0,
-			{"ground": &"rubble", "mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
+		[&"rending_quake", "Rending Quake", &"tremor", &"tremor", 2, SAVE, WIS, CON, M, "2d6", 4, 5, 2, 14, 4, 2.0,
+			{"energy": 3, "ground": &"rubble", "mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
 		# --- Personal: one named recruit each (data/run/recruits.gd) ---
-		[&"shield_bash", "Shield Bash", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d8", 3, 1, 0, 0, 1, 1.5,
+		[&"shield_bash", "Shield Bash", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d8", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Bram", "weapons": MELEE, "effect": "Bram's bash for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
-		[&"wide_cut", "Wide Cut", &"warrior", &"vanguard", 1, SAVE, STR, DEX, P, "1d6", 3, 1, 1, 0, 1, 1.5,
+		[&"wide_cut", "Wide Cut", &"warrior", &"vanguard", 1, SAVE, STR, DEX, P, "1d6", 3, 1, 1, 0, 2, 2.0,
 			{"personal": "Hild", "weapons": MELEE, "effect": "Hild's sweep for {dmg} to every unit within 1 tile of the target."}],
-		[&"quick_shot", "Quick Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 6, 0, 0, 0, 1.0,
+		[&"quick_shot", "Quick Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 6, 0, 0, 1, 2.0,
 			{"personal": "Wren", "weapons": SHOTS, "effect": "Wren's fast shot for {dmg}."}],
-		[&"low_stab", "Low Stab", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 3, 1, 0, 0, 1, 1.5,
+		[&"low_stab", "Low Stab", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 3, 1, 0, 0, 1, 2.0,
 			{"personal": "Tam", "weapons": BLADES, "effect": "Tam's low strike for {dmg}."}],
-		[&"cinder_dart", "Cinder Dart", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 0, 1.0,
+		[&"cinder_dart", "Cinder Dart", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 1, 2.0,
 			{"personal": "Sera", "effect": "Sera's dart of fire for {dmg}."}],
-		[&"frost_dart", "Frost Dart", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 0, 1.0,
+		[&"frost_dart", "Frost Dart", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d4", 3, 6, 0, 0, 1, 2.0,
 			{"personal": "Odo", "status": &"wet", "turns": 1, "effect": "Odo's dart of cold for {dmg}. Wet for 1 turn."}],
-		[&"soft_mend", "Soft Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 0, 1.0,
+		[&"soft_mend", "Soft Mend", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 1.0,
 			{"personal": "Lume", "heals": true, "effect": "Lume restores {dmg} HP to an ally within 3 tiles."}],
-		[&"stone_fist", "Stone Fist", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "1d8", 3, 1, 0, 0, 1, 1.5,
+		[&"stone_fist", "Stone Fist", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "1d8", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Garth", "ground": &"rubble", "effect": "Garth's blow for {dmg}, leaving rubble."}],
 		[&"hook_cut", "Hook Cut", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d10", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Bracken", "weapons": MELEE, "effect": "Bracken's heavy cut for {dmg}."}],
-		[&"snap_shot", "Snap Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d4", 3, 5, 0, 0, 0, 0.5,
+		[&"snap_shot", "Snap Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d4", 3, 5, 0, 0, 1, 1.0,
 			{"personal": "Ness", "weapons": SHOTS, "effect": "Ness's light shot for {dmg}."}],
-		[&"ember_lash", "Ember Lash", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d6", 3, 3, 0, 0, 1, 1.0,
+		[&"ember_lash", "Ember Lash", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
 			{"personal": "Ivo", "ground": &"fire", "effect": "Ivo's lash for {dmg}, leaving fire."}],
-		[&"thorn_touch", "Thorn Touch", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d4", 3, 2, 0, 0, 1, 1.0,
+		[&"thorn_touch", "Thorn Touch", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d4", 3, 2, 0, 0, 2, 1.0,
 			{"personal": "Mor", "ground": &"brambles", "effect": "Mor's touch for {dmg}, leaving brambles."}],
 		# --- Hybrids: need ranks in several disciplines (cross-school). Primary discipline sets the stat. ---
-		[&"steam_burst", "Steam Burst", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d8", 4, 5, 1, 18, 1, 2.5,
-			{"ground": &"smoke", "mem": 2, "effect": "Fire meets water: scalds every unit within 1 tile of a charged tile for {dmg}. Wet for 1 turn.",
+		[&"steam_burst", "Steam Burst", &"cinder", &"cinder", 1, SAVE, INT, DEX, M, "2d8", 4, 5, 1, 18, 3, 2.0,
+			{"energy": 2, "ground": &"smoke", "mem": 2, "effect": "Fire meets water: scalds every unit within 1 tile of a charged tile for {dmg}. Wet for 1 turn.",
 			 "req": {&"cinder": 2, &"torrent": 1}, "status": &"wet", "turns": 1}],
-		[&"storm_surge", "Storm Surge", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 7, 0, 20, 1, 2.5,
-			{"mem": 2, "effect": "Lightning through water: strikes one target for {dmg}. A Wet target takes 50% more.",
+		[&"storm_surge", "Storm Surge", &"tempest", &"tempest", 1, SAVE, INT, DEX, M, "2d6", 4, 7, 0, 20, 3, 2.0,
+			{"energy": 2, "mem": 2, "effect": "Lightning through water: strikes one target for {dmg}. A Wet target takes 50% more.",
 			 "req": {&"tempest": 2, &"torrent": 1}, "vs": &"wet", "vs_mult": 1.5}],
-		[&"mudslide", "Mudslide", &"tremor", &"tremor", 1, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 1, 2.5,
-			{"mem": 2, "effect": "Earth and water: a surge of mud dealing {dmg} to every unit within 1 tile. Enemies hit are Restrained for 1 turn.",
+		[&"mudslide", "Mudslide", &"tremor", &"tremor", 1, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 3, 2.0,
+			{"energy": 2, "mem": 2, "effect": "Earth and water: a surge of mud dealing {dmg} to every unit within 1 tile. Enemies hit are Restrained for 1 turn.",
 			 "req": {&"tremor": 2, &"torrent": 1}, "status": &"restrained", "turns": 1}],
-		[&"thorn_volley", "Thorn Volley", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 4, 6, 0, 0, 1, 2.0,
-			{"weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained for 1 turn.",
+		[&"thorn_volley", "Thorn Volley", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 4, 6, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained for 1 turn.",
 			 "req": {&"ranger": 2, &"verdant": 1}, "status": &"restrained", "turns": 1}],
+		# --- Instants: usable as reactions (docs/decisions/2026-11-04-reactions-and-stack-reset.md) ---
+		[&"opening_slash", "Opening Slash", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
+			{"instant": true, "weapons": BLADES, "effect": "[Instant] A cut into an opening for {dmg}. Spends Shred on a status: [Consume]."}],
+		[&"pin_shot", "Pin Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"instant": true, "weapons": SHOTS, "effect": "[Instant] A fast shot up to 5 tiles for {dmg}."}],
+		[&"spark", "Spark", &"tempest", &"tempest", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
+			{"instant": true, "energy": 1, "effect": "[Instant] A snap of lightning up to 4 tiles for {dmg}."}],
+		[&"flash", "Flash", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
+			{"instant": true, "energy": 1, "effect": "[Instant] A burst of flame up to 4 tiles for {dmg}. Spends Fracture on a status: [Consume]."}],
+		[&"counter_cut", "Counter Cut", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
+			{"instant": true, "weapons": MELEE, "effect": "[Instant] A quick answering blow for {dmg}."}],
+		[&"ice_shard", "Ice Shard", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "1d6", 3, 4, 0, 0, 2, 2.0,
+			{"instant": true, "effect": "[Instant] A shard of ice up to 4 tiles for {dmg}."}],
+		[&"thorn_flick", "Thorn Flick", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
+			{"instant": true, "effect": "[Instant] A flick of thorns up to 3 tiles for {dmg}."}],
+		[&"ground_snap", "Ground Snap", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
+			{"instant": true, "effect": "[Instant] The ground snaps under an enemy up to 3 tiles away for {dmg}."}],
+		[&"brace", "Brace", &"warrior", &"sentinel", 1, AUTO, CON, DEX, P, "", 0, 2, 0, 0, 3, 2.0,
+			{"instant": true, "energy": 1, "weapons": MELEE, "heals": true, "restore_armor": 6, "effect": "[Instant] An ally within 2 tiles restores 6 Armor, up to its max."}],
+		[&"water_ward", "Water Ward", &"torrent", &"torrent", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
+			{"instant": true, "energy": 1, "heals": true, "restore_barrier": 6, "effect": "[Instant] An ally within 4 tiles restores 6 Barrier, up to its max."}],
+		[&"battle_hymn", "Battle Hymn", &"verdant", &"verdant", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
+			{"instant": true, "energy": 1, "heals": true, "status": &"battle_hymn", "turns": 2, "effect": "[Instant] An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn."}],
+		[&"stone_skin", "Stone Skin", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
+			{"instant": true, "energy": 1, "heals": true, "status": &"stone_skin", "turns": 2, "effect": "[Instant] An ally within 4 tiles has +2 CON and WIS mods through its next turn."}],
 	]
 
 static var _cache: Array[SkillDef] = []
@@ -194,16 +222,21 @@ static func _build(r: Array) -> SkillDef:
 	s.charge_speed = r[13]
 	s.cooldown_turns = r[14]
 	s.ap_cost = r[15]
+	s.energy_cost = int(extras.get("energy", 0))
 	s.slot_level = 0
 	s.required_weapons.assign(extras.get("weapons", []))
 	s.ground = extras.get("ground", &"")
 	s.personal_to = extras.get("personal", "")
 	s.heals = extras.get("heals", false)
 	s.cleanses = extras.get("cleanses", false)
+	s.instant = extras.get("instant", false)
+	s.restores_armor = int(extras.get("restore_armor", 0))
+	s.restores_barrier = int(extras.get("restore_barrier", 0))
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)
 	s.accuracy = int(extras.get("accuracy", 75))
 	s.effect_text = String(extras.get("effect", ""))
 	s.apply_status = extras.get("status", &"")
+	s.consumes_stacks = CONSUMERS.has(r[0])
 	s.apply_status_turns = int(extras.get("turns", 1))
 	s.vs_status = extras.get("vs", &"")
 	s.vs_status_mult = float(extras.get("vs_mult", 1.0))

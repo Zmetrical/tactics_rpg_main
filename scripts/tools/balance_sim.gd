@@ -2,7 +2,10 @@ extends SceneTree
 ## godot --headless -s res://scripts/tools/balance_sim.gd  (roadmap Phase 1). Prints case | level | win% | HP left% | avg unit turns.
 ## Fights on the real Battle, Rules and Unit code, on a flat map, with the starting party in starting gear driven by the enemy AI.
 ## A human with skills and recruits does far better, so read the shape, not the absolute numbers. Never touches the run save.
-const ActorScript = preload("res://scripts/run/board/board_actor.gd")
+## SIM_PARTY=fighter,mage,... picks the party (unit file names) to hunt for one that wins everything; SIM_FIGHTS and SIM_CASES=boss,miniboss cut a run down.
+## SIM_WEAPON=mace (an item file) arms the party's first member with it, ignoring class and stat limits, to compare weapon families on the same seeds.
+## SIM_NO_TIERS=1 turns stack consuming off, to compare on the same seeds. The last columns count status tiers landed per fight, and party turns lost to Stun.
+const RunStateScript = preload("res://scripts/run/run_state.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
@@ -10,15 +13,16 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const Progression = preload("res://scripts/run/progression/progression.gd")
 const RunMap = preload("res://scripts/run/run_map.gd")
+const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
-const FIGHTS := 30
+var FIGHTS := 30
 const FLASKS := 2   # rescue charges per unit
 const TURN_LIMIT := 150  # counts as a loss; also keeps the synchronous turn chain inside the call stack limit
 const LEVELS: Array[int] = [4, 7]
 const MAP_W := 12
 const MAP_H := 10
-const PARTY: Array[String] = ["res://data/units/fighter.tres", "res://data/units/ranger.tres", "res://data/units/mage.tres"]
+var PARTY: Array[String] = ["res://data/units/fighter.tres", "res://data/units/ranger.tres", "res://data/units/mage.tres"]
 ## label, node type, depth
 const CASES := [
 	["battle d0", RunMap.NodeType.BATTLE, 0],
@@ -31,8 +35,21 @@ const CASES := [
 ]
 
 func _init() -> void:
+	if OS.get_environment("SIM_PARTY") != "":
+		PARTY.clear()
+		for n in OS.get_environment("SIM_PARTY").split(","):
+			PARTY.append("res://data/units/%s.tres" % n)
+	if OS.get_environment("SIM_FIGHTS").is_valid_int():
+		FIGHTS = int(OS.get_environment("SIM_FIGHTS"))
+	var only := OS.get_environment("SIM_CASES").split(",", false)
+	if OS.get_environment("SIM_NO_TIERS") != "":
+		for s in SkillCatalog.all():
+			s.consumes_stacks = false
+	print("party %s" % ", ".join(PARTY.map(func(p: String) -> String: return p.get_file().get_basename())))
 	print("case | level | win% | HP left% | avg unit turns")
 	for c in CASES:
+		if not only.is_empty() and not only.has(String(c[0])):
+			continue
 		for level in LEVELS:
 			_run_case(c[0], c[1], c[2], level)
 	quit(0)
@@ -42,13 +59,30 @@ func _run_case(label: String, type: int, depth: int, level: int) -> void:
 	var hp_left := 0.0
 	var turns := 0
 	var lost_in_wins := 0
+	var crippled := 0
+	var broken := 0
+	var party_stunned := 0
+	var energy := {"pips": 0, "drained": 0, "ruptures": 0, "lost_pips": 0}
 	for i in FIGHTS:
 		var r := _fight(type, depth, level, i * 7919 + depth * 31 + level)
 		wins += 1 if r["won"] else 0
 		hp_left += float(r["hp"])
 		turns += int(r["turns"])
 		lost_in_wins += int(r["lost"]) if r["won"] else 0
-	print("%s | %d | %d | %d | %d | lost per win %.1f" % [label, level, roundi(100.0 * wins / FIGHTS), roundi(100.0 * hp_left / FIGHTS), turns / FIGHTS, float(lost_in_wins) / maxi(wins, 1)])
+		crippled += int(r["crippled"])
+		broken += int(r["broken"])
+		party_stunned += int(r["party_stunned"])
+		for key: String in energy:
+			energy[key] += int(r[key])
+	print("%s | %d | %d | %d | %d | lost per win %.1f | crippled %.1f broken %.1f party stunned %.1f | pips %.1f drained %.1f ruptures %.1f wasted %.1f" % [label, level, roundi(100.0 * wins / FIGHTS), roundi(100.0 * hp_left / FIGHTS), turns / FIGHTS, float(lost_in_wins) / maxi(wins, 1),
+			float(crippled) / FIGHTS, float(broken) / FIGHTS, float(party_stunned) / FIGHTS,
+			float(energy["pips"]) / FIGHTS, float(energy["drained"]) / FIGHTS, float(energy["ruptures"]) / FIGHTS, float(energy["lost_pips"]) / FIGHTS])
+	print("  per fight: %.1f windows, reactions party %.1f, enemies %.1f" % [float(_windows_seen) / FIGHTS, float(_reactions[Unit.Side.PLAYER]) / FIGHTS, float(_reactions[Unit.Side.ENEMY]) / FIGHTS])
+	_reactions = {Unit.Side.PLAYER: 0, Unit.Side.ENEMY: 0}
+	_windows_seen = 0
+
+var _reactions := {Unit.Side.PLAYER: 0, Unit.Side.ENEMY: 0}
+var _windows_seen := 0
 
 func _flat_grid() -> Grid:
 	var g := Grid.new()
@@ -57,8 +91,9 @@ func _flat_grid() -> Grid:
 			g.set_tile(Vector2i(x, y), 0)
 	return g
 
-func _party_member(path: String, level: int) -> Object:
-	var m := ActorScript.Member.new()
+func _party_member(path: String, level: int, rng: RandomNumberGenerator) -> Object:
+	var m = RunStateScript.PartyMember.new()
+	m.known_skills = []
 	m.unit_data = load(path)
 	m.equipment = Equipment.new()
 	m.equipment.mods.assign([m.unit_data.str_mod, m.unit_data.dex_mod, m.unit_data.con_mod, m.unit_data.int_mod, m.unit_data.wis_mod])
@@ -66,6 +101,18 @@ func _party_member(path: String, level: int) -> Object:
 		m.equipment.try_equip(it)
 	m.current_hp = int(m.unit_data.max_hp)
 	Progression.set_level(m, level)
+	# The player's growth is rolled by class: replace set_level's fixed gains with it.
+	m.hp_bonus = 0
+	m.stat_bonus = {}
+	m.stat_points = 0
+	for i in level - 1:
+		Progression._roll_growth(m, rng)
+	# One skill to start and one a level, picked blind from up to 3, as a player would be offered them.
+	m.skill_picks = level
+	for i in level:
+		var offer: Array = PartyUnit.skill_offer(m, rng)
+		if not offer.is_empty():
+			PartyUnit.take_skill(m, offer[rng.randi() % offer.size()])
 	m.current_hp = Progression.max_hp(m)
 	return m
 
@@ -76,7 +123,12 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 	var units: Array[Unit] = []
 	var party: Array[Unit] = []
 	for k in PARTY.size():
-		var u: Unit = PartyUnit.build(_party_member(PARTY[k], level), Vector2i(1, 3 + k))
+		var member := _party_member(PARTY[k], level, rng)
+		if k == 0 and OS.get_environment("SIM_WEAPON") != "":
+			member.equipment.unequip(Equipment.Slot.MAIN_HAND)
+			member.equipment.unequip(Equipment.Slot.OFF_HAND)
+			member.equipment.force_place(load("res://data/items/%s.tres" % OS.get_environment("SIM_WEAPON")), Equipment.Slot.MAIN_HAND)
+		var u: Unit = PartyUnit.build(member, Vector2i(1, 3 + k))
 		party.append(u)
 		units.append(u)
 	var node := RunMap.MapNode.new()
@@ -101,8 +153,28 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 			charges[u] -= 1
 		return true
 	battle.oa_decider = func(_reactor: Unit, _mover: Unit) -> bool: return true
-	var state := {"turns": 0, "won": false}
+	battle.reaction_decider = func(_reactor: Unit, _victim: Unit) -> bool: return true
+	battle.reaction_started.connect(func(u: Unit) -> void: _reactions[u.side] += 1)
+	battle.reaction_window.connect(func(_v: Unit, _s: int) -> void: _windows_seen += 1)
+	var state := {"turns": 0, "won": false, "crippled": 0, "broken": 0, "party_stunned": 0, "pips": 0, "drained": 0, "ruptures": 0, "lost_pips": 0}
 	battle.battle_ended.connect(func(won: bool) -> void: state["won"] = won)
+	battle.log_message.connect(func(text: String) -> void:
+		if text.contains(" Energy") and text.contains(" gains "):
+			state["pips"] += 1
+		elif text.ends_with("is Drained"):
+			state["drained"] += 1
+		elif text.ends_with("ruptures!"):
+			state["ruptures"] += 1
+		elif text.ends_with("Energy lost"):
+			state["lost_pips"] += 1
+		elif text.ends_with("3 stacks spent"):
+			state["crippled"] += 1
+		elif text.ends_with("5 stacks spent"):
+			state["broken"] += 1
+		elif text.ends_with("loses the turn"):
+			for u in party:
+				if text.begins_with(u.unit_name):
+					state["party_stunned"] += 1)
 	battle.turn_started.connect(func(u: Unit) -> void:
 		state["turns"] += 1
 		if int(state["turns"]) >= TURN_LIMIT:
@@ -120,4 +192,5 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 	for u in party:
 		if u.is_crystal:
 			lost += 1
-	return {"won": state["won"], "hp": hp / max_hp, "turns": state["turns"], "lost": lost}
+	return {"won": state["won"], "hp": hp / max_hp, "turns": state["turns"], "lost": lost, "crippled": state["crippled"], "broken": state["broken"], "party_stunned": state["party_stunned"],
+			"pips": state["pips"], "drained": state["drained"], "ruptures": state["ruptures"], "lost_pips": state["lost_pips"]}

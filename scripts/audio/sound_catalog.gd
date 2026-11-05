@@ -32,11 +32,20 @@ const SFX := {
 	&"ui_equip": ["res://audio/sfx/ui_equip_1.wav", "res://audio/sfx/ui_equip_2.wav"],
 	&"ui_pickup": ["res://audio/sfx/ui_pickup.wav"],
 	&"ui_gold": ["res://audio/sfx/ui_gold_1.wav", "res://audio/sfx/ui_gold_2.wav"],
+	# The ability card. Stand-ins borrowed from the UI sounds until it has its own.
+	&"card_deal": ["res://audio/sfx/ui_equip_1.wav", "res://audio/sfx/ui_equip_2.wav"],
+	&"card_return": ["res://audio/sfx/ui_back.wav"],
+	&"card_spend": ["res://audio/sfx/ui_gold_1.wav", "res://audio/sfx/ui_gold_2.wav"],
+	&"energy_gain": ["res://audio/sfx/ui_pickup.wav"],
+	&"ap_tick": ["res://audio/sfx/ui_click_1.wav"],
+	&"text_blip": ["res://audio/sfx/ui_hover.wav"],
+	&"dice_land": ["res://audio/sfx/ui_click_2.wav"],
 }
 
 ## dB added when a cue plays, for files not levelled by scripts/tools/build_sfx.py. Absent means 0.
 const GAIN_DB := {
 	&"footstep": -10.0,
+	&"text_blip": -9.0,
 	&"miss": -5.0,
 	&"spell_charge": 4.0,
 	&"spell_cast": 3.0,

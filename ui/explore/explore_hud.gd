@@ -1,46 +1,45 @@
 extends Control
-## Exploration HUD (docs/exploration_mode.md 7, 14.3): top strip (tick, gold, flask, where you are), compass strip (the scene's exits
-## with the neighbour's name when visited, lock mark), party row (select a member; split members marked), a message line and the
-## fade. Facts in through refresh() / say(); intent out through signals. Never reads the run state itself.
-const Pal = preload("res://ui/theme/gbc_palette.gd")
+## What exploring adds to the battle HUD, which stays on screen throughout (docs/ui_game_readability.md, Layout): a small run panel, top right,
+## and one line above the bar for whatever needs saying: a message first, else what the cell under the mouse is. Fights use the same line.
+## The fade lives here too. Facts in through refresh() / say() / hint(). Never reads the run state itself.
+const HudStyle = preload("res://ui/hud/hud_style.gd")
 
-signal member_picked(index: int)
+const MARGIN := 16
+const LINE_ABOVE_BAR := 204   # pixels from the bottom of the screen: clear of the bar's tallest box
+const LINE_MAX_WIDTH := 1000.0
 
-const SIDE_ARROWS := {0: "N", 1: "E", 2: "S", 3: "W"}
-
-var _strip: Label
-var _compass: Label
-var _party: HBoxContainer
-var _message: Label
+var _info_panel: PanelContainer
+var _info: Label
+var _line_panel: PanelContainer
+var _line: Label
 var _fader: ColorRect
+var _message := ""
+var _hover := ""
 var _msg_left := 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := VBoxContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 16
-	top.offset_top = 12
-	top.offset_right = -16
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	_strip = _label(top, 22)
-	_compass = _label(top, 18)
-	_party = HBoxContainer.new()
-	_party.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_party.offset_left = 16
-	_party.offset_top = -64
-	_party.offset_bottom = -16
-	_party.add_theme_constant_override("separation", 8)
-	add_child(_party)
-	_message = _label(self, 20)
-	_message.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_message.offset_top = -110
-	_message.offset_left = -400
-	_message.offset_right = 400
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info_panel = _panel()
+	_info_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_info_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_info_panel.offset_left = -MARGIN
+	_info_panel.offset_right = -MARGIN
+	_info_panel.offset_top = MARGIN
+	_info = _label(_info_panel)
+	var center := CenterContainer.new()   # a screen-wide row, so any width of text stays centred
+	center.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	center.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	center.offset_top = -LINE_ABOVE_BAR
+	center.offset_bottom = -LINE_ABOVE_BAR
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	_line_panel = _panel()
+	_line_panel.reparent(center, false)
+	_line = _label(_line_panel)
+	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_line_panel.visible = false
 	_fader = ColorRect.new()
 	_fader.color = Color.BLACK
 	_fader.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -48,12 +47,16 @@ func _ready() -> void:
 	add_child(_fader)
 
 
-func _label(parent: Control, size: int) -> Label:
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", HudStyle.frame())
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(p)
+	return p
+
+
+func _label(parent: Control) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Pal.PANEL)
-	l.add_theme_color_override("font_outline_color", Pal.INK)
-	l.add_theme_constant_override("outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
@@ -63,42 +66,49 @@ func _process(delta: float) -> void:
 	if _msg_left > 0.0:
 		_msg_left -= delta
 		if _msg_left <= 0.0:
-			_message.text = ""
+			_message = ""
+			_show_line()
 
 
-## `top` = the strip text; `exits` = [{dir, slot, name, locked}]; `party` = [{name, hp, max_hp, selected, split, leader}].
-func refresh(top: String, exits: Array, party: Array) -> void:
-	_strip.text = top
-	var parts := PackedStringArray()
-	for x: Dictionary in exits:
-		parts.append("%s%s %s%s" % [SIDE_ARROWS[int(x["dir"])], "" if int(x["slot"]) == 0 else str(int(x["slot"])), x["name"], "  [locked]" if x["locked"] else ""])
-	_compass.text = "Exits:  " + "   |   ".join(parts)
-	for c in _party.get_children():
-		c.queue_free()
-	for i in party.size():
-		var p: Dictionary = party[i]
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.text = "%d %s%s%s  %d/%d" % [i + 1, "*" if p["leader"] else "", p["name"], " (split)" if p["split"] else "", p["hp"], p["max_hp"]]
-		b.modulate = Color.WHITE if p["selected"] else Color(1, 1, 1, 0.65)
-		b.pressed.connect(func() -> void: member_picked.emit(i))
-		_party.add_child(b)
+## The run panel's text.
+func refresh(info: String) -> void:
+	_info.text = info
 
 
-## Off while a fight runs (the battle HUD takes over); the fade stays.
+## Off during a fight, which has its own top row. The line above the bar stays: a fight uses it too.
 func show_explore(on: bool) -> void:
-	for c: Control in [_strip, _compass, _party, _message]:
-		c.visible = on
+	_info_panel.visible = on
 
 
 func say(text: String, seconds := 2.5) -> void:
-	_message.text = text
+	_message = text
 	_msg_left = seconds
+	_show_line()
 
 
+## What the cell under the mouse is. "" clears it.
+func hint(text: String) -> void:
+	_hover = text
+	_show_line()
+
+
+## A message that stays until something replaces it.
 func busy(text: String) -> void:
-	_message.text = text
+	_message = text
 	_msg_left = 0.0
+	_show_line()
+
+
+func _show_line() -> void:
+	var text := _message if _message != "" else _hover
+	_line_panel.visible = text != ""
+	_line.text = text
+	var wide := 0.0
+	var font := _line.get_theme_font("font")
+	for row in text.split("\n"):
+		wide = maxf(wide, font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, _line.get_theme_font_size("font_size")).x)
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > LINE_MAX_WIDTH else TextServer.AUTOWRAP_OFF
+	_line.custom_minimum_size.x = LINE_MAX_WIDTH if wide > LINE_MAX_WIDTH else 0.0
 
 
 ## Fade to black (to = 1) or in (to = 0). Awaitable.

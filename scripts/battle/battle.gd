@@ -6,6 +6,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
+const Energy = preload("res://scripts/battle/energy.gd")
 const Battlefield = preload("res://scripts/battle/battlefield.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -29,9 +30,11 @@ class PendingCast extends RefCounted:
 	var plan: SpellPlan = null
 
 const STEP_DELAY := 0.12
-const AI_DELAY := 0.45
+const AI_DELAY := 0.28
 ## How long an AI unit waits, lined up on its target, before it strikes.
-const AI_LINEUP_PAUSE := 0.4
+const AI_LINEUP_PAUSE := 1.0   # the attack preview stays up this long, so the player can read what is coming
+## Holding Space speeds the waits between actions too, as it does the actions (combat_director fast_forward_mult).
+const FAST_FORWARD := 2.5
 
 signal state_changed(state: int)
 signal turn_started(unit: Unit)
@@ -42,8 +45,18 @@ signal unit_stepped(unit: Unit, cell: Vector2i)
 signal unit_left_tile(mover: Unit, from_cell: Vector2i, to_cell: Vector2i)
 signal reaction_prompt(reactor: Unit, mover: Unit)
 signal reaction_answered(take_it: bool)
-signal reaction_finished
 signal opportunity_attack(reactor: Unit, mover: Unit)
+## A hit left `victim` at 3 or more stacks and these player units could react: answered through pick_reactor, with null for nobody.
+signal instant_prompt(candidates: Array, victim: Unit, stacks: int, defending: bool, physical: bool)
+signal reaction_picked(unit: Unit)
+## `reactor` now acts out of turn: current is it until reaction_ended. Not a turn, so turn_started stays quiet.
+signal reaction_started(reactor: Unit)
+signal reaction_ended(reactor: Unit)
+signal _reaction_over
+## Every reaction window from one action has closed.
+signal reactions_done
+## One window is being offered.
+signal reaction_window(victim: Unit, stacks: int)
 signal ability_used(user: Unit, ability: Ability, cell: Vector2i)
 ## Charged spells: committed to a tile, resolved later, or cancelled / fizzled.
 signal cast_started(cast: PendingCast)
@@ -59,7 +72,7 @@ signal action_executed(user: Unit, ability: Ability, cell: Vector2i, results: Ar
 signal presentation_finished
 ## An AI unit is in position and about to attack `target`: the view frames the pair and shows the
 ## target's panel. attack_lineup_ended follows if no attack actually started (so they can be dropped).
-signal attack_lineup(user: Unit, target: Unit)
+signal attack_lineup(user: Unit, target: Unit, ability: Ability)
 signal attack_lineup_ended
 ## Optional: Callable() -> bool, true while the UI is still showing the attack's battle log. The enemy AI waits for it
 ## to be dismissed (Enter / click) before ending its turn.
@@ -91,6 +104,8 @@ var player_won := false
 var tree: SceneTree = null
 ## Optional: Callable(reactor, mover) -> bool that answers player reaction prompts synchronously (tests).
 var oa_decider: Callable = Callable()
+## Optional: Callable(reactor, victim) -> bool that answers instant prompts for player units with no UI (tests, sims). The AI then plays the reaction.
+var reaction_decider: Callable = Callable()
 ## Optional, set before start(): the side that caught the other off guard (Unit.Side; -1 = nobody). Its units act first and the
 ## other side's units each skip their first turn (exploration mode: attacking a camp first, or being ambushed).
 var surprise_side := -1
@@ -115,15 +130,23 @@ var presenting := false:
 		if not value:
 			presentation_finished.emit()
 
-var _reaction_busy := false
+## Reaction windows waiting to be offered, newest last, and whether they are being worked through. `reacting`: the unit acting out of turn now.
+var windows_active := false
+var reacting: Unit = null
+var _windows: Array[Dictionary] = []
+var _resolve_opened := false
+var _reaction_acted := false
+var _turn_unit: Unit = null   # whose turn is open; a reaction moves `current` but not this
 var _cast_counter := 0
+var _rupture_rows: Array = []
 
 func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
 	field = Battlefield.new(p_grid)
 	grid = p_grid
+	Rules.map = p_grid
+	Rules.move_aim = _move_aim_legal
 	units.assign(p_units)
 	rng = p_rng
-	unit_left_tile.connect(_on_unit_left_tile)
 
 # --- Start / turn order ------------------------------------------------------
 
@@ -140,6 +163,8 @@ func start() -> void:
 	for u in units:
 		u.height = grid.height_at(u.cell)
 		_face_nearest_enemy(u)
+		if u.side == Unit.Side.ENEMY:
+			u.grant_role_instant()
 		if surprise_side >= 0:
 			if u.side == surprise_side:
 				u.ct = maxi(u.ct, 100)
@@ -191,9 +216,17 @@ func _next_turn() -> void:
 		await presentation_finished
 		if state == State.ENDED:
 			return
+	if windows_active:   # a charged spell's hit reached a threshold
+		await reactions_done
+		if state == State.ENDED:
+			return
+		if not u.is_alive() and not u.is_down():
+			_next_turn()
+			return
 	_begin_turn(u)
 
 func _begin_turn(unit: Unit) -> void:
+	_undo = {}
 	if _skip_first.has(unit):
 		# Surprised: this turn is lost (no AP, no action), the clock moves on.
 		_skip_first.erase(unit)
@@ -207,12 +240,22 @@ func _begin_turn(unit: Unit) -> void:
 			_next_turn()
 		return
 	current = unit
+	_turn_unit = unit
+	var had_shred := unit.armor_shred_stacks
+	var had_fracture := unit.fracture_stacks
 	unit.start_turn()
+	if unit.armor_shred_stacks < had_shred:
+		log_message.emit("%s shakes off its Armor Shred" % unit.unit_name)
+	if unit.fracture_stacks < had_fracture:
+		log_message.emit("%s shakes off its Fracture" % unit.unit_name)
 	_stand_on_ground(unit)
 	_refresh_scene_action(unit)
 	if state == State.ENDED:
 		return
 	if not unit.is_alive():
+		_next_turn()
+		return
+	if unit.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) and _stunned(unit):
 		_next_turn()
 		return
 	_set_state(State.WAIT_INPUT)
@@ -221,10 +264,25 @@ func _begin_turn(unit: Unit) -> void:
 	if unit.side == Unit.Side.ENEMY:
 		_run_ai(unit)
 
+## Tier 3 from Armor Shred, at the start of the unit's turn. True when the turn is lost. It is over after this, Advantage on it included.
+func _stunned(unit: Unit) -> bool:
+	unit.statuses.erase(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL])
+	if unit.stun_resist:
+		unit.ap = maxf(unit.ap - Tuning.STUN_RESIST_AP_LOSS, 0.0)
+		log_message.emit("%s shakes off the stun: %s AP lost" % [unit.unit_name, ap_str(Tuning.STUN_RESIST_AP_LOSS)])
+		return false
+	unit.ct -= 100
+	log_message.emit("%s is stunned and loses the turn" % unit.unit_name)
+	return true
+
 func end_turn() -> void:
-	if state == State.ENDED or state == State.MOVING or current == null or presenting:
+	if state == State.ENDED or state == State.MOVING or current == null or presenting or input_locked():
+		return
+	if reacting != null:   # done reacting: this is not its turn to end
+		_reaction_over.emit()
 		return
 	var unit := current
+	_turn_unit = null
 	unit.ct -= 100
 	_set_state(State.WAIT_INPUT)
 	turn_ended.emit(unit)
@@ -266,8 +324,12 @@ func _set_state(s: State) -> void:
 
 # --- Input -------------------------------------------------------------------
 
+## True while reaction windows are open and nobody is acting in one: the turn's owner waits.
+func input_locked() -> bool:
+	return windows_active and reacting == null
+
 func handle_cell_click(cell: Vector2i, lock_on_unit: bool = false) -> void:
-	if presenting:
+	if presenting or input_locked():
 		return
 	match state:
 		State.WAIT_INPUT:
@@ -278,7 +340,7 @@ func handle_cell_click(cell: Vector2i, lock_on_unit: bool = false) -> void:
 			pass
 
 func enter_targeting(ability: Ability) -> bool:
-	if (state != State.WAIT_INPUT and state != State.TARGETING) or current == null or presenting:
+	if (state != State.WAIT_INPUT and state != State.TARGETING) or current == null or presenting or input_locked():
 		return false
 	if is_charging(current) or not current.can_use(ability):
 		return false
@@ -315,13 +377,13 @@ var _reach_dist: Dictionary = {}
 ## Cached: the hover preview asks for this on every mouse-cell change. Recomputed only when the unit, its
 ## stats or anybody's position changed.
 func reachable_cells(unit: Unit) -> Dictionary:
-	var key := "%d:%d,%d,%d,%d,%d" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.movement, unit.jump, field.revision]
+	var key := "%d:%d,%d,%d,%d,%d" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.walk_budget(), unit.jump, field.revision]
 	for u in units:
 		if u.is_alive() and u != unit:
 			key += ";%d,%d" % [u.cell.x, u.cell.y]
 	if unit == _reach_unit and key == _reach_key:
 		return _reach_dist
-	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit), field.move_costs())
+	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), field.move_costs())
 	_reach_unit = unit
 	_reach_key = key
 	_reach_dist = info["dist"]
@@ -348,7 +410,17 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if ally != null and ally.side == user.side:
 			out.append(ally)
 		return out
-	if ability.area_radius <= 0:
+	var shape: StringName = Rules.form_of(user, ability).get("shape", &"")
+	if shape != &"":
+		for c: Vector2i in Rules.hit_cells(user, ability, user.cell, cell):
+			var u := unit_at(c)
+			if u == null:
+				u = down_at(c)
+			if u != null and u != user:
+				out.append(u)
+				if shape == &"first":
+					break
+	elif ability.area_radius <= 0:
 		var u := unit_at(cell)
 		if u == null:
 			u = down_at(cell)
@@ -370,7 +442,7 @@ func down_at(cell: Vector2i) -> Unit:
 ## Rows of {"unit", "mode"} for the targeting preview.
 func preview(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	var rows: Array = []
-	if Grid.distance(user.cell, cell) > ability.range_tiles:
+	if not Rules.legal_aim(user, ability, user.cell, cell):
 		return rows
 	for v: Unit in victims_at(user, ability, cell):
 		rows.append({"unit": v, "mode": Rules.get_roll_mode(user, v, ability, units)})
@@ -397,22 +469,60 @@ func cast_cells(cast: PendingCast) -> Array[Vector2i]:
 
 # --- Movement ----------------------------------------------------------------
 
-func move_unit(unit: Unit, dest: Vector2i) -> bool:
-	if state != State.WAIT_INPUT or unit == null or not unit.is_alive() or is_charging(unit) or presenting:
+## Where the current unit stood before it walked, this turn, while taking that walk back is still fair: {unit, cell, facing, height, ap, stride, moved, dashed, hp}.
+var _undo := {}
+
+## Takes back the current unit's walking this turn. Refused once anything happened that a player could learn from or be hurt by: an action, an
+## opportunity attack, ground that did something. Costs nothing.
+func undo_move() -> bool:
+	if _undo.is_empty() or state != State.WAIT_INPUT or presenting or _undo["unit"] != current:
 		return false
-	var info := grid.reach(unit.cell, unit.movement, unit.jump, occupied(unit), field.move_costs())
+	var u: Unit = _undo["unit"]
+	if u.hp != int(_undo["hp"]) or occupied(u).has(_undo["cell"]):
+		_undo = {}
+		return false
+	u.cell = _undo["cell"]
+	u.facing = _undo["facing"]
+	u.height = _undo["height"]
+	u.ap = _undo["ap"]
+	u.stride = _undo["stride"]
+	u.moved = _undo["moved"]
+	u.dashed = _undo["dashed"]
+	_undo = {}
+	_sync_follow_casts(u)
+	_refresh_scene_action(u)
+	resources_changed.emit()
+	return true
+
+func can_undo_move() -> bool:
+	return not _undo.is_empty() and _undo["unit"] == current and state == State.WAIT_INPUT
+
+func move_unit(unit: Unit, dest: Vector2i) -> bool:
+	if state != State.WAIT_INPUT or unit == null or not unit.is_alive() or is_charging(unit) or presenting or input_locked():
+		return false
+	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), field.move_costs())
 	var dist: Dictionary = info["dist"]
 	if dest == unit.cell or not dist.has(dest):
 		return false
 	var path := grid.path_to(info["prev"], unit.cell, dest)
+	_keep_undo(unit)
 	# The whole walk is paid on the click (the HUD already previewed the cost on hover), not step by step.
-	unit.movement -= int(dist[dest])
+	unit.pay_walk(int(dist[dest]))
+	await _walk(unit, path)
+	return true
+
+## The first move of the turn: several moves undo together.
+func _keep_undo(unit: Unit) -> void:
+	if _undo.is_empty() or _undo["unit"] != unit:
+		_undo = {"unit": unit, "cell": unit.cell, "facing": unit.facing, "height": unit.height, "ap": unit.ap, "stride": unit.stride, "moved": unit.moved, "dashed": unit.dashed, "hp": unit.hp}
+
+## Steps along a paid path, one tile at a time, with whatever reacts to each step.
+func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	resources_changed.emit()
 	_set_state(State.MOVING)
 	for step: Vector2i in path:
 		unit_left_tile.emit(unit, unit.cell, step)
-		if _reaction_busy:
-			await reaction_finished
+		await _offer_opportunity_attacks(unit, unit.cell, step)   # called, not signalled: a reacting unit can walk inside another walk's reaction
 		if state == State.ENDED or not unit.is_alive():
 			break
 		unit.facing = step - unit.cell
@@ -430,12 +540,105 @@ func move_unit(unit: Unit, dest: Vector2i) -> bool:
 	resources_changed.emit()
 	if state != State.ENDED and not unit.is_alive() and unit == current:
 		end_turn()
+
+# --- Bonus actions: Dash, Jump, Disengage, Pass ------------------------------
+
+func _move_aim_legal(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i) -> bool:
+	match ability.get("op"):
+		&"dash":
+			return not _dash_path(user, from, aim).is_empty()
+		&"jump":
+			return _can_jump(user, from, aim)
+		&"disengage":
+			return aim == from
+		&"pass":
+			var ally := unit_at(aim)
+			return ally != null and ally != user and ally.side == user.side and ally.borrowed < 0
+	return false
+
+## The straight run to `aim`, or [] if it isn't one: as far as Move allows, nothing in the way, no step higher than a walk could take. Slow ground doesn't slow it.
+func _dash_path(user: Unit, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if (from.x != aim.x and from.y != aim.y) or from == aim or Grid.distance(from, aim) > user.move_range:
+		return path
+	var dir := (aim - from).clampi(-1, 1)
+	var taken := occupied(user)
+	var at := from
+	while at != aim:
+		var next := at + dir
+		if not grid.is_walkable(next) or taken.has(next) or absi(grid.height_at(next) - grid.height_at(at)) > user.jump:
+			return [] as Array[Vector2i]
+		path.append(next)
+		at = next
+	return path
+
+## Over units, gaps and ground, but not through a wall.
+func _can_jump(user: Unit, from: Vector2i, aim: Vector2i) -> bool:
+	var d := Grid.distance(from, aim)
+	if d < 1 or d > Tuning.JUMP_TILES or not grid.is_walkable(aim) or occupied(user).has(aim):
+		return false
+	if absi(grid.height_at(aim) - grid.height_at(from)) > user.jump + Tuning.JUMP_EXTRA_HEIGHT:
+		return false
+	if d == 1:
+		return true
+	var side_a := Vector2i(aim.x, from.y)
+	var side_b := Vector2i(from.x, aim.y)
+	return not grid.walls.has(side_a) or not grid.walls.has(side_b)
+
+func _use_move_action(user: Unit, action: Ability, cell: Vector2i) -> bool:
+	if not user.can_use(action) or not _move_aim_legal(user, action, user.cell, cell):
+		log_message.emit("Can't do that now")
+		return false
+	match action.get("op"):
+		&"pass":
+			return pass_energy(user, unit_at(cell))
+		&"disengage":
+			_undo = {}
+			user.spend(action)
+			user.free_walk = true
+			log_message.emit("%s disengages" % user.unit_name)
+			_set_state(State.WAIT_INPUT)
+			resources_changed.emit()
+		&"dash":
+			_keep_undo(user)
+			var path := _dash_path(user, user.cell, cell)
+			user.spend(action)
+			user.moved = true
+			user.dashed = true
+			log_message.emit("%s dashes" % user.unit_name)
+			_walk(user, path)
+		&"jump":
+			_keep_undo(user)
+			user.spend(action)
+			user.moved = true
+			user.face_toward(cell)
+			user.cell = cell
+			user.height = grid.height_at(cell)
+			log_message.emit("%s jumps" % user.unit_name)
+			_sync_follow_casts(user)
+			unit_stepped.emit(user, cell)
+			_enter_ground(user)
+			_refresh_scene_action(user)
+			_set_state(State.WAIT_INPUT)
+			resources_changed.emit()
+			check_end()
+	return true
+
+## Hands one of `from`'s own pips to `to`, into its Borrow slot, on `from`'s turn. index -1: the newest.
+func pass_energy(from: Unit, to: Unit, index := -1) -> bool:
+	if from != current or from.reacting or to == null or to == from or to.side != from.side or not to.is_alive() or to.borrowed >= 0 or from.battery.is_empty():
+		return false
+	var at := index if index >= 0 and index < from.battery.size() else from.battery.size() - 1
+	to.borrowed = from.battery[at]
+	from.battery.remove_at(at)
+	log_message.emit("%s passes %s Energy to %s" % [from.unit_name, Energy.NAMES[to.borrowed], to.unit_name])
+	_set_state(State.WAIT_INPUT)
+	resources_changed.emit()
 	return true
 
 # --- Reactions: Opportunity Attack -------------------------------------------
 
-func _on_unit_left_tile(mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> void:
-	_reaction_busy = true
+func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> void:
 	for reactor in units:
 		if not _can_opportunity_attack(reactor, mover, from_cell, to_cell):
 			continue
@@ -443,25 +646,174 @@ func _on_unit_left_tile(mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> 
 		if not take:
 			continue
 		var melee := _melee_ability(reactor)
-		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_use(melee):
+		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_afford(Tuning.AP_OPPORTUNITY_COST):
 			break
-		reactor.spend(melee)
+		_undo = {}   # they got their swing at it: no taking that back
+		reactor.ap -= Tuning.AP_OPPORTUNITY_COST
 		opportunity_attack.emit(reactor, mover)
-		log_message.emit("%s makes an opportunity attack on %s (-%s AP)" % [reactor.unit_name, mover.unit_name, ap_str(melee.ap_cost)])
+		log_message.emit("%s makes an opportunity attack on %s (-%s AP)" % [reactor.unit_name, mover.unit_name, ap_str(Tuning.AP_OPPORTUNITY_COST)])
 		_resolve(reactor, melee, [mover], mover.cell, "reaction")
+		var opened := _resolve_opened
 		if presenting:
 			await presentation_finished
+		if opened and windows_active:
+			await reactions_done
 		check_end()
 		if state == State.ENDED or not mover.is_alive():
 			break
-	_reaction_busy = false
-	reaction_finished.emit()
+
+# --- Reactions: instants at a stack threshold ---------------------------------
+# docs/decisions/2026-11-04-reactions-and-stack-reset.md
+
+## A hit left `victim` at 3 or more stacks of its type: a window opens once the action is over.
+## A reaction's own hit opens one only by reaching a new threshold.
+func _note_crossing(attacker: Unit, victim: Unit, row: Dictionary, physical: bool) -> void:
+	var report: Dictionary = row.get("report", {})
+	var mark := int(report.get("new_mark", 0)) if attacker.reacting else int(report.get("crossed", 0))
+	if mark > 0 and victim.is_alive():
+		_windows.append({"attacker": attacker, "victim": victim, "stacks": mark, "physical": physical})
+
+## Sets the windows going. It runs alongside whatever called it, which waits on input_locked() or reactions_done.
+func _run_windows() -> void:
+	windows_active = true
+	var owner := _turn_unit
+	await _drain_windows()
+	_windows.clear()
+	windows_active = false
+	reactions_done.emit()
+	if state != State.ENDED and owner != null and owner == current and not owner.is_alive():
+		end_turn()
+
+## Newest first, so a reaction that reaches a new threshold opens its window before the other side answers the last one.
+## The hit unit's side answers with a defensive instant, then the attacker's side with one of the window's type.
+func _drain_windows() -> void:
+	while not _windows.is_empty() and state != State.ENDED:
+		var window: Dictionary = _windows.pop_back()
+		await _settle()
+		reaction_window.emit(window["victim"], int(window["stacks"]))
+		for defending: bool in [true, false]:
+			if state == State.ENDED:
+				return
+			await _offer_side(window, defending)
+			await _settle()
+			await _drain_windows()
+
+## One unit on this side may react. Backing out without walking or casting lets another be picked.
+func _offer_side(window: Dictionary, defending: bool) -> void:
+	var side: int = window["victim"].side if defending else window["attacker"].side
+	while state != State.ENDED:
+		var candidates: Array[Unit] = []
+		for u: Unit in units:
+			if u.side == side and _can_react(u, window, defending):
+				candidates.append(u)
+		if candidates.is_empty():
+			return
+		var pick: Dictionary = await _pick_reactor(candidates, window, defending)
+		if pick.is_empty() or state == State.ENDED or not _can_react(pick["unit"], window, defending):
+			return
+		if await _run_reaction(pick["unit"], pick["plan"], window, defending):
+			return
+
+## The attack on screen and its log finish before anything else happens.
+func _settle() -> void:
+	if presenting:
+		await presentation_finished
+	while log_gate.is_valid() and log_gate.call() and tree != null and state != State.ENDED:
+		await tree.process_frame
+
+func _can_react(u: Unit, window: Dictionary, defending: bool) -> bool:
+	if u == window["attacker"] or u == _turn_unit or u.reacted or not u.is_alive() or u.is_down() or is_charging(u):
+		return false
+	return not u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) and u.ready_instant(defending, window["physical"]) != null
+
+## -> {unit, plan}, or {} for nobody. A player picks from the map or the prompt, with `plan` left empty. The AI takes the best it can pay for in full.
+func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool) -> Dictionary:
+	var side: int = candidates[0].side
+	if side != Unit.Side.ENEMY and not reaction_decider.is_valid():
+		if tree == null:
+			return {}
+		instant_prompt.emit(candidates, window["victim"], int(window["stacks"]), defending, window["physical"])
+		var picked: Unit = await reaction_picked
+		return {"unit": picked, "plan": {}} if picked != null else {}
+	var best := {}
+	for u: Unit in candidates:
+		if side != Unit.Side.ENEMY and not bool(reaction_decider.call(u, window["victim"])):
+			continue
+		var plan: Dictionary = AiBrain.plan_reaction(self, u, defending, window["physical"])
+		if not plan.is_empty() and (best.is_empty() or float(plan["score"]) > float(best["plan"]["score"])):
+			best = {"unit": u, "plan": plan}
+	return best
+
+func pick_reactor(u: Unit) -> void:
+	reaction_picked.emit(u)
+
+## Lets the unit act. `current` is the reactor until it is done, and goes back after. -> whether it did anything.
+func _run_reaction(reactor: Unit, plan: Dictionary, window: Dictionary, defending: bool) -> bool:
+	var by_ai := not plan.is_empty()
+	var back_to := current
+	var outer_reactor := reacting
+	reactor.ap -= Tuning.REACTION_AP
+	reactor.reacted = true
+	reactor.reacting = true
+	reactor.react_defending = defending
+	reactor.react_physical = window["physical"]
+	reactor.moved = false
+	reactor.stride = 0.0
+	reacting = reactor
+	current = reactor
+	_undo = {}
+	_reaction_acted = false
+	_set_state(State.WAIT_INPUT)
+	log_message.emit("%s reacts (-%s AP)" % [reactor.unit_name, ap_str(Tuning.REACTION_AP)])
+	resources_changed.emit()
+	reaction_started.emit(reactor)
+	if by_ai:
+		await _ai_react(reactor, plan)
+	else:
+		await _reaction_over
+	var did := by_ai or _reaction_acted or reactor.moved
+	# Backed out without walking or casting: the activation comes back.
+	if not did:
+		reactor.ap += Tuning.REACTION_AP
+		reactor.reacted = false
+	reactor.reacting = false
+	reacting = outer_reactor
+	current = back_to
+	_undo = {}
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
+		resources_changed.emit()
+	reaction_ended.emit(reactor)
+	return did
+
+## Walks if the plan says to, then casts. Refuses quietly if the walk changed anything.
+func _ai_react(unit: Unit, plan: Dictionary) -> void:
+	await _pace(AI_DELAY)
+	if plan["cell"] != unit.cell:
+		await move_unit(unit, plan["cell"])
+		if state == State.ENDED or not unit.is_alive():
+			return
+		await _settle()
+	var ability: Ability = plan["ability"]
+	var target := unit_at(plan["aim"])
+	if not unit.can_use(ability) or target == null:
+		return
+	attack_lineup.emit(unit, target, ability)
+	await _pace(AI_LINEUP_PAUSE)
+	if state == State.ENDED or not unit.is_alive():
+		attack_lineup_ended.emit()
+		return
+	use_ability(unit, ability, plan["aim"])
+	if not presenting:
+		attack_lineup_ended.emit()
 
 func _can_opportunity_attack(reactor: Unit, mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if reactor == mover or not reactor.is_alive() or reactor.side == mover.side:
 		return false
 	var melee := _melee_ability(reactor)
-	if melee == null or is_charging(reactor) or not reactor.can_use(melee):
+	if melee == null or is_charging(reactor) or not reactor.can_afford(Tuning.AP_OPPORTUNITY_COST):
+		return false
+	if mover.free_walk:
 		return false
 	return Grid.distance(reactor.cell, from_cell) == 1 and Grid.distance(reactor.cell, to_cell) > 1
 
@@ -485,19 +837,27 @@ func _ask_reaction(reactor: Unit, mover: Unit) -> bool:
 ## lock_on_unit only matters for charged abilities: lock onto the unit standing on `cell` (the
 ## cast follows it) instead of the tile.
 func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bool = false, plan: SpellPlan = null) -> bool:
-	if state != State.WAIT_INPUT and state != State.TARGETING:
+	if (state != State.WAIT_INPUT and state != State.TARGETING) or input_locked():
 		return false
 	if user == null or ability == null or is_charging(user):
 		log_message.emit("Can't use that ability right now")
 		return false
+	if user.reacting and not user.instant_fits(ability, user.react_defending, user.react_physical):
+		log_message.emit("That doesn't fit this reaction")
+		return false
 	if not (ability is Opportunities.Action) and not user.can_use(ability):
-		log_message.emit("Not enough AP: %s needs %s, %s has %s" % [ability.display_name, ap_str(ability.ap_cost), user.unit_name, ap_str(user.ap)])
+		if user.can_afford(user.ap_cost_of(ability)):
+			log_message.emit("Not ready: %s needs %d Energy, %s has %d" % [ability.display_name, ability.energy_cost, user.unit_name, user.energy_held()])
+		else:
+			log_message.emit("Not enough AP: %s needs %s, %s has %s" % [ability.display_name, ap_str(ability.ap_cost), user.unit_name, ap_str(user.ap)])
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
 	if ability is Opportunities.Action:
+		if Opportunities.MOVE_OPS.has(ability.op):
+			return _use_move_action(user, ability, cell)
 		return _use_rescue(user, ability, cell) if ability.op == &"rescue" else _use_opportunity(user, ability, cell)
-	if Grid.distance(user.cell, cell) > ability.range_tiles:
+	if not Rules.legal_aim(user, ability, user.cell, cell):
 		log_message.emit("Out of range")
 		return false
 	if ability.is_charged():
@@ -510,9 +870,14 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	ability_used.emit(user, ability, cell)
 	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
 	_resolve(user, ability, victims, cell)
-	_set_state(State.WAIT_INPUT)
+	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
 	check_end()
+	if user.reacting:
+		_reaction_acted = true
+		_reaction_over.emit()
 	return true
 
 ## Charged spell: the TILE is locked now, any in-range tile is legal (even empty), and the
@@ -578,7 +943,7 @@ func _resolve_cast(cast: PendingCast) -> void:
 		ability_used.emit(cast.caster, cast.ability, cast.cell)
 		log_message.emit("%s's %s resolves" % [cast.caster.unit_name, cast.ability.display_name])
 		cast_resolved.emit(cast)
-		_resolve(cast.caster, cast.ability, victims, focus, "cast", scales)
+		_resolve(cast.caster, cast.ability, victims, focus, "cast", scales, cast.plan.tier if cast.plan != null else 1)
 	resources_changed.emit()
 	check_end()
 
@@ -607,14 +972,19 @@ func _cancel_casts_of(caster: Unit) -> void:
 
 ## `scales` (unit -> multiplier) lets one roll deal different fractions to different victims
 ## (echoes, bounces, shockwaves). Missing unit = 1.0.
-func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String = "", scales: Dictionary = {}) -> void:
+func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String = "", scales: Dictionary = {}, tier := 1) -> void:
 	user.face_toward(cell)
 	var results: Array = []
+	var yielder: Unit = null
+	var killed := false
 	# Non-attack abilities roll damage once for everyone.
 	var shared := 0
-	if ability.roll != Ability.Roll.ATTACK:
-		shared = Rules.roll_damage(rng, ability, false, user)
+	var shared_parts := {}
+	if ability.roll != Ability.Roll.ATTACK and ability.damage_dice != "":
+		shared_parts = Rules.roll_damage_parts(rng, ability, false, user)
+		shared = int(shared_parts["total"])
 	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
+	var best_tier := 0
 	for v: Unit in victims:
 		if v.is_down():
 			results.append(_hit_down(user, v, ability))
@@ -639,17 +1009,121 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				amount = roundi(int(info["damage"]) * scale)
 			Ability.Roll.SAVE:
 				info = Rules.save_throw(rng, user, v, ability, Rules.save_mode(user, v, ability, units))
+				info["mode"] = Rules.save_mode(user, v, ability, units)
+				info["parts"] = shared_parts
 				amount = Rules.save_damage(roundi(base * scale), info["success"])
 			Ability.Roll.AUTO:
 				amount = roundi(base * scale)
+				info["parts"] = shared_parts
 		var rider_vs: Variant = ability.get("vs_status")
 		if rider_vs != null and rider_vs != &"" and v.has_status(rider_vs):
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
+		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
+		_note_crossing(user, v, results[-1], ability.damage_type == Ability.DamageType.PHYSICAL)
+		if v.side != user.side and amount > 0:
+			if yielder == null:
+				yielder = v
+			killed = killed or not v.is_alive()
 		_apply_skill_status(ability, v, info)
+		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, results[-1]))
+		if tag != "reaction" and int(Rules.form_of(user, ability).get("push", 0)) > 0 and info.get("hit", false) and v.is_alive():
+			var bump := _push(user, v, results[-1])
+			if not bump.is_empty():
+				results.append(bump)
+	if Rules.form_of(user, ability).get("slip", false):
+		user.free_walk = true
+	if ability.get("consumes_stacks") == true:
+		user.lengthen_cooldown(ability, Tuning.TIER_COOLDOWN_EXTRA[best_tier])
+	if tag != "reaction" and _earn_energy(user, ability, yielder, killed, tier):
+		for row: Dictionary in results:
+			if row.get("unit") == yielder:
+				row["energy_earned"] = user.energy_type   # for the director: the pip leaves this unit as this blow lands
+				break
+	results.append_array(_take_ruptures())
 	if not results.is_empty():
+		_undo = {}
 		action_executed.emit(user, ability, cell, results, tag)
 	_leave_ground(user, ability, cell)
+	_resolve_opened = false
+	if not _windows.is_empty() and not windows_active and state != State.ENDED:
+		_resolve_opened = true
+		_run_windows()
+
+## At most one pip per turn, none while reacting. A hit from a skill that spent no Energy takes one from the first enemy it landed on, unless that enemy is Drained. A kill gives one anyway.
+## True when a pip went into the Battery.
+func _earn_energy(user: Unit, ability: Ability, yielder: Unit, killed: bool, tier: int) -> bool:
+	if yielder == null or not user.is_alive() or user.reacting or user.earned_energy:
+		return false
+	var spent := ability.energy_cost_for_tier(tier) > 0
+	if not killed and (spent or yielder.is_drained()):
+		return false
+	user.earned_energy = true
+	if not killed:
+		yielder.yielded += 1
+		if yielder.is_drained():
+			log_message.emit("%s is Drained" % yielder.unit_name)
+	if user.add_energy():
+		log_message.emit("%s gains %s Energy" % [user.unit_name, Energy.NAMES[user.energy_type]])
+		return true
+	log_message.emit("%s's Battery is full: Energy lost" % user.unit_name)
+	return false
+
+## A unit that falls holding enough Energy explodes, on friends and foes alike. The rows join whichever action caused it (_take_ruptures).
+func _rupture(victim: Unit) -> void:
+	var held := victim.energy_held()
+	var type := victim.energy_type
+	victim.battery.clear()
+	victim.borrowed = -1
+	if held < Tuning.RUPTURE_MIN_PIPS:
+		return
+	var big := held >= Tuning.RUPTURE_BIG_PIPS
+	var radius := Tuning.RUPTURE_BIG_RADIUS if big else Tuning.RUPTURE_RADIUS
+	var dmg := Rules.roll_dice(rng, Tuning.RUPTURE_BIG_DICE if big else Tuning.RUPTURE_DICE)
+	var damage_type := Ability.DamageType.MAGICAL if type == Energy.Type.ARCANE or type == Energy.Type.DIVINE else Ability.DamageType.PHYSICAL
+	log_message.emit("%s's Battery ruptures!" % victim.unit_name)
+	for u: Unit in units.duplicate():
+		if u != victim and u.is_alive() and Grid.distance(u.cell, victim.cell) <= radius:
+			var row := _apply_damage(null, u, dmg, {}, damage_type)
+			row["tier_word"] = "RUPTURE"
+			_rupture_rows.append(row)
+
+func _take_ruptures() -> Array:
+	var rows := _rupture_rows
+	_rupture_rows = []
+	return rows
+
+## A mace's shove: one tile straight back, onto whatever ground is there. Blocked: PUSH_BUMP_DAMAGE instead, returned as its own result. The director slides the unit
+## across after the blow, from result["pushed_from"].
+func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
+	if Rules.back_blocked(user, victim, units):
+		log_message.emit("%s slams into what's behind it" % victim.unit_name)
+		return _apply_damage(user, victim, Tuning.PUSH_BUMP_DAMAGE, {}, Ability.DamageType.PHYSICAL)
+	var gap := victim.cell - user.cell
+	if gap.x != 0 and gap.y != 0:
+		return {}
+	result["pushed_from"] = victim.cell
+	result["pushed_height"] = victim.height
+	victim.cell += gap.clampi(-1, 1)
+	victim.height = grid.height_at(victim.cell)
+	_sync_follow_casts(victim)
+	log_message.emit("%s is pushed back" % victim.unit_name)
+	_enter_ground(victim)
+	result["hp_after"] = victim.hp
+	return {}
+
+## SkillDef.consumes_stacks: a victim that survived and was not missed / did not save pays for the highest tier it has stacks for. -> the tier landed.
+func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: Dictionary) -> int:
+	if ability.get("consumes_stacks") != true or not victim.is_alive():
+		return 0
+	if (info.has("hit") and not info["hit"]) or info.get("success", false):
+		return 0
+	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var landed := victim.apply_cascading_status(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)
+	result["tier_word"] = String(Tuning.EFFECT_NAMES[landed["effect"]]).to_upper()
+	log_message.emit("%s: %s" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]]] if int(landed["stacks_consumed"]) == 0
+			else "%s: %s, %d stacks spent" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]], int(landed["stacks_consumed"])])
+	return int(landed["tier"])
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> void:
@@ -670,19 +1144,17 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 	var who := victim.unit_name
 	var dmg_text := "no damage" if amount <= 0 else "%d damage" % amount
 	if info.has("hit"):
-		var roll := "Roll %d vs %d%% to hit" % [info["roll"], info["chance"]]
-		if int(info.get("mode", Rules.Mode.NORMAL)) != Rules.Mode.NORMAL:
-			roll += " (%s)" % Rules.mode_name(int(info.get("mode", Rules.Mode.NORMAL)))
-		log_message.emit(roll)
+		log_message.emit("Roll %d %+d = %d vs AC %d%s" % [int(info["roll"]), int(info["bonus"]), int(info["roll"]) + int(info["bonus"]), int(info["ac"]),
+				{Rules.Mode.ADV: " (Advantage)", Rules.Mode.DIS: " (Disadvantage)"}.get(int(info.get("mode", Rules.Mode.NORMAL)), "")])
 		if not info["hit"]:
 			log_message.emit("Miss! %s takes no damage" % who)
 		else:
-			log_message.emit("%s %s takes %s" % ["Critical hit!" if info["crit"] else "Hit!", who, dmg_text])
+			log_message.emit("%s %s takes %s%s" % ["Critical hit!" if info["crit"] else "Hit!", who, dmg_text, _damage_sources(info, amount)])
 	elif info.has("success"):
-		log_message.emit("%s saves: Roll %d %+d = %d vs DC %d" % [who, info["d20"], int(info["total"]) - int(info["d20"]), info["total"], info["dc"]])
-		log_message.emit("Save %s - %s takes %s" % ["passed" if info["success"] else "failed", who, dmg_text])
+		log_message.emit("%s rolls %d %+d = %d vs DC %d" % [who, int(info["d20"]), int(info["total"]) - int(info["d20"]), int(info["total"]), int(info["dc"])])
+		log_message.emit("%s %s takes %s%s" % ["Resisted!" if info["success"] else "Hit!", who, dmg_text, _damage_sources(info, amount)])
 	else:
-		log_message.emit("%s takes %s" % [who, dmg_text])
+		log_message.emit("%s takes %s%s" % [who, dmg_text, _damage_sources(info, amount)])
 	if victim.is_alive():
 		_check_horn(victim)
 	var downed := false
@@ -697,7 +1169,23 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		else:
 			unit_died.emit(victim)
 			log_message.emit("%s falls" % victim.unit_name)
+		_rupture(victim)
 	return {"unit": victim, "amount": amount, "info": info, "died": not victim.is_alive() and not downed, "downed": downed, "hp_after": victim.hp, "report": report}
+
+## ": 8 1D10, +3 INT, +8 crit, +2 strong": where a hit's damage came from, for the log. "" when there is nothing to split.
+func _damage_sources(info: Dictionary, amount: int) -> String:
+	var parts: Dictionary = info.get("parts", {})
+	if parts.is_empty() or String(parts.get("dice", "")) == "" or amount <= 0:
+		return ""
+	var out := PackedStringArray(["%d (%s)" % [int(parts["base"]), String(parts["dice"]).to_upper()]])
+	var shown := int(parts["base"])
+	for row: Array in [[parts["crit"], "crit"], [parts["bonus"], String(info.get("stat_name", ""))], [parts.get("strong", 0), "strong"]]:
+		if int(row[0]) != 0:
+			out.append("%+d %s" % [int(row[0]), row[1]])
+			shown += int(row[0])
+	if amount != shown:   # a resisted half, a Wet target, an echo, an Advantage step
+		out.append("%+d %s" % [amount - shown, "resisted" if info.get("success", false) else "skill"])
+	return ": " + ", ".join(out)
 
 ## The first time a unit with a horn falls to half HP and survives, its reinforcements arrive.
 func _check_horn(u: Unit) -> void:
@@ -721,6 +1209,7 @@ func add_reinforcement(data: Resource, near: Vector2i) -> Unit:
 	if best_d == 1 << 30:
 		return null
 	var u := Unit.new(data, Unit.Side.ENEMY, best)
+	u.grant_role_instant()
 	u.height = grid.height_at(best)
 	units.append(u)
 	unit_joined.emit(u)
@@ -728,7 +1217,7 @@ func add_reinforcement(data: Resource, near: Vector2i) -> Unit:
 
 # --- Spells (SpellDef) -------------------------------------------------------
 
-## `tier` is the player's per-cast choice (1 = Base). It is paid for in AP, not learned.
+## `tier` is the player's per-cast choice (1 = Base). It is paid for in Energy, not learned.
 func spell_context(user: Unit, spell: SpellDef, tier: int = 1) -> SpellContext:
 	return SpellContext.new(grid, units, user, spell, tier)
 
@@ -744,9 +1233,12 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 		return false
 	var ctx := spell_context(user, spell, plan.tier)
 	plan.tier = ctx.tier  # clamped to the spell's max tier
-	var cost := spell.ap_cost_for_tier(plan.tier)
+	var cost := user.ap_cost_of(spell, plan.tier)
 	if not user.can_afford(cost):
 		log_message.emit("Not enough AP for %s at Tier %d: needs %s, %s has %s" % [spell.display_name, plan.tier, ap_str(cost), user.unit_name, ap_str(user.ap)])
+		return false
+	if not user.can_pay_energy(spell, plan.tier):
+		log_message.emit("Not enough Energy for %s at Tier %d: needs %d, %s has %d" % [spell.display_name, plan.tier, spell.energy_cost_for_tier(plan.tier), user.unit_name, user.energy_held()])
 		return false
 	var err: String = spell.behavior().validate_plan(ctx, plan)
 	if err != "":
@@ -762,10 +1254,14 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 	var focus: Vector2i = result.hits[0]["unit"].cell
 	ability_used.emit(user, spell, focus)
 	log_message.emit("%s uses %s (Tier %d, -%s AP)" % [user.unit_name, spell.display_name, plan.tier, ap_str(cost)])
-	_resolve(user, spell, result.units(), focus, "", result.scales())
-	_set_state(State.WAIT_INPUT)
+	_resolve(user, spell, result.units(), focus, "", result.scales(), plan.tier)
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
 	check_end()
+	if user.reacting:
+		_reaction_acted = true
+		_reaction_over.emit()
 	return true
 
 # --- Down, rescue, crystal -----------------------------------------------------
@@ -853,8 +1349,25 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	if ability.get("cleanses") == true:
 		for id: StringName in Tuning.BAD_STATUSES:
 			v.statuses.erase(id)
-	log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, gain])
-	return {"unit": v, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
+	var row := {"unit": v, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
+	if ability.damage_dice != "":
+		log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, gain])
+	var armor := mini(int(ability.get("restores_armor")), v.max_physical_armor - v.physical_armor)
+	var barrier := mini(int(ability.get("restores_barrier")), v.max_magic_barrier - v.magic_barrier)
+	if armor > 0:
+		v.physical_armor += armor
+		row["tier_word"] = "+%d ARMOR" % armor
+		log_message.emit("%s restores %d Armor" % [v.unit_name, armor])
+	if barrier > 0:
+		v.magic_barrier += barrier
+		row["tier_word"] = "+%d BARRIER" % barrier
+		log_message.emit("%s restores %d Barrier" % [v.unit_name, barrier])
+	var buff: Variant = ability.get("apply_status")
+	if buff != null and buff != &"":
+		v.statuses[buff] = maxi(int(v.statuses.get(buff, 0)), int(ability.get("apply_status_turns")))
+		row["tier_word"] = String(ability.display_name).to_upper()
+		log_message.emit("%s gains %s" % [v.unit_name, ability.display_name])
+	return row
 
 # --- Scene opportunities ---------------------------------------------------------
 
@@ -883,6 +1396,7 @@ func _refresh_scene_action(unit: Unit) -> void:
 	var rescue := rescue_action_for(unit)
 	if rescue != null:
 		action.append(rescue)
+	action.append_array(Opportunities.move_actions())
 	unit.set_scene_actions(action)
 
 func _remove_opportunity_prop() -> void:
@@ -933,12 +1447,12 @@ func _use_opportunity(user: Unit, action: Ability, cell: Vector2i) -> bool:
 	var results: Array = []
 	for u in hurt:
 		results.append(_apply_damage(user, u, Rules.roll_dice(rng, action.damage_dice), {}, action.damage_type))
+	results.append_array(_take_ruptures())
 	if not results.is_empty():
 		ground_hurt.emit(results)
 	opportunity["used"] = true
 	opportunity_used.emit(opportunity["op"])
-	for u in units:
-		u.set_scene_actions([] as Array[Ability])
+	_refresh_scene_action(user)
 	_ground_changed()
 	resources_changed.emit()
 	check_end()
@@ -1000,7 +1514,9 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 	match unit.standing_on:
 		&"fire":
 			var dmg := Rules.roll_dice(rng, Tuning.FIRE_DICE)
-			ground_hurt.emit([_apply_damage(null, unit, dmg, {}, Ability.DamageType.MAGICAL)])
+			var rows: Array = [_apply_damage(null, unit, dmg, {}, Ability.DamageType.MAGICAL)]
+			rows.append_array(_take_ruptures())
+			ground_hurt.emit(rows)
 		&"water":
 			unit.statuses[Tuning.STATUS_WET] = maxi(int(unit.statuses.get(Tuning.STATUS_WET, 0)), Tuning.GROUND_STATUS_TURNS)
 		&"smoke":
@@ -1023,11 +1539,13 @@ func _run_ai(unit: Unit) -> void:
 	await _pace(AI_DELAY)
 	if state == State.ENDED or current != unit:
 		return
+	_ai_pass(unit)
 	for i in Tuning.AI_MAX_ACTIONS:
 		if is_charging(unit):
 			break
 		var plan := AiBrain.plan_turn(self, unit)
 		if plan["cell"] != unit.cell:
+			_ai_disengage(unit, plan)
 			await move_unit(unit, plan["cell"])
 		if state == State.ENDED or current != unit or not unit.is_alive():
 			return
@@ -1040,28 +1558,62 @@ func _run_ai(unit: Unit) -> void:
 		if ability == null or not (unit.can_use(ability) or ability is Opportunities.Action) or Grid.distance(unit.cell, plan["aim"]) > ability.range_tiles:
 			break
 		var target := unit_at(plan["aim"])
-		attack_lineup.emit(unit, target if target != null else unit)
+		attack_lineup.emit(unit, target if target != null else unit, ability)
 		await _pace(AI_LINEUP_PAUSE)   # the camera glides over before the strike
 		if state == State.ENDED or current != unit:
 			attack_lineup_ended.emit()
 			return
 		use_ability(unit, ability, plan["aim"])
+		unit.acted = true
 		if not presenting:
 			attack_lineup_ended.emit()
 		if presenting:
 			await presentation_finished
 		while log_gate.is_valid() and log_gate.call() and tree != null and state != State.ENDED:
 			await tree.process_frame
+		if windows_active:
+			await reactions_done
 		if state == State.ENDED or current != unit or not unit.is_alive():
 			return
 	await _pace(AI_DELAY * 0.5)
 	if state != State.ENDED and current == unit:
 		end_turn()
 
-## 1.5 -> "1.5", 3.0 -> "3" (AP are always multiples of 0.5).
+## A full Battery, or one with no skill of its own to spend it on, gives a pip to an ally who has one and can't pay for it yet.
+func _ai_pass(unit: Unit) -> void:
+	if unit.battery.is_empty():
+		return
+	var wants_own := false
+	for a: Ability in unit.abilities:
+		wants_own = wants_own or a.energy_cost > 0
+	if wants_own and unit.battery.size() < Tuning.BATTERY_SLOTS:
+		return
+	for ally: Unit in units:
+		if ally == unit or not ally.is_alive() or ally.side != unit.side or ally.borrowed >= 0:
+			continue
+		for a: Ability in ally.abilities:
+			if a.energy_cost > 0 and not ally.can_pay_energy(a):
+				pass_energy(unit, ally)
+				return
+
+## Leaving a hostile's side when it has the AP to swing, and this unit has a spare point after the walk and any attack it plans: step away cleanly.
+func _ai_disengage(unit: Unit, plan: Dictionary) -> void:
+	if unit.free_walk or unit.ap < 1.0:
+		return
+	var walk := unit.ap_for_tiles(int(reachable_cells(unit).get(plan["cell"], 0)))
+	var ability: Variant = plan["ability"]
+	var attack := unit.ap_cost_of(ability) if ability is Ability else 0.0
+	if unit.ap < walk + attack + Tuning.AP_BONUS_COST:
+		return
+	for h: Unit in units:
+		if h.is_alive() and h.side != unit.side and _can_opportunity_attack(h, unit, unit.cell, plan["cell"]):
+			_use_move_action(unit, Opportunities.move_actions()[2], unit.cell)
+			return
+
+## 1.5 -> "1.5", 3.0 -> "3". A leftover from when AP came in halves: the text stays right if a cost ever does again.
 static func ap_str(v: float) -> String:
 	return String.num(v, 1).trim_suffix(".0")
 
 func _pace(seconds: float) -> void:
 	if tree != null:
-		await tree.create_timer(seconds).timeout
+		await tree.create_timer(seconds / FAST_FORWARD if Input.is_key_pressed(KEY_SPACE) else seconds).timeout

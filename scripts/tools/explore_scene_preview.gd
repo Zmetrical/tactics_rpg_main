@@ -252,5 +252,6 @@ func _build(e: Dictionary) -> String:
 	var fade := ForegroundFade.new()
 	stage.add_child(fade)
 	fade.setup(stage, grid)
+	paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))
 	info.text = "%s   |   %s   |   %s, %s   |   %d x %d" % [scene.title, e["label"], String(e["theme"]).replace("_", " "), scene.mood, scene.map.width, scene.map.height]
 	return ""

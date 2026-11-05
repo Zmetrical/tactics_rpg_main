@@ -9,6 +9,8 @@ script = ExtResource("1_view")
 
 [node name="Battle" parent="." instance=ExtResource("2_battle")]
 external = true
+grant_sample_spells = false
+grant_class_skills = false
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 2

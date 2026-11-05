@@ -9,6 +9,8 @@ extends PanelContainer
 ## UNIT (the cast follows the unit). The box only displays the choice and reports presses; battle_view owns the
 ## state and pushes it back with set_lock().
 
+const Palette = preload("res://ui/theme/gbc_palette.gd")
+
 ## The player pressed TILE (false) or UNIT (true).
 signal lock_mode_changed(lock_on_unit: bool)
 
@@ -27,10 +29,14 @@ signal lock_mode_changed(lock_on_unit: bool)
 var _lock_on_unit := false
 var _unit_available := true   # false: no unit on the picked tile, so UNIT can't be chosen
 var _last: Dictionary = {}
+var _advantage: Label
+var _disadvantage: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_advantage = _edge_label(Palette.ACCENT)
+	_disadvantage = _edge_label(Palette.HP_RED)
 	var group := ButtonGroup.new()   # exactly one of TILE / UNIT is always down
 	_lock_tile.button_group = group
 	_lock_unit.button_group = group
@@ -65,21 +71,44 @@ func show_forecast(fc: Dictionary) -> void:
 	_title_sep.visible = not aim   # line between the action name and its numbers
 	_crit.visible = not aim
 	_hp.visible = false   # the target panel already shows the target's HP
-	_hit.text = "%s %s" % [fc["chance_label"], _pct(int(fc["hit"]))]
-	_crit.text = "CRIT %s" % _pct(int(fc["crit"]))
+	_hit.text = String(fc.get("chance_text", ""))
+	_crit.visible = false   # a crit is always a 20: the hit roll's card says so
 	_dmg.text = "DMG %d" % int(fc["dmg_min"]) if int(fc["dmg_min"]) == int(fc["dmg_max"]) else "DMG %d-%d" % [int(fc["dmg_min"]), int(fc["dmg_max"])]
 	var lockable := bool(fc.get("lockable", false))
 	_lock_row.visible = lockable and aim
+	# Aiming: the prompt. Target picked: why the numbers are what they are (Rules.explain) and any warning.
+	# Advantage and Disadvantage get their own colour, a line per source, above everything else that moved the numbers.
 	var foot: Array[String] = []
-	if aim:
-		if String(fc["foot"]) != "":
-			foot.append(String(fc["foot"]))
-		if int(fc["extra_targets"]) > 0:
-			foot.append("+%d MORE" % int(fc["extra_targets"]))
-	_foot.text = " ".join(foot)
+	var up: Array[String] = []
+	var down: Array[String] = []
+	for line in String(fc["foot"]).split("\n", false):
+		if line.begins_with("Advantage: "):
+			up.append("\u25b2 " + line)
+		elif line.begins_with("Disadvantage: "):
+			down.append("\u25bc " + line)
+		else:
+			foot.append(line)
+	if not up.is_empty() and not down.is_empty():
+		foot.push_front("They cancel out")
+	_advantage.text = "\n".join(up)
+	_advantage.visible = not up.is_empty()
+	_disadvantage.text = "\n".join(down)
+	_disadvantage.visible = not down.is_empty()
+	if int(fc["extra_targets"]) > 0:
+		foot.append("+%d MORE" % int(fc["extra_targets"]))
+	_foot.text = "\n".join(foot)
 	_foot.visible = _foot.text != ""
-	_sep.visible = _foot.visible   # line between the numbers and the prompt
+	_sep.visible = _foot.visible or _advantage.visible or _disadvantage.visible   # line between the numbers and what moved them
 	visible = true
+
+func _edge_label(color: Color) -> Label:
+	var l := Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color", color)
+	l.visible = false
+	_sep.get_parent().add_child(l)
+	_sep.get_parent().move_child(l, _foot.get_index())
+	return l
 
 func hide_forecast() -> void:
 	visible = false

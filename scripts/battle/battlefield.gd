@@ -1,6 +1,6 @@
 extends RefCounted
 ## The ground of one fight: the surface on each tile, burning props, and every reaction. Pure logic like Grid, no nodes:
-## Battle owns one and a view draws it. docs/superpowers/specs/2026-11-02-living-battlefield-design.md.
+## Battle owns one and a view draws it. docs/decisions/2026-11-02-living-battlefield-design.md.
 ## Surfaces don't care whose side you are on. Fire does not spread on bare ground, only through oil, brambles and props.
 
 const ROUND_TICKS := 10        # a "round" on the charge timeline: about one unit's turn at SPD 10

@@ -14,3 +14,10 @@ func set_map_info(biome: String, map_size: String, map_name: String, enemy_count
 func show_result(player_won: bool) -> void:
 	_result.text = "VICTORY" if player_won else "DEFEAT"
 	_result_panel.visible = true
+
+## Exploration fights have no map-info line to give: without this the strip stands empty at the top of the screen.
+func hide_map_info() -> void:
+	_map_info.get_parent().visible = false
+
+func hide_result() -> void:
+	_result_panel.visible = false

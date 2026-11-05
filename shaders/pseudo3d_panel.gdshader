@@ -17,6 +17,8 @@ uniform vec2 panel_size = vec2(320.0, 112.0);
 uniform float lift = 16.0;
 uniform float taper : hint_range(0.0, 0.5) = 0.16;
 uniform bool far_is_right = true;
+// 0 = full colour, 1 = grey (a card whose attack missed).
+uniform float desaturate : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec2 quad = vec2(panel_size.x, panel_size.y + lift);
@@ -33,4 +35,5 @@ void fragment() {
 	}
 	vec2 src = vec2(floor(o.x), floor(sy)) + 0.5;
 	COLOR = texture(TEXTURE, src / panel_size);
+	COLOR.rgb = mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.3, 0.59, 0.11))), desaturate);
 }

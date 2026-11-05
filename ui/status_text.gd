@@ -7,14 +7,16 @@ const Unit = preload("res://scripts/battle/unit.gd")
 
 ## id -> {name, short, text}. Unknown ids still show, with a capitalised name.
 const INFO := {
-	&"exposed": {"name": "Exposed", "short": "EX", "text": "Attacks against this unit have Advantage."},
-	&"restrained": {"name": "Restrained", "short": "RS", "text": "Attacks against this unit have Advantage."},
-	&"obscured": {"name": "Obscured", "short": "OB", "text": "Attacks against this unit have Disadvantage."},
-	&"wet": {"name": "Wet", "short": "WT", "text": "Soaked. Some water and ice skills hit it harder."},
-	&"stun": {"name": "Stunned", "short": "ST", "text": "Overload from Armor Shred. Attacks against this unit have Advantage."},
-	&"silence": {"name": "Silenced", "short": "SL", "text": "Overload from Fracture. Attacks against this unit have Advantage."},
-	&"movement_cripple": {"name": "Movement Breach", "short": "MB", "text": "Breach from Armor Shred stacks."},
-	&"cast_cripple": {"name": "Cast Breach", "short": "CB", "text": "Breach from Fracture stacks."},
+	&"exposed": {"name": "Exposed", "short": "EXPO", "text": "Attacks against this unit have Advantage."},
+	&"restrained": {"name": "Restrained", "short": "RSTR", "text": "Attacks against this unit have Advantage."},
+	&"obscured": {"name": "Obscured", "short": "OBSC", "text": "Attacks against this unit have Disadvantage."},
+	&"wet": {"name": "Wet", "short": "WET", "text": "Soaked. Some water and ice skills hit it harder."},
+	&"stun": {"name": "Stunned", "short": "STUN", "text": "Broken from Armor Shred. Loses its next turn, and attacks against it have Advantage until then. A boss loses AP instead."},
+	&"silence": {"name": "Silenced", "short": "SILN", "text": "Broken from Fracture. No magic on its next turn, and attacks against it have Advantage."},
+	&"movement_cripple": {"name": "Slowed", "short": "SLOW", "text": "Crippled from Armor Shred. Each AP walks half as far on its next turn."},
+	&"cast_cripple": {"name": "Strained", "short": "STRN", "text": "Crippled from Fracture. Abilities cost 1 more AP on its next turn."},
+	&"battle_hymn": {"name": "Battle Hymn", "short": "HYMN", "text": "STR, DEX and INT mods are 2 higher."},
+	&"stone_skin": {"name": "Stone Skin", "short": "SKIN", "text": "CON and WIS mods are 2 higher."},
 }
 
 static func _turns(n: int) -> String:
@@ -33,18 +35,18 @@ static func _color_for(id: StringName) -> Color:
 static func entries(u: Unit) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if u.armor_shred_stacks > 0:
-		out.append(_stack_row(out.size(), "Armor Shred", "AS", u.armor_shred_stacks, Palette.ARMOR_SHRED,
-			"Physical hits have worn this unit down. At 3 stacks it is Breached, at 5 it is Overloaded."))
+		out.append(_stack_row(out.size(), "Armor Shred", "SHRD", u.armor_shred_stacks, Palette.ARMOR_SHRED,
+			"Physical hits have worn this unit down. It keeps them only while hits keep adding more. A skill that consumes Shred spends 3 to Cripple or 5 to Break."))
 	if u.fracture_stacks > 0:
-		out.append(_stack_row(out.size(), "Fracture", "FR", u.fracture_stacks, Palette.FRACTURE,
-			"Magical hits have cracked this unit. At 3 stacks it is Breached, at 5 it is Overloaded."))
+		out.append(_stack_row(out.size(), "Fracture", "FRAC", u.fracture_stacks, Palette.FRACTURE,
+			"Magical hits have cracked this unit. It keeps them only while hits keep adding more. A skill that consumes Fracture spends 3 to Cripple or 5 to Break."))
 	var ids: Array = u.statuses.keys()
 	ids.sort()
 	for id: StringName in ids:
 		var turns := int(u.statuses[id])
 		if turns <= 0:
 			continue
-		var info: Dictionary = INFO.get(id, {"name": String(id).capitalize(), "short": String(id).substr(0, 2).to_upper(), "text": ""})
+		var info: Dictionary = INFO.get(id, {"name": String(id).capitalize(), "short": String(id).substr(0, 4).to_upper(), "text": ""})
 		out.append({
 			"id": out.size(), "short": info["short"], "usable": true, "cooldown": turns, "accent": _color_for(id),
 			"tip": {"title": info["name"], "subtitle": "STATUS", "body": info["text"], "footer": [_turns(turns)]},

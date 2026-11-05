@@ -2,6 +2,8 @@ extends RefCounted
 ## Scene opportunities: single-use actions on objects a scene's story already has. At most one per scene, 2 AP, standing next to the object,
 ## and enemies use them too. The effects are ordinary surfaces and prop removal, in Battle._use_opportunity.
 
+const Ability = preload("res://scripts/battle/ability.gd")
+
 ## One Ability a unit beside the object gets for that turn.
 class Action extends "res://scripts/battle/ability.gd":
 	var op: StringName = &""
@@ -30,6 +32,31 @@ const TEXT := {
 	&"cut_bridge": ["Cut the Bridge", "Removes the crossing and splits the map."],
 	&"fire_stacks": ["Fire the Stacks", "Lights the straw and everything touching it."],
 }
+
+## Actions every unit has, always in the same place on the bar (docs/decisions/2026-11-03-ap-energy-economy.md). The rules are in Battle._use_move_action.
+const MOVE_OPS: Array[StringName] = [&"dash", &"jump", &"disengage", &"pass"]
+const MOVE_TEXT := {
+	&"dash": ["Dash", "Run in a straight line, up to your Move in tiles. Once a turn. Draws opportunity attacks, and ground still applies."],
+	&"jump": ["Jump", "Leap up to 2 tiles, over units, gaps and ground, and up one level higher than you can walk. Draws no opportunity attacks."],
+	&"disengage": ["Disengage", "No opportunity attacks against you for the rest of this turn. Click yourself."],
+	&"pass": ["Pass Energy", "Give one of your pips to an ally anywhere. They hold it in their Borrow slot, can spend it, and can't pass it on."],
+}
+static var _move_actions: Array[Ability] = []
+
+static func is_move_action(a: Ability) -> bool:
+	return a is Action and MOVE_OPS.has(a.op)
+
+static func move_actions() -> Array[Ability]:
+	if _move_actions.is_empty():
+		for op: StringName in MOVE_OPS:
+			var a := Action.new()
+			a.op = op
+			a.display_name = MOVE_TEXT[op][0]
+			a.effect_text = MOVE_TEXT[op][1]
+			a.ap_cost = 0.0 if op == &"pass" else 1.0
+			a.roll = 2   # Ability.Roll.AUTO
+			_move_actions.append(a)
+	return _move_actions
 
 static func op_for(scene_path: String) -> StringName:
 	var stem := scene_path.get_file().to_lower()

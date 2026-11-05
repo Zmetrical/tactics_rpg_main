@@ -34,8 +34,7 @@ Replace only the bodies of the small helpers: `_fly`, `_burst`, `_slash`, `_ring
 `_flash_unit`, `_float_text`. Sequencing, gating and tests stay as they are.
 
 ## Files
-New: `scripts/battle/combat_director.gd`, `tests/test_combat_director.gd`.
+New: `scripts/battle/combat_director.gd`.
 Changed: `battle.gd` (signal + `presenting` gate), `stage_3d.gd` (camera focus/shake + accessors),
 `battle_view.gd` (creates the director; HUD and highlights hold still while an action plays).
 
-Tests: `godot --headless -s tests/test_combat_director.gd`

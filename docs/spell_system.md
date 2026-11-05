@@ -1,5 +1,7 @@
 # Spell system (framework + Aeromancy / Electric sample)
 
+**The sample Aeromancy spells are off in real play** (`docs/decisions/2026-11-02-demo-direction.md`). Real runs use `docs/skills.md`. The framework stays for spells with aim steps and tiers.
+
 A spell is an `Ability` (so AP cost, range, dice, the action bar and the preview panel all keep working)
 plus a **behaviour** that knows how to aim and resolve it. Nothing about plain weapon attacks changed.
 
@@ -134,7 +136,6 @@ Engine hooks: `Battle.use_ability(user, spell, cell, lock, plan)`, `PendingCast.
 1. `scripts/spells/<school>/<spell>.gd` extending `spell_behavior.gd`: `aim_steps()` + `resolve()`.
 2. Register its id in `spell_registry.gd`.
 3. A `SpellDef` (see `aeromancy/electric_spells.gd`): `effect_text` (one sentence, `[Keyword]`s and `{dmg}`) and three short `tier_text` lines. Add any new shared rule to `keywords.gd`.
-4. Tests in `tests/test_spells.gd` (`godot --headless -s tests/test_spells.gd`).
 
 ## Known follow-ups
 - `CombatDirector` stages Thunder as a radius-1 burst at every tier and every spell as one orb. Give it `SpellResult.cells`

@@ -17,6 +17,10 @@ uniform vec2 plane_size;
 uniform float fog_bottom = 0.0;
 uniform float thick = 3.0;
 uniform float max_alpha = 0.85;
+uniform bool solid = false;   // no thinning at all: fogged land is fully hidden
+uniform float virtual_height = 340.0;   // the watercolor pass height
+uniform float edge_low = 0.2;           // solid: the mask range drawn as a checker
+uniform float edge_high = 0.8;
 uniform float edge_fade = 10.0;
 uniform vec4 cloud_color : source_color = vec4(0.96, 0.97, 0.98, 1.0);
 uniform vec4 shade_color : source_color = vec4(0.77, 0.81, 0.87, 1.0);
@@ -78,6 +82,12 @@ void fragment() {
 	float edge = clamp(min(e2.x, e2.y) / edge_fade, 0.0, 1.0);
 	ALBEDO = mix(shade_color.rgb, cloud_color.rgb, smoothstep(0.3, 0.75, n));
 	ALPHA = (1.0 - clear) * body * mix(0.8, 1.0, n) * max_alpha * edge;
+	if (solid) {
+		// Paper or nothing, with an even checker where the mask fades, in the watercolor pass's chunky pixels.
+		float a = (1.0 - clear) * edge;
+		vec2 cell = floor(FRAGCOORD.xy / max(floor(VIEWPORT_SIZE.y / virtual_height + 0.5), 1.0));
+		ALPHA = a > edge_high ? 1.0 : (a < edge_low ? 0.0 : (mod(cell.x + cell.y, 2.0) < 0.5 ? 1.0 : 0.0));
+	}
 	if (debug_view > 0) {
 		ALBEDO = vec3(debug_view == 1 ? clear : (debug_view == 2 ? ground / 20.0 : body));
 		ALPHA = 1.0;

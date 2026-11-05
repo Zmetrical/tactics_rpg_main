@@ -51,6 +51,8 @@ static func used_road(scene, is_room: bool) -> Array[Vector2i]:
 		out.append(c)
 	return out
 
+const CLOSED_SPACING := 3
+
 
 ## Strips no link uses are closed with the region's tall frame props, so the rim reads unbroken. Returns the next free prop id.
 static func close_exits(stage: Stage3D, grid, scene, region: StringName, next_id: int) -> int:
@@ -67,6 +69,8 @@ static func close_exits(stage: Stage3D, grid, scene, region: StringName, next_id
 		if region == &"CASTLE":
 			spots = [cells[cells.size() / 2]]
 		for i in spots.size():
+			if i % CLOSED_SPACING != CLOSED_SPACING / 2 and spots.size() >= CLOSED_SPACING:
+				continue   # the whole strip stays blocked below; a tree on every tile would pile the crowns into one mass
 			var c: Vector2i = spots[i]
 			var n := (load("res://scenes/explore/props/syn_%s.tscn" % fams[absi(hash([c.x, c.y])) % fams.size()]) as PackedScene).instantiate() as Node3D
 			n.position = Stage3D.cell_to_world(c, grid.height_at(c))

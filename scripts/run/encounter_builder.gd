@@ -23,17 +23,20 @@ const BOSS_UNIT := "res://data/units/orc_warlord.tres"
 const BOSS_MAP := "res://scenes/maps/ridge/large/spine.tscn"
 ## Enemies next to the warlord.
 const BOSS_ESCORTS := 3
+## The warlord's own defence: plate stops weapons, so without a barrier magic alone made the last fight trivial.
+const BOSS_HP_BONUS := 25
+const BOSS_BARRIER := 55
 
 ## Enemy stats grow per layer of depth.
-const HP_PER_LAYER := 0.05
+const HP_PER_LAYER := 0.10
 ## A harder run (Profile unlock): read once when a run starts, and saved with it.
 const DIFFICULTY_HP := 0.2
 const DIFFICULTY_AC := 1
 static var difficulty := 0
 const LAYERS_PER_AC := 3
-const LAYERS_PER_EXTRA_ENEMY := 3
+const LAYERS_PER_EXTRA_ENEMY := 2
 ## Bodies multiply incoming damage faster than levels answer it, so depth stops adding them here.
-const MAX_EXTRA_ENEMIES := 1
+const MAX_EXTRA_ENEMIES := 2   # the party fields 4, up from 3
 ## An elite fights as if it sat this many layers deeper.
 const ELITE_DEPTH_BONUS := 3
 
@@ -118,6 +121,11 @@ static func scaled_biome(biome: BiomeData, enemy_scale: Dictionary) -> BiomeData
 ## Scales one freshly built enemy Unit. The warlord is already tuned as the boss.
 static func scale_enemy(u: Unit, enemy_scale: Dictionary) -> void:
 	if u.data.resource_path == BOSS_UNIT:
+		u.stun_resist = true
+		u.max_hp += BOSS_HP_BONUS
+		u.hp = u.max_hp
+		u.max_magic_barrier += BOSS_BARRIER
+		u.magic_barrier = u.max_magic_barrier
 		# The Abyss (board spec 11.3): after ABYSS_START_ROUND the boss grows each round.
 		var ab: float = float(enemy_scale.get("abyss", 0.0))
 		if ab > 0.0:

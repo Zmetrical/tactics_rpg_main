@@ -8,6 +8,7 @@ extends RefCounted
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
+const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
 const STATS := {
@@ -83,7 +84,7 @@ static func _sheet(out: Dictionary, key: String, unit: Unit) -> void:
 	match key:
 		"AC":
 			if live:
-				out["stats"] = str(unit.ac)
+				out["stats"] = str(Rules.armor_class(unit))
 			lines = [
 				"Strikes against this unit lose %d%% hit chance per AC above %d." % [Tuning.HIT_PENALTY_PER_AC, Tuning.AC_BASE],
 				"Spells that use a saving throw ignore AC.",

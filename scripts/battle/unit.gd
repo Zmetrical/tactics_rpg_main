@@ -7,11 +7,12 @@ const Item = preload("res://scripts/inventory/item.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
+const Energy = preload("res://scripts/battle/energy.gd")
 
 enum Side { PLAYER, ENEMY }
 ## Which kind of status an attacker is applying. Values match Ability.DamageType.
 enum StatusCategory { PHYSICAL, MAGICAL }
-enum StatusTier { NONE, DISRUPT, BREACH, OVERLOAD }
+enum StatusTier { NONE, WEAKENED, CRIPPLED, BROKEN }
 
 var data: UnitData
 var unit_name: String
@@ -37,7 +38,7 @@ var max_physical_armor: int = 0
 var max_magic_barrier: int = 0
 var _gear_physical_armor: int = 0
 var _gear_magic_barrier: int = 0
-## Fractions, see CombatTuning.RESISTANCE_MIN/MAX. They scale incoming damage, and only Disrupt changes them.
+## Fractions, see CombatTuning.RESISTANCE_MIN/MAX. They scale incoming damage, and only Weakened changes them.
 ## Gear does not touch them.
 var physical_resistance: float = 0.0
 var magic_resistance: float = 0.0
@@ -46,8 +47,25 @@ var physical_impact_pool: float = 0.0
 var magic_impact_pool: float = 0.0
 var armor_shred_stacks: int = 0
 var fracture_stacks: int = 0
+## Gained a stack of that type since its own turn last began. Unfed stacks are lost when the next turn begins.
+var shred_fed := false
+var fracture_fed := false
+## Reactions: it has reacted since its own turn began, and it is reacting right now (only instants are usable).
+var reacted := false
+var reacting := false
+## What the reaction under way may cast (instant_fits).
+var react_defending := false
+var react_physical := false
+## Earned its one pip this turn.
+var earned_energy := false
+## The AI took an action this turn: a further one must leave the AP for a reaction.
+var acted := false
 ## Tier 2/3 effects currently on this unit: effect id (StringName) -> turns remaining.
 var statuses: Dictionary = {}
+## Stun costs this unit AP instead of its turn (the boss: EncounterBuilder.scale_enemy).
+var stun_resist := false
+## Attacked with a Dagger this turn: walking away draws no opportunity attack.
+var free_walk := false
 var standing_on: StringName = &""   # the surface under it; Battle keeps it current, Rules reads it
 var _scene_actions: Array[Ability] = []
 var title := ""   # the class name beside a person's name
@@ -55,7 +73,7 @@ var down_turns := 0
 var is_crystal := false
 var ac: int
 const GEAR_STATS: Array[StringName] = [&"move_bonus", &"jump_bonus", &"spd_bonus", &"memory_bonus", &"ac_bonus", &"hp_bonus", &"damage_flat",
-		&"ap_regen_bonus", &"charge_bonus", &"physical_resist", &"magic_resist"]
+		&"ap_max_bonus", &"charge_bonus", &"physical_resist", &"magic_resist"]
 const MIN_MOVE := 1
 const MIN_SPD := 1
 var _gear_stats := {}
@@ -64,7 +82,7 @@ var _uncapped_spd := 0
 var _uncapped_hp := 0
 var _track_gear_caps := false
 var gear_damage := 0
-var gear_ap_regen := 0.0
+var gear_ap_max := 0.0
 var gear_charge := 0.0
 var armor_type: int = 0   # Weapons.Armor; set by class, not by what is worn
 var prof: int
@@ -86,11 +104,23 @@ var skill_slots: int = Tuning.DEFAULT_SKILL_SLOTS
 var discipline_ranks: Dictionary = {}
 
 var ct: int = 0
-## Action Points: every attack / spell spends them, +AP_REGEN at the start of this unit's turn.
+## Action Points: attacks, walking and bonus actions spend them, +AP_REGEN at the start of this unit's turn.
 ## Starts at 0, so a unit's first turn begins with AP_REGEN.
 var ap: float = 0.0
+## What it held when this turn's regen came in: where the HUD's refill starts from.
+var ap_before_turn: float = 0.0
 var max_ap: float = Tuning.AP_MAX
-var movement: int = 0
+## Part of a tile's worth of walking already paid for this turn. Gone when the turn ends.
+var stride := 0.0
+## Walked, dashed or jumped this turn: a Crossbow can't fire.
+var moved := false
+var dashed := false
+## Energy this unit made, oldest first (Energy.Type), and one pip passed to it (-1 = none), which can be spent but not passed on.
+var battery: Array[int] = []
+var borrowed := -1
+var energy_type: int = Energy.Type.COMBAT
+## Pips hostile hits have taken from this unit since its own turn began. At YIELD_MAX it is Drained.
+var yielded := 0
 
 func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 	data = p_data
@@ -101,6 +131,7 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 	hp = p_data.max_hp
 	ac = p_data.ac
 	armor_type = p_data.armor_type
+	energy_type = Energy.of_data(p_data)
 	physical_armor = p_data.physical_armor
 	magic_barrier = p_data.magic_barrier
 	max_physical_armor = p_data.physical_armor
@@ -292,7 +323,8 @@ func _sync_gear_stats() -> void:
 	physical_resistance += delta.call(&"physical_resist")
 	magic_resistance += delta.call(&"magic_resist")
 	gear_damage = roundi(now[&"damage_flat"])
-	gear_ap_regen = now[&"ap_regen_bonus"]
+	gear_ap_max = now[&"ap_max_bonus"]
+	max_ap = maxf(Tuning.AP_MAX + gear_ap_max, Tuning.AP_ATTACK_COST)
 	gear_charge = now[&"charge_bonus"]
 
 ## Sets class move underneath worn gear (Classes.apply_to_unit).
@@ -345,12 +377,16 @@ func stand_up(new_hp: int) -> void:
 	hp = new_hp
 
 func mod(stat: int) -> int:
-	return mods[stat]
+	var value := mods[stat]
+	for id: StringName in Tuning.BUFF_MODS:
+		if has_status(id):
+			value += int(Tuning.BUFF_MODS[id].get(stat, 0))
+	return value
 
 ## Phase 1. Order: (1) ablative mitigation, (2) threshold accumulation, (3) stack generation. Returns a report for the log/HUD.
 ## `attacker` (optional) brings its STR Shred bonus, DEX Pierce and INT Magic Pen into it.
 func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker = null) -> Dictionary:  # attacker is a Unit (untyped: a script can't name itself as a type)
-	var report := {"incoming": amount, "after_resistance": 0, "to_defense": 0, "to_core": 0, "stacks_gained": 0, "pierced": 0}
+	var report := {"incoming": amount, "after_resistance": 0, "to_defense": 0, "to_core": 0, "stacks_gained": 0, "pierced": 0, "crossed": 0, "new_mark": 0}
 	if amount <= 0 or not is_alive():
 		return report
 	var physical := type == Ability.DamageType.PHYSICAL
@@ -388,9 +424,9 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 	else:
 		magic_impact_pool += impact
 
-	# 3. Stacks: 1 per full threshold (12% of max HP) in the pool; the remainder stays until the
+	# 3. Stacks: 1 per full threshold in the pool; the remainder stays until the
 	# unit's next turn starts. Thresholds are consumed even when the cap swallows the stack.
-	var threshold := max_hp * Tuning.THRESHOLD_FRACTION
+	var threshold := clampf(max_hp * Tuning.THRESHOLD_FRACTION, Tuning.STACK_IMPACT_MIN, Tuning.STACK_IMPACT_MAX)
 	if not physical:
 		threshold *= 1.0 + fracture_threshold_bonus()
 	if threshold > 0.0:
@@ -403,10 +439,20 @@ func take_damage(amount: int, type: int = Ability.DamageType.PHYSICAL, attacker 
 			if physical:
 				armor_shred_stacks = after
 				physical_impact_pool = pool
+				shred_fed = true
 			else:
 				fracture_stacks = after
 				magic_impact_pool = pool
+				fracture_fed = true
 			report["stacks_gained"] = after - before
+			for mark: int in [Tuning.TIER3_STACK_COST, Tuning.TIER2_STACK_COST]:
+				if before < mark and after >= mark:
+					report["new_mark"] = mark
+					break
+	# Any hit that leaves it at Tier 2 or above opens a reaction window (Battle._note_crossing).
+	var stacks_now := armor_shred_stacks if physical else fracture_stacks
+	if dealt > 0 and stacks_now >= Tuning.TIER2_STACK_COST:
+		report["crossed"] = stacks_now
 	return report
 
 # --- Stat effects (values in combat_tuning.gd) -----------------------------
@@ -434,57 +480,165 @@ func resolve() -> float:
 func fracture_threshold_bonus() -> float:
 	return minf(maxi(mod(Ability.Stat.CON), 0) * Tuning.FRACTURE_THRESHOLD_PER_CON, Tuning.FRACTURE_THRESHOLD_BONUS_MAX)
 
-## Phase 2. Called on the TARGET. Evaluates Overload -> Breach -> Disrupt and stops at the first
+## The tier a skill that consumes stacks would land on this unit right now.
+func status_tier_for(category: int) -> int:
+	var stacks := armor_shred_stacks if category == StatusCategory.PHYSICAL else fracture_stacks
+	if stacks >= Tuning.TIER3_STACK_COST:
+		return StatusTier.BROKEN
+	if stacks >= Tuning.TIER2_STACK_COST:
+		return StatusTier.CRIPPLED
+	return StatusTier.WEAKENED
+
+## Phase 2. Called on the TARGET. Evaluates Broken -> Crippled -> Weakened and stops at the first
 ## tier that applies. Returns {tier, effect, stacks_consumed, resistance_delta}.
 func apply_cascading_status(category: int) -> Dictionary:
 	var physical := category == StatusCategory.PHYSICAL
 	var stacks := armor_shred_stacks if physical else fracture_stacks
-	var defense := physical_armor if physical else magic_barrier
 	var result := {"tier": StatusTier.NONE, "effect": &"", "stacks_consumed": 0, "resistance_delta": 0.0}
 
-	# Tier 3 Overload: the stack check. Ignores the defense pool entirely.
-	if stacks >= Tuning.OVERLOAD_STACK_COST:
+	# Tier 3 Broken: the stack check. Ignores the defense pool entirely.
+	if stacks >= Tuning.TIER3_STACK_COST:
 		if physical:
-			armor_shred_stacks -= Tuning.OVERLOAD_STACK_COST
+			armor_shred_stacks -= Tuning.TIER3_STACK_COST
 		else:
-			fracture_stacks -= Tuning.OVERLOAD_STACK_COST
-		var effect: StringName = Tuning.EFFECT_OVERLOAD[category]
-		statuses[effect] = Tuning.OVERLOAD_TURNS
-		result["tier"] = StatusTier.OVERLOAD
+			fracture_stacks -= Tuning.TIER3_STACK_COST
+		var effect: StringName = Tuning.EFFECT_TIER3[category]
+		statuses[effect] = Tuning.TIER3_TURNS
+		result["tier"] = StatusTier.BROKEN
 		result["effect"] = effect
-		result["stacks_consumed"] = Tuning.OVERLOAD_STACK_COST
+		result["stacks_consumed"] = Tuning.TIER3_STACK_COST
 		return result
 
-	# Tier 2 Breach: enough stacks (but not enough for Overload).
-	if stacks >= Tuning.BREACH_STACK_REQUIREMENT:
-		var effect: StringName = Tuning.EFFECT_BREACH[category]
-		statuses[effect] = Tuning.BREACH_TURNS
-		result["tier"] = StatusTier.BREACH
+	# Tier 2 Crippled: enough stacks (but not enough for Broken).
+	if stacks >= Tuning.TIER2_STACK_COST:
+		if physical:
+			armor_shred_stacks -= Tuning.TIER2_STACK_COST
+		else:
+			fracture_stacks -= Tuning.TIER2_STACK_COST
+		var effect: StringName = Tuning.EFFECT_TIER2[category]
+		statuses[effect] = Tuning.TIER2_TURNS
+		result["tier"] = StatusTier.CRIPPLED
 		result["effect"] = effect
+		result["stacks_consumed"] = Tuning.TIER2_STACK_COST
 		return result
 
-	# Tier 1 Disrupt: guaranteed fallback. Strips the OPPOSITE resistance to reward hybrid parties.
+	# Tier 1 Weakened: guaranteed fallback. Strips the OPPOSITE resistance to reward hybrid parties.
 	var old_value := magic_resistance if physical else physical_resistance
-	var new_value := maxf(old_value - Tuning.DISRUPT_RESISTANCE_REDUCTION, Tuning.RESISTANCE_MIN)
+	var new_value := maxf(old_value - Tuning.WEAKENED_RESISTANCE_REDUCTION, Tuning.RESISTANCE_MIN)
 	if physical:
 		magic_resistance = new_value
 	else:
 		physical_resistance = new_value
-	result["tier"] = StatusTier.DISRUPT
-	result["effect"] = &"disrupt"
+	result["tier"] = StatusTier.WEAKENED
+	result["effect"] = &"weakened"
 	result["resistance_delta"] = new_value - old_value
 	return result
 
-## Turn start: action = bonus = reaction = 1, movement = MOVE.
+## Turn start: +AP_REGEN, the walk starts over, Drained clears.
 func start_turn() -> void:
 	# Unfinished Armor Shred / Fracture progress (less than one full threshold) does not survive
-	# into the unit's own turn. Earned stacks are kept.
+	# into the unit's own turn. Earned stacks stay only if that type gained one since the last turn.
 	physical_impact_pool = 0.0
 	magic_impact_pool = 0.0
-	ap = minf(ap + Tuning.AP_REGEN + gear_ap_regen, max_ap)
-	movement = move_range
+	if not shred_fed:
+		armor_shred_stacks = 0
+	if not fracture_fed:
+		fracture_stacks = 0
+	shred_fed = false
+	fracture_fed = false
+	reacted = false
+	earned_energy = false
+	acted = false
+	ap_before_turn = ap
+	ap = minf(ap + Tuning.AP_REGEN, max_ap)
+	free_walk = false
+	stride = 0.0
+	moved = false
+	dashed = false
+	yielded = 0
 	_tick_cooldowns()
 	_tick_statuses()
+
+## Tiles one AP buys. Slowed halves it.
+func tiles_per_ap() -> float:
+	var rate := float(move_range) * Tuning.AP_WALK_PER_MOVE
+	return rate * 0.5 if has_status(Tuning.EFFECT_TIER2[StatusCategory.PHYSICAL]) else rate
+
+## How far every AP left would take it, part-tile included.
+func walk_budget() -> int:
+	return floori(stride + ap * tiles_per_ap() + Tuning.THRESHOLD_EPSILON)
+
+## AP a walk of `tiles` would cost, after what is already paid for.
+func ap_for_tiles(tiles: int) -> float:
+	var rate := tiles_per_ap()
+	if rate <= 0.0:
+		return INF
+	return maxf(ceilf((float(tiles) - stride) / rate - Tuning.THRESHOLD_EPSILON), 0.0)
+
+## Pays for a walk of `tiles`. Callers check walk_budget() first.
+func pay_walk(tiles: int) -> void:
+	var buy := ap_for_tiles(tiles)
+	ap = maxf(ap - buy, 0.0)
+	stride = maxf(stride + buy * tiles_per_ap() - float(tiles), 0.0)
+	moved = true
+
+## How far it could walk on its next turn and still attack: what the threat tint shows.
+func threat_tiles() -> int:
+	return floori(maxf(minf(ap + Tuning.AP_REGEN, max_ap) - Tuning.AP_ATTACK_COST, 0.0) * tiles_per_ap())
+
+# --- Energy ------------------------------------------------------------------
+
+## A new pip of this unit's own type. False: the Battery is full and the pip is lost.
+func add_energy() -> bool:
+	if battery.size() >= Tuning.BATTERY_SLOTS:
+		return false
+	battery.append(energy_type)
+	return true
+
+func energy_held() -> int:
+	return battery.size() + (1 if borrowed >= 0 else 0)
+
+## Drained: it gives no more pips until its own turn, except to a killing blow.
+func is_drained() -> bool:
+	return yielded >= Tuning.YIELD_MAX
+
+## The pips `a` at `tier` would spend, as Battery indices (BATTERY_SLOTS = the Borrow slot), or [] if it can't pay or costs none.
+## The first must match the skill's type or be this unit's own. The borrowed pip goes first, since it can't be passed on.
+func pips_for(a: Ability, tier: int = 1) -> Array[int]:
+	var out: Array[int] = []
+	var cost := a.energy_cost_for_tier(tier)
+	if cost <= 0 or energy_held() < cost:
+		return out
+	var order: Array[int] = []
+	if borrowed >= 0:
+		order.append(Tuning.BATTERY_SLOTS)
+	for i in battery.size():
+		order.append(i)
+	var wanted := Energy.of_ability(a)
+	for i in order:
+		var type: int = borrowed if i == Tuning.BATTERY_SLOTS else battery[i]
+		if wanted == Energy.ANY or type == wanted or type == energy_type:
+			out.append(i)
+			break
+	if out.is_empty():
+		return out
+	for i in order:
+		if out.size() < cost and not out.has(i):
+			out.append(i)
+	return out
+
+func can_pay_energy(a: Ability, tier: int = 1) -> bool:
+	return a.energy_cost_for_tier(tier) <= 0 or not pips_for(a, tier).is_empty()
+
+func _pay_energy(a: Ability, tier: int) -> void:
+	var used := pips_for(a, tier)
+	used.sort()
+	used.reverse()
+	for i in used:
+		if i == Tuning.BATTERY_SLOTS:
+			borrowed = -1
+		else:
+			battery.remove_at(i)
 
 ## Statuses last N of this unit's own turns, then drop.
 func _tick_statuses() -> void:
@@ -509,7 +663,63 @@ func can_afford(cost: float) -> bool:
 
 ## Base-tier check: enough AP to start using `a` at all.
 func can_use(a: Ability) -> bool:
-	return is_available(a) and not on_cooldown(a) and can_afford(a.ap_cost_for_tier(1))
+	if (dashed and a.get("op") == &"dash") or (battery.is_empty() and a.get("op") == &"pass"):
+		return false
+	if reacting and not instant_fits(a, react_defending, react_physical):
+		return false
+	return is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_afford(ap_cost_of(a, 1)) and can_pay_energy(a)
+
+## Whether `a` can answer this window. The hit unit's side casts only defensive instants, the attacker's side only damage of the window's type.
+func instant_fits(a: Ability, defending: bool, physical: bool) -> bool:
+	if not a.instant:
+		return false
+	var defensive: bool = a.get("heals") == true
+	if defending:
+		return defensive
+	return not defensive and (a.damage_type == Ability.DamageType.PHYSICAL) == physical
+
+## An instant that fits the window and that it could react with right now, activation cost included. Walking comes out of what is left. Null = none.
+func ready_instant(defending: bool, physical: bool) -> Ability:
+	for a: Ability in abilities:
+		if instant_fits(a, defending, physical) and is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_pay_energy(a) and ap >= Tuning.REACTION_AP + ap_cost_of(a):
+			return a
+	return null
+
+## AP that keeps a reaction possible: what its cheapest instant that is off cooldown and payable needs. 0 = no such instant.
+func reaction_reserve() -> float:
+	var best := 0.0
+	for a: Ability in abilities:
+		if a.instant and is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_pay_energy(a):
+			var need := Tuning.REACTION_AP + ap_cost_of(a)
+			best = need if best == 0.0 else minf(best, need)
+	return best
+
+## One instant by energy type, if it holds a weapon for it and knows none: enemies, which have no skill picks, and the combat preview's party.
+func grant_role_instant() -> void:
+	for a: Ability in _innate_abilities:
+		if a.instant:
+			return
+	const BY_TYPE := {
+		Energy.Type.COMBAT: [&"opening_slash", &"counter_cut", &"brace"],
+		Energy.Type.TECHNIQUE: [&"pin_shot", &"opening_slash"],
+		Energy.Type.ARCANE: [&"spark"],
+		Energy.Type.DIVINE: [&"battle_hymn"],
+	}
+	for id: StringName in BY_TYPE[energy_type]:
+		var skill: Ability = SkillCatalog.by_id(id)
+		if has_weapon_for(skill):
+			_innate_abilities.append(skill)
+			_memorized.append(skill)
+			_rebuild_abilities()
+			return
+
+## What `a` costs this unit at `tier`, Strained included.
+func ap_cost_of(a: Ability, tier: int = 1) -> float:
+	return a.ap_cost_for_tier(tier) + (Tuning.STRAINED_AP if has_status(Tuning.EFFECT_TIER2[StatusCategory.MAGICAL]) else 0.0)
+
+## Silence: no magic while it lasts.
+func silenced_from(a: Ability) -> bool:
+	return has_status(Tuning.EFFECT_TIER3[StatusCategory.MAGICAL]) and (a.damage_type == Ability.DamageType.MAGICAL or a.slot_level > 0)
 
 ## A learned skill / spell that is not in a memory slot can't be used (Divinity: Original Sin 2 style).
 ## Weapon attacks come from gear, not from learning, so they are always available.
@@ -519,17 +729,23 @@ func is_available(a: Ability) -> bool:
 ## Highest tier (1..max_tier) of `a` this unit can pay for right now, or 0 if it can't use it at all.
 func max_affordable_tier(a: Ability, max_tier: int = 3) -> int:
 	var best := 0
-	if not is_available(a) or on_cooldown(a):
+	if not is_available(a) or silenced_from(a) or on_cooldown(a):
 		return best
 	for tier in range(1, max_tier + 1):
-		if can_afford(a.ap_cost_for_tier(tier)):
+		if can_afford(ap_cost_of(a, tier)) and can_pay_energy(a, tier):
 			best = tier
 	return best
 
 ## Pays for one use of `a` at `tier`. Callers check can_afford() first.
 func spend(a: Ability, tier: int = 1) -> void:
-	ap = maxf(ap - a.ap_cost_for_tier(tier), 0.0)
+	ap = maxf(ap - ap_cost_of(a, tier), 0.0)
+	_pay_energy(a, tier)
 	# +1: the tick at the start of this unit's next turn eats one, so cooldown 1 skips one turn.
 	var cd := a.cooldown_turns
 	if cd > 0:
 		cooldowns[a] = cd + 1
+
+## A higher status tier landed: `a` comes back `extra` turns later. Works on a skill with no cooldown of its own too.
+func lengthen_cooldown(a: Ability, extra: int) -> void:
+	if extra > 0:
+		cooldowns[a] = mini((cooldown_left(a) if on_cooldown(a) else 1) + extra, Tuning.COOLDOWN_MAX + 1)

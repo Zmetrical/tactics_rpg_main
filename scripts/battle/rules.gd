@@ -2,7 +2,9 @@ extends RefCounted
 ## All dice and roll logic. Static, RNG passed in so tests can seed it.
 
 const Ability = preload("res://scripts/battle/ability.gd")
+const Energy = preload("res://scripts/battle/energy.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
@@ -40,12 +42,18 @@ static func roll_dice(rng: RandomNumberGenerator, dice: String, double_dice: boo
 
 ## `attacker` adds the scaling bonus; null = none. Advantage raises the damage one step.
 static func roll_damage(rng: RandomNumberGenerator, ability: Ability, double_dice: bool, attacker: Unit = null, mode: int = Mode.NORMAL) -> int:
+	return int(roll_damage_parts(rng, ability, double_dice, attacker, mode)["total"])
+
+## The same roll, kept apart so the fight can show where each point came from: {dice ("1d12"), base, crit (what a crit's extra dice added), bonus, total}.
+static func roll_damage_parts(rng: RandomNumberGenerator, ability: Ability, double_dice: bool, attacker: Unit = null, mode: int = Mode.NORMAL) -> Dictionary:
 	var dice := ability.damage_dice
 	var bonus := ability.damage_bonus + scaling_bonus(attacker, ability)
 	if mode == Mode.ADV:
 		bonus += step_bonus(dice)
 		dice = step_dice(dice)
-	return maxi(roll_dice(rng, dice, double_dice) + bonus, 0)
+	var base := roll_dice(rng, dice)
+	var crit := roll_dice(rng, dice) if double_dice else 0
+	return {"dice": dice, "base": base, "crit": crit, "bonus": bonus, "total": maxi(base + crit + bonus, 0)}
 
 ## One damage step: each die goes up one size. A d12 stays (step_bonus adds +2 instead). "2d6" -> "2d8".
 static func step_dice(dice: String) -> String:
@@ -75,13 +83,82 @@ static func step_gain(rng: RandomNumberGenerator, ability: Ability) -> int:
 static func scaling_bonus(attacker: Unit, ability: Ability) -> int:
 	if attacker == null:
 		return 0
+	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(scaling_grade(attacker, ability))) + attacker.gear_damage
+
+## The grade `attacker` scales `ability` with right now: the wielded weapon's, or NONE with no weapon. A staff lifts it for its own school.
+static func scaling_grade(attacker: Unit, ability: Ability) -> int:
 	var weapon := attacker.weapon_for(ability)
 	if weapon == null or weapon.ability == null:
-		return attacker.gear_damage
+		return Ability.Grade.NONE
 	var grade := weapon.ability.scaling_grade
 	if weapon.weapon_type == Weapons.Type.STAFF and ability.damage_type == Ability.DamageType.MAGICAL and weapon.school == _school_of(ability, weapon):
 		grade = maxi(grade, Weapons.OWN_SCHOOL_GRADE)
-	return floori(maxi(attacker.mod(ability.stat), 0) * Tuning.grade_multiplier(grade)) + attacker.gear_damage
+	return grade
+
+## The map rules read for shapes and pushes. Battle sets it. Null (a test with no battle): nothing blocks.
+static var map: Object = null
+## (user, ability, from, aim) -> bool, for Dash, Jump, Disengage and Pass, which need the fight's units. Battle sets it.
+static var move_aim := Callable()
+
+## How this attack works, if it is a weapon's own attack: Weapons.FORMS. {} for a skill or a spell.
+static func form_of(user: Unit, ability: Ability) -> Dictionary:
+	var weapon := user.weapon_for(ability)
+	if weapon == null or weapon.ability != ability:
+		return {}
+	return Weapons.FORMS.get(weapon.weapon_type, {})
+
+## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
+static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
+	if move_aim.is_valid() and Opportunities.is_move_action(ability):
+		return move_aim.call(user, ability, from, aim)
+	var d := Grid.distance(from, aim)
+	if d > ability.range_tiles:
+		return false
+	var form := form_of(user, ability)
+	if form.is_empty():
+		return true
+	if d < int(form.get("min_range", 1)):
+		return false
+	if form.get("still", false) and not ignore_moved and (from != user.cell or user.moved):
+		return false
+	match form.get("shape", &""):
+		&"line", &"first":
+			return from.x == aim.x or from.y == aim.y
+		&"arc":
+			return d == 1
+	return true
+
+## The tiles an attack covers from `from`, in the order it reaches them: its shape, or just the aim.
+static func hit_cells(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var form := form_of(user, ability)
+	var dir := (aim - from).clampi(-1, 1)
+	match form.get("shape", &""):
+		&"line", &"first":
+			for i in range(1, ability.range_tiles + 1):
+				var c := from + dir * i
+				if map != null and (not map.has_tile(c) or map.walls.has(c)):
+					break
+				out.append(c)
+		&"arc":
+			var across := Vector2i(dir.y, dir.x)
+			out.assign([aim, aim + across, aim - across])
+		_:
+			out.append(aim)
+	return out
+
+## Is the tile behind `target`, seen from `attacker`, a wall, a rise, the map's edge or another unit? A mace's push stops there. Only on a straight line.
+static func back_blocked(attacker: Unit, target: Unit, all_units: Array) -> bool:
+	var gap := target.cell - attacker.cell
+	if gap.x != 0 and gap.y != 0:
+		return false
+	var beyond := target.cell + gap.clampi(-1, 1)
+	for u: Unit in all_units:
+		if u != target and (u.is_alive() or u.is_down()) and u.cell == beyond:
+			return true
+	if map == null:
+		return false
+	return not map.has_tile(beyond) or map.walls.has(beyond) or map.height_at(beyond) > target.height
 
 ## A skill's discipline, else the school of the staff behind it.
 static func _school_of(ability: Ability, weapon) -> StringName:
@@ -127,21 +204,27 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 		return ""
 	match weapon.weapon_type:
 		Weapons.Type.SWORD:
-			if target.hp >= target.max_hp and target.physical_armor >= target.max_physical_armor and target.magic_barrier >= target.max_magic_barrier:
-				return "target undamaged"
+			for u: Unit in all_units:
+				if u != attacker and u != target and u.is_alive() and Grid.distance(u.cell, target.cell) == 1:
+					return ""
+			return "alone with the target"
 		Weapons.Type.SPEAR:
 			for u: Unit in all_units:
 				if u != attacker and u.is_alive() and u.side == attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
 					return "beside an ally"
 		Weapons.Type.AXE:
-			if target.hp * 2 < target.max_hp:
-				return "target below half HP"
+			var close := 0
+			for u: Unit in all_units:
+				if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
+					close += 1
+			if close >= 2:
+				return "%d enemies next to you" % close
 		Weapons.Type.MACE:
-			if target.armor_shred_stacks > 0:
-				return "target has Shred"
+			if back_blocked(attacker, target, all_units):
+				return "target's back is blocked"
 		Weapons.Type.BOW:
-			if attacker.movement >= attacker.move_range:
-				return "didn't move"
+			if Grid.distance(attacker.cell, target.cell) >= ability.range_tiles:
+				return "at maximum range"
 		Weapons.Type.CROSSBOW:
 			if attacker.height > target.height:
 				return "higher ground"
@@ -212,13 +295,23 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 				lines.append("Advantage: target is %s" % String(id).capitalize())
 	if not is_equal_approx(matchup_mult(attacker, target, ability), 1.0):
 		lines.append("Strong: %s vs %s +%d%%" % [Weapons.type_name(weapon.weapon_type), Weapons.armor_name(target.armor_type), roundi((Weapons.MATCHUP_MULT - 1.0) * 100.0)])
+	var energy := energy_line(attacker, target, ability)
+	if energy != "":
+		lines.append(energy)
+	if ability.get("consumes_stacks") == true:
+		var tier := target.status_tier_for(Unit.StatusCategory.PHYSICAL if ability.damage_type == Ability.DamageType.PHYSICAL else Unit.StatusCategory.MAGICAL)
+		var category := 0 if ability.damage_type == Ability.DamageType.PHYSICAL else 1
+		var word: String = {Unit.StatusTier.BROKEN: Tuning.EFFECT_NAMES[Tuning.EFFECT_TIER3[category]], Unit.StatusTier.CRIPPLED: Tuning.EFFECT_NAMES[Tuning.EFFECT_TIER2[category]]}.get(tier, Tuning.EFFECT_NAMES[&"weakened"])
+		lines.append("On hit: %s, cooldown +%d" % [word, Tuning.TIER_COOLDOWN_EXTRA[tier]] if Tuning.TIER_COOLDOWN_EXTRA[tier] > 0 else "On hit: %s" % word)
 	if is_attack:
-		if is_behind(attacker, target):
-			lines.append("Behind +%d%% to hit" % Tuning.HIT_BONUS_BEHIND)
-		if attacker.height > target.height:
-			lines.append("High ground +%d%% to hit" % Tuning.HIT_BONUS_HIGH_GROUND)
-		if target.ac > Tuning.AC_BASE:
-			lines.append("Target AC -%d%% to hit" % ((target.ac - Tuning.AC_BASE) * Tuning.HIT_PENALTY_PER_AC))
+		var behind := roundi(Tuning.HIT_BONUS_BEHIND / 5.0) if is_behind(attacker, target) else 0
+		var above := roundi(Tuning.HIT_BONUS_HIGH_GROUND / 5.0) if attacker.height > target.height else 0
+		if behind > 0 or above > 0:   # alone, it only repeats the roll's modifier
+			lines.append("Accuracy: %+d" % (attack_bonus(attacker, target, ability) - behind - above))
+		if behind > 0:
+			lines.append("Behind: %+d" % behind)
+		if above > 0:
+			lines.append("High ground: %+d" % above)
 		if attacker.height - target.height <= -1:
 			lines.append("Disadvantage: uphill")
 		if target.has_status(Tuning.STATUS_OBSCURED):
@@ -230,23 +323,73 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 					break
 	return lines
 
-static func attack_roll(rng: RandomNumberGenerator, attacker: Unit, target: Unit, ability: Ability, mode: int) -> Dictionary:
-	var roll := rng.randi_range(1, 100)
-	if mode != Mode.NORMAL:
-		var other := rng.randi_range(1, 100)
-		# Hit = roll <= chance, so the lower die is the better one.
-		roll = mini(roll, other) if mode == Mode.ADV else maxi(roll, other)
-	return resolve_attack(rng, roll, attacker, target, ability, mode)
+## What this attack would do for the Battery, for the forecast: the pip it earns, or why it earns none.
+static func energy_line(attacker: Unit, target: Unit, ability: Ability) -> String:
+	if target.side == attacker.side or ability.get("heals") == true:
+		return ""
+	if ability.energy_cost > 0:
+		return "Spends %d Energy" % ability.energy_cost
+	if target.is_drained():
+		return "Drained: no Energy unless this kills"
+	if attacker.battery.size() >= Tuning.BATTERY_SLOTS:
+		return "Battery full: Energy lost"
+	return "On hit: +1 %s Energy" % Energy.NAMES[attacker.energy_type]
 
-## d100 <= hit chance hits. A miss rolls no damage. Roll <= CRIT_ROLL on a hit doubles the dice.
+static func attack_roll(rng: RandomNumberGenerator, attacker: Unit, target: Unit, ability: Ability, mode: int) -> Dictionary:
+	var roll := rng.randi_range(1, 20)
+	var dropped := -1
+	if mode != Mode.NORMAL:
+		var other := rng.randi_range(1, 20)
+		var kept := maxi(roll, other) if mode == Mode.ADV else mini(roll, other)
+		dropped = roll + other - kept
+		roll = kept
+	if forced_d20 > 0:
+		roll = forced_d20
+	var info := resolve_attack(rng, roll, attacker, target, ability, mode)
+	info["dropped"] = dropped   # the other die of a double roll, -1 for a single one: the fight shows both
+	return info
+
+## The combat preview's "Force the die": every attack lands this face. 0 = roll for real. Nothing else sets it.
+static var forced_d20 := 0
+
+## A d20 at or over the number hits. 20 always hits and crits (double dice), 1 always misses.
 static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit, target: Unit, ability: Ability, mode: int = Mode.NORMAL) -> Dictionary:
 	var chance := hit_chance(attacker, target, ability)
-	var hit := roll <= chance
-	var crit := hit and roll <= Tuning.CRIT_ROLL
+	var need := need_for(attacker, target, ability)
+	var hit := roll >= need
+	var crit := roll == 20
 	var damage := 0
+	var parts := {}
 	if hit:
-		damage = roundi(roll_damage(rng, ability, crit, attacker, mode) * matchup_mult(attacker, target, ability))
-	return {"roll": roll, "chance": chance, "hit": hit, "crit": crit, "damage": damage}
+		parts = roll_damage_parts(rng, ability, crit, attacker, mode)
+		damage = roundi(int(parts["total"]) * matchup_mult(attacker, target, ability))
+		parts["strong"] = damage - int(parts["total"])
+	return {"roll": roll, "need": need, "bonus": attack_bonus(attacker, target, ability), "ac": armor_class(target), "chance": chance, "hit": hit, "crit": crit, "damage": damage, "parts": parts}
+
+## d20 + this meets the target's armor class to hit: accuracy, DEX and position, in points of the die (5% each). An accuracy of 55% is +0.
+static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX
+	if is_behind(attacker, target):
+		raw += Tuning.HIT_BONUS_BEHIND
+	if attacker.height > target.height:
+		raw += Tuning.HIT_BONUS_HIGH_GROUND
+	return roundi(raw / 5.0) - 11
+
+## The same before any target is in mind: accuracy and DEX only, for the dice that stand beside the current unit.
+static func base_attack_bonus(attacker: Unit, ability: Ability) -> int:
+	return roundi((ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX) / 5.0) - 11
+
+## What the attack roll has to meet: the unit's AC as the fight counts it, in points of the die. Everything the player reads as AC comes from here.
+static func armor_class(target: Unit) -> int:
+	return Tuning.AC_BASE + roundi(maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC / 5.0)
+
+## The face the d20 must show. A 1 never hits and a 20 always does.
+static func need_for(attacker: Unit, target: Unit, ability: Ability) -> int:
+	return clampi(armor_class(target) - attack_bonus(attacker, target, ability), 2, 20)
+
+## The chance that face gives, in percent.
+static func d20_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
+	return (21 - need_for(attacker, target, ability)) * 5
 
 static func spell_dc(caster: Unit, ability: Ability) -> int:
 	return 8 + caster.prof + caster.mod(ability.stat)

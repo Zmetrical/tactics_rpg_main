@@ -4,9 +4,8 @@ extends VBoxContainer
 ##   main box     hands (Main Hand / Off Hand side by side) | weapon actions (2 cols) | spells (6 cols),
 ##                with two tabs on top, each its own container with no bottom edge: the taller AP bar over
 ##                hands + weapon actions, the shorter movement bar over the spells
-##   end box      END TURN plus small buttons (Esc, equipment, zoom + / -)
-##   gear box     a row of empty slots on top, a horizontal divider, then
-##                armor (2 x 2: Head / Torso / Legs / Brace) | rings + amulet (Ring 1 / Ring 2 / Amulet)
+##   end box      the one big button (END TURN, or USE while exploring) plus small buttons (Esc, Bag, Map, Level, Flask, Regroup)
+##   gear box     armor (2 x 2: Head / Torso / Legs / Brace) | rings + amulet (Ring 1 / Ring 2 / Amulet)
 ## Sections are split by ornate dividers (hud_divider.gd); boxes, slots and buttons are flat (hud_style.gd).
 ##
 ## There is no description box: hovering any slot shows a tooltip card (tooltip_card.gd).
@@ -15,13 +14,18 @@ extends VBoxContainer
 ##
 ## Display and intent only. BattleUI feeds it UnitView.hotbar() data and decides what a choice means.
 
+## One AP block of a refill just filled. See ApBar.refill_tick.
+signal ap_refill_tick(step: int)
 signal ability_chosen(action_id: int)
 signal gear_chosen(slot: int)
 signal end_turn_pressed
 signal end_turn_answered(yes: bool)
 signal back_pressed
 signal inventory_pressed
-signal zoom_requested(zoom_in: bool)
+## A small button for the wider game: "map", "level", "flask", "group". Only live while exploring.
+signal side_pressed(key: String)
+## A filled pip in the Battery was clicked: pass it.
+signal energy_pip_clicked(index: int)
 
 ## What the bar lets the player do right now.
 ##   READY   everything
@@ -33,11 +37,18 @@ enum Mode { READY, AIMING, CONFIRM, LOCKED }
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const HotbarSlot = preload("res://ui/hud/hotbar_slot.gd")
-const MovementBar = preload("res://ui/hud/movement_bar.gd")
+const BatteryBar = preload("res://ui/hud/battery_bar.gd")
 const ApBar = preload("res://ui/hud/ap_bar.gd")
 const HudStyle = preload("res://ui/hud/hud_style.gd")
 const HudDivider = preload("res://ui/hud/hud_divider.gd")
 
+const END_TIP := "End this unit's turn. Hold Space to speed up what follows."
+const NOT_IN_FIGHT := "Not during a fight."
+## Key -> the button's label. In this order after ESC and BAG.
+const SIDE_BUTTONS := {"map": ["MAP"], "level": ["LVL"], "flask": ["HEAL"], "group": ["GRP"]}
+const SMALL_W := 48
+const SMALL_GAP := 6
+const SMALL_FONT := 12
 const ROWS := 2
 const CELL := 44.0
 const GAP := 3
@@ -45,11 +56,6 @@ const WEAPON_COLS := 2
 const SPELL_COLS := 6
 const ARMOR_COLS := 2
 const JEWELRY_COLS := 2
-## The extra row on top of the gear box: empty slots, one group over the armor and one over the rings + amulet.
-const SPARE_COLS_LEFT := ARMOR_COLS
-const SPARE_COLS_RIGHT := JEWELRY_COLS
-## Space above and below the horizontal divider inside the gear box.
-const GEAR_ROW_GAP := 4
 ## A hand slot covers 2 x 2 cells, so it is as tall as the 2 rows beside it.
 const HAND_SIZE := Vector2(CELL * 2.0 + GAP, CELL * 2.0 + GAP)
 ## Gap between sections. The two tabs split over the middle divider, so this must leave room for both tabs' side margins:
@@ -65,14 +71,14 @@ const JEWELRY_SLOTS: Array[int] = [Equipment.Slot.RING_1, Equipment.Slot.RING_2,
 
 var mode: Mode = Mode.LOCKED
 
-var _move_bar: Control
+var _battery_bar: Control
+var _move_preview := 0.0   # AP the hovered tile would cost
 var _ap_bar: Control
 var _hand_slots: Array = []
 var _weapon_slots: Array = []
 var _spell_slots: Array = []
 var _armor_slots: Array = []
 var _jewelry_slots: Array = []
-var _spare_slots: Array = []   # the empty row on top of the gear box; never filled, never clickable
 var _action_slots: Array = []
 var _end_btn: Button
 var _confirm_box: VBoxContainer
@@ -80,6 +86,9 @@ var _yes_btn: Button
 var _no_btn: Button
 var _esc_btn: Button
 var _bag_btn: Button
+var _exploring := false
+var _side_btns := {}    # key -> Button
+var _side_state := {}   # key -> {enabled, tip, text?}; "use" is the big button
 
 var _order: Array[int] = []   # usable ability ids in cursor order: weapon actions, then spells
 var _cursor_id := -1
@@ -128,17 +137,19 @@ func _ready() -> void:
 	tabs.add_child(ap_tab)
 	_ap_bar = ApBar.new()
 	_ap_bar.custom_minimum_size = Vector2(LEFT_W, 0.0)
+	_ap_bar.refill_tick.connect(func(step: int) -> void: ap_refill_tick.emit(step))
 	ap_tab.add_child(_ap_bar)
 
-	# Movement tab: shorter bar, exactly as wide as the spells.
+	# Battery tab: exactly as wide as the spells.
 	var move_tab := PanelContainer.new()
 	move_tab.add_theme_stylebox_override("panel", HudStyle.tab())
 	move_tab.size_flags_vertical = Control.SIZE_SHRINK_END
 	move_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(move_tab)
-	_move_bar = MovementBar.new()
-	_move_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	move_tab.add_child(_move_bar)
+	_battery_bar = BatteryBar.new()
+	_battery_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_battery_bar.pip_clicked.connect(func(index: int) -> void: energy_pip_clicked.emit(index))
+	move_tab.add_child(_battery_bar)
 
 	var main := PanelContainer.new()
 	main.add_theme_stylebox_override("panel", HudStyle.frame())
@@ -172,31 +183,10 @@ func _ready() -> void:
 	gear.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(gear)
 	row.move_child(gear, 0)   # the gear box is the leftmost box
-	var gear_col := VBoxContainer.new()
-	gear_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gear_col.add_theme_constant_override("separation", GEAR_ROW_GAP)
-	gear.add_child(gear_col)
-
-	# Top row: empty slots (blank cells, the flat BG / grey-border look), laid out like the row below so the
-	# two groups sit over armor and rings + amulet.
-	var spare_row := HBoxContainer.new()
-	spare_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spare_row.add_theme_constant_override("separation", SECTION_GAP)
-	gear_col.add_child(spare_row)
-	spare_row.add_child(_spare_grid(SPARE_COLS_LEFT))
-	var spare_gap := Control.new()
-	spare_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spare_gap.custom_minimum_size = Vector2(DIVIDER_W, 0.0)
-	spare_row.add_child(spare_gap)
-	spare_row.add_child(_spare_grid(SPARE_COLS_RIGHT))
-
-	# Horizontal separator between the empty row and the equipment row.
-	gear_col.add_child(_end_rule())
-
 	var gear_row := HBoxContainer.new()
 	gear_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear_row.add_theme_constant_override("separation", SECTION_GAP)
-	gear_col.add_child(gear_row)
+	gear.add_child(gear_row)
 	gear_row.add_child(_gear_grid(ARMOR_COLS, ARMOR_SLOTS.size(), _armor_slots))
 	gear_row.add_child(HudDivider.new())
 	gear_row.add_child(_gear_grid(JEWELRY_COLS, JEWELRY_SLOTS.size(), _jewelry_slots))
@@ -212,15 +202,15 @@ func _ready() -> void:
 
 ## data = UnitView.hotbar(unit, can_act). Updates the slots in place (so an open tooltip survives).
 func show_data(data: Dictionary) -> void:
-	if _move_bar == null:
+	if _battery_bar == null:
 		return
 	_fill(_hand_slots, data.get("hands", []))
 	_fill(_weapon_slots, data.get("weapon_actions", []))
 	_fill(_spell_slots, data.get("spells", []))
 	_fill(_armor_slots, data.get("armor", []))
 	_fill(_jewelry_slots, data.get("jewelry", []))
-	_move_bar.set_values(int(data.get("move", 0)), int(data.get("max_move", 0)))
-	_ap_bar.set_values(float(data.get("ap", 0.0)), float(data.get("max_ap", 0.0)))
+	_battery_bar.set_values(data.get("battery", []), int(data.get("borrowed", -1)))
+	_ap_bar.set_values(float(data.get("ap", 0.0)), float(data.get("max_ap", 0.0)), String(data.get("walk_text", "")))
 	_order.clear()
 	for s: HotbarSlot in _action_slots:
 		if s.is_usable():
@@ -229,10 +219,24 @@ func show_data(data: Dictionary) -> void:
 		_cursor_id = _order[0] if not _order.is_empty() else -1
 	_refresh_marks()
 
-## Hovering a reachable tile: the movement bar marks what walking there would spend. cost <= 0 clears.
-func set_move_preview(cost: int) -> void:
-	if _move_bar != null:
-		_move_bar.set_preview(cost)
+## Outside a fight the same bar stays: abilities greyed, and the big button uses what stands next to you. `states` = key -> {enabled, tip, text?}.
+func set_exploring(on: bool, states: Dictionary = {}) -> void:
+	if _end_btn == null:
+		return
+	_exploring = on
+	_side_state = states
+	_end_btn.text = "USE" if on else "END TURN"
+	_end_btn.tooltip_text = String(states.get("use", {}).get("tip", "")) if on else END_TIP
+	for key: String in _side_btns:
+		var state: Dictionary = states.get(key, {})
+		var b: Button = _side_btns[key]
+		b.text = String(state.get("text", SIDE_BUTTONS[key][0]))
+		b.tooltip_text = String(state.get("tip", NOT_IN_FIGHT))
+
+## Hovering a reachable tile: the AP bar marks what walking there would spend. cost <= 0 clears.
+func set_move_preview(cost: float) -> void:
+	_move_preview = cost
+	_refresh_ap_preview()
 
 func set_mode(p_mode: Mode, can_end_turn: bool) -> void:
 	mode = p_mode
@@ -241,6 +245,8 @@ func set_mode(p_mode: Mode, can_end_turn: bool) -> void:
 	_end_btn.disabled = not (mode == Mode.READY and can_end_turn)
 	_esc_btn.disabled = mode == Mode.LOCKED
 	_bag_btn.disabled = mode != Mode.READY
+	for key: String in _side_btns:
+		(_side_btns[key] as Button).disabled = mode != Mode.READY or not bool(_side_state.get(key, {}).get("enabled", false))
 	_apply_lock()
 	_refresh_marks()
 
@@ -253,8 +259,25 @@ func _apply_lock() -> void:
 		s.set_locked(idle)
 	for s: HotbarSlot in _hand_slots + _armor_slots + _jewelry_slots:
 		s.set_locked(mode != Mode.READY)
-	_ap_bar.set_enabled(not idle)
-	_move_bar.set_enabled(not idle)
+	_ap_bar.set_enabled(not idle and not _exploring)
+	_battery_bar.set_enabled(not idle and not _exploring)
+
+## The screen point of an ability's slot: where its card is dealt from. Vector2.INF when it has none.
+func slot_center(action_id: int) -> Vector2:
+	for s: HotbarSlot in _action_slots:
+		if not s.is_blank() and s.key == action_id:
+			return s.get_global_rect().get_center()
+	return Vector2.INF
+
+func flash_spent_energy(count: int) -> void:
+	_battery_bar.flash_spent(count)
+
+func flash_gained_energy(count: int) -> void:
+	_battery_bar.flash_gained(count)
+
+## A new turn: the AP blocks above `from` fill one at a time.
+func play_ap_refill(from: float) -> void:
+	_ap_bar.play_refill(from)
 
 ## The ability being aimed (drawn inverted), or -1, and the tier it is being aimed at. The AP bar previews that tier's cost.
 func set_aiming(action_id: int, tier := 1) -> void:
@@ -339,17 +362,6 @@ func _gear_grid(columns: int, count: int, bucket: Array) -> GridContainer:
 		g.add_child(_make_slot(HotbarSlot.Kind.GEAR, Vector2(CELL, CELL), bucket))
 	return g
 
-## One row of empty slots. They stay blank (set_data({}) in setup), so they draw as the empty-slot sprite and ignore clicks.
-func _spare_grid(columns: int) -> GridContainer:
-	var g := GridContainer.new()
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.columns = columns
-	g.add_theme_constant_override("h_separation", GAP)
-	g.add_theme_constant_override("v_separation", GAP)
-	for i in columns:
-		g.add_child(_make_slot(HotbarSlot.Kind.GEAR, Vector2(CELL, CELL), _spare_slots))
-	return g
-
 func _build_side_panel() -> PanelContainer:
 	var side := PanelContainer.new()
 	side.add_theme_stylebox_override("panel", HudStyle.frame())
@@ -367,7 +379,7 @@ func _build_side_panel() -> PanelContainer:
 	_end_btn.text = "END TURN"
 	_end_btn.focus_mode = Control.FOCUS_NONE
 	_end_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_end_btn.tooltip_text = "End this unit's turn."
+	_end_btn.tooltip_text = END_TIP
 	_end_btn.pressed.connect(_on_end_pressed)
 	end_slot.add_child(_end_btn)
 	_confirm_box = VBoxContainer.new()
@@ -390,22 +402,24 @@ func _build_side_panel() -> PanelContainer:
 	col.add_child(_end_rule())
 	var small := GridContainer.new()
 	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	small.columns = 2
-	small.add_theme_constant_override("h_separation", 6)
-	small.add_theme_constant_override("v_separation", 6)
+	small.columns = 3
+	small.add_theme_constant_override("h_separation", SMALL_GAP)
+	small.add_theme_constant_override("v_separation", SMALL_GAP)
 	col.add_child(small)
-	_esc_btn = _small_button("Esc", "Back / cancel (Esc or right click)")
+	_esc_btn = _small_button("ESC", "Back, take back this turn's walk, or pause (Esc)")
 	_esc_btn.pressed.connect(func() -> void: back_pressed.emit())
-	_bag_btn = _small_button("I", "Equipment (I)")
+	_bag_btn = _small_button("BAG", "Gear and skills (I)")
 	_bag_btn.pressed.connect(func() -> void: inventory_pressed.emit())
-	var zoom_in := _small_button("+", "Zoom in (mouse wheel)")
-	zoom_in.pressed.connect(func() -> void: zoom_requested.emit(true))
-	var zoom_out := _small_button("-", "Zoom out (mouse wheel)")
-	zoom_out.pressed.connect(func() -> void: zoom_requested.emit(false))
-	for b: Button in [_esc_btn, _bag_btn, zoom_in, zoom_out]:
-		HudStyle.style_button(b, 2)
+	small.add_child(_esc_btn)
+	small.add_child(_bag_btn)
+	for key: String in SIDE_BUTTONS:
+		var b := _small_button(SIDE_BUTTONS[key][0], NOT_IN_FIGHT)
+		b.pressed.connect(func() -> void: side_pressed.emit(key))
+		_side_btns[key] = b
 		small.add_child(b)
 	HudStyle.style_button(_end_btn, 2)
+	for b: Button in small.get_children():
+		HudStyle.style_button(b, 2)
 	return side
 
 func _end_rule() -> Control:
@@ -418,7 +432,8 @@ func _small_button(text: String, tip: String) -> Button:
 	b.text = text
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(72, 40)
+	b.custom_minimum_size = Vector2(SMALL_W, 40)
+	b.add_theme_font_size_override("font_size", SMALL_FONT)
 	return b
 
 func _answer_button(text: String, index: int) -> Button:
@@ -456,20 +471,32 @@ func _refresh_ap_preview() -> void:
 	if _ap_bar == null:
 		return
 	var cost := 0.0
+	var pips: Array = []
 	if mode != Mode.LOCKED:
 		if _hover_slot != null and (mode == Mode.READY or mode == Mode.AIMING):
-			cost = _hover_slot.cost_for_tier(_aim_tier + 1) if _hover_slot.key == _aim_id else _hover_slot.ap_cost
+			var tier := _aim_tier + 1 if _hover_slot.key == _aim_id else 1
+			cost = _hover_slot.cost_for_tier(tier)
+			pips = _hover_slot.pips_for_tier(tier)
 		elif _aim_id >= 0:
 			cost = _slot_cost(_aim_id, _aim_tier)
+			pips = _slot_pips(_aim_id, _aim_tier)
 		elif _cursor_shown and mode == Mode.READY:
 			cost = _slot_cost(_cursor_id)
-	_ap_bar.set_preview(cost)
+			pips = _slot_pips(_cursor_id, 1)
+	_ap_bar.set_preview(cost if cost > 0.0 else _move_preview)
+	_battery_bar.set_preview(pips)
 
 func _slot_cost(action_id: int, tier := 1) -> float:
 	for s: HotbarSlot in _action_slots:
 		if not s.is_blank() and s.key == action_id:
 			return s.cost_for_tier(tier)
 	return 0.0
+
+func _slot_pips(action_id: int, tier: int) -> Array:
+	for s: HotbarSlot in _action_slots:
+		if not s.is_blank() and s.key == action_id:
+			return s.pips_for_tier(tier)
+	return []
 
 func _style_confirm() -> void:
 	_yes_btn.text = "%sYES" % ["\u25b6 " if _end_cursor == 0 else ""]

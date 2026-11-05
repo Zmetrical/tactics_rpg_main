@@ -47,7 +47,6 @@ func _grid() -> Grid:
 
 func _unit(file: String, side: int, cell: Vector2i) -> Unit:
 	var u := Unit.new(load("res://data/units/%s.tres" % file), side, cell)
-	u.movement = u.move_range
 	u.ap = u.max_ap
 	return u
 

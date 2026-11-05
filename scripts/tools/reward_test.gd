@@ -53,7 +53,7 @@ func _member(file: String) -> Object:
 func _test_stats() -> void:
 	var u := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	var base := {"move": u.move_range, "jump": u.jump, "spd": u.spd, "ac": u.ac, "hp": u.max_hp, "slots": u.skill_slots, "pr": u.physical_resistance, "mr": u.magic_resistance}
-	var ring := _gear({"move_bonus": 1, "jump_bonus": 1, "spd_bonus": 3, "ac_bonus": 2, "hp_bonus": 4, "memory_bonus": 1, "physical_resist": 0.1, "magic_resist": 0.15, "ap_regen_bonus": 0.25, "damage_flat": 2})
+	var ring := _gear({"move_bonus": 1, "jump_bonus": 1, "spd_bonus": 3, "ac_bonus": 2, "hp_bonus": 4, "memory_bonus": 1, "physical_resist": 0.1, "magic_resist": 0.15, "ap_max_bonus": 1.0, "damage_flat": 2})
 	u.equipment.try_equip(ring)
 	_check("move_bonus", u.move_range == base["move"] + 1)
 	_check("jump_bonus", u.jump == base["jump"] + 1)
@@ -65,7 +65,7 @@ func _test_stats() -> void:
 	_check("magic_resist", is_equal_approx(u.magic_resistance, base["mr"] + 0.15))
 	var ap := u.ap
 	u.start_turn()
-	_check("ap_regen_bonus", is_equal_approx(u.ap, minf(ap + 2.25, u.max_ap)))
+	_check("ap_max_bonus", is_equal_approx(u.max_ap, 6.0))
 	var slot := u.equipment.pick_ring_slot()
 	for s: int in [Equipment.Slot.RING_1, Equipment.Slot.RING_2]:
 		if u.equipment.get_item(s) == ring:

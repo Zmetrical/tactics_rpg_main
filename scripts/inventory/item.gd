@@ -47,7 +47,7 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var hp_bonus: int = 0
 ## Flat bonus damage on everything the wearer does.
 @export var damage_flat: int = 0
-@export var ap_regen_bonus: float = 0.0
+@export var ap_max_bonus: float = 0.0
 ## Charged abilities land this fraction sooner (0.25 = 25% fewer ticks' wait).
 @export var charge_bonus: float = 0.0
 @export var physical_resist: float = 0.0
@@ -116,8 +116,8 @@ func stat_summary() -> String:
 	for row: Array in [[move_bonus, "Move"], [jump_bonus, "Jump"], [spd_bonus, "SPD"], [ac_bonus, "AC"], [hp_bonus, "HP"], [memory_bonus, "memory"], [damage_flat, "damage"]]:
 		if row[0] != 0:
 			parts.append("%+d %s" % [row[0], row[1]])
-	if ap_regen_bonus != 0.0:
-		parts.append("%+.2f AP regen" % ap_regen_bonus)
+	if ap_max_bonus != 0.0:
+		parts.append("%+d max AP" % roundi(ap_max_bonus))
 	if charge_bonus != 0.0:
 		parts.append("%+d%% charge speed" % roundi(charge_bonus * 100.0))
 	if physical_resist != 0.0:

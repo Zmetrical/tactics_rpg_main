@@ -739,7 +739,7 @@ def ruin_terraces():
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
-# Castle pieces (overworld_castle.md, owner: the castle buildings are prefabs like the node structures). Placed by
+# Castle pieces (docs/archive/overworld/overworld_castle.md, owner: the castle buildings are prefabs like the node structures). Placed by
 # scripts/run/overworld_castle_wards.gd on the summit (castle_keep_*) and on the ward terraces (castle_<ward kind>_*). Colours come from the
 # castle tones (data/run/overworld_castle_cfg.gd TONES: sandstone, slate roofs, terracotta accent on "root"). Style: chunky, round towers with
 # slate cones, stepped gable roofs, arched windows / gates / colonnades, ruined in clean steps.

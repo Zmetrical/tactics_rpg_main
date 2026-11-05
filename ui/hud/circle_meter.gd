@@ -18,6 +18,11 @@ const TRACK := 7.0
 const EDGE := 9.0
 const RADIUS := 10.0
 const FONT := 16
+## A stack gained pops the ring, stacks spent burst it, brighter and larger.
+const POP_SCALE := 1.25
+const BURST_SCALE := 1.6
+const BURST_FLASH := Color(2.5, 2.5, 2.5)
+const POP_TIME := 0.16
 
 @export var fill_color: Color = Palette.INK:
 	set(value):
@@ -27,6 +32,7 @@ const FONT := 16
 var value := 0
 var max_value := 7
 var _tex: ImageTexture = null
+var _pop_tween: Tween = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -34,12 +40,31 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(IMG * SCALE, IMG * SCALE)
 	_rebuild()
 
-func set_value(new_value: int, new_max: int) -> void:
+## react = this is the same unit's number changing, not a different unit coming up: a stack pops the ring, and stacks spent burst it.
+func set_value(new_value: int, new_max: int, react := false) -> void:
 	if new_value == value and new_max == max_value and _tex != null:
 		return
+	var gained := new_value > value
+	var spent := new_value < value
 	value = new_value
 	max_value = maxi(new_max, 1)
 	_rebuild()
+	if react and is_inside_tree():
+		if gained:
+			_pop(POP_SCALE, Color.WHITE)
+		elif spent:
+			_pop(BURST_SCALE, BURST_FLASH)
+
+func _pop(from_scale: float, flash: Color) -> void:
+	if _pop_tween != null:
+		_pop_tween.kill()
+	offset_transform_enabled = true
+	offset_transform_scale = Vector2.ONE * from_scale
+	modulate = flash
+	_pop_tween = create_tween().set_parallel(true)
+	_pop_tween.set_ignore_time_scale(true)
+	_pop_tween.tween_property(self, "offset_transform_scale", Vector2.ONE, POP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_tween.tween_property(self, "modulate", Color.WHITE, POP_TIME)
 
 ## Pixels lit in the fill band for the current value (used by the tests).
 func filled_pixels() -> int:

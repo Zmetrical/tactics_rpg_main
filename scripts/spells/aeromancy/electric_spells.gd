@@ -37,7 +37,7 @@ static func chain_arc() -> SpellDef:
 	s.aim_text = "Target: one enemy with a clear line."
 	s.effect_text = "Deals {dmg} to the target."
 	s.tier_text = [
-		"No [Bounce].",
+		"",
 		"Adds one [Bounce], in a direction you choose.",
 		"Adds a second [Bounce] opposite the first. They rotate together.",
 	]
@@ -47,9 +47,9 @@ static func thunder() -> SpellDef:
 	var s := _base(&"thunder", "Thunder", 12, 3, 6, "3d6")
 	s.area_radius = 1  # the base cross; also what the combat director reads to stage a burst
 	s.aim_text = "Target: a tile, or a unit to follow."
-	s.effect_text = "Deals {dmg} to every unit in the [Spread].\nTiles added by tiers take {echo} of the roll."
+	s.effect_text = "Deals {dmg} to every unit in a 5-tile plus, its [Spread].\nTiles added by tiers take {echo} of the roll."
 	s.tier_text = [
-		"Plus shape: 5 tiles.",
+		"",
 		"Each arm 1 tile longer: 9 tiles.",
 		"Each arm 2 tiles longer, corners filled: 17 tiles.",
 	]
@@ -58,9 +58,9 @@ static func thunder() -> SpellDef:
 static func bolt() -> SpellDef:
 	var s := _base(&"bolt", "Bolt", 25, 2, 8, "2d8")
 	s.aim_text = "Target: a direction (1 of 8)."
-	s.effect_text = "Deals {dmg} to every unit it [Pierce]s."
+	s.effect_text = "Deals full {dmg} to every unit it [Pierce]s."
 	s.tier_text = [
-		"Every unit takes full damage.",
+		"",
 		"The last unit hit takes {last} more damage.",
 		"Adds two {side}-tile lines beside the last unit, one on each side, dealing {echo} of the roll.",
 	]
@@ -71,7 +71,7 @@ static func surge() -> SpellDef:
 	s.aim_text = "Target: a path of up to {path} tiles, drawn one tile at a time."
 	s.effect_text = "Deals {dmg} to the first unit on the path, allies included."
 	s.tier_text = [
-		"One path, one victim.",
+		"",
 		"Adds a {f1len}-tile fork from the unit hit, dealing {f1pct} of the roll to the first new unit on it.",
 		"Adds a {f2len}-tile fork from the fork's victim, dealing {f2pct} of the roll to the first new unit on it.",
 	]

@@ -7,7 +7,7 @@ Grilled with the owner on 2026-11-01. Spec: `docs/exploration_mode.md`. Read thi
 | 1 | Dice board | Dice movement removed (roll card, steps, fork arrows, landing). Checks stay, now triggered inside the scenes. | Owner dislikes the current navigation. | — |
 | 2 | Overview map | Read-only world map (key M). Shows revealed roads and fog. Rooms (nodes) are drawn ONLY once the party has been in them. You travel by walking, never by clicking the map. | Skald-style map screen; discovery by walking. | fast travel is wanted |
 | 3 | World stitching | One hand-made scene per location (room node or road space), joined by exits, short transition. No streaming world. | Reuses the battle map loader and grid. | scenes feel too chopped |
-| 4 | Exploration movement | Tile by tile on the battle grid: click-to-move pathfinding + WASD single steps. | No grid snapping at combat start; reuses Stage3D / Grid. | — |
+| 4 | Exploration movement | Tile by tile on the battle grid: click-to-move pathfinding. (WASD steps removed 2026-11-02, see `2026-11-02-seamless-explore-readable-props.md`.) | No grid snapping at combat start; reuses Stage3D / Grid. | — |
 | 5 | Party on screen | Leader + followers trailing one tile behind each (Octopath Traveler style). | Everyone is already on the map when combat starts. | — |
 | 6 | Combat start / positioning | Same scene, controls switch. DOS2-style: when you see the enemy first you may split the party and move members one by one, then attack first for a surprise round. When a fight triggers on you (random encounter, ambush, spotted, band arrives) a deployment phase opens on highlighted tiles. | Planning rewarded; random spawns stay fair. | — |
 | 7 | World time | Entering a new location = 1 world tick. Rivals and wandering bands move one location per tick (personality may grant rare bonus moves). Nothing ticks inside a scene or in combat (fleeing costs 1 tick). Old round tuning converts at 1 round = 4 ticks. | Step-based, deterministic, fits turn-based combat. | ticks feel too slow / fast |
@@ -37,7 +37,7 @@ Grilled with the owner on 2026-11-01. Spec: `docs/exploration_mode.md`. Read thi
 ## Open / deferred
 - Save (E8): rivals' plans and sightings are **not** saved; a loaded rival re-plans from what it sees. Revisit if loads change rival behaviour noticeably.
 - Dice items (double / short / fixed / lucky die): **assumed** sell-only (no movement use, out of shop stock), first option offered; owner said "accept" without picking. Revisit when a new effect is wanted.
-- Spoils / shop / campfire screens: **assumed** to stay separate screens via RunFlow, resuming the exploration scene at the stored location and member cells. Revisit when an in-scene overlay is wanted.
+- Shop / campfire screens: **assumed** to stay separate screens via RunFlow, resuming the exploration scene at the stored location and member cells. Revisit when an in-scene overlay is wanted. Spoils became a popup over the scene on 2026-11-02.
 - Roads on the overview: **assumed** revealed = roads you walked + one location ahead along each exit of the current location. Revisit if the map should show less.
 - Encounter numbers (base chance, decay, floor, safe ticks): **assumed** values in the spec section 11; tune after E5 play.
 - Battle code edits (surprise round, deployment, building a Battle from a live scene) are required by this feature and are **assumed** approved within the files the spec lists.

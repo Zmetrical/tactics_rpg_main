@@ -1,5 +1,5 @@
 extends RefCounted
-## Fog of war + road segments (overworld_fog_roads.md). Presentation only: roads, path cells, voxels and hashes never change, RunMap
+## Fog of war + road segments (docs/archive/overworld/overworld_fog_roads.md). Presentation only: roads, path cells, voxels and hashes never change, RunMap
 ## reachability never changes. Tunables ONLY here. Distances are path cells (1 cell = 1 world unit = 4 voxel columns) x SPACING_SCALE
 ## unless the name says otherwise; times in seconds. Both toggles off = the map exactly as before.
 

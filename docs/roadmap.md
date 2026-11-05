@@ -1,24 +1,25 @@
 # Roadmap to 10
 
-Fixes the findings of `docs/game_review_2026-11.md`. Written 2026-11-02. Each phase gets its own spec and task plan when you start it; this file sets the direction and the order.
+Fixes the findings of the first game review (November 2026, now only in git history). Written 2026-11-02. Each phase gets its own spec and task plan when you start it; this file sets the direction and the order.
 
 **A 10 means best in its class at what this game is trying to be,** not the most content of any game in the genre.
 
 ## Start here (new session)
 
-**Read in this order:** this file, `docs/superpowers/specs/2026-11-02-living-battlefield-design.md`, `docs/game_review_2026-11.md` (its own roadmap section is replaced by this file), `docs/set_dressing_rules.md` for scenery.
+**Read in this order:** `docs/features.md` for what the game does today, this file, `docs/decisions/2026-11-02-living-battlefield-design.md`, `docs/set_dressing_rules.md` for scenery, `docs/ui_game_readability.md` and `docs/game_design_criteria.md` for what every design is checked against, `docs/game_review_demo.md` for the current demo list.
 
 **Where things stand:**
-- **Phase 1 is built except the export test,** which the owner deferred until a shareable build is wanted. `export_presets.cfg` is committed but untested, because no 4.7.2 export templates are installed. Its playtest hasn't happened. AC now lowers hit chance and resistance is on. Plan: `docs/superpowers/plans/2026-11-02-phase-1-honest-rules.md`. The living battlefield design is approved by the owner.
+- **Phase 1 is built except the export test,** which the owner deferred until a shareable build is wanted. `export_presets.cfg` is committed but untested, because no 4.7.2 export templates are installed. Its playtest hasn't happened. AC now lowers hit chance and resistance is on. The living battlefield design is approved by the owner.
 - **Weapons and classes are decided:** `docs/decisions/2026-11-02-weapons-and-classes.md`. It replaces this file's Advantage proposal and weapon table where they differ, and its open list needs answers before the Phase 3 plan.
 - **Phase 2 (sound) is built and awaits the owner's ear test.** Every cue has a CC0 file (`audio/CREDITS.md`). The files were picked by name, without being heard, so some may need swapping in `scripts/audio/sound_catalog.gd`.
-- **Phase 3 (weapons and classes) is built and awaits the owner's test.** Plan: `docs/superpowers/plans/2026-11-02-phase-3-weapons-and-classes.md`. 
-- **Phase 4 (enemies that think) is built and awaits the owner's test.** Plan: `docs/superpowers/plans/2026-11-02-phase-4-enemies-that-think.md`. Decisions: `docs/decisions/2026-11-02-enemies-that-think.md`.
+- **Phase 3 (weapons and classes) is built and awaits the owner's test.**
+- **Phase 4 (enemies that think) is built and awaits the owner's test.** Decisions: `docs/decisions/2026-11-02-enemies-that-think.md`.
 - **Phase 5 (surfaces and the battlefield) is built and awaits the owner's test.** Physical attacks read the weapon's condition; magic reads the ground: `docs/decisions/2026-11-02-magic-reads-the-ground.md`. How surfaces look at the game's camera has not been checked by anyone.
 - **Phase 6 (rewards and builds) is built and awaits the owner's test.** Decisions: `docs/decisions/2026-11-02-rewards-and-builds.md`.
 - **Phase 7 (death that matters) is built and awaits the owner's test.** Decisions: `docs/decisions/2026-11-02-death-that-matters.md`.
 - **Phase 8 (campaign and replay) is built as found, not told, and awaits the owner's read and test.** No plot told, no rival faces or lines: `docs/decisions/2026-11-02-found-not-told.md`.
-- Next step: the owner plays Phases 1 to 8 and reads the text. Phase 9 (final polish) follows. Install export templates and test the export when a shareable build is wanted.
+- **The AP and Energy economy is built and awaits the owner's test:** `docs/decisions/2026-11-03-ap-energy-economy.md`, rules as built in `docs/action_points.md`.
+- **Next step: `docs/polish_roadmap.md`,** which takes over from Phase 9 (draft for the owner's review).
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
 1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.
@@ -55,7 +56,7 @@ From 8 to 10 comes from watching real people play.
 
 **Careful with:**
 - **`run_save.dat` is the owner's save.** The explore scene and `EXPLORE_AUTOFIGHT` write to it, and it must never be deleted. `EXPLORE_SHOT` and the scene preview don't save.
-- `art/explore/` (about 200 MB) is deliberately not in git; `tools/import_synty.py` brings it in.
+- `art/explore/` is in git today, about 730 files. `tools/import_synty.py` rebuilds it from the owner's Unity projects.
 - Check `git status` for what's uncommitted before assuming anything is saved.
 
 ## The game this roadmap builds
@@ -116,7 +117,7 @@ These are starting values for testing.
 
 **The fit test.** A mechanic only gets in if it uses at least two systems you already have and changes where someone stands or what they risk. Anything else is shoved in.
 
-**Approved by you,** designed in `docs/superpowers/specs/2026-11-02-living-battlefield-design.md`:
+**Approved by you,** designed in `docs/decisions/2026-11-02-living-battlefield-design.md`:
 
 | Mechanic | Borrowed from |
 |---|---|

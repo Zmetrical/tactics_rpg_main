@@ -1,6 +1,6 @@
 # Death that matters — decisions
 
-Owner answers of 2026-11-02 for roadmap Phase 7. The core rules are in `docs/superpowers/specs/2026-11-02-living-battlefield-design.md` section 5. All numbers are starting values for testing.
+Owner answers of 2026-11-02 for roadmap Phase 7. The core rules are in `docs/decisions/2026-11-02-living-battlefield-design.md` section 5. All numbers are starting values for testing.
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|

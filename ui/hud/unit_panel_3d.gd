@@ -10,22 +10,46 @@ extends Control
 ## Display only: it ignores the mouse. Data comes in as UnitView dictionaries.
 
 const Palette = preload("res://ui/theme/gbc_palette.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const DiamondPortrait = preload("res://ui/hud/diamond_portrait.gd")
 const StatBar = preload("res://ui/hud/stat_bar.gd")
-const CircleMeter = preload("res://ui/hud/circle_meter.gd")
+const AbilityCard = preload("res://ui/hud/ability_card.gd")
 
 enum PanelSide { LEFT, RIGHT }
 enum SideMode { FIXED, MAP_CENTER, OPPOSITE }
 
 const FLAT_W := 320
-## Header (72) + three bar rows + padding.
-const H_BASE := 208
+## Portrait beside the name, HP and the two thin bars, padding.
+const H_BASE := 124
+## The name under the portrait. 8 letters fit at the large size, 11 at the small one, in the column's 100 px.
+const NAME_FONT := 16
+const NAME_FONT_SMALL := 12
+const NAME_LARGE_CHARS := 8
 ## Pixels the far edge rises (also the quad's headroom). Must match the shader's `lift`.
 const LIFT := 16
 ## Gap between the sprite's edge and the panel, and the keep-clear margin at the screen edge.
 const GAP := 10
 const MARGIN := 8
 const SIDE_HYSTERESIS := 24.0   # pixels; stops the panel flipping back and forth while the camera turns
+## The panel's reactions to an attack (feel_recoil, feel_jolt). Pixels and real seconds. They move Screen, not
+## the panel: _place() owns the panel's position.
+const FEEL_RECOIL := 8.0
+const FEEL_RECOIL_TIME := 0.05
+const FEEL_SETTLE_TIME := 0.22
+const FEEL_JOLT := 7.0
+const FEEL_JOLT_STEP := 0.04
+const FEEL_ARRIVE_SCALE := 0.3
+const FEEL_ARRIVE_TIME := 0.16
+const FEEL_DEAL_SCALE := 0.25
+const FEEL_DEAL_TIME := 0.2
+const FEEL_RETIRE_TIME := 0.15
+const FEEL_COST_INSET := Vector2(40.0, 24.0)
+const FEEL_DODGE := 16.0
+const FEEL_DODGE_OUT := 0.1
+const FEEL_DODGE_BACK := 0.22
+const FEEL_SAG := 8.0
+const FEEL_SAG_TIME := 0.25
+const FEEL_SAG_GREY := 0.75
 
 @export var preferred_side: PanelSide = PanelSide.LEFT
 ## FIXED: always preferred_side.
@@ -56,8 +80,6 @@ const SIDE_HYSTERESIS := 24.0   # pixels; stops the panel flipping back and fort
 @onready var _hp: StatBar = %HpBar
 @onready var _barrier: StatBar = %BarrierBar
 @onready var _armor: StatBar = %ArmorBar
-@onready var _fracture: CircleMeter = %FractureMeter
-@onready var _shred: CircleMeter = %ShredMeter
 
 var _camera: Camera3D = null
 var _anchor := Callable()
@@ -69,6 +91,9 @@ var _far_is_right := true
 var _side: PanelSide = PanelSide.LEFT
 var _material: ShaderMaterial = null
 var _side_applied := false
+var _card: AbilityCard = null
+var _feel: Tween = null
+var _retiring := false   # the card is on its way out: nothing may interrupt that but feel_stop()
 var map_center := Callable()   # () -> Vector3, world position of the map centre
 var opposite_of: Control = null   # a UnitPanel3D
 
@@ -77,8 +102,11 @@ func _ready() -> void:
 	_material = (_screen.material as ShaderMaterial).duplicate() as ShaderMaterial
 	_screen.material = _material
 	_screen.texture = _viewport.get_texture()
-	_armor.fill_color = Palette.INK_LIGHT
-	_shred.fill_color = Palette.INK_LIGHT
+	_hp.number_label = %HpNumber
+	_armor.fill_color = Palette.PHYSICAL_ARMOR
+	_barrier.fill_color = Palette.MAGIC_BARRIER
+	_armor.pip_color = Palette.ARMOR_SHRED
+	_barrier.pip_color = Palette.FRACTURE
 	_apply_height(H_BASE)
 	visible = false
 
@@ -90,13 +118,25 @@ func track(camera: Camera3D, anchor: Callable, half_width_world: float) -> void:
 	_half_world = half_width_world
 
 func show_panel() -> void:
+	var arriving := not _active
 	_active = true
 	if docked:
 		visible = true
 		return
 	_place()
+	if arriving and visible:
+		_slide_out_of_unit()
+
+## The panel comes out from behind its unit, like a tab: small at the edge beside the sprite, then full size.
+func _slide_out_of_unit() -> void:
+	_screen.position = Vector2((float(FLAT_W) * 0.5) * (1.0 if _far_is_right else -1.0) * (1.0 - FEEL_ARRIVE_SCALE), 0.0)
+	_screen.scale = Vector2.ONE * FEEL_ARRIVE_SCALE
+	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(_screen, "position", Vector2.ZERO, FEEL_ARRIVE_TIME)
+	t.tween_property(_screen, "scale", Vector2.ONE, FEEL_ARRIVE_TIME)
 
 func hide_panel() -> void:
+	feel_stop()
 	_active = false
 	visible = false
 
@@ -111,22 +151,19 @@ func set_view(view: Dictionary, same_unit: bool = false) -> void:
 	_portrait.set_view(view)
 	_name.text = view["name"]
 	_team.text = view["team"]
-	_team.add_theme_color_override("font_color", view["accent"])
-	if float(view["max_ap"]) > 0.0:
-		_stats.text = "AP %s/%s  MV %d/%d" % [_num(view["ap"]), _num(view["max_ap"]), view["move"], view["max_move"]]
-		if int(view.get("skills_max", 0)) > 0:
-			_stats.text += "  SK %d/%d" % [view["skills_used"], view["skills_max"]]
-	else:
-		_stats.text = ""
-	var accent: Color = view["accent"]
-	_barrier.fill_color = accent
-	_fracture.fill_color = accent
+	_name.add_theme_color_override("font_color", view["accent"])   # the name says whose side it is
+	# A long name drops to the small size, and to a second line if it has two words. Short ones keep the large size.
+	_name.add_theme_font_size_override("font_size", NAME_FONT if String(view["name"]).length() <= NAME_LARGE_CHARS else NAME_FONT_SMALL)
+	# AP and Energy live on the hotbar. Exploring has no hotbar counts, so memory stays here.
+	_stats.text = "MEMORY %d/%d" % [view["skills_used"], view["skills_max"]] if float(view["max_ap"]) <= 0.0 and int(view.get("skills_max", 0)) > 0 else ""
+	_stats.visible = _stats.text != ""
+	_hp.fill_color = Palette.hp_color(float(view["hp"]) / maxf(float(view["max_hp"]), 1.0))
 	var snap := not same_unit
 	_hp.set_values(view["hp"], view["max_hp"], snap)
 	_barrier.set_values(view["barrier"], view["max_barrier"], snap)
 	_armor.set_values(view["armor"], view["max_armor"], snap)
-	_fracture.set_value(view["fracture"], view["max_stacks"])
-	_shred.set_value(view["shred"], view["max_stacks"])
+	_armor.set_stacks(view["shred"], view["max_stacks"], same_unit)
+	_barrier.set_stacks(view["fracture"], view["max_stacks"], same_unit)
 
 ## Marks what an attack would take off the bars (UnitView.forecast(): to_hp / to_barrier / to_armor). {} clears.
 func set_preview(forecast: Dictionary) -> void:
@@ -143,6 +180,154 @@ func set_footer(node: Control, height: int) -> void:
 	node.reparent(_viewport, false)
 	node.theme = _flat.theme   # the viewport breaks theme inheritance
 	_apply_height(H_BASE)
+
+## Shows an ability's card in place of the unit's profile, with the same tilt and placement (the attack preview and the
+## attack itself). tip = AbilityText.tooltip(). set_view() keeps updating the hidden profile, so clear_card() is up to date.
+func show_card(tip: Dictionary) -> void:
+	feel_stop()
+	_free_card()
+	var shown := tip.duplicate()
+	shown["display_only"] = true
+	shown["hints"] = []   # nothing here takes keys
+	_card = AbilityCard.new(shown)
+	_card.resized.connect(_fit_card)
+	_viewport.add_child(_card)
+	_flat.visible = false
+	_apply_height(int(AbilityCard.CARD_H))
+	_replace()
+
+## A wordy card with long gear lines can outgrow the portrait height. The viewport follows, so nothing is cut off.
+func _fit_card() -> void:
+	var needed := ceili(_card.size.y)
+	if needed != _height:
+		_apply_height(needed)
+		_replace()
+
+## The card arrives from the screen point `from` (its hotbar slot), small, and lands with a little overshoot. Vector2.INF = it pops up where it is.
+func deal_card(from: Vector2) -> void:
+	if _card == null:
+		return
+	var start := Vector2.ZERO if from == Vector2.INF else from - (position + size * 0.5)
+	_screen.position = start
+	_screen.scale = Vector2.ONE * FEEL_DEAL_SCALE
+	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(_screen, "position", Vector2.ZERO, FEEL_DEAL_TIME)
+	t.tween_property(_screen, "scale", Vector2.ONE, FEEL_DEAL_TIME)
+
+## The card goes back to the screen point `to` and the profile returns. Vector2.INF = it shrinks away where it is.
+func retire_card(to: Vector2) -> void:
+	if _card == null or _retiring:
+		return
+	var end := _screen.position if to == Vector2.INF else to - (position + size * 0.5)
+	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_retiring = true
+	t.tween_property(_screen, "position", end, FEEL_RETIRE_TIME)
+	t.tween_property(_screen, "scale", Vector2.ONE * FEEL_DEAL_SCALE, FEEL_RETIRE_TIME)
+	t.chain().tween_callback(func() -> void:
+		_feel = null
+		clear_card())
+
+## The screen point of the cost pips on a card, through the tilt: the shader's forward map, for the right end of its name bar.
+func card_cost_point() -> Vector2:
+	var total := float(_height + _footer_h)
+	var flat := Vector2(float(FLAT_W) - FEEL_COST_INSET.x, FEEL_COST_INSET.y)
+	var t := flat.x / float(FLAT_W)
+	if not _far_is_right:
+		t = 1.0 - t
+	var drawn_y := _lift_px() + total * 0.5 - _lift_px() * t + (flat.y - total * 0.5) * (1.0 - _taper_now() * t)
+	return position + Vector2(flat.x, drawn_y)
+
+## The attack was committed: the card's cost pips empty.
+func spend_card_cost() -> void:
+	if _card != null:
+		_card.spend_cost()
+
+## The hit landed: the attacker's card kicks back against `dir` and settles. strength 1 hit, 2 crit, 3 kill.
+func feel_recoil(dir: float, strength: int) -> void:
+	if _retiring:
+		return
+	var t := _feel_tween()
+	t.tween_property(_screen, "position", Vector2(-dir * FEEL_RECOIL * strength, 0.0), FEEL_RECOIL_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(_screen, "position", Vector2.ZERO, FEEL_SETTLE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## This panel's unit took the hit: it shakes side to side. strength 1 hit, 2 crit, 3 kill.
+func feel_jolt(strength: int) -> void:
+	if _retiring:
+		return
+	var t := _feel_tween()
+	var reach := FEEL_JOLT * strength
+	for swing: float in [1.0, -0.8, 0.5, -0.3, 0.0]:
+		t.tween_property(_screen, "position", Vector2(roundf(reach * swing), 0.0), FEEL_JOLT_STEP)
+
+## The blow missed this panel's unit: it sidesteps `dir` and comes back.
+func feel_dodge(dir: float) -> void:
+	if _retiring:
+		return
+	var t := _feel_tween()
+	t.tween_property(_screen, "position", Vector2(dir * FEEL_DODGE, 0.0), FEEL_DODGE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(_screen, "position", Vector2.ZERO, FEEL_DODGE_BACK).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+## The attack missed: the card sags and loses its colour until it leaves.
+func feel_sag() -> void:
+	if _retiring:
+		return
+	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(_screen, "position", Vector2(0.0, FEEL_SAG), FEEL_SAG_TIME)
+	t.tween_method(_set_grey, 0.0, FEEL_SAG_GREY, FEEL_SAG_TIME)
+
+func _set_grey(amount: float) -> void:
+	_material.set_shader_parameter("desaturate", amount)
+
+## Back to rest at once, with nothing still moving. A card on its way out finishes leaving.
+func feel_stop() -> void:
+	if _feel != null:
+		_feel.kill()
+		_feel = null
+	_screen.position = Vector2.ZERO
+	_screen.scale = Vector2.ONE
+	_set_grey(0.0)
+	if _retiring:
+		_retiring = false
+		clear_card()
+
+## One motion at a time. Ignores Engine.time_scale, or it would freeze during the hit-stop it has to land on.
+func _feel_tween() -> Tween:
+	if _feel != null:
+		_feel.kill()
+	_screen.pivot_offset = size * 0.5
+	_feel = create_tween()
+	_feel.set_ignore_time_scale(true)
+	return _feel
+
+## Turns the card to `tier` (1 = Base).
+func set_card_tier(tier: int) -> void:
+	if _card != null:
+		_card.select(tier - 1)
+
+## Back to the unit's profile.
+func clear_card() -> void:
+	if _card == null:
+		return
+	_retiring = false
+	feel_stop()
+	_free_card()
+	_flat.visible = true
+	_apply_height(H_BASE)
+	_replace()
+
+func has_card() -> bool:
+	return _card != null
+
+func _free_card() -> void:
+	if _card != null:
+		_card.free()
+		_card = null
+
+## The size changed, so place the panel again even if the camera has not moved.
+func _replace() -> void:
+	_placed_world = Vector3.INF
+	if _active and not docked:
+		_place()
 
 ## The shader's own math, run backwards: the point of the flat viewport that is drawn at `quad_pos` (relative to
 ## this panel's top-left). Vector2(-1, -1) when nothing of the card is drawn there.

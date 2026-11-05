@@ -4,6 +4,8 @@ Rules for what goes in `scenes/explore/` and where. They bind the pick list (`to
 
 Decisions behind sections 4 to 12: `docs/decisions/2026-11-02-scene-dioramas.md`. `tools/make_scenes.py` builds to these rules: a story's layout is a `st_*`, `rm_*` or `cs_*` function, placed by a `Stamp`.
 
+Whether the player can read what stands there, and what it does, is `docs/ui_game_readability.md`.
+
 ## 1. Theme and goal
 
 **Goal: every scene is a handcrafted diorama.** It looks like a model someone built by hand on a table: one piece of shaped land, one story, framed like a shot in a film. If a screenshot could be described as "assets on a flat board", the scene has failed, however many models it holds.
@@ -20,8 +22,8 @@ Ask of every model: *could this stand in a 13th-century village, road or castle?
 |---|---|
 | Fantasy Kingdom | buildings, village props, trees, bushes |
 | Knights | everything of stone in a castle: walls, towers, gates, keep, chapel, hall (assembled, section 8) |
-| Nature Biomes: Meadow Forest | grass, flowers, rocks, stone walls, camp (no birch or fruit trees: their separate leaves read as noise) |
-| Nature Biomes: Enchanted Forest | deep forest trees, ferns, undergrowth, small mushrooms, logs |
+| Nature Biomes: Meadow Forest | grass, flowers, rocks, stone walls, camp (no bushes, birch or fruit trees: their separate leaves read as noise) |
+| Nature Biomes: Enchanted Forest | small mushrooms, pebbles, logs (no trees, ferns or undergrowth: leaf cards) |
 | Elven Realm, Ancient Empire | only neutral plants and flowers |
 | Dungeon, Dungeon Map, Arid Desert, Tropical Jungle | not used |
 
@@ -195,7 +197,7 @@ Fences, hedges and walls **enclose something**: a pen, a field, a yard, a road e
 
 Plants grow where the land says they would, in masses with clearings:
 
-- **Trees** pack along crests, frames and water, mixed in species and rotated. Solid low-poly crowns everywhere; only the deep forest keeps its leafy trees. Tall in the middle of a mass, smaller at its edge.
+- **Trees** pack along crests, frames and water, mixed in species and rotated. Solid low-poly crowns everywhere: no model with separate leaf cards, in any region (`docs/ui_game_readability.md` O9). Crowns, bushes and rocks do not intersect (`CROWN` in `tools/make_scenes.py`). Tall in the middle of a mass, smaller at its edge.
 - **Bushes** step down from trees to open ground, so a wood has an edge rather than a line.
 - **Ground cover** gathers under trees, along walls and at water. It thins out towards road and arena. Lone tufts spread evenly over open ground read as noise.
 - **Water** has reeds and rocks on its banks.
@@ -208,7 +210,7 @@ Plants grow where the land says they would, in masses with clearings:
 ## 12. Light and camera
 
 - **Light comes from the scene's story**, within its region's palette (`LOOK` in `data/run/explore_regions.gd`): dusk at a camp, cold dawn on a battlefield, noon in a market. Strong direction, long shadows. Light may change between neighbouring squares.
-- **Opening shot:** on the first visit of a run to an elite, miniboss, hub, shop, castle gate or keep room (`OPENING_SHOT_ROOMS`), the camera sweeps the scene for 2 to 3 seconds. It can be skipped. Road squares never play it.
+- **The camera stays the same on entering a place** (owner, 2026-11-02): it keeps its turn and zoom between scenes, and no opening shot plays. A scene must read from the game's normal view.
 - **Foreground framing:** branches, rocks or wall tops at the near edge frame the view like a shot in a film. They **fade** when a unit or the cursor is behind them, and as the camera turns.
 
 ## 13. Model import rules

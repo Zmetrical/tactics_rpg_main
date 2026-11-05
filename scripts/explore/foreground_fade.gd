@@ -7,7 +7,6 @@ const SyntyProp = preload("res://scripts/explore/synty_prop.gd")
 const INTERVAL := 0.12
 const TALL := 1.6              # tiles; lower scenery cannot hide anything
 const KIT_HEIGHT := 4.5        # assemblies carry no height of their own
-const REACH := 1.25            # the ground a tile of height hides behind it, at the stage's camera pitch
 
 var _stage: Stage3D
 var _grid
@@ -37,21 +36,26 @@ func _process(delta: float) -> void:
 	for u in _stage._sprites.keys():
 		targets.append(_stage.unit_rest(u))
 	var cam := _stage.camera
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := get_viewport().get_mouse_position()	
 	var hover: Vector2i = Stage3D.pick_cell(cam.project_ray_origin(mouse), cam.project_ray_normal(mouse), _grid)
 	if _grid.has_tile(hover):
 		targets.append(_stage.cell_top(hover))
-	var back := Vector3(cam.global_basis.z.x, 0.0, cam.global_basis.z.z).normalized()
+	var right := cam.global_basis.x
 	for p: Dictionary in _props:
 		var node: Node3D = p["node"]
 		if not is_instance_valid(node):
 			continue
+		var base := node.global_position
 		var hides := false
-		for t in targets:
-			var v := node.global_position - t
-			v.y = 0.0
-			var along := v.dot(back)
-			if along > 0.0 and along < float(p["h"]) * REACH + float(p["r"]) and (v - back * along).length() < float(p["r"]) + 0.5:
-				hides = true
-				break
+		if not cam.is_position_behind(base):
+			# Where the prop is drawn on screen. It only fades when a target really is inside that and further from the camera: a see-through
+			# prop breaks up under the dither filter, so fading one that hides nothing just adds noise.
+			var r: float = p["r"]
+			var box := Rect2(cam.unproject_position(base - right * r), Vector2.ZERO)
+			box = box.expand(cam.unproject_position(base + right * r)).expand(cam.unproject_position(base + Vector3.UP * float(p["h"])))
+			var own := cam.global_position.distance_to(base)
+			for t in targets:
+				if box.has_point(cam.unproject_position(t)) and cam.global_position.distance_to(t) > own:
+					hides = true
+					break
 		(node as SyntyProp).set_ghost(hides)

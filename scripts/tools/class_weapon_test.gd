@@ -99,10 +99,12 @@ func _cond(label: String, pair: Array, want: bool, others: Array = []) -> void:
 	_check("get_roll_mode: %s" % label, (Rules.get_roll_mode(a, pair[1], ab, units) == Rules.Mode.ADV) == want)
 
 func _test_conditions() -> void:
+	Rules.map = null   # no battle here: nothing but units blocks a push
 	var d := _duel("longsword")
-	_cond("sword, undamaged", d, true)
-	d[1].hp -= 1
-	_cond("sword, damaged", d, false)
+	_cond("sword, alone with the target", d, true)
+	var crowd := _unit("goblin", Unit.Side.ENEMY)
+	crowd.cell = Vector2i(-1, 0)
+	_cond("sword, someone else next to the target", d, false, [crowd])
 	d = _duel("spear")
 	_cond("spear, alone", d, false)
 	var ally := _unit("mage")
@@ -111,19 +113,18 @@ func _test_conditions() -> void:
 	ally.hp = 0
 	_cond("spear, beside a dead ally", d, false, [ally])
 	d = _duel("greataxe")
-	_cond("axe, healthy", d, false)
-	d[1].hp = 1
-	_cond("axe, below half", d, true)
+	_cond("axe, one enemy close", d, false)
+	var second := _unit("goblin", Unit.Side.ENEMY)
+	second.cell = Vector2i(2, 0)
+	_cond("axe, two enemies close", d, true, [second])
 	d = _duel("mace")
-	_cond("mace, no Shred", d, false)
-	d[1].armor_shred_stacks = 1
-	_cond("mace, Shred", d, true)
+	_cond("mace, open behind", d, false)
+	_cond("mace, unit behind", d, true, [crowd])
 	d = _duel("shortbow")
 	d[1].cell = Vector2i(5, 0)   # not adjacent: a bow beside its target has Disadvantage too
-	d[0].movement = d[0].move_range
-	_cond("bow, stayed still", d, true)
-	d[0].movement = 0
-	_cond("bow, moved", d, false)
+	_cond("bow, inside its range", d, false)
+	d[1].cell = d[0].cell + Vector2i(d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability.range_tiles, 0)
+	_cond("bow, at maximum range", d, true)
 	d = _duel("crossbow")
 	d[1].cell = Vector2i(5, 0)
 	_cond("crossbow, level", d, false)
@@ -140,16 +141,14 @@ func _test_conditions() -> void:
 	d = _duel("ember_staff")
 	d[1].standing_on = &"water"
 	_cond("cinder staff ignores water", d, false)
-	# A longsword on a damaged target, so only the tested source can give Advantage.
+	# Another unit beside the target, so only the tested source can give Advantage.
 	d = _duel("longsword")
-	d[1].hp -= 1
 	d[1].facing = Vector2i(0, 1)
-	_cond("flanking_no_longer_gives_advantage", d, false)
+	_cond("flanking_no_longer_gives_advantage", d, false, [crowd])
 	for id: StringName in [&"exposed", &"restrained", &"stun", &"silence"]:
 		d = _duel("longsword")
-		d[1].hp -= 1
 		d[1].statuses[id] = 1
-		_check("status gives Advantage: %s" % id, Rules.get_roll_mode(d[0], d[1], d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [d[0], d[1]]) == Rules.Mode.ADV)
+		_check("status gives Advantage: %s" % id, Rules.get_roll_mode(d[0], d[1], d[0].equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [d[0], d[1], crowd]) == Rules.Mode.ADV)
 
 func _test_flat_bonuses() -> void:
 	var d := _duel("longsword")
@@ -395,12 +394,14 @@ func _test_forecast() -> void:
 	t.ac = 16
 	a.height = 1
 	t.facing = Vector2i(-1, 0)
-	var lines: Array = Array(Rules.explain(a, t, axe, [a, t]))
-	_check("forecast_explains_every_bonus: Advantage names its cause", _has_line(lines, "Advantage: target below half HP (Axe)"))
+	var near := _unit("goblin", Unit.Side.ENEMY)
+	near.cell = a.cell + Vector2i(1, 0)
+	var lines: Array = Array(Rules.explain(a, t, axe, [a, t, near]))
+	_check("forecast_explains_every_bonus: Advantage names its cause", _has_line(lines, "Advantage: 2 enemies next to you (Axe)"))
 	_check("forecast_explains_every_bonus: matchup", _has_line(lines, "Strong: Axe vs Plate +25%"))
-	_check("forecast_explains_every_bonus: behind", _has_line(lines, "Behind +10%"))
-	_check("forecast_explains_every_bonus: high ground", _has_line(lines, "High ground +5%"))
-	_check("forecast_explains_every_bonus: AC", _has_line(lines, "Target AC -18%"))
+	_check("forecast_explains_every_bonus: behind", _has_line(lines, "Behind: +2"))
+	_check("forecast_explains_every_bonus: high ground", _has_line(lines, "High ground: +1"))
+	_check("forecast_explains_every_bonus: AC", Rules.armor_class(t) == 14)
 	t.statuses[&"exposed"] = 1
 	_check("forecast names a status", _has_line(Array(Rules.explain(a, t, axe, [a, t])), "Advantage: target is Exposed"))
 	t.statuses.clear()

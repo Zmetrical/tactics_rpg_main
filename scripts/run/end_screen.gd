@@ -5,11 +5,11 @@ extends Control
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const RunUi = preload("res://scripts/run/run_ui.gd")
-const RunMapView = preload("res://scripts/run/run_map_view.gd")
 
 const Classes = preload("res://scripts/run/progression/classes.gd")
 const FoundText = preload("res://data/run/found_text.gd")
 const Profile = preload("res://scripts/run/profile.gd")
+const PlaytestLog = preload("res://scripts/run/playtest_log.gd")
 const UNLOCK_TEXT := {&"recruits": "New faces on the roads.", &"starting_gear": "You may now start with a chosen item.", &"hard": "A harder road is open."}
 
 @export var victory := true
@@ -33,7 +33,9 @@ func _ready() -> void:
 	stats.columns = 2
 	box.add_child(stats)
 	_stat(stats, "Seed", str(RunState.seed))
-	_stat(stats, "Nodes cleared", str(_nodes_cleared()))
+	_stat(stats, "Time", "%d min" % roundi(PlaytestLog.minutes()))
+	_stat(stats, "Fights won", str(PlaytestLog.fights_won))
+	_stat(stats, "Units lost", str(PlaytestLog.units_lost))
 	_stat(stats, "Gold", str(RunState.gold))
 	RunUi.label(box, "Gear worn")
 	for member in RunState.party:
@@ -56,11 +58,6 @@ func _ready() -> void:
 	button.disabled = victory   # the gate first
 	_new_run_button = button
 	box.add_child(button)
-
-## The map view records every node entered. After a defeat the last one was the lost fight.
-func _nodes_cleared() -> int:
-	var entered: int = RunMapView._visited.size()
-	return entered if victory else maxi(0, entered - 1)
 
 func _stat(grid: GridContainer, key: String, value: String) -> void:
 	var k := RunUi.label(grid, key, Palette.INK_LIGHT)

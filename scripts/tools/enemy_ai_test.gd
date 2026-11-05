@@ -47,7 +47,6 @@ func _unit(file: String, side: int, cell: Vector2i, role: StringName = &"", weap
 	var data: Resource = load("res://data/units/%s.tres" % file).duplicate()
 	data.ai_role = role
 	var u := Unit.new(data, side, cell)
-	u.movement = u.move_range
 	u.ap = u.max_ap
 	if weapon != "":
 		u.equipment.mods.assign([5, 5, 5, 5, 5])
@@ -86,7 +85,9 @@ func _test_brain() -> void:
 	var g := _grid()
 	g.set_tile(Vector2i(3, 3), 1)
 	a = _unit("goblin_archer", E, Vector2i(2, 3), &"marksman", "crossbow")
+	a.ap = 1.0   # no shot left: a Crossbow can't fire after moving anyway, so the last point goes on the rise
 	var far := _unit("fighter", P, Vector2i(8, 3))
+	far.ap = 0.0
 	plan = AiBrain.plan_turn(_battle([a, far], g), a)
 	_check("marksman_takes_height", plan["cell"] == Vector2i(3, 3))
 	# seeks_advantage
@@ -99,6 +100,7 @@ func _test_brain() -> void:
 	a = _unit("orc", E, Vector2i(5, 5), &"guard")
 	var ally := _unit("goblin", E, Vector2i(5, 3))
 	var distant := _unit("fighter", P, Vector2i(11, 9))
+	distant.ap = 0.0
 	plan = AiBrain.plan_turn(_battle([a, ally, distant]), a)
 	_check("guard_stays_by_allies", Grid.distance(plan["cell"], ally.cell) == 1)
 	# aoe_avoids_allies
@@ -113,6 +115,7 @@ func _test_brain() -> void:
 	a = _unit("goblin_archer", E, Vector2i(5, 5), &"marksman", "crossbow")
 	a.hp = 1
 	var melee := _unit("fighter", P, Vector2i(5, 7))
+	melee.ap = 0.0
 	plan = AiBrain.plan_turn(_battle([a, melee]), a)
 	_check("hurt_archer_backs_away", Grid.distance(plan["cell"], melee.cell) > melee.move_range + 1)
 	# brain_uses_no_rng
@@ -120,7 +123,7 @@ func _test_brain() -> void:
 	var before: int = b.rng.state
 	AiBrain.plan_turn(b, a)
 	_check("brain_uses_no_rng", b.rng.state == before)
-	_check("brain leaves the unit where it was", a.cell == Vector2i(5, 5) and a.movement == a.move_range)
+	_check("brain leaves the unit where it was", a.cell == Vector2i(5, 5) and not a.moved)
 	# plan_turn_is_fast
 	var crowd: Array = []
 	for i in 6:
@@ -162,6 +165,7 @@ func _test_turns() -> void:
 	foe = _unit("fighter", P, Vector2i(6, 2))
 	var b := _battle([a, foe])
 	b.current = a
+	a.add_energy()
 	b.use_ability(a, lance, foe.cell)
 	var cell := a.cell
 	r = _run_turn(b, a)
@@ -173,7 +177,7 @@ func _test_turns() -> void:
 		box.append(_unit("fighter", P, a.cell + d))
 	r = _run_turn(_battle(box), a)
 	_check("boxed_in_unit_still_attacks", r["actions"] >= 1 and a.cell == Vector2i(5, 5) and r["ended"])
-	a = _unit("orc", E, Vector2i(5, 5), &"brawler")
+	a = _unit("goblin", E, Vector2i(5, 5), &"brawler")   # an orc's axe costs 3: one swing a turn
 	a.ap = a.max_ap
 	foe = _unit("fighter", P, Vector2i(5, 6))
 	foe.max_hp = 999
@@ -220,11 +224,15 @@ func _test_threat() -> void:
 	var g := _grid()
 	var u := _unit("goblin", Unit.Side.ENEMY, Vector2i(5, 5), &"brawler")
 	u.move_range = 2
+	u.ap = 0.0
 	var t := AiBrain.threat_cells(g, u, {})
 	_check("threat_cells_cover_move_and_range: move", t["move"].size() == 13)   # diamond of radius 2, own tile included
 	_check("threat_cells_cover_move_and_range: attack", t["attack"].size() == 25)   # diamond of radius 3
-	u.movement = 0
+	u.moved = true
 	_check("threat_uses_a_full_turn", AiBrain.threat_cells(g, u, {})["move"].size() == 13)
+	u.ap = 1.0
+	_check("threat_counts_the_saved_ap", AiBrain.threat_cells(g, u, {})["move"].size() == 25)   # 3 AP to walk, 2 to attack
+	u.ap = 0.0
 	var occ := {Vector2i(6, 5): true}
 	var blocked := AiBrain.threat_cells(g, u, occ)
 	_check("threat_respects_walls_and_units", not blocked["move"].has(Vector2i(6, 5)))

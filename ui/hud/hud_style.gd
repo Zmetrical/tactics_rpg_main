@@ -44,6 +44,22 @@ static func tab(margin_x: float = MARGIN_X, margin_top: float = 8.0, margin_bott
 	sb.content_margin_bottom = margin_bottom
 	return sb
 
+## The same idea on a box's side: the frame with no edge on the side it joins. on_left = it sits on the box's left.
+static func side_tab(on_left: bool, margin_x: float = MARGIN_X, margin_y: float = 4.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = FRAME_TEXTURE
+	var w := float(FRAME_CORNER + 2)
+	sb.region_rect = Rect2(0.0 if on_left else float(FRAME_SIZE) - w, 0.0, w, float(FRAME_SIZE))
+	sb.texture_margin_left = FRAME_CORNER if on_left else 0.0
+	sb.texture_margin_right = 0.0 if on_left else FRAME_CORNER
+	sb.texture_margin_top = FRAME_CORNER
+	sb.texture_margin_bottom = FRAME_CORNER
+	sb.content_margin_left = margin_x
+	sb.content_margin_right = margin_x
+	sb.content_margin_top = margin_y
+	sb.content_margin_bottom = margin_y
+	return sb
+
 ## A flat box like the theme's buttons: square corners, solid border, no bevel. `margin` = content margin.
 static func box(face: Color = Palette.PANEL, edge: Color = Palette.INK, edge_w: int = 2, margin: float = 0.0) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()

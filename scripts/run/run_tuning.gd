@@ -3,7 +3,7 @@ extends RefCounted
 
 # --- Map ---
 const LAYERS := 8              # regular layers 0-7, then the castle elite layers, then the boss layer
-## Castle elite layers between the last regular layer (the bonfires) and the boss (overworld_castle.md section 0b): ELITE nodes only,
+## Castle elite layers between the last regular layer (the bonfires) and the boss (docs/archive/overworld/overworld_castle.md section 0b): ELITE nodes only,
 ## lowest castle layer first. Layers LAYERS .. LAYERS + size - 1. Their sites sit on the castle ward terraces.
 const CASTLE_ELITES: Array[int] = [3, 2, 1]
 const BOSS_LAYER := 11         # LAYERS + CASTLE_ELITES.size()
@@ -33,7 +33,7 @@ const ELITE_GOLD_MULT := 2
 const BOSS_GOLD := 100
 const REWARD_ITEMS := 2
 const SHOP_GEAR_COUNT := 5
-const SHOP_CONSUMABLE_COUNT := 3
+const SHOP_CONSUMABLE_COUNT := 0   # nothing on the list below does anything yet: potions have no effect, and the dice board is gone
 const SHOP_CONSUMABLES: Array[String] = [
 	"res://data/items/health_potion.tres",
 	"res://data/items/mana_potion.tres",
@@ -44,8 +44,8 @@ const SHOP_CONSUMABLES: Array[String] = [
 ]
 ## Base price by slot, indexed by Item.ItemType (WEAPON, HEAD, TORSO, LEGS, BRACE, RING, AMULET, CONSUMABLE, KEY). Keys are never sold.
 const SLOT_BASE_PRICE: Array[int] = [30, 18, 25, 18, 10, 22, 22, 10, 0]
-## Price multiplier by Loot.Rarity (COMMON, UNCOMMON, RARE).
-const RARITY_PRICE_MULT: Array[float] = [1.0, 1.5, 2.2]
+## Price multiplier by Loot.Rarity (COMMON, UNCOMMON, RARE, UNIQUE).
+const RARITY_PRICE_MULT: Array[float] = [1.0, 1.5, 2.2, 4.0]
 
 # --- Recovery ---
 const CAMPFIRE_HEAL := 0.4    # fraction of max HP

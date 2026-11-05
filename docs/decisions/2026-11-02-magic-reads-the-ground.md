@@ -1,6 +1,6 @@
 # Magic reads the ground — decisions
 
-Owner answers of 2026-11-02, after weighing whether surfaces fit the game. These change `docs/decisions/2026-11-02-weapons-and-classes.md` and the staff rule in `docs/superpowers/specs/2026-11-02-living-battlefield-design.md`. The rest of that spec stands.
+Owner answers of 2026-11-02, after weighing whether surfaces fit the game. These change `docs/decisions/2026-11-02-weapons-and-classes.md` and the staff rule in `docs/decisions/2026-11-02-living-battlefield-design.md`. The rest of that spec stands.
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|

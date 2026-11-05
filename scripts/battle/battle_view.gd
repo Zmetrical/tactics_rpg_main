@@ -15,6 +15,8 @@ const Item = preload("res://scripts/inventory/item.gd")
 const MapLoader = preload("res://scripts/battle/map_loader.gd")
 const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const ElectricSpells = preload("res://scripts/spells/aeromancy/electric_spells.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
@@ -81,11 +83,15 @@ const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const DANGER_KEY := KEY_V
 const HL_OPPORTUNITY := Color(1.0, 0.85, 0.2, 0.5)   # gold: a scene object this unit can use
 const HL_REACH := Color(0.2, 0.5, 1.0, 0.35)    # blue: where the current unit can walk
-const HL_RANGE := Color(1.0, 0.3, 0.2, 0.25)    # red: ability range
-const HL_AREA := Color(1.0, 0.75, 0.1, 0.5)    # orange: area under the cursor
+const HL_REACH_ALPHA: Array[float] = [0.5, 0.5, 0.35]   # its strength by the AP the walk costs
+const WALK_MAX_AP := 2.0   # the most one click can spend on a walk; further tiles take a second click
+const HL_MOVE_RANGE := Color(0.2, 0.5, 1.0, 0.5)   # blue: where Dash or Jump can land
+const HL_MOVE_TARGET := Color(0.1, 0.35, 1.0, 0.85)   # deep blue: the Dash or Jump tile under the cursor
+const HL_RANGE := Color(0.9, 0.12, 0.12, 0.55)    # red: ability range. Alpha blends with the yellow-green ground, so keep it strong or it reads orange.
+const HL_AREA := Color(0.75, 0.0, 0.05, 0.85)    # deep red: the tiles the attack will hit
 const HL_CURRENT := Color(1.0, 1.0, 0.3, 0.5)  # yellow: the unit whose turn it is
-const HL_PENDING := Color(0.7, 0.3, 1.0, 0.4)  # purple: tiles a charging spell is locked onto
-const HL_CHARGER := Color(0.9, 0.55, 1.0, 0.55)  # light purple: a unit that is mid-cast
+const HL_PENDING := Color(0.75, 0.0, 0.05, 0.85)  # deep red: tiles a charging spell is locked onto, the same as an attack about to hit
+const HL_CHARGER := Color(0.95, 0.35, 0.45, 0.7)  # salmon: a unit that is mid-cast, not itself in danger
 const HL_SPELL_ECHO := Color(0.3, 0.9, 1.0, 0.45)  # cyan: reduced-damage tiles (bounce, shockwave, side arcs)
 const HL_SPELL_PATH := Color(1.0, 0.95, 0.4, 0.5)  # yellow: a drawn path or bolt line
 
@@ -123,6 +129,7 @@ var battle: Battle
 ## Plays every resolved action out on the map (camera push-in, lunge, projectile, hit feel).
 ## Tune it live: director.speed, .enabled, .shake_enabled, .hit_stop_enabled, .camera_focus_enabled.
 var director: CombatDirector
+var _dice_layer: Control = null
 var grid: Grid
 var rng := RandomNumberGenerator.new()
 var hover_cell := Vector2i(-99, -99)
@@ -142,6 +149,9 @@ var _aim_spell: Ability = null
 ## Shared by every player unit. Filled from STARTING_BAG. A grid, Diablo 2 style: equipping takes an item out, unequipping
 ## puts it back. The equipment window edits it.
 var party_bag: Inventory = Inventory.new()
+## Exploration's one line above the bar: what's on the hovered tile goes there. Unset: a label on the tile, for the stand-alone battle.
+var ground_line := Callable()
+var _hud_wired := false   # exploration runs several fights in one scene: HUD, prompt and window stay wired between them
 
 func _ready() -> void:
 	if external:
@@ -207,7 +217,33 @@ func begin_external(p_grid: Grid, p_units: Array[Unit], p_rng: RandomNumberGener
 	rng = p_rng
 	ui.visible = true
 	_external_surprise = surprise_side
+	hud.end_exploring()
 	_start_battle(p_units, false)
+
+## Exploration keeps this HUD on screen outside fights. The fight-only widgets stay out of the way until one starts.
+func prepare_external() -> void:
+	ui.visible = true
+	party_bag = RunState.bag
+	_wire_hud()
+	banner.hide_map_info()
+	charge_tracker.visible = false
+
+## Exploration: the fight is over and the scene carries on. The next begin_external() starts a new Battle and director.
+func end_external() -> void:
+	if director != null:
+		director.queue_free()
+		director = null
+	battle = null
+	spell_session = null
+	_danger_held = false
+	charge_tracker.visible = false
+	banner.hide_result()
+	reaction_prompt.close()
+	stage.set_surfaces({})
+	stage.set_highlights({})
+	stage.set_move_arrow([])
+	if ground_line.is_valid():
+		ground_line.call("")
 
 ## Battle, director, HUD and every signal for `units`; then the first turn. add_to_stage = false when the units are already drawn.
 func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
@@ -235,6 +271,12 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	director.name = "CombatDirector"
 	add_child(director)
 	director.setup(stage, battle)
+	director.profile_of = hud.profile_of
+	director.profile_pair = hud.show_attack_pair
+	director.use_overlay(_dice_holder())
+	director.finished.connect(_update_roll_hints)
+	battle.turn_started.connect(func(_u: Unit) -> void: _update_roll_hints.call_deferred())
+	battle.battle_ended.connect(func(_won: bool) -> void: _update_roll_hints.call_deferred())
 	director.sound_cue.connect(Sound.play)
 	battle.ground_changed.connect(_on_ground_changed)
 	battle.prop_destroyed.connect(func(cells: Array) -> void: stage.hide_props_at(cells))
@@ -254,39 +296,24 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	Sound.set_music(&"combat")
 	director.finished.connect(_queue_refresh)
 	director.unit_hit.connect(func(u: Unit) -> void: hud.unit_stats_changed.emit(u))
+	director.impact_felt.connect(hud.feel_impact)
+	director.energy_earned.connect(hud.fly_energy)
+	hud.sound_cue.connect(Sound.play)
+	hud.sound_pitched.connect(Sound.play)
 	director.finished.connect(hud.unlock_victim)
 	battle.action_executed.connect(_on_action_for_hud)
 	battle.attack_lineup.connect(_on_attack_lineup)
 	battle.attack_lineup_ended.connect(_on_attack_lineup_ended)
+	battle.ability_used.connect(func(_u: Unit, _a: Ability, _c: Vector2i) -> void: hud.hide_attack_preview())
+	battle.cast_started.connect(func(_c: Battle.PendingCast) -> void: hud.hide_attack_preview())
 	battle.log_gate = hud.is_log_busy
 
-	# HUD: intent out (hud signals -> Battle), facts in (Battle signals -> hud signals).
-	hud.setup(stage.camera, _hud_anchor, Stage3D.PIXEL_SIZE * float(UnitSprites.FRAME) * 0.5, stage.map_center)
-	hud.action_chosen.connect(_on_action_chosen)
-	hud.target_confirmed.connect(_on_target_confirmed)
-	hud.end_turn_requested.connect(_on_end_pressed)
-	hud.zoom_requested.connect(func(zoom_in: bool) -> void: stage.zoom(Stage3D.ZOOM_FACTOR if zoom_in else 1.0 / Stage3D.ZOOM_FACTOR))
-	hud.inventory_requested.connect(func() -> void: _open_equipment(battle.current))
-	hud.aim_back_requested.connect(_aim_back)
-	hud.aim_tier_up_requested.connect(_on_aim_tier_up)
-	hud.lock_mode_changed.connect(_set_lock_mode)
-	hud.confirm_cancelled.connect(_on_confirm_cancelled)
-	reaction_prompt.answered.connect(_on_reaction_answered)
-	if RunState.active:
-		party_bag = RunState.bag  # the run's shared stash
-	else:
-		for path in STARTING_BAG:
-			if party_bag.add(load(path)) == null:
-				push_warning("Starting bag is full, dropped %s" % path)
-	equipment_window.equipment_changed.connect(_on_equipment_changed)
-	equipment_window.unit_requested.connect(_open_equipment)
+	_wire_hud()
 	var party: Array[Unit] = []
 	for u in units:
 		if u.side == Unit.Side.PLAYER:
 			party.append(u)
 	equipment_window.set_party(party)
-	equipment_window.closed.connect(_queue_refresh)
-	equipment_window.closed.connect(hud.inventory_closed.emit)
 
 	# Signal -> widget map (every HUD refresh goes through _queue_refresh):
 	#   turn_started / turn_ended / state_changed / resources_changed -> active panel, command menu, turn bar
@@ -306,14 +333,62 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	battle.unit_died.connect(_on_unit_died)
 	battle.log_message.connect(hud.log_line_pushed.emit)
 	battle.reaction_prompt.connect(_on_reaction_prompt)
+	battle.instant_prompt.connect(_on_instant_prompt)
+	battle.reaction_started.connect(func(u: Unit) -> void:
+		if u.side == Unit.Side.PLAYER:
+			Sound.play(&"ui_turn")
+		_center_on(u)
+		_queue_refresh())
+	battle.reaction_ended.connect(func(_u: Unit) -> void:
+		if battle.current != null:
+			_center_on(battle.current)
+		_queue_refresh())
 	battle.battle_ended.connect(_on_battle_ended)
-	battle.battle_ended.connect(func(_won: bool) -> void: hud.battle_finished.emit())
+	battle.battle_ended.connect(func(_won: bool) -> void:
+		if battle.presenting:   # the rules end a fight before its last blow has played: the profiles stay up for it
+			await battle.presentation_finished
+		hud.battle_finished.emit())
 	battle.cast_started.connect(func(_c: Battle.PendingCast) -> void: _queue_refresh())
 	battle.cast_resolved.connect(func(_c: Battle.PendingCast) -> void: _queue_refresh())
 	battle.cast_cancelled.connect(func(_c: Battle.PendingCast, _r: String) -> void: _queue_refresh())
 
 	battle.surprise_side = _external_surprise
 	battle.start()
+
+## HUD: intent out (hud signals -> Battle). Once per scene; the handlers read whichever Battle is running.
+func _wire_hud() -> void:
+	if _hud_wired:
+		return
+	_hud_wired = true
+	hud.setup(stage.camera, _hud_anchor, Stage3D.PIXEL_SIZE * float(UnitSprites.FRAME) * 0.5, stage.map_center)
+	hud.action_chosen.connect(_on_action_chosen)
+	hud.energy_pip_chosen.connect(_on_energy_pip_chosen)
+	hud.target_confirmed.connect(_on_target_confirmed)
+	hud.end_turn_requested.connect(_on_end_pressed)
+	hud.inventory_requested.connect(func() -> void: _open_equipment(battle.current if battle != null else null))
+	hud.aim_back_requested.connect(_aim_back)
+	hud.undo_requested.connect(func() -> void:
+		if not undo_move():
+			hud.pause_requested.emit())
+	hud.aim_tier_up_requested.connect(_on_aim_tier_up)
+	hud.lock_mode_changed.connect(_set_lock_mode)
+	hud.confirm_cancelled.connect(_on_confirm_cancelled)
+	reaction_prompt.answered.connect(_on_reaction_answered)
+	reaction_prompt.picked.connect(_on_reactor_picked)
+	reaction_prompt.pointed.connect(func(u: Unit) -> void:
+		_center_on(u)
+		hud.set_hover_unit(u))
+	if RunState.active:
+		party_bag = RunState.bag  # the run's shared stash
+	else:
+		for path in STARTING_BAG:
+			if party_bag.add(load(path)) == null:
+				push_warning("Starting bag is full, dropped %s" % path)
+	equipment_window.equipment_changed.connect(_on_equipment_changed)
+	equipment_window.unit_requested.connect(_open_equipment)
+	equipment_window.closed.connect(_queue_refresh)
+	equipment_window.closed.connect(hud.inventory_closed.emit)
+	equipment_window.visibility_changed.connect(func() -> void: turn_bar.modulate.a = 0.0 if equipment_window.visible else 1.0)   # its tabs are the same chips
 
 # --- Run ---------------------------------------------------------------------
 
@@ -427,13 +502,28 @@ func _on_action_for_hud(user: Unit, _ability: Ability, _cell: Vector2i, results:
 
 ## An AI unit is in position: frame it with its target and show the target's panel right away, so the
 ## pair is already in view when the strike starts (the director keeps the same framing from there).
-func _on_attack_lineup(user: Unit, target: Unit) -> void:
+func _on_attack_lineup(user: Unit, target: Unit, ability: Ability) -> void:
 	if _busy() or not stage.has_unit(user) or not stage.has_unit(target):
 		return
 	_frame_pair(user, target)
 	hud.lock_victim(target)
+	if target.side != user.side and ability.damage_dice != "":
+		hud.show_attack_preview(_attack_preview(user, target, ability))
+		hud.show_attack_card(user, ability)
+		director.show_attack_preview(user, target, ability)
+
+## The same attack preview the player gets for their own attack, for the attack about to land on them.
+func _attack_preview(user: Unit, target: Unit, ability: Ability) -> Dictionary:
+	var mode: int = Rules.get_roll_mode(user, target, ability, battle.units) if ability.roll == Ability.Roll.ATTACK else Rules.Mode.NORMAL
+	var row := AttackForecast.build(user, target, ability, mode, battle.units)
+	var foot := "\n".join(PackedStringArray(row["explain"]))
+	var forecast := UnitView.forecast(row, ability, 1, 0, foot)
+	forecast["ability"] = "%s: %s on %s" % [user.unit_name, ability.display_name, target.unit_name]
+	return forecast
 
 func _on_attack_lineup_ended() -> void:
+	hud.hide_attack_preview()
+	director.clear_rolls()
 	stage.camera_release(AIM_CAMERA_TIME)
 	hud.unlock_victim()
 
@@ -483,12 +573,15 @@ func _unit_at(cell: Vector2i) -> Unit:
 			return u
 	return null
 
+## Player units offered a reaction right now. Empty = nobody is being asked.
+var _react_pick: Array = []
+
 ## True while an attack is playing out on the map.
 func _busy() -> bool:
 	return director != null and director.busy
 
 func _player_turn() -> bool:
-	return battle.current != null and battle.current.side == Unit.Side.PLAYER and battle.state != Battle.State.ENDED and not _busy()
+	return battle.current != null and battle.current.side == Unit.Side.PLAYER and battle.state != Battle.State.ENDED and not _busy() and not battle.input_locked()
 
 ## Battle emits state_changed(TARGETING) BEFORE it assigns targeting_ability, and does not
 ## emit again when the player switches straight from one ability to another. Reading the
@@ -576,7 +669,7 @@ func _set_aim_tier(tier: int, announce := true) -> void:
 	tier = clampi(tier, 1, spell.max_tier)
 	if tier == aim_tier:
 		return
-	var cost := spell.ap_cost_for_tier(tier)
+	var cost := battle.current.ap_cost_of(spell, tier)
 	if not battle.current.can_afford(cost):
 		if announce:
 			battle.log_message.emit("Tier %d needs %s AP, %s has %s" % [tier, Battle.ap_str(cost), battle.current.unit_name, Battle.ap_str(battle.current.ap)])
@@ -652,6 +745,7 @@ func _spell_rows(cur: Unit, a: Ability, sess: SpellTargeting) -> Array[Dictionar
 ## Nothing reaches Battle's rules until CONFIRM; CANCEL spends nothing.
 
 var _pending_cell := Vector2i.ZERO
+var _pass_index := -1   # the pip Pass Energy will hand over; -1 = the newest
 var _pending_session: SpellTargeting = null
 var _prev_battle_state: int = Battle.State.WAIT_INPUT
 
@@ -672,6 +766,8 @@ func _on_battle_state_changed(s: int) -> void:
 		_center_on(battle.current)
 	_prev_battle_state = s
 	_queue_refresh()
+	_update_roll_hints.call_deferred()
+	_update_move_arrow.call_deferred()
 
 ## Left click on the map while the HUD is in TARGET_SELECT.
 func _target_click(cell: Vector2i) -> void:
@@ -683,8 +779,11 @@ func _target_click(cell: Vector2i) -> void:
 	if sess != null:
 		_spell_click(sess, cell)
 		return
-	if Grid.distance(cur.cell, cell) > a.range_tiles:
-		battle.log_message.emit("Out of range")
+	if not Rules.legal_aim(cur, a, cur.cell, cell):
+		battle.log_message.emit("Can't fire after moving" if Rules.form_of(cur, a).get("still", false) and cur.moved else "Out of range")
+		return
+	if Opportunities.is_move_action(a):
+		_commit_move_action(cur, a, cell)
 		return
 	if a.is_charged():
 		if not grid.can_aim_at(cell):
@@ -739,11 +838,14 @@ func _open_confirm(cur: Unit, a: Ability, cell: Vector2i, rows: Array[Dictionary
 		foot = "\n".join(PackedStringArray(row["explain"]) + (PackedStringArray([foot]) if foot != "" else PackedStringArray()))
 	var forecast := UnitView.forecast(row, a, tier, rows.size() - 1, foot) if not row.is_empty() else UnitView.forecast_empty(a, tier, foot)
 	hud.begin_confirm(primary, cell, forecast)
+	if primary != null:
+		director.show_attack_preview(cur, primary, a)
 	_push_lock_mode()   # UNIT is greyed out when the picked tile is empty
 	if primary != null:
 		_frame_aim(primary)   # keep the pair framed while the target panel is open
 
 func _on_confirm_cancelled() -> void:
+	director.clear_rolls()
 	_push_lock_mode()
 	# The spell's last aim step is answered; reopen it so the next click re-aims.
 	if _pending_session != null:
@@ -794,6 +896,20 @@ func _run_confirmed_attack() -> void:
 	hud.attack_resolved.emit()
 
 ## World point the HUD panels follow: the unit's chest (follows hops and knockback), or a tile.
+## Where the dice and the toast draw: in the UI's layer, above the HUD and the panels, below every window. A window takes them off screen,
+## since they'd otherwise show around its edges. Kept between battles: each new director moves in here.
+func _dice_holder() -> Control:
+	if _dice_layer != null:
+		return _dice_layer
+	_dice_layer = Control.new()
+	_dice_layer.name = "DiceLayer"
+	_dice_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dice_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(_dice_layer)
+	ui.move_child(_dice_layer, $UI/HUD.get_index() + 1)
+	equipment_window.visibility_changed.connect(func() -> void: _dice_layer.visible = not equipment_window.visible)
+	return _dice_layer
+
 func _hud_anchor(subject: Variant) -> Vector3:
 	if subject is Vector2i:
 		return stage.cell_top(subject) + Vector3(0.0, 0.5, 0.0)
@@ -808,6 +924,20 @@ func _on_end_pressed() -> void:
 
 func _on_reaction_prompt(reactor: Unit, mover: Unit) -> void:
 	reaction_prompt.open(reactor, mover)
+
+## Units that may react light up on the map. Click one there or on the prompt. Pointing at a name shows that unit.
+func _on_instant_prompt(candidates: Array, victim: Unit, stacks: int, defending: bool, physical: bool) -> void:
+	_react_pick = candidates
+	_center_on(candidates[0])
+	_queue_refresh()
+	_update_highlights()
+	reaction_prompt.open_pick(candidates, victim, stacks, defending, physical, Battle.Tuning.REACTION_AP)
+
+func _on_reactor_picked(u: Unit) -> void:
+	_react_pick = []
+	reaction_prompt.close()
+	_update_highlights()
+	battle.pick_reactor(u)
 
 func _on_reaction_answered(take_it: bool) -> void:
 	battle.answer_reaction(take_it)
@@ -827,13 +957,27 @@ func _on_battle_ended(player_won: bool) -> void:
 
 # --- Equipment ---------------------------------------------------------------
 
+## Esc on your turn, before anything else has happened: the walk is taken back.
+func undo_move() -> bool:
+	if battle == null or not _player_turn() or not battle.undo_move():
+		return false
+	Sound.play(&"ui_back")
+	stage.settle_unit(battle.current)
+	_center_on(battle.current)
+	_queue_refresh()
+	return true
+
 func _is_equipment_key(event: InputEvent) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I
 
 ## Opens the equipment window for `unit` (null = whoever's turn it is). Your units are editable on
 ## your turn while idle; enemies, and your units at any other time, are a read-only preview.
 func _open_equipment(unit: Unit) -> void:
-	if battle == null or _busy():
+	if battle == null:
+		if external and unit != null:   # exploring: gear can be changed freely
+			equipment_window.open(unit, party_bag, true)
+		return
+	if _busy():
 		return
 	var target: Unit = unit if unit != null else battle.current
 	if target == null:
@@ -851,6 +995,8 @@ func _open_equipment(unit: Unit) -> void:
 
 ## Gear changed: the unit's ability list was rebuilt, so any aim in progress is stale.
 func _on_equipment_changed(_unit: Unit) -> void:
+	if battle == null:
+		return
 	if battle.state == Battle.State.TARGETING:
 		battle.cancel_targeting()
 		hud.aim_cancelled()
@@ -859,12 +1005,13 @@ func _on_equipment_changed(_unit: Unit) -> void:
 # --- Input and highlights ----------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if battle == null:
-		return
 	# The equipment window is modal: it swallows everything except the keys that close it.
 	if equipment_window.visible:
 		if event.is_action_pressed("ui_cancel") or _is_equipment_key(event):
 			equipment_window.close()
+			get_viewport().set_input_as_handled()
+		return
+	if battle == null:
 		return
 	if event is InputEventKey and event.keycode == DANGER_KEY and not event.echo:
 		_danger_held = event.pressed
@@ -877,6 +1024,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_equipment_key(event):
 		_open_equipment(_unit_at(hover_cell))
 		return
+	if event.is_action_pressed("ui_cancel") and undo_move():
+		get_viewport().set_input_as_handled()
+		return
 	var aiming: bool = hud.state == BattleUIScript.State.TARGET_SELECT
 	if event is InputEventMouseMotion:
 		var c := _mouse_cell()
@@ -888,10 +1038,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_move_preview()
 			_update_ground_label()
 			hud.set_hover_unit(_unit_at(c))
+			_update_roll_hints()
+			stage.set_hover_cell(c)
+			_update_move_arrow()
 			if aiming:
 				_frame_aim(_unit_at(c))
 	elif event is InputEventMouseButton and event.pressed:
 		var clicked := _unit_at(_mouse_cell())
+		if not _react_pick.is_empty():
+			if event.button_index == MOUSE_BUTTON_LEFT and _react_pick.has(clicked):
+				_on_reactor_picked(clicked)
+			return
 		# Clicking a unit opens its gear, except while aiming (then the click picks a target).
 		if event.button_index == MOUSE_BUTTON_LEFT and clicked != null and battle.state != Battle.State.TARGETING:
 			_open_equipment(clicked)
@@ -899,7 +1056,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if aiming:
 				_target_click(_mouse_cell())
 			elif hud.state == BattleUIScript.State.ROOT_MENU:   # clicking a blue tile walks there, no MOVE button
-				battle.handle_cell_click(_mouse_cell(), lock_on_unit)
+				if battle.state != Battle.State.WAIT_INPUT or _can_walk_to(battle.current, _mouse_cell()):
+					battle.handle_cell_click(_mouse_cell(), lock_on_unit)
 				_update_move_preview()
 	elif event is InputEventKey and event.pressed and not event.echo and aiming and _player_turn():
 		if event.keycode == KEY_L:
@@ -911,14 +1069,74 @@ func _unhandled_input(event: InputEvent) -> void:
 		if spell_session.skip():
 			_begin_spell_confirm(spell_session)
 
-## Hovering a blue tile on the player's turn marks its cost on the movement bar; anywhere else clears it.
-func _update_move_preview() -> void:
-	var cost := 0
+## The current unit's dice are always up beside its profile: what it would roll with what it holds, or with the skill it is aiming. Point at an enemy and they answer for
+## that enemy: its AC beside its profile, and any Advantage or Disadvantage on the dice. Point at a tile you can walk to and they answer for the enemy you could reach
+## from there, as if you stood on it. The attack's own cards take over while it plays.
+func _update_roll_hints() -> void:
+	if director == null or battle == null or _busy() or hud.showing_attack_preview():
+		return
+	if battle.state == Battle.State.ENDED or battle.current == null:
+		director.clear_rolls()
+		return
+	if not [BattleUIScript.State.ROOT_MENU, BattleUIScript.State.TARGET_SELECT, BattleUIScript.State.IDLE].has(hud.state):
+		return
 	var cur := battle.current
-	if cur != null and _player_turn() and hud.state == BattleUIScript.State.ROOT_MENU and battle.state == Battle.State.WAIT_INPUT and hover_cell != cur.cell:
-		var reach := battle.reachable_cells(cur)
-		if reach.has(hover_cell):
-			cost = int(reach[hover_cell])
+	var weapon = cur.weapon_for(null)
+	var a: Ability = battle.targeting_ability if battle.state == Battle.State.TARGETING and battle.targeting_ability != null else (weapon.ability if weapon != null else null)
+	if a == null or Opportunities.is_move_action(a):
+		director.clear_rolls()
+		return
+	var hovered := _unit_at(hover_cell)
+	if hovered != null and hovered.side != cur.side:
+		director.show_attack_preview(cur, hovered, a, false)
+		return
+	if _player_turn() and hud.state == BattleUIScript.State.ROOT_MENU and battle.state == Battle.State.WAIT_INPUT and hovered == null and _can_walk_to(cur, hover_cell):
+		var foe := _enemy_in_reach_from(cur, hover_cell, a)
+		if foe != null:
+			var was := {"cell": cur.cell, "height": cur.height, "moved": cur.moved}
+			cur.cell = hover_cell
+			cur.height = grid.height_at(hover_cell)
+			cur.moved = true
+			hud.set_hover_unit(foe)
+			director.show_attack_preview(cur, foe, a, false)
+			cur.cell = was["cell"]
+			cur.height = was["height"]
+			cur.moved = was["moved"]
+			return
+	director.show_attack_preview(cur, null, a, false)
+
+## On the player's turn, nothing aimed, over a tile it can reach: an arrow along the way it would walk.
+func _update_move_arrow() -> void:
+	if battle == null:
+		return
+	var cur := battle.current
+	if cur != null and _player_turn() and not _busy() and hud.state == BattleUIScript.State.ROOT_MENU and battle.state == Battle.State.WAIT_INPUT and _can_walk_to(cur, hover_cell):
+		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.field.move_costs())
+		var path: Array = [cur.cell]
+		path.append_array(grid.path_to(info["prev"], cur.cell, hover_cell))
+		stage.set_move_arrow(path)
+		return
+	stage.set_move_arrow([])
+
+## One click walks at most WALK_MAX_AP. Only the player's clicks are held to it: the AI still plans over its whole budget.
+func _can_walk_to(cur: Unit, cell: Vector2i) -> bool:
+	var reach := battle.reachable_cells(cur)
+	return cell != cur.cell and reach.has(cell) and cur.ap_for_tiles(int(reach[cell])) <= WALK_MAX_AP
+
+## The closest enemy `a` could hit from `cell`, or null.
+func _enemy_in_reach_from(cur: Unit, cell: Vector2i, a: Ability) -> Unit:
+	var best: Unit = null
+	for e: Unit in battle.units:
+		if e.is_alive() and e.side != cur.side and Rules.legal_aim(cur, a, cell, e.cell) and (best == null or Grid.distance(cell, e.cell) < Grid.distance(cell, best.cell)):
+			best = e
+	return best
+
+## Hovering a blue tile on the player's turn marks its AP on the AP bar; anywhere else clears it.
+func _update_move_preview() -> void:
+	var cost := 0.0
+	var cur := battle.current
+	if cur != null and _player_turn() and hud.state == BattleUIScript.State.ROOT_MENU and battle.state == Battle.State.WAIT_INPUT and _can_walk_to(cur, hover_cell):
+		cost = cur.ap_for_tiles(int(battle.reachable_cells(cur)[hover_cell]))
 	hud.set_move_preview(cost)
 
 ## Highlights are rebuilt once at the end of the frame, not inside the signal that asked.
@@ -930,7 +1148,7 @@ func _update_highlights() -> void:
 	_highlights_queued = true
 	_rebuild_highlights.call_deferred()
 
-## Colours: blue reachable, red range, orange area, yellow current.
+## Colours: blue reachable, red range, deep red hit, yellow current.
 ## Later entries win when two layers cover one cell.
 func _rebuild_highlights() -> void:
 	_highlights_queued = false
@@ -945,33 +1163,74 @@ func _rebuild_highlights() -> void:
 		if battle.current != null and _player_turn() and battle.beside_opportunity(battle.current.cell):
 			for c: Vector2i in battle.opportunity["cells"]:
 				colors[c] = HL_OPPORTUNITY
-		for cast: Battle.PendingCast in battle.pending_casts:
-			for c: Vector2i in battle.cast_cells(cast):
-				colors[c] = HL_PENDING
-		for cast: Battle.PendingCast in battle.pending_casts:
-			colors[cast.caster.cell] = HL_CHARGER
 	if battle != null and battle.current != null and battle.state != Battle.State.ENDED:
 		var cur := battle.current
 		if _player_turn():
 			if battle.state == Battle.State.WAIT_INPUT:
-				for c: Vector2i in battle.reachable_cells(cur).keys():
-					if c != cur.cell:
-						colors[c] = HL_REACH
+				var reach := battle.reachable_cells(cur)
+				for c: Vector2i in reach.keys():
+					if _can_walk_to(cur, c):
+						colors[c] = _reach_color(cur.ap_for_tiles(int(reach[c])))
 			elif battle.state == Battle.State.TARGETING and battle.targeting_ability != null:
 				var a := battle.targeting_ability
 				var sess := _session()
 				if sess != null:
 					_spell_highlights(sess, colors)
 				else:
+					var moves: bool = a.get("op") == &"dash" or a.get("op") == &"jump"   # a place to land, not something to hit
+					var range_color := HL_MOVE_RANGE if moves else HL_RANGE
+					var aim_color := HL_MOVE_TARGET if moves else HL_AREA
 					for c: Vector2i in grid.heights.keys():
-						if grid.is_aim_tile(c) and Grid.distance(cur.cell, c) <= a.range_tiles:
-							colors[c] = HL_RANGE
-					if grid.can_aim_at(hover_cell) and Grid.distance(cur.cell, hover_cell) <= a.range_tiles:
+						if grid.is_aim_tile(c) and Rules.legal_aim(cur, a, cur.cell, c):
+							colors[c] = range_color
+					if grid.can_aim_at(hover_cell) and Rules.legal_aim(cur, a, cur.cell, hover_cell):
 						for c: Vector2i in grid.heights.keys():
 							if grid.is_aim_tile(c) and Grid.distance(hover_cell, c) <= a.area_radius:
-								colors[c] = HL_AREA
+								colors[c] = aim_color
+						for c: Vector2i in Rules.hit_cells(cur, a, cur.cell, hover_cell):   # a weapon's shape
+							if grid.is_aim_tile(c):
+								colors[c] = aim_color
 		colors[cur.cell] = HL_CURRENT
+	if battle != null:
+		_charge_highlights(colors)
+	for u: Unit in _react_pick:
+		colors[u.cell] = HL_OPPORTUNITY
 	stage.set_highlights(colors)
+
+## Charging spells paint over walk and range tiles, so a tile about to be hit never reads as safe. Only the aim under the cursor stays on top.
+func _charge_highlights(colors: Dictionary) -> void:
+	for cast: Battle.PendingCast in battle.pending_casts:
+		for c: Vector2i in battle.cast_cells(cast):
+			if not colors.get(c) in [HL_AREA, HL_MOVE_TARGET, HL_SPELL_ECHO, HL_SPELL_PATH]:
+				colors[c] = HL_PENDING
+	for cast: Battle.PendingCast in battle.pending_casts:
+		colors[cast.caster.cell] = HL_CHARGER
+
+## The walk's AP shows on the ground: the further it costs, the fainter the blue.
+func _reach_color(ap_cost: float) -> Color:
+	return Color(HL_REACH, HL_REACH_ALPHA[clampi(int(ap_cost), 0, HL_REACH_ALPHA.size() - 1)])
+
+## Dash, Jump, Disengage, Pass: no forecast to read, so the click is the commitment.
+func _commit_move_action(cur: Unit, a: Ability, cell: Vector2i) -> void:
+	stage.camera_release(AIM_CAMERA_TIME)
+	if a.get("op") == &"pass":
+		battle.pass_energy(cur, _unit_at(cell), _pass_index)
+	else:
+		battle.use_ability(cur, a, cell)
+	_pass_index = -1
+	battle.cancel_targeting()
+	hud.aim_cancelled()
+
+## A Battery pip was clicked: aim Pass Energy with that pip.
+func _on_energy_pip_chosen(index: int) -> void:
+	var cur := battle.current
+	if cur == null or not _player_turn():
+		return
+	for i in cur.abilities.size():
+		if cur.abilities[i].get("op") == &"pass":
+			_pass_index = index
+			hud.pick_action(i)
+			return
 
 func _on_ground_changed() -> void:
 	var drawn := {}
@@ -996,15 +1255,18 @@ func _update_ground_label() -> void:
 		text = String(id).capitalize() if left < 0 else "%s, %d round%s" % [String(id).capitalize(), left, "" if left == 1 else "s"]
 	var cur := battle.current
 	if cur != null and _player_turn() and battle.state == Battle.State.WAIT_INPUT:
-		var info := grid.reach(cur.cell, cur.movement, cur.jump, battle.occupied(cur), battle.field.move_costs())
-		if info["dist"].has(hover_cell) and hover_cell != cur.cell:
+		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.field.move_costs())
+		if _can_walk_to(cur, hover_cell):
 			var burns := 0
 			for c: Vector2i in grid.path_to(info["prev"], cur.cell, hover_cell):
 				if battle.field.surface_at(c) == &"fire":
 					burns += 1
 			if burns > 0:
 				text = "Path crosses fire: about %d damage" % roundi(burns * 3.5)
-	stage.set_ground_label(hover_cell, text)
+	if ground_line.is_valid():
+		ground_line.call(text)
+	else:
+		stage.set_ground_label(hover_cell, text)
 
 func _on_unit_joined(u: Unit) -> void:
 	stage.add_unit(u)
@@ -1020,7 +1282,7 @@ func _threat_tint(colors: Dictionary) -> void:
 				for c: Vector2i in AiBrain.threat_cells(grid, u, battle.occupied(u))["attack"]:
 					colors[c] = HL_RANGE
 	var hovered := _unit_at(hover_cell)
-	if hovered != null and hovered.side != Unit.Side.PLAYER:
+	if hovered != null and hovered.side != Unit.Side.PLAYER and battle.state != Battle.State.TARGETING:   # aiming shows the weapon's shape alone
 		var threat := AiBrain.threat_cells(grid, hovered, battle.occupied(hovered))
 		for c: Vector2i in threat["attack"]:
 			colors[c] = HL_RANGE
@@ -1028,7 +1290,7 @@ func _threat_tint(colors: Dictionary) -> void:
 			colors[c] = HL_REACH
 
 ## Spell aiming colours: the range diamond while picking a unit / tile, then the spell's own preview
-## (orange full strength, cyan reduced, yellow path) and the tiles already drawn.
+## (deep red full strength, cyan reduced, yellow path) and the tiles already drawn.
 func _spell_highlights(sess: SpellTargeting, colors: Dictionary) -> void:
 	var step := sess.current_step()
 	if step != null and (step.kind == step.Kind.UNIT or step.kind == step.Kind.TILE):

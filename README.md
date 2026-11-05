@@ -1,0 +1,119 @@
+# Tactics RPG
+
+A hard tactical RPG roguelike in Godot 4.7 (GDScript, GL Compatibility renderer).
+
+> You walk a diorama on the same grid you fight on, then win by putting the right weapon in the right place, on ground you've turned to your advantage. Lose someone, and their crystal stays on the island for a rival to take.
+
+## The game
+
+A party explores a generated island, one handcrafted location at a time, and races rival parties. Exploring and fighting share one grid, with no scene swap. Two Sigils from region lords open the castle gate, and killing the castle's boss wins the run.
+
+**Every feature of the current build is listed in [`docs/features.md`](docs/features.md),** with its rules, controls and code.
+
+## Where it stands
+
+Roadmap Phases 1 to 8 and the AP and Energy economy are built. Most still await the owner's test, and the export test is deferred. The next step is `docs/polish_roadmap.md`, a draft for the owner's review. Status per phase is in `docs/roadmap.md`, under "Start here". Current faults are in `docs/game_review_demo.md`.
+
+## Run it
+
+Requires Godot 4.7.2. Open the folder in the editor, or run:
+
+```bash
+godot --path .
+```
+
+The main scene is `scenes/run/title.tscn`. A new seed generates a world first, which takes about 25 seconds.
+
+| Scene (run with F6) | Use |
+|---|---|
+| `scenes/run/combat_preview.tscn` | Combat test bench: no world, no run, no save. Build new combat here first. |
+| `scenes/run/explore_scene_preview.tscn` | Browse every exploration scene. Set `EXPLORE_SCENE=<path>` to open one first. |
+| `scenes/run/prop_preview.tscn`, `scenes/run/prefab_preview.tscn` | Inspect props and prefabs. |
+
+## Protect the save
+
+**`run_save.dat` holds the owner's run. Never delete it.** The explore scene and `EXPLORE_AUTOFIGHT` write to it. To run anything that may save, copy the user folder and set `APPDATA` to the copy for that run. `EXPLORE_SHOT` and the scene preview don't save.
+
+Check `git status` before assuming work is saved: this branch often carries a lot of uncommitted work.
+
+## Test it
+
+Tests and tools are scripts in `scripts/tools/`, with no test framework. Run one like this:
+
+```bash
+godot --headless --path . -s res://scripts/tools/surface_test.gd
+```
+
+| Area | Scripts |
+|---|---|
+| Rules and combat | `honest_rules_test`, `class_weapon_test`, `weapon_form_test`, `energy_economy_test`, `reaction_test`, `status_tier_test`, `surface_test`, `combat_feel_test`, `death_test` |
+| Enemies and balance | `enemy_ai_test`, `balance_sim` (shape only), `gear_sim` |
+| Rewards, UI, story, sound | `reward_test`, `build_choice_test`, `ability_card_test`, `ability_card_live_test`, `found_test`, `sound_test` |
+| Exploration | `explore_test` (validator, `SEEDS=1,2,3`), `explore_tick_sim`, `scene_audit` |
+| Board and rivals | `board_graph_test`, `board_world_test`, `board_sim_test`, `rival_unit_test`, `rival_fairness_test` |
+| Island generator | `overworld_castle_test`, `overworld_fog_test`, and the other `overworld_*_test` scripts |
+
+Scripts run under `-s` don't have autoloads, so `Identifier not found: RunState` compile errors from dependent scripts are expected there.
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| `scenes/` | `run/` screens and previews, `explore/` generated locations and props, `maps/` battle maps |
+| `scripts/battle/` | Battle loop, rules, tuning (`combat_tuning.gd`), AI, battlefield surfaces |
+| `scripts/explore/` | Exploration view, world, location loading, saves (`run_save.gd`) |
+| `scripts/run/` | Run state and flow, rewards, progression, board rules, rivals, island generator |
+| `scripts/spells/`, `scripts/skills/`, `scripts/inventory/`, `scripts/audio/` | Spells, skills, items and gear, sound |
+| `scripts/tools/` | Tests, sims and debug tools. Not part of the game. |
+| `ui/` | `hud/` is the battle HUD, `explore/` the exploration HUD, the top level holds shared panels |
+| `data/` | Units, abilities, items, biomes, and `run/` tuning, events and prefabs |
+| `art/`, `audio/`, `shaders/` | Assets. `art/explore/` is rebuilt from the owner's Unity projects by `tools/import_synty.py`. |
+| `tools/` | Offline Python: `make_scenes.py` builds the exploration scenes, others make prefabs and sprites |
+| `records/` | Draft VFX sheets from `scripts/tools/vfx_drafts.gd` |
+| `addons/` | TileMapLayer3D, third party |
+
+Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
+
+## Docs
+
+**Direction.** Read `docs/roadmap.md` first, section "Start here". It also lists ideas the owner rejected, so don't re-propose them.
+
+| Doc | Use |
+|---|---|
+| `docs/roadmap.md` | Systems roadmap, phases 1 to 8, how the owner wants to work |
+| `docs/polish_roadmap.md` | The next step: from systems to a finished game |
+| `docs/game_review_demo.md` | Review snapshot of 2026-11-02; many of its faults are since fixed |
+
+**Check designs against these.**
+
+| Doc | Use |
+|---|---|
+| `docs/game_design_criteria.md` | What the game must do to be good |
+| `docs/ui_game_readability.md` | Interface and scene checklist |
+| `docs/motion_rules.md` | Read before adding HUD or combat animation |
+| `docs/set_dressing_rules.md` | Scenery: theme, banned list, scale, composition |
+| `docs/world_background.md` | Private lore. Never quote it in the game. |
+
+**How systems work.**
+
+| Doc | Covers |
+|---|---|
+| `docs/features.md` | Every feature of the current build. Start here |
+| `docs/action_points.md` | AP and Energy |
+| `docs/combat_stats.md` | Hit chance, cooldowns, gear requirements |
+| `docs/defense_system.md` | Armor and barrier pools, cascading status |
+| `docs/skills.md` | Disciplines and learning requirements |
+| `docs/spell_system.md` | Spell framework |
+| `docs/hotbar.md` | Battle hotbar |
+| `docs/seamless_combat.md` | On-map attack playback |
+| `docs/exploration_mode.md` | Exploration design and phases |
+| `docs/terrain_tileset.md`, `docs/unit_sprites.md` | Terrain tiles, unit sprites |
+
+**Decisions.** `docs/decisions/` records the owner's choices and why, one dated file per topic. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.
+
+**Archive.** Out of date as guides, kept because the code they describe still runs.
+
+| Doc | Holds |
+|---|---|
+| `docs/archive/build_log.md` | Old build log with as-built notes per feature, including the sims per phase |
+| `docs/archive/overworld/` | Prompt packs and rules for the island generator, castle and fog, plus `castle_ref.png` and `landscape_ref.png`, which code comments name |

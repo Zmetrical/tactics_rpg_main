@@ -29,7 +29,9 @@ const SideTint = preload("res://ui/side_tint.gd")
 const StatHeader = preload("res://ui/stat_header.gd")
 const StatTooltip = preload("res://ui/stat_tooltip.gd")
 const VitalsBar = preload("res://ui/vitals_bar.gd")
+const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const UnitView = preload("res://ui/hud/unit_view.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
 const DisciplineTooltip = preload("res://ui/discipline_tooltip.gd")
 const TurnChip = preload("res://ui/turn_chip.gd")
@@ -124,7 +126,7 @@ func open(unit: Unit, bag: Inventory, editable: bool, note: String = "") -> void
 	_bag = bag
 	_editable = editable
 	_unit_name.text = unit.unit_name
-	_side_tag.text = SideTint.side_name(unit.side).to_upper()
+	_side_tag.text = String(UnitView.build(unit)["team"])   # class and armor, as on the unit panel
 	_side_tag.add_theme_color_override("font_color", SideTint.color_for(unit.side))
 	_doll.bind(unit.equipment)
 	_doll.set_read_only(not editable)
@@ -173,11 +175,6 @@ func set_party(units: Array[Unit]) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tabs.add_child(spacer)
-	var hint := Label.new()
-	hint.text = "Tab: next unit"
-	hint.size_flags_vertical = Control.SIZE_SHRINK_END
-	hint.add_theme_color_override("font_color", Palette.INK_LIGHT)
-	_tabs.add_child(hint)
 	if visible:
 		_sync_tabs()
 
@@ -252,7 +249,7 @@ func _refresh_info() -> void:
 	for m in _unit.mods:
 		mods.append("%+d" % m)
 	_fill_row(_ability_grid, mods)
-	_fill_row(_stat_grid, [str(_unit.ac), "+%d" % _unit.prof, str(_unit.spd), str(_unit.move_range), str(_unit.jump), str(_unit.ct)])
+	_fill_row(_stat_grid, [str(Rules.armor_class(_unit)), "+%d" % _unit.prof, str(_unit.spd), str(_unit.move_range), str(_unit.jump), str(_unit.ct)])
 	_refresh_tips(_ability_grid, ABILITY_HEADERS)
 	_refresh_tips(_stat_grid, STAT_HEADERS)
 	_refresh_effects()

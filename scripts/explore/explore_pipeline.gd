@@ -1,5 +1,5 @@
 extends RefCounted
-## The overworld data pipeline without the view (docs/explore_e0_audit.md 1), for the exploration world: board graph -> layout ->
+## The overworld data pipeline without the view, for the exploration world: board graph -> layout ->
 ## terrain -> sites -> flatten -> castle (+ wall) -> layout of the sites -> A* paths -> pathvox -> bridges -> stamp -> road segments
 ## -> board spaces. Same order as scripts/tools/board_world_test.gd (and run_map_view._place_sites). No voxel meshing, no nodes kept
 ## except the terrain node (the caller frees it). ~25 s per seed (paths dominate): build once per run, cache the ExploreWorld.

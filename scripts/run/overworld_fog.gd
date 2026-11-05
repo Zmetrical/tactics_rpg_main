@@ -87,6 +87,13 @@ func setup(terrain: Object, segs: RefCounted, markers: Node, node_xz: Dictionary
 	mat.set_shader_parameter("cloud_color", Cfg.FOG_CLOUD_COLOR)
 	mat.set_shader_parameter("shade_color", Cfg.FOG_SHADE_COLOR)
 	mat.set_shader_parameter("noise_scale", Cfg.FOG_NOISE_SCALE)
+	var watercolor_stage := preload("res://scripts/battle/stage_3d.gd")
+	if watercolor_stage.WATERCOLOR:
+		# The unexplored island fades into the page.
+		mat.set_shader_parameter("cloud_color", watercolor_stage.PAPER_COLOR)
+		mat.set_shader_parameter("shade_color", watercolor_stage.PAPER_COLOR)
+		mat.set_shader_parameter("solid", true)
+		mat.set_shader_parameter("virtual_height", watercolor_stage.PS1_HEIGHT)
 	mat.set_shader_parameter("wind", Cfg.FOG_WIND)
 	mat.set_shader_parameter("steps", Cfg.FOG_MARCH_STEPS)
 	var pm := PlaneMesh.new()

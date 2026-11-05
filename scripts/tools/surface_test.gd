@@ -49,7 +49,6 @@ func _item(file: String) -> Item:
 func _unit(file: String, side: int, cell: Vector2i, weapon: String = "") -> Unit:
 	var data: Resource = load("res://data/units/%s.tres" % file).duplicate()
 	var u := Unit.new(data, side, cell)
-	u.movement = u.move_range
 	u.ap = u.max_ap
 	if weapon != "":
 		u.equipment.mods.assign([5, 5, 5, 5, 5])
@@ -165,9 +164,9 @@ func _test_magic_condition() -> void:
 	sworded.equipment.unequip(Equipment.Slot.MAIN_HAND)
 	_check("no_weapon_still_has_the_condition", Rules.weapon_condition(sworded, t, drench, [sworded, t]) != "")
 	var knight := _unit("fighter", Unit.Side.PLAYER, Vector2i(1, 0))
-	t.hp -= 1
+	var beside := _unit("goblin", Unit.Side.ENEMY, Vector2i(-1, 0))   # so the sword's own condition is off
 	t.standing_on = &"oil"
-	_check("physical_ignores_the_ground", Rules.weapon_condition(knight, t, knight.equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [knight, t]) == "")
+	_check("physical_ignores_the_ground", Rules.weapon_condition(knight, t, knight.equipment.get_item(Equipment.Slot.MAIN_HAND).ability, [knight, t, beside]) == "")
 	var c := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0), "ember_staff")
 	c.mods.assign([0, 0, 0, 4, 0])
 	_check("staff_scales_its_own_school_at_B", Rules.scaling_bonus(c, arc) == 4)
@@ -193,7 +192,7 @@ func _test_battle_ground() -> void:
 	b._ground_changed()
 	var hp := a.hp
 	b.current = a
-	a.movement = 4
+	a.ap = a.max_ap
 	await_move(b, a, Vector2i(2, 5))
 	_check("fire_burns_on_entry", a.hp < hp and a.standing_on == &"fire")
 	# Turn start
@@ -237,6 +236,9 @@ func _test_battle_ground() -> void:
 	var pyre := SkillCatalog.by_id(&"pyre_burst")
 	f.learn(pyre)
 	f.ap = f.max_ap
+	f.add_energy()
+	f.add_energy()
+	f.add_energy()
 	b = _battle([f, _unit("orc", E, Vector2i(9, 9))])
 	b.current = f
 	b.use_ability(f, pyre, Vector2i(3, 2))
@@ -270,7 +272,7 @@ func _test_ai_ground() -> void:
 	b.field.apply(&"fire", [Vector2i(5, 3)])
 	b._ground_changed()
 	plan = AiBrain.plan_turn(b, walker)
-	var route: Dictionary = g2.reach(walker.cell, walker.movement, walker.jump, b.occupied(walker), b.field.move_costs())
+	var route: Dictionary = g2.reach(walker.cell, walker.walk_budget(), walker.jump, b.occupied(walker), b.field.move_costs())
 	var crossed := false
 	for step: Vector2i in g2.path_to(route["prev"], walker.cell, plan["cell"]):
 		crossed = crossed or b.field.surface_at(step) == &"fire"
@@ -366,6 +368,8 @@ func _test_healing() -> void:
 	h.learn(mend)
 	h.learn(cleanse)
 	h.ap = h.max_ap
+	for i in 4:
+		h.add_energy()
 	var w := _unit("fighter", P, Vector2i(3, 2))
 	w.hp = 5
 	var foe := _unit("orc", E, Vector2i(9, 9))
@@ -387,5 +391,6 @@ func _test_healing() -> void:
 	var p := _unit("war_priest", E, Vector2i(2, 2))
 	var hurt := _unit("orc", E, Vector2i(3, 2))
 	hurt.hp = 2
+	p.add_energy()
 	var plan := AiBrain.plan_turn(_battle([p, hurt, _unit("fighter", P, Vector2i(11, 9))]), p)
 	_check("priest_heals_a_hurt_ally", plan["ability"] == mend and plan["aim"] == hurt.cell)

@@ -45,6 +45,28 @@ const ENDINGS := {
 }
 
 ## The line for this place, or "" for most places.
+## What the first roads teach, the same way everything else is found: what happened to someone (docs/decisions/2026-11-02-demo-direction.md). Each
+## line is a true rule of the game, for the owner to read: weapon conditions (docs/decisions/2026-11-02-weapons-and-classes.md), the ground, leaving.
+const LESSONS: Array[String] = [
+	"A dead man, one small wound, in the back. A dagger did that, and his mail did not help.",
+	"A sign: Archers, plant your feet. Those who walked and shot are buried here.",
+	"Scratched on a burnt post: Look down before you cast. The ground answers.",
+	"A gravestone: He held the line. His spear was no use once the man beside him fell.",
+	"Boot prints, all leaving by one road. The ones who stood on it together got away.",
+	"A cut tally on a stone: Swords for the fresh and the unarmoured. Then the sword is spent.",
+	"A helm split to the neck. Axes for plate, and for anyone already half dead.",
+	"A bolt through a breastplate, shot from the wall above.",
+	"A torn coat of mail beside a mace. The mace goes where the mail is already torn.",
+]
+const LESSON_EVERY := 2   # every second new place: the rest keep their own lines
+
+## The lesson for the nth place a run has visited, or "".
+static func lesson_for(places_seen: int) -> String:
+	if places_seen < LESSON_EVERY or places_seen % LESSON_EVERY != 0:
+		return ""
+	var i := places_seen / LESSON_EVERY - 1
+	return LESSONS[i] if i < LESSONS.size() else ""
+
 static func line_for(run_seed: int, location: int) -> String:
 	var h := absi(hash([run_seed, location, "found"]))
 	if h % CHANCE_IN != 0:

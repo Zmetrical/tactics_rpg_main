@@ -16,6 +16,15 @@ const HudStyle = preload("res://ui/hud/hud_style.gd")
 
 const THIN := 2
 const THICK := 4
+## A slot this wide or less shows stacked 4-letter words; a wider one (the hands) shows the whole name.
+const SMALL_LIMIT := 60.0
+const SMALL_FONT := 12
+## A slot coming off cooldown.
+const READY_DELAY := 0.25
+const READY_RISE := 10.0
+const READY_SCALE := 1.08
+const READY_UP := 0.08
+const READY_DOWN := 0.16
 
 var kind: int = Kind.ACTION
 ## Ability id (index into unit.abilities) for ACTION, Equipment.Slot for GEAR. -1 for a blank cell.
@@ -27,6 +36,7 @@ var accent: Color = Palette.INK
 var ap_cost := 0.0
 ## AP cost per tier, index 0 = Base. One entry for anything without tiers.
 var tier_costs: Array[float] = []
+var tier_pips: Array = []   # per tier: the Battery slots it would spend
 
 var _tip := {}
 var _cooldown := 0
@@ -40,6 +50,7 @@ var _locked := false
 var _icon: TextureRect
 var _label: Label
 var _cost: Label
+var _big := false
 
 func setup(p_kind: int, p_size: Vector2) -> void:
 	kind = p_kind
@@ -58,6 +69,10 @@ func setup(p_kind: int, p_size: Vector2) -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.clip_text = true
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_big = p_size.x > SMALL_LIMIT
+	if _big:
+		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.add_theme_font_size_override("font_size", SMALL_FONT)
 	add_child(_label)
 	_cost = Label.new()
 	_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -77,6 +92,7 @@ func set_data(d: Dictionary) -> void:
 		key = -1
 		ap_cost = 0.0
 		tier_costs = []
+		tier_pips = []
 		_tip = {}
 		_icon.texture = null
 		_label.text = ""
@@ -86,13 +102,18 @@ func set_data(d: Dictionary) -> void:
 		_has_item = false
 		tooltip_text = ""
 	else:
+		var same_slot := key == (int(d["id"]) if kind == Kind.ACTION else int(d["slot"]))
+		var was_cooling := same_slot and _cooldown > 0 and int(d.get("cooldown", 0)) == 0
 		key = int(d["id"]) if kind == Kind.ACTION else int(d["slot"])
+		if was_cooling and is_inside_tree():
+			_pop_ready()
 		_tip = d.get("tip", {})
 		ap_cost = float(d.get("ap_cost", 0.0))
 		tier_costs.assign(d.get("tier_costs", [ap_cost]))
+		tier_pips = d.get("tier_pips", [])
 		var tex: Texture2D = d.get("icon")
 		_icon.texture = tex
-		_label.text = "" if tex != null else String(d.get("short", ""))
+		_label.text = "" if tex != null else String(d.get("long", d.get("short", "")) if _big else d.get("short", ""))
 		_cooldown = int(d.get("cooldown", 0))
 		_cost.text = _cooldown_text()   # the AP cost is not drawn on the slot (tooltip and AP bar preview show it); turns of cooldown left are
 		_usable = bool(d.get("usable", true))
@@ -100,6 +121,17 @@ func set_data(d: Dictionary) -> void:
 		# Any non-empty text turns the tooltip on; _make_custom_tooltip draws the real card.
 		tooltip_text = String(_tip.get("title", "")) if not _tip.is_empty() else ""
 	_apply_style()
+
+## The cooldown just ended: the slot pops up like a tab and settles, a beat after the hotbar shows.
+func _pop_ready() -> void:
+	offset_transform_enabled = true
+	var t := create_tween()
+	t.set_ignore_time_scale(true)
+	t.tween_interval(READY_DELAY)
+	t.tween_property(self, "offset_transform_position", Vector2(0.0, -READY_RISE), READY_UP).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(self, "offset_transform_scale", Vector2.ONE * READY_SCALE, READY_UP).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(self, "offset_transform_position", Vector2.ZERO, READY_DOWN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(self, "offset_transform_scale", Vector2.ONE, READY_DOWN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Turns of cooldown left, drawn in the corner; empty when ready.
 func _cooldown_text() -> String:
@@ -116,6 +148,9 @@ func max_tier() -> int:
 	return maxi(tier_costs.size(), 1)
 
 ## AP cost at `tier` (1 = Base), clamped to the tiers the ability has.
+func pips_for_tier(tier: int) -> Array:
+	return tier_pips[clampi(tier, 1, tier_pips.size()) - 1] if not tier_pips.is_empty() else []
+
 func cost_for_tier(tier: int) -> float:
 	if tier_costs.is_empty():
 		return ap_cost
@@ -147,6 +182,10 @@ func set_cursor(value: bool) -> void:
 func _make_custom_tooltip(_for_text: String) -> Object:
 	if _tip.is_empty():
 		return null
+	if _aiming and _tip.get("card", false):
+		var tip := _tip.duplicate()
+		tip["start_tier"] = _aim_tier   # the card opens on the tier being aimed
+		return TooltipCard.build(tip)
 	return TooltipCard.build(_tip)
 
 func _on_pressed() -> void:

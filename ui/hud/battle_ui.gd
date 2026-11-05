@@ -4,18 +4,18 @@ extends Node
 ## hovered unit, attack target), and is the only thing that decides which of them is live.
 ##
 ## It never calls combat code. Intent leaves through the "out" signals; facts arrive through the
-## "in" signals and set_context(). battle_view.gd connects both sides to Battle (see the wiring notes
-## in docs/battle_ui_redesign.md). Panels read UnitView dictionaries, never Units directly.
+## "in" signals and set_context(). battle_view.gd connects both sides to Battle.
+## Panels read UnitView dictionaries, never Units directly.
 
 # --- out: what the player asked for -------------------------------------------
 ## Index into Unit.abilities (Ability has no id field of its own).
 signal action_chosen(action_id: int)
+## A Battery pip was clicked: pass it (index into the current unit's Battery).
+signal energy_pip_chosen(index: int)
 ## The target confirmed on the target panel. null = a cast aimed at an empty tile.
 signal target_confirmed(unit: Unit)
 signal end_turn_requested
 signal inventory_requested
-## The + / - buttons on the hotbar. true = zoom in.
-signal zoom_requested(zoom_in: bool)
 ## Esc / right-click / B while picking a target: the game undoes one aim step, or cancels targeting
 ## and then calls aim_cancelled().
 signal aim_back_requested
@@ -27,6 +27,11 @@ signal aim_tier_up_requested
 signal lock_mode_changed(lock_on_unit: bool)
 ## CANCEL on the target panel: back to target selection, no AP spent, nothing sent to combat.
 signal confirm_cancelled
+## The Esc button with nothing left to back out of: battle_view takes back the walk, or asks for the pause menu.
+signal undo_requested
+signal pause_requested
+## Exploring: the big button ("use") or a small one ("map", "level", "flask", "group").
+signal explore_action(key: String)
 ## For tests and tools.
 signal state_changed(old_state: int, new_state: int)
 
@@ -59,6 +64,26 @@ const Palette = preload("res://ui/theme/gbc_palette.gd")
 const SideTint = preload("res://ui/side_tint.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
+const AbilityText = preload("res://ui/ability_text.gd")
+const CostPipsScript = preload("res://ui/hud/cost_pips.gd")
+const TurnTabScript = preload("res://ui/hud/turn_tab.gd")
+## The log's text blip: a small step in pitch by letter, so a line doesn't drone.
+const BLIP_PITCH := 1.0
+const BLIP_PITCH_STEP := 0.03
+## One tick of the AP refill: each block a step higher than the last.
+const TICK_PITCH := 1.0
+const TICK_PITCH_STEP := 0.09
+## An attack's cost flying off the card, one pip after another.
+const FLY_TIME := 0.4
+const FLY_STAGGER := 0.05
+const FLY_RISE := 56.0
+const FLY_SPREAD := 20.0
+## A pip of Energy earned, arcing from the victim.
+const ARC_DELAY := 0.14
+const ARC_TIME := 0.5
+const ARC_HEIGHT := 70.0
+const ARC_POP := 1.8
+const ARC_POP_TIME := 0.16
 const UnitView = preload("res://ui/hud/unit_view.gd")
 const HotbarScript = preload("res://ui/hud/hotbar.gd")
 const BattleLogScript = preload("res://ui/hud/battle_log.gd")
@@ -82,8 +107,23 @@ var _can_act := false
 var _can_end := false
 var _hover_unit: Unit = null
 var _pending_target: Unit = null
+## A sound to play now (scripts/audio/sound_catalog.gd). battle_view.gd connects it to the Sound autoload.
+signal sound_cue(cue: StringName)
+## The same at a set pitch, where the pitch is the point.
+signal sound_pitched(cue: StringName, pitch: float)
+
+var _card_home := Vector2.INF   # where the attack card was dealt from, and goes back to
+var _own_card := false   # the attack card up is the player's own selected ability (an enemy's is not)
+var _own_card_id := -1   # which ability it shows
+var _card_landed := false   # a blow of this attack has landed, so a miss on another target doesn't grey the card
+var _turn_tab: TurnTabScript = null
+var _refill_pending := false   # a player's turn began and the AP bar hasn't refilled on screen yet
+var _gained_energy := 0   # pips the current unit earned that the Battery hasn't shown yet
+var _spent_energy := 0   # pips the attack in progress spent, for the Battery to mark when it comes back
 var _locked: Unit = null   # the unit the hover preview is locked to during an attack
 var _last_forecast: Dictionary = {}
+var _attack_preview: Dictionary = {}   # an enemy's attack about to land, up until it does
+var _paired_attacker: Unit = null      # an attacker who isn't the current unit, shown on the current unit's panel for the length of the attack
 var _resume: State = State.IDLE
 var _attack_active := false
 var _unlock_after_log := false   # an enemy attack finished while its log is still held: unlock when it is dismissed
@@ -92,6 +132,9 @@ var _aim_tier := 1   # the tier it is being aimed at; battle_view tells us throu
 var _camera: Camera3D = null
 var _anchor_provider := Callable()
 var _half_world := 1.0
+var _exploring := false      # the same HUD outside a fight: exploration actions on the bar (docs/decisions/2026-11-02-seamless-explore-readable-props.md)
+var _explore_states := {}
+var _explore_live := false   # false: shown but locked (a card, a title card, Deploy)
 
 func _ready() -> void:
 	log_line_pushed.connect(_on_log_line_pushed)
@@ -101,12 +144,17 @@ func _ready() -> void:
 	battle_finished.connect(_on_battle_finished)
 	_log.finished.connect(_on_log_finished)
 	_bar.ability_chosen.connect(_on_action_picked)
+	_bar.energy_pip_clicked.connect(func(index: int) -> void: energy_pip_chosen.emit(index))
 	_bar.gear_chosen.connect(func(_slot: int) -> void: _on_inventory_pressed())
 	_bar.inventory_pressed.connect(_on_inventory_pressed)
 	_bar.end_turn_pressed.connect(_on_end_turn_pressed)
 	_bar.end_turn_answered.connect(_on_end_turn_answered)
-	_bar.back_pressed.connect(func() -> void: back())
-	_bar.zoom_requested.connect(zoom_requested.emit)
+	_bar.back_pressed.connect(_on_esc_button)
+	_bar.side_pressed.connect(func(key: String) -> void:
+		if _exploring and _explore_live:
+			explore_action.emit(key))
+	_log.blip.connect(func(letter: int) -> void: sound_pitched.emit(&"text_blip", BLIP_PITCH + BLIP_PITCH_STEP * (letter % 5)))
+	_bar.ap_refill_tick.connect(func(step: int) -> void: sound_pitched.emit(&"ap_tick", TICK_PITCH + TICK_PITCH_STEP * step))
 	_target_panel.confirmed.connect(_on_target_confirm_pressed)
 	_target_panel.cancelled.connect(_cancel_confirm)
 	_target_panel.forecast_changed.connect(_forecast_box.show_forecast)
@@ -120,11 +168,16 @@ func setup(camera: Camera3D, anchor_provider: Callable, half_width_world: float,
 	_camera = camera
 	_anchor_provider = anchor_provider
 	_half_world = half_width_world
-	_active_panel.track(camera, func() -> Vector3: return _anchor_provider.call(_active) if _active != null else Vector3.ZERO, half_width_world)
+	_active_panel.track(camera, func() -> Vector3:
+		var shown := _paired_attacker if _paired_attacker != null else _active
+		return _anchor_provider.call(shown) if shown != null else Vector3.ZERO, half_width_world)
 	_hover.track(camera, func() -> Vector3: return _anchor_provider.call(_hover_subject()) if _hover_subject() != null else Vector3.ZERO, half_width_world)
 
 	# The current unit's panel follows the map centre (so it reacts to camera rotation);
 	# the hover and target panels always sit on the opposite side.
+	if _turn_tab == null:
+		_turn_tab = TurnTabScript.new()
+		_active_panel.get_parent().add_child(_turn_tab)
 	_active_panel.side_mode = UnitPanelScript.SideMode.MAP_CENTER
 	_active_panel.map_center = map_center
 	for p: UnitPanelScript in [_hover.panel(), _target_panel.panel()]:
@@ -144,11 +197,13 @@ func set_context(unit: Unit, can_act: bool, can_end_turn: bool) -> void:
 	_can_act = can_act
 	_can_end = can_end_turn
 	if unit == null:
-		_active_panel.hide_panel()
+		if _paired_attacker == null:
+			_active_panel.hide_panel()
 		_go(State.IDLE)
 		return
-	_active_panel.set_view(UnitView.build(unit))
-	_active_panel.show_panel()
+	if _paired_attacker == null:
+		_active_panel.set_view(UnitView.build(unit))
+		_active_panel.show_panel()
 	if turn_changed:
 		_on_turn_changed()
 	else:
@@ -156,7 +211,7 @@ func set_context(unit: Unit, can_act: bool, can_end_turn: bool) -> void:
 
 ## Mouse hover over a reachable tile: the movement bar marks what walking there would spend.
 ## cost <= 0 clears the preview.
-func set_move_preview(cost: int) -> void:
+func set_move_preview(cost: float) -> void:
 	_bar.set_move_preview(cost)
 
 ## Mouse hover over a unit (or null). The hover panel is the current-unit panel for that unit. It
@@ -177,7 +232,67 @@ func _hover_subject() -> Unit:
 ## The tier of the spell being aimed changed (clicked up, key 1 / 2 / 3, or Esc reset it): the slot badge and the AP preview follow.
 func set_aim_tier(tier: int) -> void:
 	_aim_tier = tier
+	_active_panel.set_card_tier(tier)
 	_apply()
+
+## The attacker's profile becomes the ability's card, from the attack preview until the attack has played.
+## `from` = the screen point it is dealt from, the hotbar slot for the player's own attack. Vector2.INF pops it up in place.
+func show_attack_card(user: Unit, ability: Ability, tier := 1, from := Vector2.INF) -> void:
+	var tip := AbilityText.tooltip(user, ability)
+	tip["start_tier"] = tier
+	_card_home = from
+	_card_landed = false
+	_active_panel.show_card(tip)
+	_active_panel.deal_card(from)
+	sound_cue.emit(&"card_deal")
+
+## The card goes back where it came from, and the profile returns.
+func _retire_attack_card() -> void:
+	if _active_panel.has_card():
+		_active_panel.retire_card(_card_home)
+		sound_cue.emit(&"card_return")
+
+## The hotbar is up on a new turn: its AP refills block by block.
+func _flush_refill() -> void:
+	if _refill_pending and _bar.visible and _active != null:
+		_refill_pending = false
+		_bar.play_ap_refill(_active.ap_before_turn)
+
+## The card a player's own ability shows, from selecting it until its attack has played. Called by every _apply(), so
+## selecting, switching, cancelling and the turn ending all land here.
+func _sync_own_card() -> void:
+	var aimed := _aimed_ability()
+	var face := _face_state()
+	var aiming := aimed != null and (face == State.TARGET_SELECT or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK))
+	if aiming and (not _own_card or _own_card_id != _aim_id):
+		_own_card = true
+		_own_card_id = _aim_id
+		show_attack_card(_active, aimed, _aim_tier, _bar.slot_center(_aim_id))
+	elif _own_card and not aiming and not _attack_active:
+		_own_card = false
+		_retire_attack_card()
+
+## The player committed: the cost empties out of the card itself and its pips rise off it. The card is on screen through the whole
+## attack, while the hotbar is hidden and the log sits where it was. The Battery marks what went when it comes back (_finish_attack).
+func _fly_cost(ability: Ability, tier: int) -> void:
+	var pips := AbilityText.cost_pips(_active, ability)
+	if AbilityText.tier_count(ability) > 1:
+		pips.append_array(AbilityText.energy_pips(ability, tier))
+	var from := _active_panel.card_cost_point()
+	_active_panel.spend_card_cost()
+	for i in pips.size():
+		var flying := CostPipsScript.new([pips[i]])
+		flying.position = from + Vector2(-FLY_SPREAD * i, 0.0)
+		_active_panel.get_parent().add_child(flying)   # the HUD's canvas layer, above the panels
+		var t := flying.create_tween()
+		t.set_ignore_time_scale(true)
+		t.tween_interval(FLY_STAGGER * i)
+		t.tween_property(flying, "position", flying.position + Vector2(0.0, -FLY_RISE), FLY_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(flying, "modulate:a", 0.0, FLY_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(flying.queue_free)
+	_spent_energy = ability.energy_cost_for_tier(tier)
+	if _spent_energy > 0:
+		sound_cue.emit(&"card_spend")
 
 ## The Tile / Unit lock choice the forecast box buttons show. unit_available = false greys UNIT out
 ## (the picked tile has nobody on it).
@@ -215,8 +330,138 @@ func lock_victim(victim: Unit) -> void:
 	_log.hold_last = true
 	_hover.lock(UnitView.build(victim))
 
+## An enemy's attack about to land: its attack preview, in the slot the log uses.
+func show_attack_preview(forecast: Dictionary) -> void:
+	_attack_preview = forecast
+	_log.modulate.a = 0.0
+	_forecast_box.show_forecast(forecast)
+
+## An attack is about to show: both units get a profile, whoever's turn it is. A charged spell landing later or an opportunity attack has an attacker who isn't the
+## current unit, and between turns there may be no current unit at all. The current unit's panel stands in for that attacker until unlock_victim().
+func show_attack_pair(user: Unit, victim: Unit) -> void:
+	if _target_panel.is_open():
+		return   # the player's own attack preview: both are up already
+	var active_up := _active_panel.is_active() and _paired_attacker == null
+	if user == _active and active_up:
+		_lock_profile(victim)
+	elif victim == _active and active_up:
+		_lock_profile(user)
+	else:
+		_paired_attacker = user
+		_active_panel.set_view(UnitView.build(user))
+		_active_panel.show_panel()
+		_lock_profile(victim)
+
+func _lock_profile(unit: Unit) -> void:
+	if _hover.is_locked() and _locked == unit:
+		_unlock_after_log = false   # hit again before the last hit's log ran out: that unlock would take this profile away mid-attack
+		return
+	if _attack_active:
+		_locked = unit
+		_hover.lock(UnitView.build(unit))
+	else:
+		lock_victim(unit)
+
+func _release_pair() -> void:
+	if _paired_attacker == null:
+		return
+	_paired_attacker = null
+	if _active != null:
+		_active_panel.set_view(UnitView.build(_active))
+		_active_panel.show_panel()
+	else:
+		_active_panel.hide_panel()
+
+## The profile on screen for `unit`, if it has one: {rect (screen), left (true when it sits on the unit's left)}. The dice stand beside it.
+func profile_of(unit: Unit) -> Dictionary:
+	var panel := _panel_of(unit)
+	if panel == null:
+		return {}
+	return {"rect": panel.screen_rect(), "left": panel.current_side() == UnitPanelScript.PanelSide.LEFT,
+			"avoid": _forecast_box.get_global_rect() if _forecast_box.visible else Rect2()}
+
+## A blow earned Energy: a pip of that type arcs from the victim to the attacker's panel, which is on screen through the attack while
+## the hotbar isn't. It pops where it lands. The Battery shows the new pip when it comes back (_flush_energy).
+func fly_energy(user: Unit, victim: Unit, type: int) -> void:
+	var home := _panel_of(user)
+	if user == _active:
+		_gained_energy += 1
+	if home == null or _camera == null or not _anchor_provider.is_valid() or _camera.is_position_behind(_anchor_provider.call(victim)):
+		_flush_energy()
+		return
+	var from := _camera.unproject_position(_anchor_provider.call(victim))
+	var to := home.card_cost_point() if home.has_card() else home.position + home.size * 0.5
+	var pip := CostPipsScript.new([type])
+	pip.position = from
+	pip.pivot_offset = pip.custom_minimum_size * 0.5
+	pip.visible = false
+	_active_panel.get_parent().add_child(pip)
+	var t := pip.create_tween()
+	t.set_ignore_time_scale(true)
+	t.tween_interval(ARC_DELAY)   # the blow reads first
+	t.tween_callback(pip.show)
+	t.tween_method(func(k: float) -> void: pip.position = from.lerp(to, k) + Vector2(0.0, -ARC_HEIGHT * sin(k * PI)), 0.0, 1.0, ARC_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(func() -> void:
+		sound_cue.emit(&"energy_gain")
+		_flush_energy())
+	t.tween_property(pip, "scale", Vector2.ONE * ARC_POP, ARC_POP_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(pip, "modulate:a", 0.0, ARC_POP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(pip.queue_free)
+
+## The hotbar is up: its Battery lights the pips earned while it was away.
+func _flush_energy() -> void:
+	if _gained_energy > 0 and _bar.visible:
+		_bar.flash_gained_energy(_gained_energy)
+		_gained_energy = 0
+
+## The panel on screen for `unit`, or null.
+func _panel_of(unit: Unit) -> UnitPanelScript:
+	if unit == (_paired_attacker if _paired_attacker != null else _active) and _active_panel.is_active():
+		return _active_panel
+	if _target_panel.is_open() and unit == _pending_target:
+		return _target_panel.panel()
+	if _hover.is_locked() and unit == _locked and _hover.is_showing():
+		return _hover.panel()
+	if _hover.is_showing() and unit == _hover_subject():
+		return _hover.panel()
+	return null
+
+## A blow landed (CombatDirector.impact_felt), on the same frame as its hit-stop: the attacker's card kicks back and the victim's panel shakes.
+func feel_impact(user: Unit, victim: Unit, strength: int) -> void:
+	var attacker := _panel_of(user)
+	var struck := _panel_of(victim)
+	if strength == 0:
+		if attacker != null and attacker != struck and attacker.has_card() and not _card_landed:
+			attacker.feel_sag()
+		if struck != null and attacker != struck:
+			struck.feel_dodge(-_toward(struck, attacker))
+		return
+	_card_landed = true
+	if attacker != null and attacker != struck and attacker.has_card():
+		attacker.feel_recoil(_toward(attacker, struck), strength)
+	if struck != null:
+		struck.feel_jolt(strength)
+
+## Which way `other` lies from `panel` on screen: -1 left, 1 right. No other panel: toward the middle of the screen.
+func _toward(panel: UnitPanelScript, other: UnitPanelScript) -> float:
+	var there: float = other.position.x if other != null else (panel.get_viewport_rect().size.x - panel.size.x) * 0.5
+	return -1.0 if there < panel.position.x else 1.0
+
+func showing_attack_preview() -> bool:
+	return not _attack_preview.is_empty()
+
+func hide_attack_preview() -> void:
+	if _attack_preview.is_empty():
+		return
+	_attack_preview = {}
+	_log.modulate.a = 1.0
+	_forecast_box.hide_forecast()
+
 ## That attack has finished playing: back to plain hover.
 func unlock_victim() -> void:
+	_release_pair()
+	if not _attack_active and not _own_card:
+		_retire_attack_card()
 	if _attack_active or not _hover.is_locked():
 		return
 	if _log.is_busy():
@@ -232,6 +477,40 @@ func is_log_busy() -> bool:
 
 func is_hover_locked() -> bool:
 	return _hover.is_locked()
+
+# --- Exploring ---------------------------------------------------------------------
+
+## The HUD outside a fight: the same panel and bar for `unit`, abilities greyed. `states` = key -> {enabled, tip, text?} for the big button
+## ("use") and the small ones (Hotbar.set_exploring). live = false locks the whole bar (a card, a title card, Deploy).
+func show_exploring(unit: Unit, states: Dictionary, live: bool) -> void:
+	_exploring = true
+	_explore_states = states
+	_explore_live = live
+	_active = unit
+	_can_act = false
+	_can_end = bool(states.get("use", {}).get("enabled", false))
+	_aim_id = -1
+	_resume = State.ROOT_MENU
+	_log.clear_text()
+	var view := UnitView.build(unit)
+	view["max_ap"] = 0.0   # no AP or move outside a fight: the panel shows memory slots instead
+	_active_panel.set_view(view)
+	_active_panel.show_panel()
+	state = State.ROOT_MENU
+	_apply()
+
+## A fight takes the HUD over: the next set_context() starts from a clean slate.
+func end_exploring() -> void:
+	_exploring = false
+	_explore_states = {}
+	_active = null
+	_hover_unit = null
+	_hover.clear()
+	_own_card = false
+	_active_panel.clear_card()
+	_active_panel.hide_panel()
+	state = State.IDLE
+	_apply()
 
 # --- State machine ---------------------------------------------------------------
 
@@ -268,6 +547,10 @@ func _go(next: State) -> void:
 	state_changed.emit(old, next)
 
 func _on_turn_changed() -> void:
+	_gained_energy = 0
+	_refill_pending = _active != null and _active.side == Unit.Side.PLAYER and not _exploring
+	if _active != null and not _exploring and _turn_tab != null:
+		_turn_tab.announce("%s's turn" % _active.unit_name, Palette.ACCENT if _active.side == Unit.Side.PLAYER else Palette.HP_RED)
 	_aim_id = -1
 	_aim_tier = 1
 	_target_panel.close()
@@ -276,6 +559,8 @@ func _on_turn_changed() -> void:
 	if state == State.EXECUTING or (state == State.LOG_PLAYING and _attack_active):
 		_resume = _rest_state()   # the attack sequence finishes first, then the new turn's menu
 		return
+	_own_card = false
+	_active_panel.clear_card()
 	if state == State.LOG_PLAYING:
 		_resume = _rest_state()
 		_apply()
@@ -298,7 +583,9 @@ func _apply() -> void:
 	_bar.visible = show_bar
 	if show_bar:
 		var mode := HotbarScript.Mode.LOCKED
-		if not log_face:
+		if _exploring:
+			mode = HotbarScript.Mode.READY if _explore_live else HotbarScript.Mode.LOCKED
+		elif not log_face:
 			match face:
 				State.ROOT_MENU:
 					mode = HotbarScript.Mode.READY
@@ -306,7 +593,11 @@ func _apply() -> void:
 					mode = HotbarScript.Mode.AIMING
 				State.CONFIRM:
 					mode = HotbarScript.Mode.CONFIRM
-		_bar.show_data(UnitView.hotbar(_active, _can_act))
+		var data := UnitView.hotbar(_active, _can_act)
+		if _exploring:
+			data["ap"] = data["max_ap"]
+		_bar.set_exploring(_exploring, _explore_states)
+		_bar.show_data(data)
 		_bar.set_mode(mode, _can_end)
 		var aiming := face == State.TARGET_SELECT or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK)
 		_bar.set_aiming(_aim_id if aiming else -1, _aim_tier)
@@ -320,8 +611,11 @@ func _apply() -> void:
 	var aimed := _aimed_ability()
 	if face == State.TARGET_SELECT and aimed != null:
 		_forecast_box.show_forecast(UnitView.aim_forecast(aimed, _aim_tier))
-	elif not _target_panel.is_open():
+	elif not _target_panel.is_open() and _attack_preview.is_empty():
 		_forecast_box.hide_forecast()
+	_sync_own_card()
+	_flush_energy()
+	_flush_refill()
 
 ## The ability being aimed (from the hotbar id), or null.
 func _aimed_ability() -> Ability:
@@ -335,6 +629,8 @@ func _aimed_ability() -> Ability:
 ## to the new ability. Picking the ability that is already being aimed goes up a tier instead (click twice for
 ## Tier 2, three times for Tier 3).
 func _on_action_picked(action_id: int) -> void:
+	if _exploring:
+		return
 	if state != State.ROOT_MENU and state != State.TARGET_SELECT:
 		return
 	if state == State.TARGET_SELECT and action_id == _aim_id:
@@ -348,7 +644,15 @@ func _on_action_picked(action_id: int) -> void:
 		_apply()
 	action_chosen.emit(action_id)
 
+## Same as clicking the ability, for what chooses one from elsewhere (a Battery pip picks Pass Energy).
+func pick_action(action_id: int) -> void:
+	_on_action_picked(action_id)
+
 func _on_end_turn_pressed() -> void:
+	if _exploring:
+		if _explore_live:
+			explore_action.emit("use")
+		return
 	if state != State.ROOT_MENU:
 		return
 	# No confirmation: END TURN ends the turn right away.
@@ -356,6 +660,10 @@ func _on_end_turn_pressed() -> void:
 	end_turn_requested.emit()
 
 func _on_inventory_pressed() -> void:
+	if _exploring:
+		if _explore_live:
+			inventory_requested.emit()
+		return
 	if state != State.ROOT_MENU:
 		return
 	_enter(State.INVENTORY)
@@ -375,6 +683,9 @@ func _on_target_confirm_pressed() -> void:
 	if state != State.CONFIRM or confirm_kind != Confirm.ATTACK:
 		return
 	var target := _pending_target
+	var aimed := _aimed_ability()
+	if aimed != null:
+		_fly_cost(aimed, _aim_tier)
 	_target_panel.close()
 	confirm_kind = Confirm.NONE
 	_attack_active = true
@@ -394,6 +705,10 @@ func _cancel_confirm() -> void:
 	set_hover_unit(_hover_unit)   # hover panel comes back if the mouse is still over a unit
 	_enter(State.TARGET_SELECT)
 	confirm_cancelled.emit()
+
+func _on_esc_button() -> void:
+	if _exploring or not back():
+		undo_requested.emit()
 
 ## Back goes up exactly one layer.
 func back() -> bool:
@@ -448,6 +763,9 @@ func _on_attack_resolved() -> void:
 ## Unlock and go back to the menu once BOTH the attack and its log lines are done. The ability that was just used
 ## stays selected (back to aiming it) when the unit can still use it; otherwise the plain menu.
 func _finish_attack() -> void:
+	if _spent_energy > 0:
+		_bar.flash_spent_energy(_spent_energy)
+		_spent_energy = 0
 	_attack_active = false
 	_log.hold_last = false
 	_pending_target = null
@@ -457,6 +775,9 @@ func _finish_attack() -> void:
 	var again := _aimed_ability()
 	if again != null and _rest_state() == State.ROOT_MENU and _can_act and _active.can_use(again):
 		_aim_tier = 1
+		var fresh := AbilityText.tooltip(_active, again)
+		fresh["type_in"] = false
+		_active_panel.show_card(fresh)   # still selected: the same card, its numbers and colour fresh, not dealt again
 		_go(State.TARGET_SELECT)
 		action_chosen.emit(_aim_id)   # battle_view re-enters targeting (and calls aim_cancelled() if the game refuses)
 		return
@@ -487,6 +808,8 @@ func _on_inventory_closed() -> void:
 		_enter(State.ROOT_MENU)
 
 func _on_battle_finished() -> void:
+	_own_card = false
+	_active_panel.clear_card()
 	_target_panel.close()
 	confirm_kind = Confirm.NONE
 	_attack_active = false

@@ -16,7 +16,7 @@ The owner's answers, 2026-11-02. The rules live in `docs/set_dressing_rules.md`.
 | Roads | Winding, follow the land, no rings | Straight lanes and rings look laid out by a machine | |
 | Landforms | Hills and ridges, cliffs and ledges, rivers and ponds, mounds and hollows | One main landform per scene | |
 | Light | By scene story | Mood per scene | jumps between squares bother players |
-| Opening shot | Important places, first visit, 2 to 3 s, skippable | Road squares must stay quick | |
+| Opening shot | **Removed 2026-11-02**: the camera stays the same on entering (`2026-11-02-seamless-explore-readable-props.md`). Was: important places, first visit, 2 to 3 s, skippable | Road squares must stay quick | |
 | Foreground framing | Yes; fades near units and the cursor | Film look without hiding play | |
 | Living details (smoke, banners, birds) | Not selected | Owner did not pick it | |
 | Telling | Scenery plus a short title | No text interrupts play | |

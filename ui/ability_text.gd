@@ -8,9 +8,17 @@ const Keywords = preload("res://scripts/spells/keywords.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
+const Weapons = preload("res://scripts/battle/weapons.gd")
+
+const Energy = preload("res://scripts/battle/energy.gd")
+const CostPips = preload("res://ui/hud/cost_pips.gd")
 
 ## Middle dot between the school and the subschool, and between range and cost.
 const DOT := "\u00b7"
+## An effect line the stat rows already say. The card leaves it out.
+const PLAIN_EFFECT := "Deals damage to the target."
+## Movement actions have no range or roll to show.
+const MOVE_OPS := [&"dash", &"jump", &"disengage", &"pass"]
 
 ## 1.5 -> "1.5", 3.0 -> "3".
 static func ap_str(v: float) -> String:
@@ -52,15 +60,15 @@ static func cooldown_line(_u: Unit, a: Ability) -> String:
 		return ""
 	return "Cooldown: %s." % turns_str(a.cooldown_turns)
 
-## "1.5 AP", or "1.5 / 3 / 5 AP" for a spell with tiers.
+## "2 AP", "2 AP + 1 Energy", or "2 AP + 0 / 1 / 2 Energy" for a spell with tiers.
 static func cost_name(a: Ability) -> String:
 	var max_tier: Variant = a.get("max_tier")
 	if max_tier != null and int(max_tier) > 1:
 		var parts: Array[String] = []
 		for t in range(1, int(max_tier) + 1):
-			parts.append(ap_str(a.ap_cost_for_tier(t)))
-		return " / ".join(parts) + " AP"
-	return "%s AP" % ap_str(a.ap_cost)
+			parts.append(str(a.energy_cost_for_tier(t)))
+		return "%s AP + %s Energy" % [ap_str(a.ap_cost), " / ".join(parts)]
+	return "%s AP + %d Energy" % [ap_str(a.ap_cost), a.energy_cost] if a.energy_cost > 0 else "%s AP" % ap_str(a.ap_cost)
 
 ## "Spell L2" or "Weapon". Spells no longer spend slots; this only labels them.
 static func resource_text(u: Unit, a: Ability) -> String:
@@ -70,7 +78,7 @@ static func resource_text(u: Unit, a: Ability) -> String:
 	elif u.on_cooldown(a):
 		affordable = "cooldown %s" % turns_str(u.cooldown_left(a))
 	elif not u.can_use(a):
-		affordable = "needs %s AP (has %s)" % [ap_str(a.ap_cost), ap_str(u.ap)]
+		affordable = "needs %s AP (has %s)" % [ap_str(a.ap_cost), ap_str(u.ap)] if not u.can_afford(u.ap_cost_of(a)) else "needs %d Energy (has %d)" % [a.energy_cost, u.energy_held()]
 	return ("Spell L%d, " % a.slot_level if a.slot_level > 0 else "") + affordable
 
 ## "Range 6" or "Range 6 | Radius 2".
@@ -166,55 +174,149 @@ static func damage_text(a: Ability) -> String:
 static func _default_aim(a: Ability) -> String:
 	return "Target: a tile." if a.area_radius > 0 else "Target: one unit."
 
-## What an ability does when it has no `effect_text` of its own. {dmg} is filled in by body_groups().
+## What an ability does when it has no `effect_text` of its own. {dmg} is filled in by description_lines().
 static func _default_effect(a: Ability) -> String:
 	if a.area_radius > 0:
 		return "Deals {dmg} to every unit within radius %d of the target tile." % a.area_radius
 	return "Deals {dmg} to the target."
 
-## The bullets that sit ABOVE the tiers, as groups (the card draws a divider before each group):
-##   1. timing and aim   "Charge: 5 ticks."  "Target: one enemy with a clear line."   ("Charge: instant." for an uncharged spell)
-##   2. effect           "Deals 2d6 magic damage to the target."   (an `effect_text` with "\n" in it is several bullets)
-## Everything is written from the ability's numbers so it cannot drift from them. [Keyword]s are glossary
-## entries (keywords.gd); the tooltip shows each one as its own card.
-static func body_groups(a: Ability) -> Array[Array]:
-	var extra := {"dmg": damage_text(a)}
-	var timing: Array[String] = []
-	if a.is_charged():
-		timing.append("Charge: %d ticks." % a.charge_ticks())
-	elif is_spell(a):
-		timing.append("Charge: instant.")
-	timing.append(Keywords.fill(a.aim_text if a.aim_text != "" else _default_aim(a), extra))
-	var effect: Array[String] = []
+## The sentences on the card's first page: what it targets, then what it does beyond what the stat rows already say.
+## The damage numbers and type are on the stat rows, so {dmg} reads as the plain word and a bare "deals damage" is dropped.
+## [Keyword]s stay marked here so keywords can be found; _plain() strips the marks for the card.
+static func description_lines(a: Ability) -> Array[String]:
+	var extra := {"dmg": "damage"}
+	var lines: Array[String] = []
+	var aim := Keywords.fill(a.aim_text if a.aim_text != "" else _default_aim(a), extra).trim_prefix("Target: ")
+	lines.append(aim.left(1).to_upper() + aim.substr(1))
 	for line in (a.effect_text if a.effect_text != "" else _default_effect(a)).split("\n", false):
-		effect.append(Keywords.fill(line, extra))
-	var groups: Array[Array] = [timing, effect]
-	return groups
+		var filled := Keywords.fill(line, extra)
+		if filled != PLAIN_EFFECT:
+			lines.append(filled)
+	if a.get("consumes_stacks") == true:
+		lines.append("[Consume]s %s." % ("Fracture" if a.damage_type == Ability.DamageType.MAGICAL else "Shred"))
+	return lines
 
-## The bullets that always sit at the BOTTOM, below the tiers:
-##   "DEX save (DC INT)."  "Builds Fracture."   (or "Attack roll (STR)."  "Builds Armor Shred.")
-static func rule_lines(a: Ability) -> Array[String]:
-	var rules: Array[String] = []
-	var stat_name := String(Ability.Stat.keys()[a.stat])
+## "2d6" with a bonus of 3 -> "5-15". The number the player meets in the forecast, not dice notation.
+static func damage_range(u: Unit, a: Ability) -> String:
+	var parts := a.damage_dice.to_lower().split("d")
+	var bonus := a.damage_bonus + Rules.scaling_bonus(u, a)
+	var count := parts[0].to_int()
+	return "%d-%d" % [count + bonus, count * parts[1].to_int() + bonus]
+
+## Chance to land before the target's armor and position: the card has no target. The forecast shows the real one.
+static func base_hit_chance(u: Unit, a: Ability) -> int:
+	var raw := a.accuracy + (u.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX if u != null else 0)
+	return clampi(raw, Tuning.HIT_CHANCE_MIN, Tuning.HIT_CHANCE_MAX)
+
+## "INT B", or "" when nothing scales. The grade is the one this unit really has right now (the wielded weapon's).
+static func scales_text(u: Unit, a: Ability) -> String:
+	var grade: int = Rules.scaling_grade(u, a) if u != null else a.scaling_grade
+	if grade == Ability.Grade.NONE or a.damage_dice == "":
+		return ""
+	return "%s %s" % [String(Ability.Stat.keys()[a.stat]), Tuning.grade_letter(grade)]
+
+## The card's stat rows, as [label, value] pairs. A row that would say nothing is left out.
+static func stat_rows(u: Unit, a: Ability) -> Array:
+	var rows: Array = []
+	if not a.get("op") in MOVE_OPS:
+		rows.append(["Range", str(a.range_tiles)])
+		if a.area_radius > 0:
+			rows.append(["Radius", str(a.area_radius)])
+		match a.roll:
+			Ability.Roll.ATTACK:
+				rows.append(["Hit", "%d%%" % base_hit_chance(u, a)])
+			Ability.Roll.SAVE:
+				rows.append(["Resist", "target's %s" % String(Ability.Stat.keys()[a.save_stat])])
+			Ability.Roll.AUTO:
+				rows.append(["Hit", "Always"])
+	rows.append(["Charge", str(a.charge_ticks()) if a.is_charged() else "None"])
+	if a.damage_dice != "":
+		rows.append(["Damage", "%s %s" % [damage_range(u, a), "magic" if a.damage_type == Ability.DamageType.MAGICAL else "physical"]])
+		var scales := scales_text(u, a)
+		if scales != "":
+			rows.append(["Scales", scales])
+	return rows
+
+## "Spell · Aeromancy · Electric", "Weapon · Sword", "Skill · Warrior · Vanguard · Instant".
+static func type_line(u: Unit, a: Ability) -> String:
+	var parts: Array[String] = []
+	var school: Variant = a.get("school")
+	var weapon = u.weapon_for(a) if u != null else null
+	if a.get("spell_id") != null:
+		parts.append("Spell")
+	elif a.get("skill_id") != null:
+		parts.append("Skill")
+	elif weapon != null and weapon.ability == a:
+		parts.append("Weapon")
+		parts.append(Weapons.type_name(weapon.weapon_type))
+	else:
+		parts.append("Action")
+	if school != null and String(school) != "":
+		parts.append(String(school))
+		var sub_school: Variant = a.get("subschool")
+		if sub_school != null and String(sub_school) != "":
+			parts.append(String(sub_school))
+	if a.instant:
+		parts.append("Instant")
+	return (" %s " % DOT).join(parts)
+
+## The pips the banner shows: one AP box per point this unit pays right now, then the Energy of a skill with no tiers.
+static func cost_pips(u: Unit, a: Ability) -> Array:
+	var pips: Array = []
+	var ap := u.ap_cost_of(a) if u != null else a.ap_cost
+	for i in ceili(ap):
+		pips.append(CostPips.AP)
+	if tier_count(a) == 1:
+		pips.append_array(energy_pips(a, 1))
+	return pips
+
+## What `tier` spends: the skill's type first (Energy.of_ability), then any pip, as Unit.pips_for() takes them.
+static func energy_pips(a: Ability, tier: int) -> Array:
+	var pips: Array = []
+	for i in a.energy_cost_for_tier(tier):
+		pips.append(Energy.of_ability(a) if i == 0 else CostPips.ANY)
+	return pips
+
+## Strips the [Keyword] marks. The Alt cards explain the words.
+static func _plain(text: String) -> String:
+	return text.replace("[", "").replace("]", "")
+
+## The rule cards this ability's rows need beside it.
+static func rule_keywords(u: Unit, a: Ability) -> Array[String]:
+	var words: Array[String] = []
 	match a.roll:
 		Ability.Roll.ATTACK:
-			rules.append("Attack roll (%s)." % stat_name)
+			words.append("Hit roll")
 		Ability.Roll.SAVE:
-			rules.append("%s save (DC %s)." % [String(Ability.Stat.keys()[a.save_stat]), stat_name])
-		Ability.Roll.AUTO:
-			rules.append("Auto-hit.")
+			words.append("Save")
 	if a.damage_dice != "":
-		rules.append("Builds Fracture." if a.damage_type == Ability.DamageType.MAGICAL else "Builds Armor Shred.")
-	return rules
+		words.append("Magical" if a.damage_type == Ability.DamageType.MAGICAL else "Physical")
+	if scales_text(u, a) != "":
+		words.append("Scales")
+	if a.instant:
+		words.append("Instant")
+	return words
 
-## Every bullet except the tiers, as one paragraph (used for keyword lookup and tests).
-static func body_text(a: Ability) -> String:
-	var parts: Array[String] = []
-	for group in body_groups(a):
-		for line in group:
-			parts.append(String(line))
-	parts.append_array(rule_lines(a))
-	return " ".join(parts)
+## What the wielder's own weapon does to this ability right now. The damage it adds is already in the Damage row.
+static func weapon_lines(u: Unit, a: Ability) -> Array[String]:
+	if u == null or a.damage_dice == "":
+		return []
+	var lines: Array[String] = []
+	var weapon = u.weapon_for(a)
+	if weapon != null and weapon.ability == a and Weapons.STRIKES.has(weapon.weapon_type):
+		lines.append(String(Weapons.STRIKES[weapon.weapon_type]))
+	var when := ""
+	if a.damage_type == Ability.DamageType.MAGICAL:
+		var own: Variant = a.get("discipline")
+		when = Weapons.ground_text(own if own != null and own != &"" else (weapon.school if weapon != null else &""))
+	elif weapon != null:
+		var strong := Weapons.strong_against(weapon.weapon_type)
+		if strong != "":
+			lines.append("%s: +%d%% vs %s" % [Weapons.type_name(weapon.weapon_type), roundi((Weapons.MATCHUP_MULT - 1.0) * 100.0), strong])
+		when = Weapons.advantage_text(weapon.weapon_type, weapon.school)
+	if when != "":
+		lines.append("Advantage when %s" % when)
+	return lines
 
 ## One short line per tier (Base first), tokens filled in. Empty for weapons and untiered abilities.
 static func tier_lines(a: Ability) -> Array[String]:
@@ -225,43 +327,70 @@ static func tier_lines(a: Ability) -> Array[String]:
 			out.append(Keywords.fill(String(t)) if String(t) != "" else "")
 	return out
 
-## Everything the hotbar tooltip shows for one ability, as plain data (ui/hud/tooltip_card.gd draws it).
-## Only what is unique to this ability goes on the card. Rules shared with other abilities are [Keyword]s,
-## listed in "keywords" and drawn as their own cards beside it.
-##   title    name              subtitle  school, or WEAPON ATTACK / SPELL
-##   stats    RANGE 6 . 1.5 / 3 / 5 AP     blocks  groups of bullets above the tiers   rules  bullets below the tiers
-##   tiers    one line per tier            keywords  glossary names used above
+## Everything an ability's hover card shows, as plain data (ui/hud/ability_card.gd draws it).
+## Rules shared with other abilities are [Keyword]s, listed in "keywords" and drawn as their own cards while Alt is held.
+##   title, subtitle   name and type line          banner  the card's colour: what the attack hits (Barrier blue, Armor grey)
+##   cost              pips beside the name        icon, initials  the art square
+##   stat_rows         [label, value] pairs        pages, page_pips  one text page per tier, and the Energy pips on its tab
+##   strip             requirement and cooldown    footer  warnings, callers may add lines     hints  how to work the card
 static func tooltip(u: Unit, a: Ability, _can_act: bool = true) -> Dictionary:
-	var school: Variant = a.get("school")
-	var sub_school: Variant = a.get("subschool")
-	var subtitle := "SPELL" if is_spell(a) else "WEAPON ATTACK"
-	if school != null and String(school) != "":
-		subtitle = String(school).to_upper()
-		if sub_school != null and String(sub_school) != "":
-			subtitle += " %s %s" % [DOT, String(sub_school).to_upper()]
-
-	var body := body_text(a)
+	var description := description_lines(a)
+	var with_weapon := weapon_lines(u, a)
 	var tiers := tier_lines(a)
+
+	var keywords := Keywords.in_text(" ".join(description) + " " + " ".join(tiers))
+	if not with_weapon.is_empty() and with_weapon[-1].begins_with("Advantage"):
+		keywords.append("Advantage")
+	for word in rule_keywords(u, a):
+		if not keywords.has(word):
+			keywords.append(word)
+
+	var first := description.duplicate()
+	first.append_array(with_weapon)
+	var pages: Array[String] = [_plain("\n".join(first))]
+	var page_pips: Array = []
+	for t in range(1, tier_count(a) + 1):
+		var pips := energy_pips(a, t)
+		page_pips.append(pips if not pips.is_empty() else [CostPips.NONE])
+		if t > 1:
+			pages.append(_plain(tiers[t - 1]) if t - 1 < tiers.size() else "")
+
+	var strip: Array[String] = []
+	for extra in [requirement_line(u, a), cooldown_line(u, a)]:
+		if extra != "":
+			strip.append(extra)
 	var footer: Array[String] = []
 	if u != null and u.on_cooldown(a):
 		footer.append("On cooldown: ready in %s" % turns_str(u.cooldown_left(a)))
 	elif u != null and not u.can_use(a):
-		footer.append("Not enough AP (have %s)" % ap_str(u.ap))
-	var rules := rule_lines(a)
-	for extra in [requirement_line(u, a), scaling_line(u, a), cooldown_line(u, a)]:
-		if extra != "":
-			rules.append(extra)
+		footer.append("Not enough AP (have %s)" % ap_str(u.ap) if not u.can_afford(u.ap_cost_of(a)) else "Not enough Energy (have %d)" % u.energy_held())
+	var hints: Array[String] = []
+	if pages.size() > 1:
+		hints.append("1 2 3: tiers")
+	if not keywords.is_empty():
+		hints.append("Alt: rules")
 
+	var weapon = u.weapon_for(a) if u != null else null
 	return {
+		"card": true,
 		"title": a.display_name,
-		"subtitle": subtitle,
-		"stats": "RANGE %d %s %s" % [a.range_tiles, DOT, cost_name(a).to_upper()],
-		"rank": "",
-		"body": body,
-		"blocks": body_groups(a),
-		"tiers": tiers,
-		"rules": rules,
-		"keywords": Keywords.in_text(body + " " + " ".join(tiers)),
-		"sections": [],
+		"subtitle": type_line(u, a),
+		"banner": Palette.MAGIC_BARRIER if a.damage_type == Ability.DamageType.MAGICAL else Palette.PHYSICAL_ARMOR,
+		"cost": cost_pips(u, a),
+		"icon": weapon.icon if weapon != null and weapon.ability == a else null,
+		"initials": _initials(a.display_name),
+		"stat_rows": stat_rows(u, a),
+		"pages": pages,
+		"page_pips": page_pips,
+		"strip": strip,
 		"footer": footer,
+		"hints": [("  ").join(hints)] if not hints.is_empty() else [],
+		"keywords": keywords,
 	}
+
+## "Chain Arc" -> "CA", "Thunder" -> "T".
+static func _initials(text: String) -> String:
+	var out := ""
+	for word in text.split(" ", false):
+		out += word.left(1).to_upper()
+	return out.left(3)

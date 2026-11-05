@@ -96,6 +96,16 @@ for _k, _m in synty_models().items():
         FOOTPRINT["syn_" + _k] = [(x, z) for z in range(-_rz, _rz + 1) for x in range(-_rx, _rx + 1)]
 
 
+# Half the width of each tree, bush and rock, in tiles: try_place keeps them from intersecting. A deliberately solid frame may touch.
+CROWN_FAMILIES = ("tree_round", "tree_thin", "tree_big", "pine", "tree_dead", "bush", "bush_cluster", "bush_flower", "bush_small", "rock", "rock_round", "rock_cliff")
+CROWN_GAP = 0.9
+CROWN_GAP_FRAME = 0.5
+CROWN = {}
+for _k, _m in synty_models().items():
+    if _m.get("family") in CROWN_FAMILIES and _k in _measured:
+        CROWN["syn_" + _k] = max(_measured[_k]["w"], _measured[_k]["d"]) * min(1.0, MAX_WIDTH[_m["block"]] / max(_measured[_k]["w"], _measured[_k]["d"], 0.01)) / 2.0
+
+
 # Castle assemblies (rules 9): PolygonKnights pieces snapped together in metres, 5 m = 3 tiles. Stem -> (family, kind, footprint, pieces); a
 # piece is (model kind, x, y, z, yaw degrees). Knights towers are 3 m slices, stacked and capped here; a lone slice is not a tower.
 KIT_SCALE = 0.6
@@ -480,6 +490,13 @@ def try_place(s, kind, c, yaw, repeat=False):
         for other, oc in s.placed:
             if other == kind and abs(oc[0] - c[0]) <= 2 and abs(oc[1] - c[1]) <= 2:
                 return False
+    # Crowns, bushes and rocks stand apart (rules 11): a pile of them reads as one lump, not as things.
+    reach = CROWN.get(kind, 0.0)
+    if reach:
+        gap = CROWN_GAP_FRAME if repeat else CROWN_GAP
+        for other, oc in s.placed:
+            if other in CROWN and ((oc[0] - c[0]) ** 2 + (oc[1] - c[1]) ** 2) ** 0.5 < (reach + CROWN[other]) * gap:
+                return False
     if blocking and not keeps_markers(s, cells):
         return False
     if len(cells) > 1:
@@ -601,10 +618,10 @@ def frame(s, seed, dist, fams, spacing, salt):
     return wood(s, seed, dist, fams, spacing, edge, 3, salt)
 
 
-TREES_DARK = [("wood_small", 3), ("wood_medium", 3), ("wood_large", 1), ("pine", 3)]
+TREES_DARK = [("pine", 3), ("tree_round", 2), ("tree_big", 1)]
 TREES_FAIR = [("tree_round", 3), ("tree_thin", 3), ("tree_big", 1)]
 TREES_MEADOW = [("tree_round", 3), ("tree_thin", 3), ("tree_big", 1)]
-GROUND_FOREST = [("fern", 3), ("undergrowth", 4), ("mushroom_group", 1), ("pebbles", 1), ("grass_short", 1)]
+GROUND_FOREST = [("grass_tuft", 3), ("mushroom_group", 2), ("pebbles", 1), ("grass_short", 1)]
 GROUND_MEADOW = [("grass_tall", 3), ("grass_med", 3), ("wildflowers", 2), ("grass_short", 3)]
 GROUND_VILLAGE = [("grass_tuft", 4), ("flowers", 2), ("bush_small", 1)]
 GROUND_STONE = [("rock_pile", 2), ("stone_pile", 2), ("grass_short", 3), ("pebbles", 1)]
@@ -669,8 +686,16 @@ def place_markers(s, seed, fight_room):
     elif fight_room:
         # The enemy holds the arena; the party comes in from the exits.
         ac = s.arena_c or (cx, cz)
-        ring = sorted((c for c in reach if c not in taken), key=lambda c: (abs(c[0] - ac[0]) + abs(c[1] - ac[1]), hsh(seed, c[0], c[1], 43)))[:16]
-        for c in pick_cells(ring, 8, seed, 43):
+        # Off the road and apart, so a camp reads as a camp and not as a queue. Falls back to any free cell near the arena.
+        ring = sorted((c for c in reach if c not in taken), key=lambda c: (abs(c[0] - ac[0]) + abs(c[1] - ac[1]), hsh(seed, c[0], c[1], 43)))
+        camp = []
+        for c in [c for c in ring if c not in s.road] + ring:
+            if len(camp) < 8 and c not in camp and all(max(abs(c[0] - o[0]), abs(c[1] - o[1])) >= 2 for o in camp):
+                camp.append(c)
+        for c in ring:
+            if len(camp) < 8 and c not in camp:
+                camp.append(c)
+        for c in camp:
             s.enemy.append((c, "camp"))
             taken.add(c)
     else:
@@ -754,11 +779,11 @@ GROWN_ROOMS = ("battle", "elite", "miniboss", "rival_camp")
 SIDE_CLOSE = {"deep_forest": 3, "lavender_grove": 2, "river_valley": 2, "village_basin": 2, "cliff_terraces": 3, "ruined_hill": 3, "castle": 0}
 
 DRESS = {
-    "deep_forest": dict(trees=TREES_DARK, bush=[("bush", 2), ("fern", 2)], ground=GROUND_FOREST, rock=["cliff_dirt", "rock"], forms=["hill", "hollow", "ridge", "pond"]),
-    "lavender_grove": dict(trees=[("tree_round", 3), ("tree_thin", 2), ("tree_big", 1)], bush=[("bush_flower", 3), ("meadow_bush", 2)], ground=[("flowers", 3), ("wildflowers", 3), ("grass_short", 2)], rock=["rock_round"], forms=["pond", "hill", "ridge", "hollow"]),
-    "river_valley": dict(trees=TREES_MEADOW, bush=[("meadow_bush", 2), ("bush", 1)], ground=GROUND_MEADOW, rock=["rock_round", "rock"], forms=["river", "pond", "hill", "river"]),
+    "deep_forest": dict(trees=TREES_DARK, bush=[("bush", 2), ("bush_cluster", 2)], ground=GROUND_FOREST, rock=["cliff_dirt", "rock"], forms=["hill", "hollow", "ridge", "pond"]),
+    "lavender_grove": dict(trees=[("tree_round", 3), ("tree_thin", 2), ("tree_big", 1)], bush=[("bush_flower", 3), ("bush", 2)], ground=[("flowers", 3), ("wildflowers", 3), ("grass_short", 2)], rock=["rock_round"], forms=["pond", "hill", "ridge", "hollow"]),
+    "river_valley": dict(trees=TREES_MEADOW, bush=[("bush_cluster", 1), ("bush", 2)], ground=GROUND_MEADOW, rock=["rock_round", "rock"], forms=["river", "pond", "hill", "river"]),
     "village_basin": dict(trees=TREES_FAIR, bush=[("hedge", 2), ("bush_cluster", 2)], ground=GROUND_VILLAGE, rock=["rock_round"], forms=["hill", "pond", "ridge", "hill"]),
-    "cliff_terraces": dict(trees=[("pine", 3), ("tree_thin", 1)], bush=[("bush_small", 2), ("meadow_bush", 1)], ground=GROUND_STONE, rock=["cliff_face", "rock_cliff", "cliff_dirt"], forms=["cliff", "ridge", "cliff", "hill"]),
+    "cliff_terraces": dict(trees=[("pine", 3), ("tree_thin", 1)], bush=[("bush_small", 2), ("bush", 1)], ground=GROUND_STONE, rock=["cliff_face", "rock_cliff", "cliff_dirt"], forms=["cliff", "ridge", "cliff", "hill"]),
     "ruined_hill": dict(trees=[("tree_dead", 3), ("pine", 1), ("tree_thin", 1)], bush=[("bush_small", 2), ("bush", 1)], ground=GROUND_STONE, rock=["rock", "cliff_dirt", "stone_stack"], forms=["mounds", "hollow", "cliff", "ridge"]),
     "castle": dict(trees=[("tree_thin", 1), ("tree_round", 1)], bush=[("hedge", 1)], ground=[("pebbles", 2), ("stone_pile", 1), ("grass_tuft", 1)], rock=["stone_stack"], forms=["flat"]),
 }
@@ -1060,9 +1085,9 @@ def st_rockfall(p):
 
 def st_siege_line(p):
     p.pad(6, 4)
-    p.put("trebuchet", -3, -2)
+    p.put("catapult", -3, -2)   # chunky: a trebuchet's thin lattice turns to a dark tangle at this camera
     p.line("spike_wall", (-6, 2), (1, 2), 3, 0)
-    p.put("catapult", 4, -1)
+    p.put("cart_broken", 4, -1)
     p.put("battle_cross", 4, 2)
     p.put("battle_cross", 6, 3)
     p.put("battle_banner", 1, -3)
@@ -1071,7 +1096,7 @@ def st_siege_line(p):
 
 def st_fallen_siege(p):
     p.pad(5, 6)
-    p.put("siege_fallen", 0, -1, 0)
+    p.put("catapult", 0, -1, 0)
     p.put("castle_wall", -4, -4)
     p.put("stone_stack", 3, -3)
     p.put("battle_cross", 4, 2)

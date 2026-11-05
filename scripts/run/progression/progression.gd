@@ -21,23 +21,56 @@ static func max_hp(m: Object) -> int:
 
 ## Gives `amount` EXP to every member (KO'd ones half) and levels them up. Returns
 ## [{member, from, to}] for every member that gained a level (points to spend wait in discipline_points / stat_points).
-static func grant(members: Array, amount: int) -> Array:
+static func grant(members: Array, amount: int, rng: RandomNumberGenerator = null) -> Array:
 	var out: Array = []
 	for m in members:
 		var gain := amount if m.current_hp > 0 else amount / 2
+		if "benched" in m and m.benched:
+			gain = roundi(float(amount) * P.BENCH_EXP_FACTOR)
 		m.exp += gain
 		var from: int = m.level
 		while m.level < P.LEVEL_EXP.size() and m.exp >= P.LEVEL_EXP[m.level]:
 			m.level += 1
+			m.discipline_points += 1
+			if rng != null:   # the player's party rolls its growth; rivals keep the fixed rule
+				_roll_growth(m, rng)
+				if "skill_picks" in m:
+					m.skill_picks += 1
+				continue
 			m.hp_bonus += P.LEVEL_HP
 			if m.current_hp > 0:
 				m.current_hp += P.LEVEL_HP
-			m.discipline_points += 1
+			if "skill_picks" in m:
+				m.skill_picks += 1
 			if P.STAT_LEVELS.has(m.level):
 				m.stat_points += 1
 		if m.level > from:
 			out.append({"member": m, "from": from, "to": m.level})
 	return out
+
+## One level's random growth by class. A note of it waits on the member for the next level-up card.
+static func _roll_growth(m: Object, rng: RandomNumberGenerator) -> void:
+	var odds: Dictionary = P.GROWTH.get(Classes.id_of(m), P.GROWTH[&"fighter"])
+	var hp := P.LEVEL_HP_BASE + (1 if rng.randf() < float(odds[&"hp"]) else 0) + (1 if rng.randf() < float(odds[&"hp"]) else 0)
+	m.hp_bonus += hp
+	if m.current_hp > 0:
+		m.current_hp += hp
+	var gained: Array[StringName] = []
+	var best: StringName = &"str"
+	for st: StringName in [&"str", &"dex", &"con", &"int", &"wis"]:
+		if float(odds[st]) > float(odds[best]):
+			best = st
+		if rng.randf() < float(odds[st]):
+			gained.append(st)
+	if gained.is_empty():
+		gained.append(best)
+	var parts := PackedStringArray(["+%d HP" % hp])
+	for st in gained:
+		m.stat_bonus[st] = int(m.stat_bonus.get(st, 0)) + 1
+		parts.append("+1 %s" % String(st).to_upper())
+	if "growth_note" in m:
+		var line := "Level %d: %s" % [m.level, ", ".join(parts)]
+		m.growth_note = line if m.growth_note == "" else "%s\n%s" % [m.growth_note, line]
 
 static func spend_discipline(m: Object, disc: StringName) -> bool:
 	if m.discipline_points <= 0 or not Classes.can_spend(m, disc):

@@ -14,6 +14,9 @@
    "banner_03",
    "banner_04"
   ],
+  "bar_gate": [
+   "bar_gate"
+  ],
   "barrel": [
    "barrel_01"
   ],
@@ -106,6 +109,9 @@
   "catapult": [
    "catapult"
   ],
+  "chest": [
+   "chest"
+  ],
   "church": [
    "church"
   ],
@@ -139,16 +145,14 @@
    "direction_sign_01",
    "direction_sign_02"
   ],
+  "door_boarding": [
+   "door_boarding"
+  ],
   "fence": [
    "fence_01",
    "fence_02",
    "fence_03",
    "fence_04"
-  ],
-  "fern": [
-   "fern_01",
-   "fern_02",
-   "fern_03"
   ],
   "firepit": [
    "firepit"
@@ -236,6 +240,9 @@
   "hut": [
    "hut_01",
    "hut_02"
+  ],
+  "iron_gate": [
+   "iron_gate"
   ],
   "kn_arrow_slit": [
    "kn_arrow_slit"
@@ -345,6 +352,9 @@
   "kn_wood_detal": [
    "kn_wood_detal"
   ],
+  "ladder": [
+   "ladder"
+  ],
   "log": [
    "log_01",
    "log_02"
@@ -359,11 +369,6 @@
    "market_stall_07",
    "market_stall_08",
    "market_stall_09"
-  ],
-  "meadow_bush": [
-   "meadow_bush_01",
-   "meadow_bush_02",
-   "meadow_bush_03"
   ],
   "meadow_fence": [
    "meadow_fence_01",
@@ -401,6 +406,9 @@
    "pine_02",
    "pine_03",
    "pine_04"
+  ],
+  "quest_board": [
+   "quest_board"
   ],
   "reeds": [
    "reeds_01",
@@ -551,17 +559,6 @@
    "tree_thin_05",
    "tree_thin_06"
   ],
-  "undergrowth": [
-   "undergrowth_01",
-   "undergrowth_02",
-   "undergrowth_03",
-   "undergrowth_04",
-   "undergrowth_05",
-   "undergrowth_06",
-   "undergrowth_07",
-   "undergrowth_08",
-   "undergrowth_09"
-  ],
   "wall_long": [
    "wall_long_01"
   ],
@@ -594,22 +591,10 @@
   "windmill": [
    "windmill"
   ],
-  "wood_large": [
-   "wood_large_01",
-   "wood_large_02"
-  ],
-  "wood_medium": [
-   "wood_medium_01",
-   "wood_medium_02"
-  ],
   "wood_pile": [
    "wood_pile_01",
    "wood_pile_02",
    "wood_pile_03"
-  ],
-  "wood_small": [
-   "wood_small_01",
-   "wood_small_02"
   ],
   "workbench": [
    "workbench"
@@ -773,6 +758,64 @@
    "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Banner_04.fbx",
    "surfaces": {
     "SM_Prop_Banner_04": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ]
+   }
+  },
+  "bar_gate": {
+   "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+   "block": "semi",
+   "clear": 1,
+   "family": "bar_gate",
+   "height": 1.6,
+   "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Bar_Gate_01.fbx",
+   "surfaces": {
+    "SM_Prop_Bar_Gate_01": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "SM_Prop_Bar_Gate_01_Door": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube494": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube495": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube496": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube497": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube502": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "pCube503": [
      [
       "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
       "none"
@@ -1758,6 +1801,34 @@
     ]
    }
   },
+  "chest": {
+   "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+   "block": "semi",
+   "clear": 1,
+   "family": "chest",
+   "height": 0.7,
+   "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Chest_01.fbx",
+   "surfaces": {
+    "SM_Prop_Chest_01": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "SM_Prop_Chest_01_Latch": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ],
+    "SM_Prop_Chest_01_Lid": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ]
+   }
+  },
   "church": {
    "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
    "block": "box",
@@ -2068,6 +2139,22 @@
     ]
    }
   },
+  "door_boarding": {
+   "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+   "block": "semi",
+   "clear": 1,
+   "family": "door_boarding",
+   "height": 1.8,
+   "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Door_Boarding_01.fbx",
+   "surfaces": {
+    "SM_Prop_Door_Boarding_01": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ]
+   }
+  },
   "fence_01": {
    "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
    "block": "semi",
@@ -2128,54 +2215,6 @@
      [
       "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
       "none"
-     ]
-    ]
-   }
-  },
-  "fern_01": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 1,
-   "family": "fern",
-   "height": 0.8,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Fern_01.fbx",
-   "surfaces": {
-    "SM_Env_Fern_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Fern_2_TGA.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "fern_02": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 1,
-   "family": "fern",
-   "height": 0.8,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Fern_02.fbx",
-   "surfaces": {
-    "SM_Env_Fern_02_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Fern_2_TGA.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "fern_03": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 1,
-   "family": "fern",
-   "height": 0.8,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Fern_03.fbx",
-   "surfaces": {
-    "SM_Env_Fern_03_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Fern_2_TGA.tga",
-      "scissor"
      ]
     ]
    }
@@ -3068,6 +3107,22 @@
     ]
    }
   },
+  "iron_gate": {
+   "atlas": "res://art/explore/synty/knights/Texture_01.png",
+   "block": "box",
+   "clear": 1,
+   "family": "iron_gate",
+   "model": "res://art/explore/synty/knights/SM_Bld_Castle_Iron_Gate_01.fbx",
+   "scale": 0.6,
+   "surfaces": {
+    "SM_Bld_Castle_Iron_Gate_01": [
+     [
+      "res://art/explore/synty/knights/Texture_01.png",
+      "none"
+     ]
+    ]
+   }
+  },
   "kn_arrow_slit": {
    "atlas": "res://art/explore/synty/knights/Texture_01.png",
    "block": "box",
@@ -3816,6 +3871,22 @@
     ]
    }
   },
+  "ladder": {
+   "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+   "block": "semi",
+   "clear": 1,
+   "family": "ladder",
+   "height": 2.2,
+   "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Ladder_01.fbx",
+   "surfaces": {
+    "SM_Prop_Ladder_01": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ]
+   }
+  },
   "log_01": {
    "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
    "block": "semi",
@@ -4042,66 +4113,6 @@
      [
       "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
       "none"
-     ]
-    ]
-   }
-  },
-  "meadow_bush_01": {
-   "atlas": "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png",
-   "block": "semi",
-   "clear": 1,
-   "family": "meadow_bush",
-   "height": 0.9,
-   "model": "res://art/explore/synty/pnb_meadow_forest/SM_Env_Bush_01.fbx",
-   "surfaces": {
-    "SM_Env_Bush_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_meadow_forest/leafPatch_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "meadow_bush_02": {
-   "atlas": "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png",
-   "block": "semi",
-   "clear": 1,
-   "family": "meadow_bush",
-   "height": 0.9,
-   "model": "res://art/explore/synty/pnb_meadow_forest/SM_Env_Bush_02.fbx",
-   "surfaces": {
-    "SM_Env_Bush_02_Branches_LOD0": [
-     [
-      "res://art/explore/synty/pnb_meadow_forest/Branches_01.tga",
-      "scissor"
-     ]
-    ],
-    "SM_Env_Bush_02_Leaves_LOD0": [
-     [
-      "res://art/explore/synty/pnb_meadow_forest/leafPatch_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "meadow_bush_03": {
-   "atlas": "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png",
-   "block": "semi",
-   "clear": 1,
-   "family": "meadow_bush",
-   "height": 0.9,
-   "model": "res://art/explore/synty/pnb_meadow_forest/SM_Env_Bush_03.fbx",
-   "surfaces": {
-    "SM_Env_Bush_03_Branches_LOD0": [
-     [
-      "res://art/explore/synty/pnb_meadow_forest/Branches_01.tga",
-      "scissor"
-     ]
-    ],
-    "SM_Env_Bush_03_LOD0": [
-     [
-      "res://art/explore/synty/pnb_meadow_forest/leafPatch_04.tga",
-      "scissor"
      ]
     ]
    }
@@ -4499,6 +4510,22 @@
    "model": "res://art/explore/synty/fantasykingdom/SM_Env_Tree_Pine_Cluster_05.fbx",
    "surfaces": {
     "SM_Env_Tree_Pine_Cluster_05": [
+     [
+      "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+      "none"
+     ]
+    ]
+   }
+  },
+  "quest_board": {
+   "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
+   "block": "semi",
+   "clear": 1,
+   "family": "quest_board",
+   "height": 1.9,
+   "model": "res://art/explore/synty/fantasykingdom/SM_Prop_Quest_Board_01_Posters_01.fbx",
+   "surfaces": {
+    "SM_Prop_Quest_Board_01_Posters_01": [
      [
       "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
       "none"
@@ -5960,150 +5987,6 @@
     ]
    }
   },
-  "undergrowth_01": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_01.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_02": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_02.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_02_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_03": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_03.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_03_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_04": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_04.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_04_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_05": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_05.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_05_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_06": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_06.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_06_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_07": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_07.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_07_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_08": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_08.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_08_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "undergrowth_09": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "decor",
-   "clear": 0,
-   "family": "undergrowth",
-   "height": 0.2,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Undergrowth_Fern_09.fbx",
-   "surfaces": {
-    "SM_Env_Undergrowth_Fern_09_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/Undergrowth.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
   "wall_long_01": {
    "atlas": "res://art/explore/synty/pnb_meadow_forest/PolygonNatureBiomes_Meadow_Texture_01.png",
    "block": "box",
@@ -6390,70 +6273,6 @@
     ]
    }
   },
-  "wood_large_01": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 3,
-   "family": "wood_large",
-   "height": 4.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Large_01.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Large_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "wood_large_02": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 3,
-   "family": "wood_large",
-   "height": 4.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Large_02.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Large_02_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "wood_medium_01": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 2,
-   "family": "wood_medium",
-   "height": 3.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Medium_01.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Medium_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "wood_medium_02": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 2,
-   "family": "wood_medium",
-   "height": 3.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Medium_02.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Medium_02_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
   "wood_pile_01": {
    "atlas": "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
    "block": "semi",
@@ -6498,38 +6317,6 @@
      [
       "res://art/explore/synty/fantasykingdom/PolygonFantasyKingdom_Texture_01_A.png",
       "none"
-     ]
-    ]
-   }
-  },
-  "wood_small_01": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 2,
-   "family": "wood_small",
-   "height": 2.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Small_01.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Small_01_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
-     ]
-    ]
-   }
-  },
-  "wood_small_02": {
-   "atlas": "res://art/explore/synty/pnb_enchanted_forest/PolygonNatureBiomesS2_Texture_01.png",
-   "block": "solid",
-   "clear": 2,
-   "family": "wood_small",
-   "height": 2.6,
-   "model": "res://art/explore/synty/pnb_enchanted_forest/SM_Env_Tree_Small_02.fbx",
-   "surfaces": {
-    "SM_Env_Tree_Small_02_LOD0": [
-     [
-      "res://art/explore/synty/pnb_enchanted_forest/enchantedLeaves_01.tga",
-      "scissor"
      ]
     ]
    }

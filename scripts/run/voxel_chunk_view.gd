@@ -103,6 +103,9 @@ func _make_material() -> ShaderMaterial:
 	m.set_shader_parameter("fall_amp", Cfg.FALL_AMP)
 	m.set_shader_parameter("foam_rate", Cfg.FOAM_RATE)
 	m.set_shader_parameter("foam_dip", Cfg.FOAM_DIP)
+	if preload("res://scripts/battle/stage_3d.gd").WATERCOLOR:
+		m.set_shader_parameter("wash_grass", true)
+		m.set_shader_parameter("shadow_hue_mix", 0.0)   # the filter reads a material from its hue: a tinted side would turn into another material
 	return m
 
 

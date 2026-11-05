@@ -21,10 +21,13 @@ const AbilityText = preload("res://ui/ability_text.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
+const ItemText = preload("res://ui/item_text.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 
 const CELL := 44
-const FONT := 16
+## The size the hotbar's slots use, which holds four letters in a small box.
+const LABEL_FONT := 12
+const LABEL_INSET := 3.0
 
 var _bag: Inventory = null
 var _tip_item: Item = null
@@ -74,12 +77,17 @@ func _draw_item(p: Inventory.Placement) -> void:
 	if p.item.icon != null:
 		draw_texture_rect(p.item.icon, box.grow(-4.0), false, Color(1, 1, 1, 0.4 if lifted else 1.0))
 		return
-	# No icon art yet: the item's first two letters.
+	# No icon art yet: the item's name, as much as its box holds.
 	var font := get_theme_default_font()
-	var text := p.item.display_name.substr(0, 2).to_upper()
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT)
-	var at := box.get_center() + Vector2(-text_size.x * 0.5, font.get_ascent(FONT) - text_size.y * 0.5)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.INK_LIGHT if lifted else Palette.INK)
+	var glyph := font.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT).x
+	var line_h := font.get_height(LABEL_FONT)
+	var inner := box.grow(-LABEL_INSET)
+	var lines := ItemText.bag_label(p.item.display_name, int(inner.size.x / glyph), int(inner.size.y / line_h))
+	var y := box.get_center().y - line_h * lines.size() * 0.5 + font.get_ascent(LABEL_FONT)
+	for line in lines:
+		var at := Vector2(inner.position.x, roundf(y))
+		draw_string(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, LABEL_FONT, Palette.INK_LIGHT if lifted else Palette.INK)
+		y += line_h
 
 # --- input ----------------------------------------------------------------------
 
@@ -170,19 +178,4 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	return TooltipCard.build(tip_for(_tip_item))
 
 static func tip_for(item: Item) -> Dictionary:
-	var sections: Array[Dictionary] = []
-	if item.defense_summary() != "":
-		sections.append({"heading": "PROPERTIES", "marker": Palette.INK_LIGHT, "lines": [item.defense_summary()]})
-	if item.stat_summary() != "":
-		sections.append({"heading": "STATS", "marker": Palette.INK_LIGHT, "lines": [item.stat_summary()]})
-	if item.requirement_summary() != "":
-		sections.append({"heading": "REQUIRES", "marker": Palette.INK_LIGHT, "lines": [item.requirement_summary()]})
-	if item.ability != null:
-		sections.append({"heading": "GRANTS", "marker": Palette.ACCENT,
-			"lines": ["%s (%s AP)" % [item.ability.display_name, AbilityText.ap_str(item.ability.ap_cost)]]})
-	return {
-		"title": item.display_name,
-		"subtitle": item.kind_label().to_upper(),
-		"body": item.description,
-		"sections": sections,
-	}
+	return ItemText.tooltip(item)

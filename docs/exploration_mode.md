@@ -1,6 +1,8 @@
 # Exploration mode — the battle grid becomes the navigation
 
-Spec v1, 2026-11-01. Owner decisions: `docs/decisions/2026-11-01-exploration-navigation.md` (rows are referred to as **D1..D23**). Read that file first and never re-ask a row. Read `docs/STATE.md` and `docs/CORE.md` too: their rules still hold unless this spec overrides them (section 19).
+**Status: built (phases E0 to E8).** Kept as the design record. Steps below that write `docs/STATE.md` or an E0 audit no longer apply; the old log is `docs/archive/build_log.md`, and the old overworld rules are `docs/archive/overworld/CORE.md`. The build as it stands is in `docs/features.md`: WASD, the opening shot and separate exploration actions were later removed (`docs/decisions/2026-11-02-seamless-explore-readable-props.md`).
+
+Spec v1, 2026-11-01. Owner decisions: `docs/decisions/2026-11-01-exploration-navigation.md` (rows are referred to as **D1..D23**). Read that file first and never re-ask a row. Read `docs/archive/build_log.md` and `docs/archive/overworld/CORE.md` too: their rules still hold unless this spec overrides them (section 19).
 
 Inspiration is a genre, not a game to copy: isometric party RPGs where you walk the same view you fight in, and the controls change when combat starts (Skald, Ultima-likes, DOS2 positioning, Octopath party trail). Nothing here copies another game's content, names or maps.
 
@@ -79,7 +81,7 @@ Title -> voxel island board              Title -> exploration scene (HUB village
 ## 4. Player experience (target)
 
 1. Run starts in the **HUB village scene**. Party of 3 stands at the entry. Leader in front, two followers behind.
-2. Click a tile: the leader walks there by the shortest path, followers trail one tile behind each. WASD steps one tile (relative to the camera yaw). Q / E rotate the camera 90°.
+2. Click a tile: the leader walks there by the shortest path, followers trail one tile behind each. Q / E rotate the camera 90°.
 3. The village has a trader (opens the shop), a recruiter, a quest giver (gatekeeper skip quest) and exits on its sides. Walking onto an exit strip moves the party to the next location: short fade, new scene, party enters from the matching side. **Tick +1.** Rivals and bands move.
 4. Most locations are **path squares**: a small piece of road in its region (pine forest track, cliff stair, river bridge, lavender grove, ruined hill). On entry a hidden roll decides whether enemies spawn. If they do: deployment tiles light up near the party, you place the members, press Start, combat runs on the same tiles.
 5. Some squares hold content: a chest, a coin pouch, a shrine, a signpost or traveller with an event, a hidden pressure plate.
@@ -272,7 +274,7 @@ enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
 | Mode | Input | Leaves to |
 |---|---|---|
-| EXPLORE | click tile = move selected (leader by default); WASD = one step; Q/E camera; 1-5 / portrait click = select member; Tab = select next; G = regroup (all trail the leader again); F or click on interactable = interact; M = overview; Esc = menu | CARD (interact, rival talk, prompts), DEPLOY (fight triggered on you), COMBAT (you attack first), TRANSITION (leader on exit) |
+| EXPLORE | click tile = move selected (leader by default); Q/E camera; 1-5 / portrait click = select member; Tab = select next; G = regroup (all trail the leader again); F or click on interactable = interact; M = overview; Esc = menu | CARD (interact, rival talk, prompts), DEPLOY (fight triggered on you), COMBAT (you attack first), TRANSITION (leader on exit) |
 | CARD | encounter card only | back to EXPLORE, or DEPLOY / COMBAT if the card starts a fight |
 | DEPLOY | click member then tile (or drag); Start button / Enter | COMBAT |
 | COMBAT | the existing battle input (battle_view / battle_ui), unchanged | EXPLORE on win, defeat screen on loss, TRANSITION on flee |
@@ -566,7 +568,7 @@ Done: validator world checks pass seeds 1-3, deterministic hash.
 
 ### E3 — Exploration view, movement, transitions, ticks
 Files: `scenes/run/explore.tscn`, `scripts/explore/explore_view.gd`, `party_trail.gd`, `explore_state.gd`, `ui/explore/explore_hud.gd` (+ .tscn), `scripts/run/run_flow.gd` (add scenes), `scripts/run/run_state.gd` (explore field, new run starts in the HUB location), `scripts/battle/battle_view.gd` + `stage_3d.gd` (split helpers only).
-Done: new run opens the HUB scene; click / WASD movement with trail and split / regroup; exits move between locations with tick +1; compass strip; resume after a RunFlow screen. Rivals / bands still frozen (E7).
+Done: new run opens the HUB scene; click movement with trail and split / regroup; exits move between locations with tick +1; compass strip; resume after a RunFlow screen. Rivals / bands still frozen (E7).
 
 ### E4 — Combat switch and positioning
 Files: `scripts/explore/combat_switch.gd`, `scripts/battle/battle.gd` (`surprise_side` only), explore_view, HUD.

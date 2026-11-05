@@ -3,12 +3,29 @@ extends RefCounted
 ## Change numbers here only; unit.gd contains no magic values.
 
 ## Hits feed an impact pool (after the armor/barrier resist). One stack is earned per full
-## THRESHOLD_FRACTION of max Core Health in the pool. Leftover progress below one threshold stays
-## across hits, but is wiped when that unit starts its turn.
+## THRESHOLD_FRACTION of max Core Health in the pool, never less than STACK_IMPACT_MIN or more than STACK_IMPACT_MAX.
+## Leftover progress below one threshold stays across hits, but is wiped when that unit starts its turn.
+## A stack type the unit gained none of since its last turn is lost entirely at that turn's start (docs/decisions/2026-11-04-reactions-and-stack-reset.md).
 const THRESHOLD_FRACTION := 0.12
+const STACK_IMPACT_MIN := 3.0
+const STACK_IMPACT_MAX := 8.0
 ## Float safety margin so 3.0 / 3.0000000000000004 still counts as one full threshold.
 const THRESHOLD_EPSILON := 0.000001
-const MAX_STACKS := 7
+const MAX_STACKS := 5
+
+# --- Reactions ---------------------------------------------------------------
+## Paid to activate a reaction, on top of the instant's own cost and any walking.
+const REACTION_AP := 1.0
+## What an AI reaction must be worth, position change included, to be worth interrupting for.
+const AI_REACTION_MIN_VALUE := 4.0
+## What a stat buff from an instant is worth to the AI, per target, when it has no such buff yet.
+const AI_BUFF_VALUE := 6.0
+
+## Timed stat buffs: status id -> {Ability.Stat: bonus to the mod}. Read by Unit.mod. Turns come from the skill.
+const BUFF_MODS := {
+	&"battle_hymn": {0: 2, 1: 2, 3: 2},   # STR, DEX, INT
+	&"stone_skin": {2: 2, 4: 2},          # CON, WIS
+}
 
 ## While the defender still has Physical Armor (physical hits) or Magic Barrier (magic hits) when the
 ## hit lands, this fraction of the damage is NOT counted toward Armor Shred / Fracture.
@@ -23,26 +40,28 @@ const AC_BASE := 10
 const HIT_PENALTY_PER_AC := 3
 const HIT_CHANCE_MIN := 5
 const HIT_CHANCE_MAX := 95
-## A hit whose d100 is at or under this is a critical hit (doubles the dice).
+## A push that something blocks: this much damage instead of the move.
+const PUSH_BUMP_DAMAGE := 3
+## The chance of a crit, in percent: a natural 20 on the attack's d20 (Rules.resolve_attack).
 const CRIT_ROLL := 5
 
 ## Statuses read by Rules.get_roll_mode. Set them with Unit.statuses[id] = turns.
 const STATUS_EXPOSED := &"exposed"
 const STATUS_RESTRAINED := &"restrained"
 const STATUS_OBSCURED := &"obscured"
-## Attacking a target with any of these = Advantage. stun / silence come from Overload.
+## Attacking a target with any of these = Advantage. stun / silence come from Broken.
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
-const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence"]
+const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple"]
 ## Permanent death (docs/decisions/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
 const RESCUE_HP_RATIO := 0.25
 const FIRE_DICE := "1d6"
 const GROUND_STATUS_TURNS := 1
-const AI_MAX_ACTIONS := 2   # move-and-act rounds an AI unit takes per turn, if it can pay
+const AI_MAX_ACTIONS := 4   # move-and-act rounds an AI unit takes per turn, if it can pay
 const HIT_BONUS_BEHIND := 10
 const HIT_BONUS_HIGH_GROUND := 5
 ## A d12 can't step up a size, so Advantage adds this instead.
@@ -84,44 +103,63 @@ const FRACTURE_THRESHOLD_PER_CON := 0.08
 const FRACTURE_THRESHOLD_BONUS_MAX := 0.5
 
 # --- Action Points ----------------------------------------------------------
-## Every weapon attack and spell costs AP. Spells can be cast at Tier 1 (Base), 2 or 3 by paying a
-## surcharge, so the tier is a per-cast choice, not something a unit "learns".
-## All values are multiples of 0.5, which floats store exactly, so sums never drift.
-const AP_MAX := 8.0
-## AP recovered at the start of each unit's own turn (capped at AP_MAX).
-const AP_REGEN := 2.0
-## Default cost of any weapon attack or spell at Base tier. An Ability can override it with ap_cost.
-const AP_ATTACK_COST := 1.5
-const AP_TIER2_SURCHARGE := 1.5
-const AP_TIER3_SURCHARGE := 3.5
+## docs/decisions/2026-11-03-ap-energy-economy.md. Attacks, walking and bonus actions all spend AP, in whole points.
+## Spells can be cast at Tier 1 (Base), 2 or 3: a higher tier costs more Energy, never more AP.
+const AP_MAX := 5.0
+## AP recovered at the start of each unit's own turn (capped at the unit's max): one point can carry over.
+const AP_REGEN := 4.0
+## Default cost of any weapon attack, skill or spell. An Ability can override it with ap_cost.
+const AP_ATTACK_COST := 2.0
+## Dash, Jump, Disengage, and skills that deal no real damage.
+const AP_BONUS_COST := 1.0
+const AP_OPPORTUNITY_COST := 1.0
+## Walking: AP_WALK_PER_MOVE of a unit's Move stat, in tiles, per AP. So 2 AP is a full Move's walk.
+const AP_WALK_PER_MOVE := 0.5
+const JUMP_TILES := 2
+const JUMP_EXTRA_HEIGHT := 1
 
-## Extra AP a spell costs when cast at `tier` (1 = Base = no surcharge).
-static func tier_surcharge(tier: int) -> float:
-	match tier:
-		2:
-			return AP_TIER2_SURCHARGE
-		3:
-			return AP_TIER3_SURCHARGE
-	return 0.0
+# --- Energy -----------------------------------------------------------------
+## Pips a unit can make and hold. The Borrow slot holds one passed pip on top of these.
+const BATTERY_SLOTS := 4
+## Pips a unit yields before it is Drained, until its own turn starts.
+const YIELD_MAX := 3
+## Falling with this many pips explodes. BIG uses the larger dice and radius.
+const RUPTURE_MIN_PIPS := 2
+const RUPTURE_BIG_PIPS := 4
+const RUPTURE_DICE := "1d8"
+const RUPTURE_RADIUS := 1
+const RUPTURE_BIG_DICE := "2d8"
+const RUPTURE_BIG_RADIUS := 2
+## What each Overcharge tier above Base adds to a spell's Energy cost.
+const ENERGY_PER_TIER := 1
 
-## Stacks needed (and consumed) for Tier 3 Overload.
-const OVERLOAD_STACK_COST := 5
-## Armor Shred / Fracture stacks needed for Tier 2 Breach (stacks are not consumed).
-const BREACH_STACK_REQUIREMENT := 3
+## The most turns a skill can wait, whatever raised it.
+const COOLDOWN_MAX := 4
 
-## ON = damage is first scaled by (1 - resistance), so Disrupt's lowered resistance raises damage taken.
+## Stacks a skill that consumes them spends for Tier 3 Broken and Tier 2 Crippled. Fewer than the Crippled cost: Tier 1 Weakened, for free.
+const TIER3_STACK_COST := 5
+const TIER2_STACK_COST := 3
+## Added to the skill's own cooldown by the tier it landed, by Unit.StatusTier (NONE, WEAKENED, CRIPPLED, BROKEN).
+const TIER_COOLDOWN_EXTRA: Array[int] = [0, 0, 1, 2]
+
+## ON = damage is first scaled by (1 - resistance), so Weakened's lowered resistance raises damage taken.
 const APPLY_RESISTANCE_IN_TAKE_DAMAGE := true
 
 ## Resistance is a fraction: damage taken = amount * (1 - resistance).
 const RESISTANCE_MAX := 0.9
 const RESISTANCE_MIN := -0.5
 
-## Tier 1 Disrupt: how much the OTHER resistance drops (physical status -> magic_resistance).
-const DISRUPT_RESISTANCE_REDUCTION := 0.10
+## Tier 1 Weakened: how much the OTHER resistance drops (physical status -> magic_resistance).
+const WEAKENED_RESISTANCE_REDUCTION := 0.10
 
-## Placeholder effect ids and durations (in turns). Nothing reads these yet except
-## Unit.statuses; hook your stun / movement-cripple behavior to those ids.
-const EFFECT_OVERLOAD := {0: &"stun", 1: &"silence"}          # keyed by StatusCategory
-const EFFECT_BREACH := {0: &"movement_cripple", 1: &"cast_cripple"}
-const OVERLOAD_TURNS := 1
-const BREACH_TURNS := 2
+## Effect ids and durations. Statuses tick at the start of the unit's own turn, so 2 = through its next turn. Read by Unit and Battle._begin_turn.
+const EFFECT_TIER3 := {0: &"stun", 1: &"silence"}          # keyed by StatusCategory
+const EFFECT_TIER2 := {0: &"movement_cripple", 1: &"cast_cripple"}
+const TIER3_TURNS := 2
+## What the player reads for an effect id.
+const EFFECT_NAMES := {&"weakened": "Weakened", &"movement_cripple": "Slowed", &"cast_cripple": "Strained", &"stun": "Stun", &"silence": "Silence"}
+## Strained: every ability costs this much more.
+const STRAINED_AP := 1.0
+## A stun-resistant unit (the boss) loses this much AP instead of its turn.
+const STUN_RESIST_AP_LOSS := 2.0
+const TIER2_TURNS := 2

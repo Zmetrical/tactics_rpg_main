@@ -29,9 +29,22 @@ const HOP_HEIGHT := 0.12
 const HOP_MAX_DT := HOP_TIME / 3.0
 const ARRIVE_GRACE := 0.12   # after the last hop, how long before the unit goes back to its standing frame
 const BLOB_SIZE := 0.8
-const BLOB_LIFT := 0.015
+const BLOB_LIFT := 0.05   # above the painted ground of an exploration scene (ground_paint.gd LIFT)
 const HIGHLIGHT_SIZE := 0.94
 const HIGHLIGHT_LIFT := 0.05
+const RING_BAR := 0.09             # the hover ring's bars: how wide and how tall
+const RING_HEIGHT := 0.14
+const RING_COLOR := Color(1.0, 0.95, 0.55)
+const ARROW_LIFT := 0.1
+const ARROW_WIDTH := 0.16
+const ARROW_HEAD := 0.46
+const ARROW_HEAD_LENGTH := 0.3     # back from the last tile's centre
+const ARROW_TIP := 0.18            # past it
+const ARROW_START_GAP := 0.3       # clear of the unit's feet
+const ARROW_EDGE := 0.04           # a dark rim, so it reads on any ground
+const ARROW_EDGE_DROP := 0.01
+const ARROW_COLOR := Color(1.0, 0.95, 0.55)
+const ARROW_EDGE_COLOR := Color(0.09, 0.09, 0.13)
 
 # --- Camera ------------------------------------------------------------------
 const CAM_FOV := 30.0
@@ -40,6 +53,10 @@ const CAM_START_YAW := 45.0
 const CAM_MIN_DIST := 12.0
 const CAM_MAX_DIST := 60.0
 const CAM_YAW_TIME := 0.18
+## Exploration's starting zoom: one distance for every location, so entering a scene never changes the view.
+const CAM_EXPLORE_DIST := 38.0
+## How far past the camera's focus the sun's shadows reach: the far side of the largest scene, past the shadow's fade-out.
+const SHADOW_REACH := 40.0
 const ZOOM_FACTOR := 0.9
 const PIVOT_HEIGHT := 0.5
 const CAM_FOCUS_MIN_DIST := 8.0   # combat push-in never gets closer than this
@@ -70,6 +87,15 @@ const MASK_SCALE := 0.5
 ## camera lights units, so they look the same from all four angles.
 const SPRITE_LAYER_BIT := 4
 const SPRITE_LIGHT_ENERGY := 0.7
+## GBC watercolor look: shaders/gbc_watercolor.gdshader and gbc_ink.gdshader replace the PS1 and tilt-shift pass. False = the old look.
+const WATERCOLOR := true
+const WATERCOLOR_SHADER := preload("res://shaders/gbc_watercolor.gdshader")
+const GbcInk := preload("res://scripts/battle/gbc_ink.gd")
+const PAPER_COLOR := Color("f5eed1")
+## One white light for sun and ambient: the filter reads a material from its hue, so a face out of the sun must keep the hue it has in the sun.
+const WATERCOLOR_LIGHT := Color.WHITE
+const WATERCOLOR_AMBIENT_ENERGY := 0.27
+const WATERCOLOR_BLOB_TINT := Color("453b2f")   # the shadow under a unit: warm ink, never black
 
 const TILT_SHIFT_SHADER := """
 shader_type canvas_item;
@@ -156,7 +182,11 @@ var yaw_degrees := CAM_START_YAW:
 		if _rig != null:
 			_rig.rotation_degrees.y = value
 var yaw_target := CAM_START_YAW
+## Exploration's turn and zoom between locations (each location is a new scene). A negative distance = nothing kept yet.
+static var _kept_yaw := CAM_START_YAW
+static var _kept_distance := -1.0
 
+var _sun: DirectionalLight3D
 var _rig: Node3D
 var _map_size := Vector2i.ZERO
 var _rig_home := Vector3.ZERO     # where the rig rests when no combat focus is active
@@ -284,6 +314,22 @@ func build_map(grid: Grid, size: Vector2i) -> void:
 	_rig_home = _rig.position
 	_distance = clampf(maxf(size.x, size.y) * 1.8 + 4.0, CAM_MIN_DIST, CAM_MAX_DIST)
 	camera.position = Vector3(0.0, 0.0, _distance)
+	_fit_shadows()
+
+## Exploration: the same view as the last location, whatever this one's size (owner: the camera stays the same on entering).
+func use_kept_view() -> void:
+	_distance = _kept_distance if _kept_distance > 0.0 else CAM_EXPLORE_DIST
+	camera.position.z = _distance
+	yaw_degrees = _kept_yaw
+	yaw_target = _kept_yaw
+	_kept_distance = _distance
+	_fit_shadows()
+
+## The sun only draws shadows within its max distance of the camera, so that distance must grow with the zoom. A fixed 40 left the
+## ground shadowless once the camera stood further away than that.
+func _fit_shadows() -> void:
+	if _sun != null:
+		_sun.directional_shadow_max_distance = _distance + SHADOW_REACH
 
 ## Re-creates the decoration from the map scene (see MapLoader.MapResult.props) with its authored transform.
 func build_props(props: Array) -> void:
@@ -548,6 +594,17 @@ func hide_unit(u: Unit) -> void:
 	var holder: Node3D = _holders[u]
 	holder.visible = false
 
+## Takes a unit off the stage for good (exploration swaps Units in place after a fight and a level-up).
+func remove_unit(u: Unit) -> void:
+	if not _holders.has(u):
+		return
+	_kill_tween(u)
+	(_holders[u] as Node3D).queue_free()
+	if _proxies.has(u) and is_instance_valid(_proxies[u]):
+		(_proxies[u] as Node).queue_free()
+	for d: Dictionary in [_holders, _sprites, _labels, _proxies, _file_names, _frame_h, _body_h, _facing, _step_frame, _step_parity, _shown_rect, _down]:
+		d.erase(u)
+
 func _kill_tween(u: Unit) -> void:
 	_hop.erase(u)
 	_hop_queue.erase(u)
@@ -578,13 +635,14 @@ func _make_placeholder_texture(color: Color) -> ImageTexture:
 func _build_shared_meshes() -> void:
 	var blob_img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	blob_img.fill(Color(0, 0, 0, 0))
+	var blob_tint := Color(WATERCOLOR_BLOB_TINT, 0.6) if WATERCOLOR else Color(0, 0, 0, 0.4)
 	for x in 16:
 		for y in 16:
 			var d := Vector2(x + 0.5 - 8.0, y + 0.5 - 8.0).length() / 8.0
 			if d <= 0.6:
-				blob_img.set_pixel(x, y, Color(0, 0, 0, 0.4))
+				blob_img.set_pixel(x, y, blob_tint)
 			elif d <= 1.0:
-				blob_img.set_pixel(x, y, Color(0, 0, 0, 0.2))
+				blob_img.set_pixel(x, y, Color(blob_tint, blob_tint.a * 0.5))
 	var blob_mat := StandardMaterial3D.new()
 	blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -611,7 +669,16 @@ func sprite_of(u: Unit) -> Sprite3D:
 
 ## World position of the unit's feet when it is standing still on its tile.
 func unit_rest(u: Unit) -> Vector3:
+	if _held_rest.has(u):
+		return _held_rest[u]
 	return cell_to_world(u.cell, u.height)
+
+## The rules have already moved this unit (a push), but the animation hasn't: it stands here until release_rest().
+func hold_rest(u: Unit, cell: Vector2i, height: int) -> void:
+	_held_rest[u] = cell_to_world(cell, height)
+
+func release_rest(u: Unit) -> void:
+	_held_rest.erase(u)
 
 ## Local y of the sprite node while the unit is standing still.
 func sprite_rest_y(u: Unit) -> float:
@@ -738,6 +805,88 @@ func set_highlights(colors: Dictionary) -> void:
 			quad.visible = true
 	for i in range(used, _highlight_pool.size()):
 		_highlight_pool[i].visible = false
+
+var _held_rest := {}    # Unit -> world position, see hold_rest()
+var _hover_ring: Node3D = null
+var _move_arrow: MeshInstance3D = null
+
+## A raised square ring around the tile under the mouse. NO_CELL hides it.
+func set_hover_cell(cell: Vector2i) -> void:
+	if _hover_ring == null:
+		_build_hover_ring()
+	_hover_ring.visible = _grid != null and cell != NO_CELL and _grid.has_tile(cell)
+	if _hover_ring.visible:
+		_hover_ring.position = cell_top(cell)
+
+func _build_hover_ring() -> void:
+	_hover_ring = Node3D.new()
+	_hover_ring.name = "HoverRing"
+	add_child(_hover_ring)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = RING_COLOR
+	var half := HIGHLIGHT_SIZE * 0.5
+	for side: Vector2 in [Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(-1.0, 0.0), Vector2(1.0, 0.0)]:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(HIGHLIGHT_SIZE if side.x == 0.0 else RING_BAR, RING_HEIGHT, HIGHLIGHT_SIZE if side.y == 0.0 else RING_BAR)
+		box.material = mat
+		bar.mesh = box
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar.position = Vector3(side.x * (half - RING_BAR * 0.5), RING_HEIGHT * 0.5, side.y * (half - RING_BAR * 0.5))
+		_hover_ring.add_child(bar)
+
+## An arrow along `path`, the cells a unit would walk, its own cell first. Fewer than 2 cells hides it.
+func set_move_arrow(path: Array) -> void:
+	if _move_arrow == null:
+		_move_arrow = MeshInstance3D.new()
+		_move_arrow.name = "MoveArrow"
+		_move_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_move_arrow)
+	_move_arrow.visible = path.size() >= 2 and _grid != null
+	if not _move_arrow.visible:
+		return
+	var points: Array[Vector3] = []
+	for c: Vector2i in path:
+		points.append(cell_top(c) + Vector3.UP * ARROW_LIFT)
+	var mesh := ArrayMesh.new()
+	_add_arrow_surface(mesh, points, ARROW_WIDTH + ARROW_EDGE * 2.0, ARROW_HEAD + ARROW_EDGE * 2.0, ARROW_EDGE_COLOR, -ARROW_EDGE_DROP)
+	_add_arrow_surface(mesh, points, ARROW_WIDTH, ARROW_HEAD, ARROW_COLOR, 0.0)
+	_move_arrow.mesh = mesh
+
+## One flat ribbon through `points`, each corner squared off, ending in a triangle on the last tile.
+func _add_arrow_surface(mesh: ArrayMesh, points: Array[Vector3], width: float, head_width: float, color: Color, lift: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = color
+	st.set_material(mat)
+	var up := Vector3.UP * lift
+	for i in points.size() - 1:
+		var from := points[i] + up
+		var to := points[i + 1] + up
+		var dir := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+		var last := i == points.size() - 2
+		var start := from - dir * width * 0.5 if i > 0 else from + dir * ARROW_START_GAP
+		var finish := to - dir * ARROW_HEAD_LENGTH if last else to + dir * width * 0.5
+		if last:
+			finish.y = to.y
+		var side := dir.cross(Vector3.UP) * width * 0.5
+		_tri(st, start - side, start + side, finish + side)
+		_tri(st, start - side, finish + side, finish - side)
+		if last:
+			var wing := dir.cross(Vector3.UP) * head_width * 0.5
+			var tip := to + dir * ARROW_TIP
+			_tri(st, finish - wing, finish + wing, tip)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
 
 ## cell -> surface id (Battlefield), drawn as one tile overlay each, under the highlights. A distinct colour AND shape, for the 340 px image.
 func set_surfaces(surfaces: Dictionary) -> void:
@@ -883,10 +1032,15 @@ func _build_camera_rig() -> void:
 	unit_light.light_cull_mask = SPRITE_LAYER_BIT
 	unit_light.shadow_enabled = false
 	camera.add_child(unit_light)
+	if WATERCOLOR:
+		var ink := GbcInk.new()
+		ink.setup(PS1_HEIGHT)
+		camera.add_child(ink)
 
 ## direction: +1 or -1. Only the camera moves; nothing in the game reads it.
 func snap_yaw(direction: int) -> void:
 	yaw_target += 90.0 * direction
+	_kept_yaw = yaw_target
 	if _yaw_tween != null:
 		_yaw_tween.kill()
 	_yaw_tween = create_tween()
@@ -896,6 +1050,8 @@ func snap_yaw(direction: int) -> void:
 func zoom(factor: float) -> void:
 	_distance = clampf(_distance * factor, CAM_MIN_DIST, CAM_MAX_DIST)
 	camera.position.z = _distance
+	_kept_distance = _distance
+	_fit_shadows()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
@@ -927,7 +1083,8 @@ func _build_light_and_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 40.0
+	_sun = sun
+	_fit_shadows()
 	add_child(sun)
 
 	var sky := Color(0.70, 0.80, 0.90)
@@ -949,6 +1106,15 @@ func _build_light_and_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.15
 	env.adjustment_contrast = 1.05
+	if WATERCOLOR:
+		# The filter works on plain colours: a paper backdrop, nothing that shifts them on the way.
+		env.background_color = PAPER_COLOR
+		sun.light_color = WATERCOLOR_LIGHT
+		env.ambient_light_color = WATERCOLOR_LIGHT
+		env.ambient_light_energy = WATERCOLOR_AMBIENT_ENERGY
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.fog_enabled = false
+		env.adjustment_enabled = false
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
 	world_env.environment = env
@@ -968,10 +1134,14 @@ func _build_tilt_shift() -> void:
 	var shader := Shader.new()
 	shader.code = TILT_SHIFT_SHADER
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("ps1_height", PS1_HEIGHT)
-	mat.set_shader_parameter("color_levels", PS1_COLOR_LEVELS)
-	mat.set_shader_parameter("dither_strength", PS1_DITHER)
+	if WATERCOLOR:
+		mat.shader = WATERCOLOR_SHADER
+		mat.set_shader_parameter("virtual_height", PS1_HEIGHT)
+	else:
+		mat.shader = shader
+		mat.set_shader_parameter("ps1_height", PS1_HEIGHT)
+		mat.set_shader_parameter("color_levels", PS1_COLOR_LEVELS)
+		mat.set_shader_parameter("dither_strength", PS1_DITHER)
 	if _mask_vp != null:
 		mat.set_shader_parameter("unit_mask", _mask_vp.get_texture())
 		mat.set_shader_parameter("use_unit_mask", true)

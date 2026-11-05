@@ -1,6 +1,9 @@
 extends Control
 ## After a won fight: gold, the rolled gear (added to RunState.bag), and the existing equipment window
 ## so gear can be changed before the next node. No rules here beyond calling Loot.
+## Exploration adds it over the running scene as a popup (live_units set first); it then emits closed and frees itself.
+
+signal closed
 
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
@@ -16,6 +19,8 @@ const Unit = preload("res://scripts/battle/unit.gd")
 @onready var continue_button: Button = $Center/Panel/Box/Buttons/ContinueButton
 @onready var window = $EquipmentWindow
 
+## Set before adding it to the tree: makes this a popup over the scene, working on these Units (party order) instead of copies.
+var live_units: Array[Unit] = []
 var _units: Array[Unit] = []
 var _is_boss := false
 
@@ -40,8 +45,14 @@ func _ready() -> void:
 	elif Loot.rolls_for(node) > 0:
 		_offer(node)
 
-	for member in RunState.party:
-		_units.append(_make_unit(member))
+	if not live_units.is_empty():
+		var bg: ColorRect = $Bg
+		bg.color = Color(0.0, 0.0, 0.0, 0.45)   # the scene stays in view behind it
+		bg.mouse_filter = Control.MOUSE_FILTER_STOP
+		_units = live_units
+	else:
+		for member in RunState.party:
+			_units.append(_make_unit(member))
 	window.set_party(_units)
 	window.unit_requested.connect(_open_unit)
 	window.equipment_changed.connect(_sync_unit)
@@ -121,7 +132,7 @@ func _open_unit(u: Unit) -> void:
 ## Copies what a Unit wears back into its RunState party member.
 func _sync_unit(u: Unit) -> void:
 	var i := _units.find(u)
-	if i < 0:
+	if i < 0 or not live_units.is_empty():   # a popup's Units are the party's own: the scene syncs them when it closes
 		return
 	var worn := Equipment.new()
 	for slot in Equipment.ALL_SLOTS:
@@ -135,5 +146,12 @@ func _sync_all() -> void:
 		_sync_unit(u)
 
 func _on_continue() -> void:
+	if not live_units.is_empty():
+		close_popup()
+		return
 	_sync_all()
 	RunFlow.go("victory" if _is_boss else "map")
+
+func close_popup() -> void:
+	closed.emit()
+	queue_free()

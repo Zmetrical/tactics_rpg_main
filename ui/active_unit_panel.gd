@@ -39,13 +39,9 @@ func update_unit(unit: Unit) -> void:
 	_vitals.set_unit(unit)
 	_ap.text = "AP %s/%s" % [AbilityText.ap_str(unit.ap), AbilityText.ap_str(unit.max_ap)]
 	_ap.modulate.a = 1.0 if unit.can_afford(Tuning.AP_ATTACK_COST) else spent_alpha
-	_move.text = "MOVE %d/%d" % [unit.movement, unit.move_range]
+	_move.text = "%s TILES/AP" % AbilityText.ap_str(unit.tiles_per_ap())
 	_costs.text = _costs_text()
 
-## What one attack or spell costs, so the player can plan the turn: Base / Tier 2 / Tier 3, plus regen per turn.
+## What one attack costs, so the player can plan the turn, plus regen per turn.
 func _costs_text() -> String:
-	return "COST %s/%s/%s AP +%s/TURN" % [
-		AbilityText.ap_str(Tuning.AP_ATTACK_COST),
-		AbilityText.ap_str(Tuning.AP_ATTACK_COST + Tuning.AP_TIER2_SURCHARGE),
-		AbilityText.ap_str(Tuning.AP_ATTACK_COST + Tuning.AP_TIER3_SURCHARGE),
-		AbilityText.ap_str(Tuning.AP_REGEN)]
+	return "ATTACK %s AP +%s/TURN" % [AbilityText.ap_str(Tuning.AP_ATTACK_COST), AbilityText.ap_str(Tuning.AP_REGEN)]

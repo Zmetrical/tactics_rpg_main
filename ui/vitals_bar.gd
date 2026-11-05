@@ -1,9 +1,9 @@
 extends Control
 ## Game Boy Color-style vitals for one unit, drawn in a single Control (no child nodes):
 ##
-##   BARRIER [segmented bar] n/ max      magic barrier, 10 segments
-##   ARMOR [segmented bar]  n/ max      physical armor, 10 segments
-##   HP:   [solid bar]      n/ max      health: green > 50%, yellow > 20%, red below
+##   BARRIER [segmented bar] n/max       magic barrier, 10 segments
+##   ARMOR [segmented bar]  n/max       physical armor, 10 segments
+##   HP    [solid bar]      n/max       health: green > 50%, yellow > 20%, red below
 ##   SHRED [pips]           n/7         armor shred stack meter
 ##   FRACT [pips]           n/7         fracture stack meter
 ##
@@ -87,14 +87,14 @@ func _draw() -> void:
 	var cols := _columns()
 	var y := 0.0
 	_draw_segmented(y, cols, "BARRIER", _d_magic_barrier, float(_unit.max_magic_barrier), Palette.MAGIC_BARRIER,
-			"%d/ %d" % [_unit.magic_barrier, _unit.max_magic_barrier])
+			"%d/%d" % [_unit.magic_barrier, _unit.max_magic_barrier])
 	y += _row_h() + GAP
 	_draw_segmented(y, cols, "ARMOR", _d_physical_armor, float(_unit.max_physical_armor), Palette.PHYSICAL_ARMOR,
-			"%d/ %d" % [_unit.physical_armor, _unit.max_physical_armor])
+			"%d/%d" % [_unit.physical_armor, _unit.max_physical_armor])
 	y += _row_h() + GAP
 	var hp_ratio := _d_hp / float(_unit.max_hp) if _unit.max_hp > 0 else 0.0
-	_draw_solid(y, cols, "HP:", hp_ratio, Palette.hp_color(hp_ratio), _unit.max_hp > 0,
-			"%d/ %d" % [_unit.hp, _unit.max_hp])
+	_draw_solid(y, cols, "HP", hp_ratio, Palette.hp_color(hp_ratio), _unit.max_hp > 0,
+			"%d/%d" % [_unit.hp, _unit.max_hp])
 	y += _health_h() + GAP
 	_draw_stack_row(y, cols)
 
@@ -104,11 +104,11 @@ func _columns() -> Dictionary:
 		return {"label": 0.0, "nums": 0.0}
 	var font := get_theme_default_font()
 	var label_w := 0.0
-	for t in ["BARRIER", "ARMOR", "HP:", "SHRED", "FRACT"]:
+	for t in ["BARRIER", "ARMOR", "HP", "SHRED", "FRACT"]:
 		label_w = maxf(label_w, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	var nums_w := 0.0
 	for pair in [[_unit.max_magic_barrier, _unit.max_magic_barrier], [_unit.max_physical_armor, _unit.max_physical_armor], [_unit.max_hp, _unit.max_hp]]:
-		nums_w = maxf(nums_w, font.get_string_size("%d/ %d" % pair, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
+		nums_w = maxf(nums_w, font.get_string_size("%d/%d" % pair, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	nums_w = maxf(nums_w, font.get_string_size("%d/%d" % [Tuning.MAX_STACKS, Tuning.MAX_STACKS], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	return {"label": ceilf(label_w) + 8.0, "nums": ceilf(nums_w) + 8.0}
 

@@ -1,33 +1,55 @@
 # Combat stats, cooldowns and gear requirements
 
-All numbers live in `scripts/battle/combat_tuning.gd`. Change them there only.
+All numbers live in `scripts/battle/combat_tuning.gd` and `scripts/battle/weapons.gd`. Change them there only.
 
-## Hit chance and advantage
+## Hit rolls
 
-- ATTACK rolls use a d100. Hit chance = `Ability.accuracy` + DEX mod x 2, clamped to 5-95%. Armor never changes it.
-- A miss deals 0 damage and adds no Armor Shred or Fracture. A hit on a roll of 5 or under is a critical (dice doubled, flat bonus not).
-- Advantage rolls twice and keeps the better die (75% becomes 94%), disadvantage keeps the worse (75% becomes 56%). They cancel each other and never stack. `Rules.get_roll_mode` is the only place that decides them.
-- Advantage: target exposed, stunned, silenced or restrained; attacker flanking (behind or beside the target's `Unit.facing`); ranged attack from high ground.
-- Disadvantage: ranged attack with an enemy adjacent, attacking uphill, target obscured.
-- SAVE spells still use d20 + stat mod + PROF against the spell DC.
+- A strike is d20 + modifier against the target's AC (`Rules.attack_bonus`, `Rules.armor_class`). The percent behind it is `Rules.hit_chance`, and one point is 5%.
+- Hit chance = `Ability.accuracy` + DEX mod x 2, minus 3 per point of target AC above 10, plus 10 from behind and 5 from high ground. It stays within 5 to 95%.
+- A natural 20 always hits and crits. A natural 1 always misses. A crit doubles the dice, not the flat bonus.
+- A miss deals 0 damage and adds no Armor Shred or Fracture. Physical Armor never changes hit chance; AC does.
+- Spells with a save use the target's d20 + stat mod + PROF against the spell DC (`Rules.spell_dc`). They ignore AC.
+
+## Advantage
+
+`Rules.get_roll_mode` is the only place that decides it. Sources never stack, and one of each cancels to normal.
+
+- **Advantage:** the weapon's condition (below), or a target that is Exposed, Restrained, Stunned or Silenced. It rolls twice and keeps the better die (75% becomes 94%), and raises damage one step: each die goes up one size, and a d12 adds +2 instead.
+- **Disadvantage:** attacking uphill, an obscured target, or a ranged attack with an enemy adjacent. It keeps the worse die (75% becomes 56%).
+- **On a save:** a met condition makes the target save with Disadvantage (`Rules.save_mode`), and damage steps up.
+
+| Weapon | Strong against (+25% damage) | Advantage when |
+|---|---|---|
+| Sword | Unarmored | No one else is next to the target |
+| Spear | None | You stand beside an ally |
+| Axe | Plate | 2 or more enemies are next to you |
+| Mace | Mail | The target's back is against a wall, a rise or a unit |
+| Dagger | Mail | You stand behind the target |
+| Bow | Unarmored | The target is at your maximum range |
+| Crossbow | Plate | You shoot from higher ground |
+| Staff | None | The target stands on the school's ground |
+
+**Magic reads the ground,** whatever is in hand: Cinder on oil or fire, Torrent on water or ice, Tempest on water or smoke, Verdant on brambles, Tremor on rubble. Fire deals 1d6 on entry and at turn start.
+
+How each weapon's own attack works is in `docs/features.md`, under Weapons. Skills keep their own aim, but read the wielded weapon's condition and matchup.
 
 ## Cooldowns
 
-- `Ability.cooldown_turns`: 0 = none, 1 = unusable on the user's next turn.
-- Using the ability calls `Unit.spend`, which starts the cooldown. `Unit.start_turn` ticks it. `can_use` and `max_affordable_tier` refuse while it runs.
+- `Ability.cooldown_turns`: 0 = none, 1 = unusable on the user's next turn. `COOLDOWN_MAX` is 4.
+- Using an ability calls `Unit.spend`, which starts the cooldown, and `Unit.start_turn` ticks it.
+- A skill that spends stacks adds 1 for a landed Crippled and 2 for a landed Broken.
 - Weapon attacks have no cooldown.
 
-## Skill slots
+## Memory slots
 
-- `UnitData.skill_slots` caps learned skills and spells (-1 uses `DEFAULT_SKILL_SLOTS`, 4). `Unit.learn()` returns false when full.
-- Weapon attacks and gear use no slots. The Mage has 6.
+- `UnitData.skill_slots` sets a unit's memory slots (-1 uses `DEFAULT_SKILL_SLOTS`, 4). The Mage has 6, and gear can add more.
+- Each memorized skill takes its `memory_cost` of 1 to 3 slots. Weapon attacks and gear use none.
 
 ## Scaling grades
 
-- `Ability.scaling_grade` (NONE, E, D, C, B, A, S) scales the ability's `stat`.
-- Flat damage = floor(stat mod x multiplier). Multipliers: E 0.25, D 0.5, C 0.75, B 1.0, A 1.5, S 2.0.
-- A negative mod adds nothing (no penalty). The bonus is added once per hit and is not doubled on a crit.
-- It applies to ATTACK, SAVE and AUTO abilities. The hit forecast includes it.
+- Bonus damage = floor(stat mod x grade multiplier) + gear's flat damage, for attacks, skills and spells alike.
+- The grade is the **wielded weapon's**: E 0.25, D 0.5, C 0.75, B 1.0, A 1.5, S 2.0. With no weapon there is no grade bonus. A staff casts its own school at grade B or better.
+- A negative mod adds nothing. The bonus is added once per hit and is not doubled on a crit.
 
 ## Stat effects
 
@@ -43,24 +65,14 @@ Only positive mods count.
 
 Pierced damage goes straight to Core Health but still feeds the impact pools. DEX also sets hit chance.
 
-AC lowers the hit chance of strikes against a unit: `HIT_PENALTY_PER_AC` (3%) per point above `AC_BASE` (10). Spells that use a saving throw ignore AC.
-
 ## Gear requirements
 
 - `Item.req_str`, `req_dex`, `req_con`, `req_int`, `req_wis` are minimum stat mods. 0 = none.
-- `Equipment.mods` is set by `Unit`. `try_equip` and `preview` fail with "<item> needs STR 2 (has 1)." when a mod is too low. An `Equipment` with empty mods skips the check.
-- Tooltips show a REQUIRES section.
-- Current gear: Greataxe STR 2, Tower Shield STR 2, Iron Cuirass STR 1, Iron Greaves STR 1, Longsword STR 1, Shortbow DEX 1, Spellbook INT 2.
+- `Equipment.mods` is set by `Unit`. `try_equip` and `preview` fail with "<item> needs STR 2 (has 1)." when a mod is too low.
+- A class also limits weapon families, armor and off-hand items (`data/run/class_table.gd`).
+- Examples: Greataxe STR 2, Tower Shield STR 2, Iron Cuirass STR 1, Longsword STR 1, Shortbow DEX 1, Spellbook INT 2.
 
 ## UI
 
-- Hotbar slots show the turns of cooldown left in the corner and grey out. Tooltips add the cooldown, the scaling line and an "On cooldown" footer.
-- The unit panel shows skill slots as `SK used/max`.
-
-## Phase 3 rules
-
-These replace older text in this file where they differ. Advantage comes only from weapon conditions and the statuses Exposed, Restrained, Stunned and Silenced. It rerolls the hit and raises damage one step. From behind gives +10% to hit and high ground gives +5%. A strong weapon matchup gives +25% damage. Scaling is the ability stat mod times the wielded weapon grade.
-
-## Phase 5 rules
-
-Magic reads the ground: a spell has Advantage when the target stands on its school's ground (Cinder oil or fire, Torrent water or ice, Tempest water or smoke, Verdant brambles, Tremor rubble). On a save, that means the target saves with Disadvantage and damage steps up. A staff casts its own school at grade B or better. Fire deals 1d6 on entry and at turn start.
+- Hotbar slots show the turns of cooldown left in the corner and grey out. Hover cards add the cooldown and scaling.
+- The forecast lists every reason for its numbers (`Rules.explain`).

@@ -1,49 +1,56 @@
-# Action Points (AP)
+# Action Points and Energy
 
-AP replaced the old Action / Bonus / Reaction pips and spell slots. Every weapon attack and spell spends AP.
+Decisions behind this: `docs/decisions/2026-11-03-ap-energy-economy.md`. All numbers live in `scripts/battle/combat_tuning.gd`.
 
-## Rules (all numbers in `scripts/battle/combat_tuning.gd`)
+## AP
 | Rule | Value |
 |---|---|
-| Max AP per unit | 8 (`AP_MAX`) |
-| Recovered at the start of each unit's own turn | +2 (`AP_REGEN`), capped at the max |
-| Starting AP | 0, so a unit's first turn begins with 2 |
-| Weapon attack or spell, Base | 1.5 (`AP_ATTACK_COST`, per-ability override: `Ability.ap_cost`) |
-| Spell at Tier 2 | +1.5 = 3 total (`AP_TIER2_SURCHARGE`) |
-| Spell at Tier 3 | +3.5 = 5 total (`AP_TIER3_SURCHARGE`) |
-| Opportunity attack | costs the reactor's melee attack (1.5 AP); the reactor needs the AP |
-| Charged spells | AP is paid at commit and never refunded (fizzle, caster death, target death) |
+| Max AP per unit | 5 (`AP_MAX`), plus or minus gear's `ap_max_bonus` |
+| Recovered at the start of each own turn | +4 (`AP_REGEN`), capped at the max, so 1 can carry over |
+| Starting AP | 0, so a unit's first turn begins with 4 |
+| Weapon attack, skill, spell | 2 (`AP_ATTACK_COST`, per-ability override: `Ability.ap_cost`) |
+| Axe | 3 |
+| Dash, Jump, Disengage, skills with no real damage | 1 (`AP_BONUS_COST`) |
+| Pass Energy | 0 |
+| Opportunity attack | 1 saved AP (`AP_OPPORTUNITY_COST`). No Energy |
+| Reaction | 1 AP (`REACTION_AP`), plus the Instant's own cost and any walking |
+| Walking | 1 AP buys Move/2 tiles (`AP_WALK_PER_MOVE`). What's left of a paid AP stays until the turn ends |
+| Slowed | Halves the tiles per AP |
+| Charged spells | AP and Energy are paid at commit and never refunded |
 
-All values are multiples of 0.5, so float math is exact.
+A typical turn is a walk of 2 AP and an attack, or two attacks. Carrying 1 AP over is a choice between 5 AP next turn and a threat now: anyone who left a melee unit's side with its point unspent takes a swing.
 
-## Pacing (the intent behind the numbers)
-- **Base 1.5, +2 per turn**: one Base spell per turn with 0.5 left over; three Base spells every two turns (3 of 4 AP).
-- **Tier 2 = Base + 1.5 (3 total)**: ready after 2 turns of saving (4 AP, 1 left over).
-- **Tier 3 = Base + 3.5 (5 total)**: ready after 3 turns of saving (6 AP, 1 left over).
-- The 8 AP cap fits Tier 3 + Tier 2 (8 exactly).
-- The surcharges were not changed when the Base cost went from 1 to 1.5, so the tier totals went up by 0.5 as well.
-To retune, change only `AP_MAX`, `AP_REGEN`, `AP_ATTACK_COST` and the two surcharges in `combat_tuning.gd`.
+## Energy
+| Rule | Value |
+|---|---|
+| Battery | 4 own pips (`BATTERY_SLOTS`), plus 1 Borrow slot for a passed pip |
+| Type | The unit's class line: Combat, Technique, Arcane, Divine (`scripts/battle/energy.gd`). Enemies take one from their weapon or spells |
+| Making it | At most 1 pip per unit turn, from an action that lands on an enemy with a skill that spent none. Reactions earn none. Only the first enemy hit yields |
+| Drained | 3 pips yielded (`YIELD_MAX`), until that unit's own turn starts. A kill gives 1 pip anyway |
+| Full Battery | A new pip is lost. The forecast warns first |
+| Spending | `Ability.energy_cost`. The first pip must be the skill's type or the user's own; the rest can be any |
+| Spell tiers | `SpellDef` spells only: keys 1 / 2 / 3. Each tier up adds 1 Energy (`ENERGY_PER_TIER`), never AP |
+| Passing | 0 AP, any range, own turn only, into an empty Borrow slot. A borrowed pip can be spent, not passed on |
+| Rupture | Falling with 2 or 3 pips: 1d8, radius 1. With 4 or more: 2d8, radius 2. Hits everyone. Party units rupture on going Down |
 
-## Choosing the tier
-The tier is a per-cast decision, not a learned level. While aiming a spell, press **1 / 2 / 3** to change it
-(the aim restarts because each tier has different aim steps). An unaffordable tier is refused with a log line.
-The preview panel title shows `Spell - Tier N - X AP`. The tier is stored in `SpellPlan.tier`, committed with
-the cast, and the resolution (even when charged) uses it.
+## Cooldowns
+Kept to stop spam: 2 turns on average, 4 at most (`COOLDOWN_MAX`, which also caps what landing a tier adds).
+
+## What the player sees
+- **AP bar:** one block per AP. Hovering an ability or a walkable tile darkens what it would spend.
+- **Battery bar:** beside the AP bar and in its look, one block per pip and the Borrow slot, set apart and marked +, coloured by type. Hovering a skill darkens the pips it would spend. Clicking a pip aims Pass Energy with it. Tiles per AP and any tile already paid for are in the AP bar's tooltip.
+- **Ground:** walkable tiles fade with the AP a walk there costs.
+- **Forecast:** the pip an attack would earn, or why it would earn none.
+- **Unit panel:** AP, Energy held, and pips yielded or Drained, for any unit.
+- **Bar:** Dash, Jump, Disengage and Pass Energy always take the last 4 slots.
 
 ## Code map
-- `Unit`: `ap`, `max_ap`, `start_turn()` (+regen), `can_afford(cost)`, `can_use(a)` (Base cost),
-  `max_affordable_tier(a, max_tier)`, `spend(a, tier)`.
-- `Ability.ap_cost_for_tier(tier)`.
-- `Battle.use_ability` / `_use_spell` / `_commit_cast` check and spend AP; `Battle.spell_context(user, spell, tier)`.
-- UI: `ActiveUnitPanel` (AP readout and cost line), `AbilityText.cost_name` ("1.5 / 3 / 5 AP"),
-  `TargetPreviewPanel.show_preview(..., tier)`.
+- `Unit`: `ap`, `stride`, `moved`, `dashed`, `battery`, `borrowed`, `yielded`; `tiles_per_ap()`, `walk_budget()`, `ap_for_tiles()`, `pay_walk()`, `threat_tiles()`, `add_energy()`, `pips_for()`, `can_pay_energy()`, `spend()`.
+- `Ability`: `ap_cost`, `energy_cost`, `energy_cost_for_tier()`.
+- `Battle`: `move_unit`, `_use_move_action`, `pass_energy`, `_earn_energy`, `_rupture`, `_ai_pass`, `_ai_disengage`.
+- `Opportunities`: `MOVE_OPS`, `move_actions()`.
+- UI: `ui/hud/ap_bar.gd`, `ui/hud/battery_bar.gd`, `UnitView.hotbar`, `AbilityText.cost_name`, `Rules.energy_line`.
+- Test: `scripts/tools/energy_economy_test.gd`.
 
 ## Removed
-`Unit.action / bonus / reaction`, `Unit.slots`, `Unit.spell_tiers`, `UnitData.slots`, `UnitData.spell_tiers`,
-`Ability.Cost`, `Ability.cost`, `BattleView.sample_spell_tier`. `Ability.slot_level` stays as a label
-(>0 means "this is a spell") and no longer spends anything.
-
-## Not done yet
-- Enemy AI still makes one attack per turn (it will bank AP, which only feeds its opportunity attacks).
-- No Tier selection for plain `Ability` spells like Burning Burst (they have no tiers).
-- Breach / Overload still need `apply_cascading_status()` wired into `Battle._apply_damage`.
+`Unit.movement`, `Item.ap_regen_bonus`, `Tuning.tier_surcharge`, `ui/hud/movement_bar.gd`.

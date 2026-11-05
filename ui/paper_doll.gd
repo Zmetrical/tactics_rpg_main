@@ -25,7 +25,7 @@ const Unit = preload("res://scripts/battle/unit.gd")
 
 ## Slot -> Rect2(x, y, w, h) inside the 396 x 332 doll area. Built from the bag's 44 px cell: 2 cells wide for
 ## the big slots, 16 px between groups, 4 px inside one. Columns, left to right: Main Hand (0), Rings (104),
-## Head + Torso (152), Amulet (248), Off Hand (308). The consumable row spans Rings..Amulet under the Torso.
+## Head + Torso (152), Amulet (248), Off Hand (308). Consumable slots aren't shown: nothing consumable does anything yet.
 const LAYOUT := {
 	Equipment.Slot.MAIN_HAND: Rect2(0, 0, 88, 228),
 	Equipment.Slot.RING_1: Rect2(244, 96, 44, 44),
@@ -35,10 +35,6 @@ const LAYOUT := {
 	Equipment.Slot.AMULET: Rect2(244, 44, 44, 44),
 	Equipment.Slot.OFF_HAND: Rect2(308, 0, 88, 228),
 	Equipment.Slot.BRACE: Rect2(0, 244, 88, 88),
-	Equipment.Slot.CONSUMABLE_1: Rect2(104, 266, 44, 44),
-	Equipment.Slot.CONSUMABLE_2: Rect2(152, 266, 44, 44),
-	Equipment.Slot.CONSUMABLE_3: Rect2(200, 266, 44, 44),
-	Equipment.Slot.CONSUMABLE_4: Rect2(248, 266, 44, 44),
 	Equipment.Slot.LEGS: Rect2(308, 244, 88, 88),
 }
 
@@ -56,7 +52,8 @@ var unequip_gate: Callable = Callable()
 
 func _ready() -> void:
 	for s in Equipment.ALL_SLOTS:
-		_add_slot(s)
+		if LAYOUT.has(s):
+			_add_slot(s)
 	_refresh_all()
 
 ## Show this unit's equipment. Safe to call before the panel is in the tree.

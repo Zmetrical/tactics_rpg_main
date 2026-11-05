@@ -13,12 +13,37 @@ const TurnDirector = preload("res://scripts/run/board/turn_director.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
+const Loot = preload("res://scripts/run/loot.gd")
+const Classes = preload("res://scripts/run/progression/classes.gd")
+const UseMarker = preload("res://scripts/explore/use_marker.gd")
 const CARD_SCENE: PackedScene = preload("res://scenes/run/encounter_card.tscn")
 
 const PROPS := "res://scenes/explore/props/%s.tscn"
 const ROOM_NAMES: Array[String] = ["Battle", "Elite", "Campfire", "Shop", "Boss", "Lord", "Rival Camp", "Castle Gate"]
 const LOCK_PROPS := {BoardGraph.LockKind.BARRICADE: "rubble", BoardGraph.LockKind.GATE: "gate", BoardGraph.LockKind.WARD: "ward", BoardGraph.LockKind.SKIP: "gate"}
 const BUSH_REGIONS: Array[StringName] = [&"DEEP_FOREST", &"LAVENDER_GROVE", &"RIVER_VALLEY", &"VILLAGE_BASIN"]
+## Things a scene's story already holds that the party can use (docs/decisions/2026-11-02-seamless-explore-readable-props.md): words in the
+## prop's file name, marker height, each kind once per location. Hay and barrels belong to a fight (Opportunities).
+const SCENE_USES := [
+	[&"search", ["cart_", "camp_crate", "crate_stack"], 1.7],
+	[&"well", ["syn_well"], 2.1],
+	[&"warm", ["camp_fire", "firepit"], 1.0],
+	[&"rack", ["weapon_rack"], 1.6],
+]
+const USE_LINES := {
+	&"search": "Abandoned load: search it (WIS check) for gold or gear. Once.",
+	&"well": "Well: fills one flask charge. Once.",
+	&"warm": "Fire still burning: warms the party, a small heal. Once.",
+	&"rack": "Weapon rack: take what is left (STR or DEX check). Once.",
+}
+const KIND_LINES := {
+	&"chest": "Chest: open it.", &"pouch": "A dropped pouch: pick it up.", &"cache": "A dropped pack: take it.", &"crystal": "A fallen member's crystal: recover the gear.",
+	&"shrine": "Shrine: stop here.", &"signpost": "Signpost: read it.", &"traveller": "A traveller's fire: see who is about.", &"plate": "A trap: walk around it, or disarm it.",
+	&"trader": "Trader's cart: buy and sell.", &"recruiter": "Recruiter's banner: hire someone.", &"quest_giver": "Quest board: take a job.",
+}
+## Short names for hover lines; anything else is its file name.
+const SCENERY_NAMES := {"tree": "Tree", "pine": "Pine", "wood": "Tree", "bush": "Bush", "hedge": "Hedge", "rock": "Rock", "cliff": "Cliff", "fence": "Fence", "meadow_fence": "Fence", "wall": "Wall"}
 
 var view                 # explore_view.gd
 var director: Node       # turn_director.gd, used for its content handlers only
@@ -26,6 +51,9 @@ var card: Control
 var props: Array[Dictionary] = []   # {node, kind, action, cells, use, grid_id, hidden, ...}
 var reload_after := false           # a lock / passage / hidden road opened: rebuild the location after the card
 var _next_grid_id := 1000
+var _scenery := {}                  # cell -> the scene's grid prop record standing there (hover lines)
+var _opportunity := {}              # Opportunities.find() on this scene: its prop is marked for a fight
+var _fight_marker: Node3D = null
 
 
 func setup(p_view) -> void:
@@ -82,6 +110,8 @@ func place() -> void:
 		n.transform = rec["xform"]
 		_register(n, {"action": &"safe"})
 	_place_crystals()
+	_read_scenery()
+	_place_scene_uses()
 	_mark_blocked()
 	if not props.is_empty():
 		var kinds := PackedStringArray()
@@ -138,6 +168,8 @@ func _register(n: Node3D, rec: Dictionary) -> void:
 	view.stage.add_child(n)
 	rec["node"] = n
 	rec["kind"] = n.get(&"interact_kind")
+	if rec["action"] != &"climb":
+		_add_marker(n, rec, _top_of(n), UseMarker.USABLE)
 	var rules: Dictionary = n.call(&"prop_rules")
 	rec["cells"] = rules["cells"] if not (rules["cells"] as Array).is_empty() else [Vector2i(roundi(n.position.x), roundi(n.position.z))]
 	rec["use"] = n.call(&"use_cells")
@@ -166,6 +198,120 @@ func _remove(rec: Dictionary) -> void:
 		view.grid.remove_prop(rec["grid_id"])
 	(rec["node"] as Node3D).queue_free()
 	props.erase(rec)
+
+
+## The top of a prop above its own feet, so its marker clears it.
+static func _top_of(n: Node3D) -> float:
+	var top := 0.9
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, ((m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()).end.y - n.global_position.y)
+	return top
+
+
+func _add_marker(n: Node3D, rec: Dictionary, top: float, color: Color) -> void:
+	var mark := UseMarker.new()
+	mark.setup(color)
+	mark.position.y = top + 0.3
+	n.add_child(mark)
+	rec["marker"] = mark
+
+
+## Usable things show their markers except during a fight's turns.
+func set_markers(on: bool) -> void:
+	for rec in props:
+		if rec.has("marker") and is_instance_valid(rec["marker"]):
+			(rec["marker"] as Node3D).visible = on
+
+
+func clear_fight_marker() -> void:
+	if _fight_marker != null:
+		_fight_marker.queue_free()
+		_fight_marker = null
+
+
+func _read_scenery() -> void:
+	for rec: Dictionary in view.scene.map.grid_props:
+		for c: Vector2i in rec["cells"]:
+			_scenery[c] = rec
+	_opportunity = Opportunities.find(view.scene.map.grid_props)
+	if not _opportunity.is_empty() and not _loc_flag(&"opportunity_used"):
+		var c: Vector2i = _opportunity["cells"][0]
+		var holder := Node3D.new()
+		holder.position = Stage3D.cell_to_world(c, view.grid.height_at(c))
+		view.stage.add_child(holder)
+		_add_marker(holder, {}, 1.6, UseMarker.FIGHT)   # stays up in a fight: this is where it matters
+		_fight_marker = holder
+
+
+## One prop of each kind in SCENE_USES that a member can reach becomes usable, unless already used this run.
+func _place_scene_uses() -> void:
+	for row: Array in SCENE_USES:
+		var kind: StringName = row[0]
+		if _loc_flag(StringName("used_%s" % kind)):
+			continue
+		for rec: Dictionary in view.scene.map.grid_props:
+			var path := String(rec.get("scene_path", ""))
+			if Opportunities.op_for(path) != &"" or not (row[1] as Array).any(func(w: String) -> bool: return path.get_file().contains(w)):
+				continue
+			var use := _cells_around(rec["cells"])
+			if use.is_empty():
+				continue
+			var at: Vector2i = rec["cells"][0]
+			var holder := Node3D.new()
+			holder.position = Stage3D.cell_to_world(at, view.grid.height_at(at))
+			view.stage.add_child(holder)
+			var entry := {"node": holder, "kind": kind, "action": &"scene_use", "use_kind": kind, "cells": rec["cells"], "use": use, "grid_id": -1}
+			_add_marker(holder, entry, float(row[2]), UseMarker.USABLE)
+			props.append(entry)
+			break
+
+
+func _cells_around(cells: Array) -> Array:
+	var out: Array = []
+	for c: Vector2i in cells:
+		for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			var n := c + d
+			if not cells.has(n) and not out.has(n) and view.grid.is_walkable(n):
+				out.append(n)
+	return out
+
+
+## What a usable prop is and does, for the hover line and the bar's tooltip.
+func line_for(rec: Dictionary) -> String:
+	if rec.is_empty():
+		return ""
+	if rec["action"] == &"scene_use":
+		return USE_LINES[rec["use_kind"]]
+	if rec.has("strip"):
+		return reason(rec["action"])
+	return KIND_LINES.get(rec["kind"], "Use it.")
+
+
+## What a piece of scenery does: a blocker says what it blocks; the scene's one fight object says what it does in a fight; decor says nothing.
+func scenery_line(cell: Vector2i) -> String:
+	if not _scenery.has(cell):
+		return ""
+	var rec: Dictionary = _scenery[cell]
+	var name_ := _scenery_name(String(rec.get("scene_path", "")))
+	if not _opportunity.is_empty() and int(_opportunity["prop_id"]) == int(rec["id"]) and not _loc_flag(&"opportunity_used"):
+		var text: Array = Opportunities.TEXT[_opportunity["op"]]
+		return "%s. In a fight, beside it: %s. %s" % [name_, text[0], String(text[1]).replace("{dmg}", Opportunities.DAMAGE_DICE)]
+	if not bool(rec.get("blocks_movement", false)):
+		return ""
+	return "%s: blocks walking%s." % [name_, " and shots" if bool(rec.get("blocks_projectiles", false)) else "; shots pass"]
+
+
+static func _scenery_name(path: String) -> String:
+	var stem := path.get_file().get_basename().trim_prefix("syn_")
+	var parts := stem.split("_")
+	if parts.size() > 1 and parts[-1].is_valid_int():
+		parts.remove_at(parts.size() - 1)
+	var bare := "_".join(parts)
+	if SCENERY_NAMES.has(bare):
+		return SCENERY_NAMES[bare]
+	if SCENERY_NAMES.has(parts[0]):
+		return SCENERY_NAMES[parts[0]]
+	return bare.replace("_", " ").capitalize()
 
 
 ## Exit strips a prop keeps shut: the view refuses to walk there and tints them red.
@@ -246,6 +392,10 @@ func use(rec: Dictionary) -> void:
 			view.hud.say(reason(&"climb"))
 		&"castle":
 			await director._castle_gate()
+		&"scene_use":
+			if await _use_scene_prop(rec):
+				_set_loc_flag(StringName("used_%s" % rec["use_kind"]))
+				_remove(rec)
 		&"safe":
 			var size_before: int = RunState.party.size()
 			await director._enter_safe(l.room_node)
@@ -256,6 +406,87 @@ func use(rec: Dictionary) -> void:
 		reload_after = false
 		view.store_positions()
 		RunFlow.go("explore")
+
+
+## The prop gives what its USE_LINES says. Returns false when nothing was spent (nobody needed it, or the party walked away).
+func _use_scene_prop(rec: Dictionary) -> bool:
+	var depth: int = view.loc.depth
+	var dc := Checks.dc_for(depth)
+	match rec["use_kind"]:
+		&"search":
+			var outcome := await _try_check("Abandoned Load", "Someone left this in a hurry. It might be worth going through.", [&"wis"], dc)
+			if outcome < 0:
+				return false
+			if outcome == 0:
+				await director._notice("Abandoned Load", "Rags and rot. Whoever was here took what mattered.", "Nothing")
+				return true
+			var got := ""
+			if RunState.rng.randf() < Tune.SEARCH_ITEM_CHANCE:
+				var item = Loot.roll_item(RunState.rng, depth, 0)
+				if item != null and RunState.bag.add(item) != null:
+					got = item.display_name
+			if got == "":
+				var gold := roundi(float(RunState.rng.randi_range(Tune.SEARCH_GOLD_MIN, Tune.SEARCH_GOLD_MAX)) * (1.0 + BoardTune.GOLD_DEPTH_SCALE * float(depth)))
+				RunState.gold += gold
+				got = "+%d gold" % gold
+			await director._notice("Abandoned Load", "Under the top layer, something worth carrying.", got)
+		&"well":
+			var flask: Array = RunState.board.flask
+			var low := -1
+			for i in flask.size():
+				if int(flask[i]) < BoardTune.FLASK_CHARGES_PER_UNIT and (low < 0 or int(flask[i]) < int(flask[low])):
+					low = i
+			if low < 0:
+				await director._notice("Well", "Cold and clean. Every flask is already full.", "Nothing spent")
+				return false
+			flask[low] = int(flask[low]) + 1
+			await director._notice("Well", "The water is cold and clean. %s fills a flask." % Classes.name_of(RunState.party[low]), "+1 flask charge")
+		&"warm":
+			var healed := 0
+			for m in RunState.field_party():
+				if m.current_hp > 0:
+					healed += Checks.heal(m, Tune.WARM_HEAL)
+			if healed == 0:
+				await director._notice("Fire", "The embers still give heat, but nobody needs it.", "Nothing spent")
+				return false
+			await director._notice("Fire", "The embers still give heat. The party sits a while.", "+%d HP in all" % healed)
+		&"rack":
+			var outcome := await _try_check("Weapon Rack", "Most of it is rust. One piece is held fast, and might be worth the effort.", [&"str", &"dex"], dc)
+			if outcome < 0:
+				return false
+			if outcome == 0:
+				await director._notice("Weapon Rack", "It comes apart in the hand.", "Nothing")
+				return true
+			var item = Loot.roll_item(RunState.rng, depth, 0)
+			var took: bool = item != null and RunState.bag.add(item) != null
+			await director._notice("Weapon Rack", "It comes free, and it is still good." if took else "It comes free, but the bag is full.", item.display_name if took else "Nothing taken")
+	return true
+
+
+## Who tries, with each member's better stat of `stats`: 1 passed, 0 failed, -1 nobody tried.
+func _try_check(title: String, text: String, stats: Array, dc: int) -> int:
+	var opts: Array = []
+	var stat_of := {}
+	for m in RunState.field_party():
+		if m.current_hp <= 0:
+			continue
+		var best: StringName = stats[0]
+		for st: StringName in stats:
+			if Checks.mod(m, st) > Checks.mod(m, best):
+				best = st
+		var id := StringName(str(RunState.party.find(m)))
+		stat_of[id] = best
+		opts.append({"id": id, "label": "%s  %s" % [m.unit_data.display_name, Checks.chance_text(m, best, dc)]})
+	opts.append({"id": &"leave", "label": "Leave it"})
+	var pick: StringName = await director._choose(title, text, "DC %d" % dc, opts)
+	if pick == &"leave":
+		return -1
+	var who = RunState.party[int(String(pick))]
+	var r := Checks.roll_pick(who, stat_of[pick], dc, RunState.rng)
+	card.tumble(20, director._roll_line(r, stat_of[pick], dc))
+	await card.tumble_done
+	await get_tree().create_timer(0.6).timeout
+	return 1 if r["pass"] else 0
 
 
 # --- Traps (12.3) ---------------------------------------------------------------------------------------------------------
@@ -286,7 +517,7 @@ func after_step() -> void:
 ## The party's passive check: any living member's WIS roll against the square's DC.
 func _notice_roll() -> bool:
 	var dc := Checks.dc_for(view.loc.depth)
-	for m in RunState.party:
+	for m in RunState.field_party():
 		if m.current_hp > 0 and Checks.roll_pick(m, &"wis", dc, RunState.rng)["pass"]:
 			return true
 	return false
@@ -306,7 +537,7 @@ func _fire(rec: Dictionary, who) -> void:
 	view.set_card_mode(true)
 	var dc := Checks.dc_for(view.loc.depth)
 	var lines := PackedStringArray()
-	for r in Checks.roll_all(RunState.party, &"dex", dc, RunState.rng):
+	for r in Checks.roll_all(RunState.field_party(), &"dex", dc, RunState.rng):
 		var m = r["member"]
 		if r["pass"]:
 			lines.append("%s %d - dodged" % [m.unit_data.display_name, int(r["total"])])
@@ -359,6 +590,11 @@ func finish_away() -> Array[String]:
 	var notes: Array[String] = director._pending_notes.duplicate()
 	director._pending_notes.clear()
 	return notes
+
+
+## A swap with the bench: rebuild so the right people stand on the map.
+func on_party_changed() -> void:
+	reload_after = true
 
 
 func on_lock_opened(_lock_id: int) -> void:

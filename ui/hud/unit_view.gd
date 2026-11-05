@@ -9,11 +9,13 @@ extends RefCounted
 ##   armor / max_armor                -> unit.physical_armor / unit.max_physical_armor
 ##   fracture (0-7, counters Magic Barrier) -> unit.fracture_stacks
 ##   shred (0-7, counters Armor)        -> unit.armor_shred_stacks
-##   ap / move                        -> unit.ap, unit.movement (and max_ap, move_range)
+##   ap / max_ap                      -> unit.ap, unit.max_ap
+##   energy, yielded, drained         -> unit.energy_held(), unit.yielded, unit.is_drained()
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/ability_text.gd")
 const AttackForecast = preload("res://ui/attack_forecast.gd")
+const ItemText = preload("res://ui/item_text.gd")
 const SideTint = preload("res://ui/side_tint.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -23,12 +25,14 @@ const Item = preload("res://scripts/inventory/item.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
+const Opportunities = preload("res://scripts/battle/opportunities.gd")
+const SPELL_SLOTS := 12   # Hotbar.SPELL_COLS * ROWS
 
 ## Everything the unit panel, hover preview and target panel draw.
 static func build(u: Unit) -> Dictionary:
 	var view := {
-		"name": "%s, DOWN %d" % [u.unit_name, u.down_turns] if u.is_down() else "%s, %s" % [u.unit_name, (u.title + " " + Weapons.armor_name(u.armor_type)) if u.title != "" and u.title != u.unit_name else Weapons.armor_name(u.armor_type)],
-		"team": SideTint.side_name(u.side).to_upper(),
+		"name": "%s, DOWN %d" % [u.unit_name, u.down_turns] if u.is_down() else u.unit_name,
+		"team": String((u.title + " " + Weapons.armor_name(u.armor_type)) if u.title != "" and u.title != u.unit_name else Weapons.armor_name(u.armor_type)).to_upper(),   # class and armor, in the side's colour
 		"accent": SideTint.color_for(u.side),
 		"letter": u.unit_name.substr(0, 1).to_upper(),
 		"hp": u.hp, "max_hp": u.max_hp,
@@ -38,7 +42,7 @@ static func build(u: Unit) -> Dictionary:
 		"shred": u.armor_shred_stacks,
 		"max_stacks": Tuning.MAX_STACKS,
 		"ap": u.ap, "max_ap": u.max_ap,
-		"move": u.movement, "max_move": u.move_range,
+		"energy": u.energy_held(), "yielded": u.yielded, "drained": u.is_drained(),
 		"skills_used": u.skill_slots_used(), "skills_max": u.skill_slots,
 		"sprite_tex": null,
 		"sprite_rect": Rect2(),
@@ -57,7 +61,7 @@ static func tile(cell: Vector2i, accent: Color) -> Dictionary:
 		"name": "TILE %d,%d" % [cell.x, cell.y], "team": "AREA", "accent": accent, "letter": "+",
 		"hp": 0, "max_hp": 0, "barrier": 0, "max_barrier": 0, "armor": 0, "max_armor": 0,
 		"fracture": 0, "shred": 0, "max_stacks": Tuning.MAX_STACKS,
-		"ap": 0.0, "max_ap": 0.0, "move": 0, "max_move": 0, "skills_used": 0, "skills_max": 0, "sprite_tex": null, "sprite_rect": Rect2(),
+		"ap": 0.0, "max_ap": 0.0, "energy": 0, "yielded": 0, "drained": false, "skills_used": 0, "skills_max": 0, "sprite_tex": null, "sprite_rect": Rect2(),
 	}
 
 ## Action-menu rows, in the unit's own ability order. `id` is the index into unit.abilities
@@ -69,7 +73,7 @@ static func actions(u: Unit, can_act: bool) -> Array[Dictionary]:
 		rows.append({
 			"id": i,
 			"name": a.display_name,
-			"cost": "%s AP" % AbilityText.ap_str(a.ap_cost_for_tier(1)),
+			"cost": AbilityText.cost_name(a),
 			"usable": can_act and u.can_use(a),
 			"cooldown": u.cooldown_left(a),
 			"spell": AbilityText.is_spell(a),
@@ -77,11 +81,11 @@ static func actions(u: Unit, can_act: bool) -> Array[Dictionary]:
 		})
 	return rows
 
-## Short text for a slot that has no icon: "MH" for an empty Main Hand.
+## Short text for a slot that has no icon: "MAIN" for an empty Main Hand.
 const SLOT_SHORT := {
-	Equipment.Slot.HEAD: "HD", Equipment.Slot.TORSO: "TR", Equipment.Slot.LEGS: "LG", Equipment.Slot.BRACE: "BR",
-	Equipment.Slot.MAIN_HAND: "MH", Equipment.Slot.OFF_HAND: "OH",
-	Equipment.Slot.RING_1: "R1", Equipment.Slot.RING_2: "R2", Equipment.Slot.AMULET: "AM",
+	Equipment.Slot.HEAD: "HEAD", Equipment.Slot.TORSO: "BODY", Equipment.Slot.LEGS: "LEGS", Equipment.Slot.BRACE: "ARMS",
+	Equipment.Slot.MAIN_HAND: "MAIN", Equipment.Slot.OFF_HAND: "OFF",
+	Equipment.Slot.RING_1: "RING", Equipment.Slot.RING_2: "RING", Equipment.Slot.AMULET: "NECK",
 }
 
 ## Everything the bottom hotbar draws for the current unit. Plain data, no Unit inside:
@@ -90,20 +94,28 @@ const SLOT_SHORT := {
 ##   spells          every other ability
 ##   armor           head / torso / legs / brace cells
 ##   jewelry         ring 1 / ring 2 / amulet cells
-##   move, max_move  the movement bar
+##   battery, borrowed  the Battery bar
+##   walk_text  the AP bar's tooltip
 ## An ability row: id (index into unit.abilities), name, short, cost, usable, icon, tip (tooltip data).
 ## A gear cell: slot, has_item, locked, short, icon, tip.
 static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 	var granted := u.equipment.granted_abilities()
 	var weapon_rows: Array[Dictionary] = []
 	var spell_rows: Array[Dictionary] = []
+	var move_rows: Array[Dictionary] = []
 	for i in u.abilities.size():
 		var a: Ability = u.abilities[i]
 		var row := _ability_row(u, a, i, can_act)
 		if granted.has(a):
 			weapon_rows.append(row)
+		elif Opportunities.is_move_action(a):
+			move_rows.append(row)
 		else:
 			spell_rows.append(row)
+	# Dash, Jump, Disengage and Pass end the bar, in the same place whatever the unit has learned.
+	while spell_rows.size() < SPELL_SLOTS - move_rows.size():
+		spell_rows.append({})
+	spell_rows.append_array(move_rows)
 	var hands: Array[Dictionary] = []
 	for slot in [Equipment.Slot.MAIN_HAND, Equipment.Slot.OFF_HAND]:
 		hands.append(_gear_cell(u, slot))
@@ -116,10 +128,16 @@ static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 	return {
 		"hands": hands, "weapon_actions": weapon_rows, "spells": spell_rows,
 		"armor": armor, "jewelry": jewelry,
-		"move": u.movement, "max_move": u.move_range,
+		"battery": u.battery.duplicate(), "borrowed": u.borrowed, "walk_text": _walk_text(u),
 		"ap": u.ap, "max_ap": u.max_ap,
 		"skills_used": u.skill_slots_used(), "skills_max": u.skill_slots,
 	}
+
+## What a walk costs: "2.5 TILES/AP", and any tile already paid for.
+static func _walk_text(u: Unit) -> String:
+	var line := "%s TILES/AP" % AbilityText.ap_str(u.tiles_per_ap())
+	var paid := floori(u.stride)
+	return "%d PAID  %s" % [paid, line] if paid > 0 else line
 
 static func _ability_row(u: Unit, a: Ability, index: int, can_act: bool) -> Dictionary:
 	var icon: Texture2D = null
@@ -130,15 +148,18 @@ static func _ability_row(u: Unit, a: Ability, index: int, can_act: bool) -> Dict
 			break
 	# AP cost of each tier the ability has (index 0 = Base). A plain attack has just one entry.
 	var tier_costs: Array[float] = []
+	var tier_pips: Array = []
 	for t in range(1, AbilityText.tier_count(a) + 1):
 		tier_costs.append(a.ap_cost_for_tier(t))
+		tier_pips.append(u.pips_for(a, t))
 	return {
 		"id": index,
 		"name": a.display_name,
-		"short": _initials(a.display_name),
+		"short": _short(a.display_name),
 		"cost": AbilityText.ap_str(a.ap_cost_for_tier(1)),
 		"ap_cost": a.ap_cost_for_tier(1),
 		"tier_costs": tier_costs,
+		"tier_pips": tier_pips,
 		"usable": can_act and u.can_use(a),
 		"cooldown": u.cooldown_left(a),
 		"icon": icon,
@@ -152,7 +173,8 @@ static func _gear_cell(u: Unit, slot: int) -> Dictionary:
 		"slot": slot,
 		"has_item": item != null,
 		"locked": locked,
-		"short": item.display_name.substr(0, 2).to_upper() if item != null else SLOT_SHORT[slot],
+		"short": _short(item.display_name) if item != null else SLOT_SHORT[slot],
+		"long": slot_name(item.display_name) if item != null else Equipment.slot_label(slot),
 		"icon": item.icon if item != null else null,
 		"tip": _gear_tip(slot, item, locked),
 	}
@@ -165,28 +187,39 @@ static func _gear_tip(slot: int, item: Item, locked: bool) -> Dictionary:
 			"subtitle": "LOCKED" if locked else "EMPTY",
 			"body": "A two-handed weapon is using both hands." if locked else "Nothing is worn here. Click to open the equipment window.",
 		}
-	var sections: Array[Dictionary] = []
-	if item.defense_summary() != "":
-		sections.append({"heading": "PROPERTIES", "marker": Palette.INK_LIGHT, "lines": [item.defense_summary()]})
-	if item.requirement_summary() != "":
-		sections.append({"heading": "REQUIRES", "marker": Palette.INK_LIGHT, "lines": [item.requirement_summary()]})
-	if item.ability != null:
-		sections.append({"heading": "GRANTS", "marker": Palette.ACCENT,
-			"lines": ["%s (%s AP)" % [item.ability.display_name, AbilityText.ap_str(item.ability.ap_cost)]]})
-	return {
-		"title": item.display_name,
-		"subtitle": item.kind_label().to_upper(),
-		"rank": label.to_upper(),
-		"body": item.description,
-		"sections": sections,
-	}
+	return ItemText.tooltip(item)
 
-## "Fire Bolt" -> "FB", "Longsword" -> "LO".
-static func _initials(text: String) -> String:
-	var words := text.strip_edges().split(" ", false)
-	if words.size() >= 2:
-		return (words[0].substr(0, 1) + words[1].substr(0, 1)).to_upper()
-	return text.substr(0, 2).to_upper()
+## A name without its rarity word, for a slot big enough to hold it.
+static func _plain_name(text: String) -> String:
+	for rarity: String in ["Common ", "Uncommon ", "Rare "]:
+		if text.begins_with(rarity):
+			return text.trim_prefix(rarity)
+	return text
+
+## A name for a big slot, which holds about this many letters a line: a longer word is split in two with a hyphen, so it never breaks anywhere.
+const SLOT_LINE := 8
+const WORD_ENDS: Array[String] = ["sword", "staff", "blade", "warden", "glass", "cairn", "bane"]   # a compound splits here; anything else at its middle
+
+static func slot_name(text: String) -> String:
+	var out := PackedStringArray()
+	for word in _plain_name(text).split(" ", false):
+		if word.length() > SLOT_LINE:
+			var cut := word.length() / 2
+			for end in WORD_ENDS:
+				if word.to_lower().ends_with(end) and word.length() > end.length():
+					cut = word.length() - end.length()
+			out.append("%s-\n%s" % [word.substr(0, cut), word.substr(cut)])
+		else:
+			out.append(word)
+	return " ".join(out)
+
+## Two stacked 4-letter words for a small slot, which a player can read: "Fire Bolt" -> "FIRE\nBOLT", "Common Iron Helm" -> "IRON\nHELM".
+static func _short(text: String) -> String:
+	var words := _plain_name(text).strip_edges().split(" ", false)
+	var lines := PackedStringArray()
+	for i in range(maxi(words.size() - 2, 0), words.size()):
+		lines.append(words[i].substr(0, 4).to_upper())
+	return "\n".join(lines)
 
 ## Attack preview for the target panel. `row` is an AttackForecast.build() dictionary (plus an
 ## optional "scale" for spell echoes). Display only: the soak order mirrors Unit.take_damage
@@ -205,6 +238,7 @@ static func forecast(row: Dictionary, ability: Ability, tier: int, extra_targets
 		"tier": tier,
 		"tiered": AbilityText.tier_count(ability) > 1,
 		"chance_label": String(row["chance_label"]).to_upper(),
+		"chance_text": row["chance_text"],
 		"hit": int(row["hit"]),
 		"crit": int(row["crit"]),
 		"dmg_min": lo, "dmg_max": hi,

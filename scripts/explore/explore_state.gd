@@ -11,6 +11,7 @@ var split: Array[bool] = []            # party order: true = out of the trail (m
 var visits := {}                       # location id -> times entered
 var safe_until := {}                   # location id -> tick until which it never rolls an encounter
 var visited := {}                      # location id -> true (rooms show on the overview only once visited, D2)
+var bench_camp := -1                   # the campfire last rested at, where the bench waits; -1 = the hub, before any rest
 var loc_state := {}                    # location id -> {opened: [], noticed: [], fired: [], dead_camp: []}
 
 
@@ -25,6 +26,7 @@ func setup(start_location: int, party_size: int) -> void:
 	visits.clear()
 	safe_until.clear()
 	visited.clear()
+	bench_camp = -1
 	loc_state.clear()
 
 
@@ -42,13 +44,14 @@ func to_dict() -> Dictionary:
 	var cells := []
 	for c in member_cells:
 		cells.append([c.x, c.y])
-	return {"location": location, "came_from": came_from, "leader": leader, "cells": cells, "split": split.duplicate(),
+	return {"bench_camp": bench_camp, "location": location, "came_from": came_from, "leader": leader, "cells": cells, "split": split.duplicate(),
 			"visits": visits.duplicate(), "safe_until": safe_until.duplicate(), "visited": visited.duplicate(), "loc_state": loc_state.duplicate(true)}
 
 
 func from_dict(d: Dictionary) -> void:
 	location = int(d["location"])
 	came_from = int(d["came_from"])
+	bench_camp = int(d.get("bench_camp", -1))
 	leader = int(d["leader"])
 	member_cells.clear()
 	for c: Array in d["cells"]:

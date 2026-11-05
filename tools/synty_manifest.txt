@@ -7,22 +7,20 @@
 #            decor (blocks nothing)
 #   height = tiles tall after scaling (rules section 3); clear = tiles kept free to the road
 
+# Trees and bushes with separate leaf cards are out: they break into dithered specks at the game's camera (rules section 2).
+
 # --- Trees -----------------------------------------------------------------------------------------------------------------
 tree_round     solid  3.3   2  PolygonFantasyKingdom/SM_Env_Tree_Round_0*.fbx
 tree_thin      solid  3.2   2  PolygonFantasyKingdom/SM_Env_Tree_Thin_0*.fbx
 tree_big       solid  4.5   3  PolygonFantasyKingdom/SM_Env_Tree_Large_0*.fbx
 pine           solid  4.0   2  PolygonFantasyKingdom/SM_Env_Tree_Pine_Cluster_0*.fbx
 tree_dead      solid  3.0   2  PolygonFantasyKingdom/SM_Env_Tree_Dead_0*.fbx
-wood_small     solid  2.6   2  PNB_Enchanted_Forest/SM_Env_Tree_Small_0*.fbx
-wood_medium    solid  3.6   2  PNB_Enchanted_Forest/SM_Env_Tree_Medium_0*.fbx
-wood_large     solid  4.6   3  PNB_Enchanted_Forest/SM_Env_Tree_Large_0*.fbx
 
 # --- Bushes and hedges --------------------------------------------------------------------------------------------------------
 bush           semi   0.9   1  PolygonFantasyKingdom/SM_Env_Bush_0*.fbx
 bush_cluster   semi   1.1   1  PolygonFantasyKingdom/SM_Env_Bush_Cluster_0*.fbx
 bush_flower    semi   0.9   1  PolygonFantasyKingdom/SM_Env_Bush_Flowers_0*.fbx
 hedge          semi   1.0   1  PolygonFantasyKingdom/SM_Env_Hedge_0*.fbx
-meadow_bush    semi   0.9   1  PNB_Meadow_Forest/SM_Env_Bush_0*.fbx
 
 # --- Rocks ------------------------------------------------------------------------------------------------------------------------
 rock           box    1.2   1  PNB_Meadow_Forest/SM_Env_Rock_0*.fbx
@@ -30,8 +28,6 @@ rock_round     box    0.9   1  PNB_Meadow_Forest/SM_Env_Rock_Round_0*.fbx
 rock_cliff     box    2.6   2  PolygonFantasyKingdom/SM_Env_Rock_Cliff_0*.fbx
 
 # --- Ground cover -----------------------------------------------------------------------------------------------------------------
-fern           decor  0.8   1  PNB_Enchanted_Forest/SM_Env_Fern_0*.fbx
-undergrowth    decor  0.2  0  PNB_Enchanted_Forest/SM_Env_Undergrowth_Fern_0*.fbx
 mushroom_group decor  0.45  0  PNB_Enchanted_Forest/SM_Env_Mushroom_Small_Group_0?.fbx
 pebbles        decor  0.12  0  PNB_Enchanted_Forest/SM_Env_Rock_Pebbles_0*.fbx
 grass_tall     decor  0.8   0  PNB_Meadow_Forest/SM_Env_Grass_Tall_Clump_0*.fbx
@@ -49,6 +45,12 @@ stone_pile     decor  0.4   0  PNB_Meadow_Forest/SM_Prop_StonePile_0*.fbx
 # --- Village and camp props -------------------------------------------------------------------------------------------------------
 fence          semi   0.8   1  PolygonFantasyKingdom/SM_Prop_Fence_0*.fbx
 meadow_fence   semi   0.8   1  PNB_Meadow_Forest/SM_Prop_Meadow_Fence_0*.fbx
+chest          semi   0.7   1  PolygonFantasyKingdom/SM_Prop_Chest_01.fbx
+bar_gate       semi   1.6   1  PolygonFantasyKingdom/SM_Prop_Bar_Gate_01.fbx
+door_boarding  semi   1.8   1  PolygonFantasyKingdom/SM_Prop_Door_Boarding_01.fbx
+ladder         semi   2.2   1  PolygonFantasyKingdom/SM_Prop_Ladder_01.fbx
+iron_gate      box    x0.6  1  PolygonKnights/SM_Bld_Castle_Iron_Gate_01.fbx
+quest_board    semi   1.9   1  PolygonFantasyKingdom/SM_Prop_Quest_Board_01_Posters_01.fbx
 barrel         semi   0.7   1  PolygonFantasyKingdom/SM_Prop_Barrel_0*.fbx
 barrel_stack   semi   1.1   1  PolygonFantasyKingdom/SM_Prop_Barrel_Stack_0*.fbx
 crate          semi   0.6   1  PolygonFantasyKingdom/SM_Prop_Crate_Wood_0*.fbx

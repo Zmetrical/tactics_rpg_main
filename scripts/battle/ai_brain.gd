@@ -18,11 +18,17 @@ const GROUND_STAND := {&"fire": 8.0, &"brambles": 3.0, &"ice": 2.0, &"water": 1.
 const LIT_HOSTILE := 3.0        # per hostile a skill's fire would catch through oil or brambles
 const LIT_ALLY := 6.0           # per ally it would catch
 const SCENE_ACTION_VALUE := 7.0 # per hostile a scene object's action would hit
+const PUSH_INTO := {&"fire": 9.0, &"brambles": 3.0, &"ice": 1.0, &"water": 0.5, &"oil": 1.0}   # shoving a hostile onto it, or an ally: the same against
+const PUSH_BLOCKED_VALUE := 2.0 # a hostile with nowhere to go takes the bump
+const TIER_VALUE := {3: 10.0, 2: 4.0}   # Unit.StatusTier: what landing it is worth to a skill that consumes stacks
 const DOWN_HIT_VALUE := 6.0     # a hit on a Down unit: moderate, below a typical attack on someone who can fight back
 const RESCUE_VALUE := 25.0      # standing an ally back up
 const HEAL_LOW_BONUS := 8.0     # healing someone below half HP is worth this much more
-const HURT_SAFETY_MULT := 2.0   # below half HP, a unit with a ranged ability cares this much more about safety
+const HURT_SAFETY_MULT := 3.0   # below half HP, a unit with a ranged ability cares this much more about safety
 const APPROACH := 2.0           # per tile from the nearest hostile, when not acting
+const ENERGY_GAIN_VALUE := 1.5  # an attack that would make a pip
+const RUPTURE_AVERAGE := 4.5    # Tuning.RUPTURE_DICE, on average
+const RUPTURE_AVERAGE_BIG := 9.0
 
 ## -> {cell, ability (null = none), aim, score}
 static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
@@ -38,26 +44,92 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
-	var route: Dictionary = battle.grid.reach(unit.cell, unit.movement, unit.jump, battle.occupied(unit), battle.field.move_costs())
+	var route: Dictionary = battle.grid.reach(unit.cell, unit.walk_budget(), unit.jump, battle.occupied(unit), battle.field.move_costs())
+	# With a fight in reach and an instant ready, it keeps a reaction's AP: no idle walk or second action spends it. The first attack still comes first.
+	var reserve := unit.reaction_reserve() if not hostiles.is_empty() and _nearest_distance(hostiles, unit.cell) <= unit.threat_tiles() + _best_range(unit) else 0.0
 	for cell in cells:
 		var pos := position_value(battle, unit, cell, w) - _path_burn(battle, route, unit.cell, cell)
-		var idle := pos - APPROACH * _nearest_distance(hostiles, cell)
-		if idle > best["score"]:
+		var idle := pos - float(w.get("approach", APPROACH)) * _nearest_distance(hostiles, cell)
+		var left: float = unit.ap - unit.ap_for_tiles(int(route["dist"].get(cell, 0)))   # walking there and acting share one purse
+		if idle > best["score"] and (cell == unit.cell or left >= reserve):
 			best = {"cell": cell, "ability": null, "aim": cell, "score": idle}
 		for a in abilities:
+			if unit.ap_cost_of(a) > left:
+				continue
 			for aim in _aims(battle, unit, a, cell, hostiles):
+				if unit.acted and left - unit.ap_cost_of(a) < reserve and not _would_kill(battle, unit, a, aim):
+					continue
 				var value := action_value(battle, unit, cell, a, aim, w)
 				if value > 0.0 and value + pos > best["score"]:
 					best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
-		if battle.rescue_flask.is_valid() and unit.can_afford(battle.Tuning.RESCUE_AP) and battle.rescue_flask.call(unit, false):
+		if battle.rescue_flask.is_valid() and left >= battle.Tuning.RESCUE_AP and battle.rescue_flask.call(unit, false):
 			var fallen: Unit = battle.rescue_target_from(unit, cell)
 			if fallen != null and RESCUE_VALUE + pos > best["score"]:
 				best = {"cell": cell, "ability": &"rescue", "aim": fallen.cell, "score": RESCUE_VALUE + pos}
-		if battle.beside_opportunity(cell) and unit.can_afford(Opportunities.AP_COST):
+		if battle.beside_opportunity(cell) and left >= Opportunities.AP_COST:
 			var scene := _scene_action_plan(battle, unit, cell, hostiles)
 			if not scene.is_empty() and float(scene["value"]) + pos > best["score"]:
 				best = {"cell": cell, "ability": battle.opportunity["ability"], "aim": scene["aim"], "score": float(scene["value"]) + pos}
 	return best
+
+## A second attack is worth a reaction's AP when it finishes someone.
+static func _would_kill(battle: Object, unit: Unit, ability: Ability, aim: Vector2i) -> bool:
+	var v: Unit = battle.unit_at(aim)
+	return v != null and v.side != unit.side and _average(unit, v, ability, battle.units) >= v.hp
+
+## The best reaction `unit` can pay for in full: the activation, the walk and the cast. {} = not worth it, or no way to do it.
+## -> {cell, ability, aim, score}. Reads as if the reaction had begun: its walk starts fresh.
+static func plan_reaction(battle: Object, unit: Unit, defending: bool, physical: bool) -> Dictionary:
+	var w := AiRoles.of(unit)
+	var hostiles := _hostiles(battle, unit)
+	var saved_stride := unit.stride
+	var saved_moved := unit.moved
+	unit.stride = 0.0
+	unit.moved = false
+	var purse: float = unit.ap - battle.Tuning.REACTION_AP
+	var budget := floori(purse * unit.tiles_per_ap() + battle.Tuning.THRESHOLD_EPSILON)
+	var route: Dictionary = battle.grid.reach(unit.cell, budget, unit.jump, battle.occupied(unit), battle.field.move_costs())
+	var cells: Array[Vector2i] = [unit.cell]
+	for c: Vector2i in route["dist"].keys():
+		if c != unit.cell:
+			cells.append(c)
+	var here := position_value(battle, unit, unit.cell, w)
+	var best := {}
+	var best_score: float = battle.Tuning.AI_REACTION_MIN_VALUE
+	for a: Ability in unit.abilities:
+		if not unit.instant_fits(a, defending, physical) or not unit.is_available(a) or unit.silenced_from(a) or unit.on_cooldown(a) or not unit.can_pay_energy(a):
+			continue
+		for cell in cells:
+			if purse - unit.ap_for_tiles(int(route["dist"].get(cell, 0))) < unit.ap_cost_of(a):
+				continue
+			var pos := position_value(battle, unit, cell, w) - here - _path_burn(battle, route, unit.cell, cell)
+			for aim in _aims(battle, unit, a, cell, hostiles):
+				var value := _support_value(battle, unit, a, aim) if a.get("heals") == true and a.damage_dice == "" else _reaction_hit_value(battle, unit, cell, a, aim, w)
+				if value > 0.0 and value + pos > best_score:
+					best_score = value + pos
+					best = {"cell": cell, "ability": a, "aim": aim, "score": best_score}
+	unit.stride = saved_stride
+	unit.moved = saved_moved
+	return best
+
+## Damage instants score like any attack, once the aim is legal from where it would stand.
+static func _reaction_hit_value(battle: Object, unit: Unit, cell: Vector2i, a: Ability, aim: Vector2i, w: Dictionary) -> float:
+	var saved := _stand(battle, unit, cell)
+	var legal: bool = Rules.legal_aim(unit, a, cell, aim)
+	_restore(unit, saved)
+	return action_value(battle, unit, cell, a, aim, w) if legal else 0.0
+
+## What restoring Armor or Barrier, or a stat buff, gives the ally on `aim` right now.
+static func _support_value(battle: Object, unit: Unit, a: Ability, aim: Vector2i) -> float:
+	var ally: Unit = battle.unit_at(aim)
+	if ally == null or ally.side != unit.side:
+		return 0.0
+	var value := float(mini(int(a.get("restores_armor")), ally.max_physical_armor - ally.physical_armor))
+	value += float(mini(int(a.get("restores_barrier")), ally.max_magic_barrier - ally.magic_barrier))
+	var buff: Variant = a.get("apply_status")
+	if buff != null and buff != &"" and not ally.has_status(buff):
+		value += float(battle.Tuning.AI_BUFF_VALUE)
+	return value
 
 ## What the fire on the way to `cell` costs. The tile it ends on is already in position_value.
 static func _path_burn(battle: Object, route: Dictionary, from: Vector2i, cell: Vector2i) -> float:
@@ -107,13 +179,17 @@ static func _scene_action_plan(battle: Object, unit: Unit, cell: Vector2i, hosti
 ## -> {move: {cell: true}, attack: {cell: true}}. Spells don't count, because the AI doesn't cast them.
 static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dictionary:
 	var move := {unit.cell: true}
-	for c: Vector2i in grid.reach(unit.cell, unit.move_range, unit.jump, occupied)["dist"].keys():
+	for c: Vector2i in grid.reach(unit.cell, unit.threat_tiles(), unit.jump, occupied)["dist"].keys():
 		move[c] = true
 	var attack := {}
 	var ranges := {}
+	var formed: Array[Ability] = []
 	for a: Ability in unit.abilities:
 		if a.damage_dice != "" and not (a is SpellDef) and a.get("heals") != true and not (a is Opportunities.Action):
-			ranges[a.range_tiles + a.area_radius] = true
+			if Rules.form_of(unit, a).has("shape") or Rules.form_of(unit, a).has("min_range"):
+				formed.append(a)
+			else:
+				ranges[a.range_tiles + a.area_radius] = true
 	for r: int in ranges:
 		for from: Vector2i in move:
 			for dx in range(-r, r + 1):
@@ -122,7 +198,24 @@ static func threat_cells(grid: Object, unit: Unit, occupied: Dictionary) -> Dict
 					var c: Vector2i = from + Vector2i(dx, dy)
 					if grid.has_tile(c):
 						attack[c] = true
+	for a: Ability in formed:
+		for from: Vector2i in ([unit.cell] if Rules.form_of(unit, a).get("still", false) else move.keys()):
+			for c: Vector2i in _diamond(from, a.range_tiles):
+				if grid.has_tile(c) and Rules.legal_aim(unit, a, from, c, true):
+					for hit: Vector2i in Rules.hit_cells(unit, a, from, c):
+						if grid.has_tile(hit):
+							attack[hit] = true
 	return {"move": move, "attack": attack}
+
+## Every tile within `r` of `from`, itself left out.
+static func _diamond(from: Vector2i, r: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dx in range(-r, r + 1):
+		var left := r - absi(dx)
+		for dy in range(-left, left + 1):
+			if dx != 0 or dy != 0:
+				out.append(from + Vector2i(dx, dy))
+	return out
 
 ## What using `ability` at `aim` from `cell` is worth to this unit. Evaluated as if it stood on `cell`.
 static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ability, aim: Vector2i, w: Dictionary) -> float:
@@ -148,12 +241,42 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		total += float(w["damage"]) * dmg
 		if _average(unit, v, ability, battle.units) >= v.hp:
 			total += float(w["kill"])
+			total -= _rupture_cost(battle, unit, v)
 		total += float(w["wounded"]) * (1.0 - float(v.hp) / float(maxi(v.max_hp, 1)))
 		if _is_caster(v):
 			total += float(w["caster"])
+		if ability.get("consumes_stacks") == true:
+			total += float(TIER_VALUE.get(v.status_tier_for(Unit.StatusCategory.PHYSICAL if ability.damage_type == Ability.DamageType.PHYSICAL else Unit.StatusCategory.MAGICAL), 0.0))
+		if int(Rules.form_of(unit, ability).get("push", 0)) > 0:
+			total += _push_value(battle, unit, v)
 	total += _ground_value(battle, unit, ability, aim)
+	if ability.energy_cost <= 0 and total > 0.0 and not unit.earned_energy and not unit.reacting and unit.battery.size() < battle.Tuning.BATTERY_SLOTS and unit.hp * 2 >= unit.max_hp:
+		total += ENERGY_GAIN_VALUE   # a pip now is a strong skill later, for a unit that will see later
 	_restore(unit, saved)
 	return total * (CHARGED_VALUE if ability.is_charged() else 1.0)
+
+## What killing `v` costs if it would explode: the blast on its own side counts for, on this unit's side (itself included) against.
+static func _rupture_cost(battle: Object, unit: Unit, v: Unit) -> float:
+	var held := v.energy_held()
+	if held < battle.Tuning.RUPTURE_MIN_PIPS:
+		return 0.0
+	var big: bool = held >= battle.Tuning.RUPTURE_BIG_PIPS
+	var radius: int = battle.Tuning.RUPTURE_BIG_RADIUS if big else battle.Tuning.RUPTURE_RADIUS
+	var dmg := RUPTURE_AVERAGE_BIG if big else RUPTURE_AVERAGE
+	var cost := 0.0
+	for u: Unit in battle.units:
+		if u != v and u.is_alive() and Grid.distance(u.cell, v.cell) <= radius:
+			cost += ALLY_HIT_COST * dmg if u.side == unit.side else -dmg
+	return cost
+
+## What shoving `v` is worth: nowhere to go means the bump, and ground means what standing on it costs.
+static func _push_value(battle: Object, unit: Unit, v: Unit) -> float:
+	if Rules.back_blocked(unit, v, battle.units):
+		return PUSH_BLOCKED_VALUE
+	var gap := v.cell - unit.cell
+	if gap.x != 0 and gap.y != 0:
+		return 0.0
+	return float(PUSH_INTO.get(battle.field.surface_at(v.cell + gap.clampi(-1, 1)), 0.0))
 
 ## What a skill's fire would do through the oil or brambles under it. Surfaces don't care whose side you are on.
 static func _ground_value(battle: Object, unit: Unit, ability: Ability, aim: Vector2i) -> float:
@@ -196,7 +319,7 @@ static func position_value(battle: Object, unit: Unit, cell: Vector2i, w: Dictio
 static func threat_at(battle: Object, unit: Unit, cell: Vector2i) -> float:
 	var total := 0.0
 	for h: Unit in _hostiles(battle, unit):
-		if Grid.distance(h.cell, cell) <= h.move_range + _best_range(h):
+		if Grid.distance(h.cell, cell) <= h.threat_tiles() + _best_range(h):
 			total += _power(h, unit)
 	return total
 
@@ -243,6 +366,16 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 			if u.is_alive() and u.side == unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
 				out.append(u.cell)
 		return out
+	var form := Rules.form_of(unit, ability)
+	if form.has("shape") or form.has("min_range") or form.has("still"):
+		for c: Vector2i in _diamond(cell, ability.range_tiles):
+			if battle.grid.has_tile(c) and Rules.legal_aim(unit, ability, cell, c):
+				for hit: Vector2i in Rules.hit_cells(unit, ability, cell, c):
+					var fallen: Unit = battle.down_at(hit)
+					if _hostile_at(hostiles, hit) or (fallen != null and fallen.side != unit.side):
+						out.append(c)
+						break
+		return out
 	if ability.area_radius <= 0:
 		for u: Unit in battle.units:
 			if u.is_down() and u.side != unit.side and Grid.distance(cell, u.cell) <= ability.range_tiles:
@@ -256,6 +389,12 @@ static func _aims(battle: Object, unit: Unit, ability: Ability, cell: Vector2i, 
 				if Grid.distance(cell, c) <= ability.range_tiles and battle.grid.has_tile(c) and not out.has(c):
 					out.append(c)
 	return out
+
+static func _hostile_at(hostiles: Array[Unit], cell: Vector2i) -> bool:
+	for h in hostiles:
+		if h.cell == cell:
+			return true
+	return false
 
 static func _hostiles(battle: Object, unit: Unit) -> Array[Unit]:
 	var out: Array[Unit] = []
@@ -286,11 +425,11 @@ static func _is_caster(u: Unit) -> bool:
 			return true
 	return false
 
-## Puts the unit on `cell` for the rules to read. The cost of the walk matters: a Bow's condition is "didn't move".
+## Puts the unit on `cell` for the rules to read. The cost of the walk matters: a Crossbow can't fire after moving.
 static func _stand(battle: Object, unit: Unit, cell: Vector2i) -> Dictionary:
-	var saved := {"cell": unit.cell, "height": unit.height, "movement": unit.movement}
+	var saved := {"cell": unit.cell, "height": unit.height, "moved": unit.moved}
 	if cell != unit.cell:
-		unit.movement = mini(unit.movement, unit.move_range - 1)
+		unit.moved = true
 		unit.cell = cell
 		unit.height = battle.grid.height_at(cell)
 	return saved
@@ -298,4 +437,4 @@ static func _stand(battle: Object, unit: Unit, cell: Vector2i) -> Dictionary:
 static func _restore(unit: Unit, saved: Dictionary) -> void:
 	unit.cell = saved["cell"]
 	unit.height = saved["height"]
-	unit.movement = saved["movement"]
+	unit.moved = saved["moved"]

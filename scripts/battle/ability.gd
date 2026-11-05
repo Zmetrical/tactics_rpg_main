@@ -11,9 +11,10 @@ enum DamageType { PHYSICAL, MAGICAL }
 enum Grade { NONE, E, D, C, B, A, S }
 
 @export var display_name: String = ""
-## Action Points spent at Base tier. Weapon attacks and spells both use this; spells add a tier
-## surcharge on top (see CombatTuning.tier_surcharge).
+## Action Points spent. The same at every tier: a higher tier costs Energy instead.
 @export var ap_cost: float = CombatTuning.AP_ATTACK_COST
+## Energy pips spent at Base tier. 0 = this ability makes Energy instead of spending it.
+@export var energy_cost: int = 0
 ## 0 = weapon / at-will. 1..3 = the spell's power level. Labels it as a spell; it no longer
 ## spends a slot (Action Points replaced spell slots).
 @export var slot_level: int = 0
@@ -49,12 +50,19 @@ enum Grade { NONE, E, D, C, B, A, S }
 ## above a divider, apart from the effect. Same [Keyword] / {token} rules as effect_text.
 @export var aim_text: String = ""
 
+## Can be used as a reaction when a unit reaches a stack threshold (Battle's reaction windows), as well as on the user's own turn.
+@export var instant := false
+
 ## Memory slots this skill / spell takes while memorized (1..3). Weapon attacks never use memory.
 @export_range(1, 3) var memory_cost: int = 1
 
-## AP needed to use this at `tier` (1 = Base). Weapons ignore the tier.
-func ap_cost_for_tier(tier: int = 1) -> float:
-	return ap_cost + CombatTuning.tier_surcharge(tier)
+## AP needed to use this. A tier changes only the Energy.
+func ap_cost_for_tier(_tier: int = 1) -> float:
+	return ap_cost
+
+## Pips needed to use this at `tier` (1 = Base).
+func energy_cost_for_tier(tier: int = 1) -> int:
+	return energy_cost + (tier - 1) * CombatTuning.ENERGY_PER_TIER
 
 ## True when the ability is committed now and resolves later.
 func is_charged() -> bool:

@@ -4,10 +4,9 @@
 [ext_resource type="Shader" path="res://shaders/pseudo3d_panel.gdshader" id="3_shader"]
 [ext_resource type="Script" path="res://ui/hud/diamond_portrait.gd" id="4_portrait"]
 [ext_resource type="Script" path="res://ui/hud/stat_bar.gd" id="5_bar"]
-[ext_resource type="Script" path="res://ui/hud/circle_meter.gd" id="6_ring"]
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_skew"]
 shader = ExtResource("3_shader")
-shader_parameter/panel_size = Vector2(320, 208)
+shader_parameter/panel_size = Vector2(320, 124)
 shader_parameter/lift = 16.0
 shader_parameter/taper = 0.16
 shader_parameter/far_is_right = true
@@ -28,7 +27,7 @@ unique_name_in_owner = true
 transparent_bg = true
 gui_disable_input = true
 canvas_item_default_texture_filter = 0
-size = Vector2i(320, 208)
+size = Vector2i(320, 124)
 render_target_update_mode = 3
 [node name="Flat" type="PanelContainer" parent="Viewport"]
 unique_name_in_owner = true
@@ -45,25 +44,66 @@ mouse_filter = 2
 [node name="Header" type="HBoxContainer" parent="Viewport/Flat/Rows"]
 layout_mode = 2
 mouse_filter = 2
-[node name="Portrait" type="Control" parent="Viewport/Flat/Rows/Header"]
+[node name="Who" type="VBoxContainer" parent="Viewport/Flat/Rows/Header"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+mouse_filter = 2
+[node name="Portrait" type="Control" parent="Viewport/Flat/Rows/Header/Who"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
+size_flags_horizontal = 4
 mouse_filter = 2
 script = ExtResource("4_portrait")
+[node name="NameLabel" type="Label" parent="Viewport/Flat/Rows/Header/Who"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+horizontal_alignment = 1
+text = "Name"
+autowrap_mode = 3
 [node name="Info" type="VBoxContainer" parent="Viewport/Flat/Rows/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
-[node name="NameLabel" type="Label" parent="Viewport/Flat/Rows/Header/Info"]
+[node name="NameRow" type="HBoxContainer" parent="Viewport/Flat/Rows/Header/Info"]
+layout_mode = 2
+mouse_filter = 2
+[node name="HpNumber" type="Label" parent="Viewport/Flat/Rows/Header/Info/NameRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-text = "Name"
-clip_text = true
+mouse_filter = 2
+size_flags_horizontal = 3
+horizontal_alignment = 2
+text = "0/0"
+[node name="HpBar" type="Control" parent="Viewport/Flat/Rows/Header/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("5_bar")
+caption = "HP"
+plate = true
+bar_height = 24.0
+[node name="ArmorBar" type="Control" parent="Viewport/Flat/Rows/Header/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("5_bar")
+caption = ""
+bar_height = 8.0
+numbers_width = 64.0
+[node name="BarrierBar" type="Control" parent="Viewport/Flat/Rows/Header/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("5_bar")
+caption = ""
+bar_height = 8.0
+numbers_width = 64.0
 [node name="TeamTag" type="Label" parent="Viewport/Flat/Rows/Header/Info"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 text = "PLAYER"
 [node name="Stats" type="Label" parent="Viewport/Flat/Rows/Header/Info"]
@@ -71,53 +111,3 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "AP 0/8  MV 0/0"
 clip_text = true
-[node name="Bars" type="VBoxContainer" parent="Viewport/Flat/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-[node name="HpRow" type="HBoxContainer" parent="Viewport/Flat/Rows/Bars"]
-layout_mode = 2
-mouse_filter = 2
-[node name="RingGap" type="Control" parent="Viewport/Flat/Rows/Bars/HpRow"]
-custom_minimum_size = Vector2(40, 0)
-layout_mode = 2
-mouse_filter = 2
-[node name="HpBar" type="Control" parent="Viewport/Flat/Rows/Bars/HpRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-script = ExtResource("5_bar")
-caption = "HP"
-[node name="BarrierRow" type="HBoxContainer" parent="Viewport/Flat/Rows/Bars"]
-layout_mode = 2
-mouse_filter = 2
-[node name="FractureMeter" type="Control" parent="Viewport/Flat/Rows/Bars/BarrierRow"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("6_ring")
-[node name="BarrierBar" type="Control" parent="Viewport/Flat/Rows/Bars/BarrierRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-script = ExtResource("5_bar")
-caption = "BARRIER"
-segments = 10
-[node name="ArmorRow" type="HBoxContainer" parent="Viewport/Flat/Rows/Bars"]
-layout_mode = 2
-mouse_filter = 2
-[node name="ShredMeter" type="Control" parent="Viewport/Flat/Rows/Bars/ArmorRow"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("6_ring")
-[node name="ArmorBar" type="Control" parent="Viewport/Flat/Rows/Bars/ArmorRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-script = ExtResource("5_bar")
-caption = "ARMOR"
-segments = 10

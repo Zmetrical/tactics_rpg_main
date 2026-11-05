@@ -112,7 +112,9 @@ static func _equipment(eq) -> Dictionary:
 
 static func _member(m) -> Dictionary:
 	return {"unit": m.unit_data.resource_path, "hp": m.current_hp, "level": m.level, "exp": m.exp, "dp": m.discipline_points,
-			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment), "class": String(Classes.id_of(m)), "name": m.member_name}
+			"sp": m.stat_points, "rank": m.rank_bonus, "stat": m.stat_bonus, "hpb": m.hp_bonus, "equip": _equipment(m.equipment), "class": String(Classes.id_of(m)), "name": m.member_name,
+			"known": m.get("known_skills"), "memory": m.get("memory"), "picks": m.get("skill_picks") if "skill_picks" in m else 0,
+			"benched": m.get("benched") if "benched" in m else false, "growth": m.get("growth_note") if "growth_note" in m else ""}   # a rival's member has no picks
 
 
 static func _actor(a) -> Dictionary:
@@ -220,6 +222,12 @@ static func _fill_member(m, md: Dictionary) -> Array:
 	m.rank_bonus = md["rank"]
 	m.stat_bonus = md["stat"]
 	m.hp_bonus = int(md["hpb"])
+	if "known_skills" in m:   # a rival's member has no picks
+		m.known_skills = (md["known"] as Array).map(func(id) -> StringName: return StringName(String(id))) if md.get("known") != null else null   # older saves: null
+		m.memory = md.get("memory")
+		m.skill_picks = int(md.get("picks", 0))
+		m.benched = bool(md.get("benched", false))
+		m.growth_note = String(md.get("growth", ""))
 	m.equipment = Equipment.new()
 	var ud = m.unit_data
 	if "str_mod" in ud:

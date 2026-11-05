@@ -23,6 +23,8 @@ uniform float foam_dip = 0.10;
 uniform vec4 shadow_tint : source_color = vec4(0.62, 0.56, 0.86, 1.0);  // hue of the shaded faces (only its hue counts)
 uniform float shadow_hue_mix : hint_range(0.0, 1.0) = 0.6;              // 0 = plain grey shade
 uniform float pastel_lift : hint_range(0.0, 1.0) = 0.0;                 // mixes every colour toward white
+uniform bool wash_grass = false;
+uniform vec4 wash_grass_color : source_color = vec4(0.596, 0.835, 0.337, 1.0);   // #98d556, WASH_GRASS in ground_paint.gd
 
 varying vec3 local_pos;
 varying vec3 local_nrm;
@@ -49,6 +51,10 @@ void fragment() {
 		float k = (1.0 - local_nrm.y) * 0.5;   // top 0, side 0.5, bottom 1
 		vec3 tint = shadow_tint.rgb / max(dot(shadow_tint.rgb, vec3(0.299, 0.587, 0.114)), 0.001);
 		col *= mix(vec3(1.0), tint, k * shadow_hue_mix);
+		// Watercolor look: green tops are one flat grass, the colour the exploration scenes paint, so the filter puts both on the same step.
+		if (wash_grass && local_nrm.y > 0.5 && col.g > col.r * 1.02 && col.g > col.b * 1.15) {
+			col = wash_grass_color.rgb;
+		}
 	}
 	col = mix(col, vec3(1.0), pastel_lift);
 	if (anim_on > 0.5 && kind > 0.5) {

@@ -18,6 +18,9 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
+const HudStyle = preload("res://ui/hud/hud_style.gd")
+const Palette = preload("res://ui/theme/gbc_palette.gd")
+const Rules = preload("res://scripts/battle/rules.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
@@ -30,10 +33,19 @@ enum Kind {
 	BURST,   ## area magic: tiles light up, orb lobs in, shockwave across the area
 }
 
+## (Unit) -> {rect, left}: the profile on screen for that unit, {} for none (BattleUI.profile_of). Unset: every roll stands over its unit's head.
+var profile_of := Callable()
+## (user, victim): both units are about to show a roll, so put their profiles up (BattleUI.show_attack_pair).
+var profile_pair := Callable()
+
 ## Emitted once the queue is empty and the camera is released.
 signal finished
 ## A victim's HP has just visibly changed (hit landed or miss resolved): the HUD refreshes its panel.
 signal unit_hit(unit: Unit)
+## A blow reached `victim`, on the frame its hit-stop starts: the HUD reacts in step. strength 0 miss, 1 hit, 2 crit, 3 kill.
+signal impact_felt(user: Unit, victim: Unit, strength: int)
+## This blow earned `user` a pip of Energy (Energy.Type), taken from `victim`: the HUD shows it travelling.
+signal energy_earned(user: Unit, victim: Unit, type: int)
 ## A sound to play now, in step with what is on screen (scripts/audio/sound_catalog.gd lists the cues).
 signal sound_cue(cue: StringName)
 signal _impacts_done
@@ -46,6 +58,8 @@ signal _impacts_done
 @export var hit_stop_enabled := true
 @export var shake_enabled := true
 @export var show_toast := true
+## The dice over each target, tumbling through the windup and landing with the blow.
+@export var show_rolls := true
 @export_group("Pace")
 ## 1.0 = normal. 2.0 = everything twice as fast.
 @export var speed := 1.0
@@ -70,9 +84,36 @@ const AFTER_IMPACT_LINGER := 0.12
 const IMPACT_STAGGER := 0.07       # per tile of distance from an area's centre
 const TILE_FX_LIFT := 0.025
 const TOAST_FADE := 0.15
+const ROLL_LEAD := 0.25            # extra tumble before the windup starts, so the target number can be read
+const ROLL_HOLD := 0.3             # the landed roll stays this long after the action, on top of the recovery
+const ROLL_STEP := 0.05            # seconds per face
+const ROLL_LIFT := 0.75            # the card's foot, above the target's chest
+const ROLL_NUMBER_FONT := 32       # twice the pixel font's size, so it stays crisp
+const ROLL_DIE_SIZE := 54.0
+const ROLL_BONUS_DROP := 8.0       # the modifier's tab lines up with the top die, inside the frame's margin
+const ROLL_TAB_H := 34.0           # a tab's height, so the die's frame lines up with the profile's
+const ROLL_GAP := 6.0              # between a card and the profile it stands beside
+const ROLL_PANEL_TOP := 16.0       # a profile's headroom (UnitPanel3D.LIFT): the card lines up with the card, not the air above it
 
 # --- Hit feel ----------------------------------------------------------------
-const STOP_NORMAL := 0.06          # real seconds the game freezes on a hit
+const WORD_TYPE_TIME := 0.2
+## The kept die landing: real seconds.
+const DIE_SLAM_FROM := 1.7
+const DIE_SLAM_TURN := -6.0
+const DIE_SLAM_SQUASH := 0.92
+const DIE_SLAM_TIME := 0.09
+const DIE_SETTLE_TIME := 0.1
+const DIE_NAT_20 := Color(1.0, 0.82, 0.25)
+const DIE_NAT_1 := Color(1.0, 0.55, 0.5)
+## Damage numbers: real seconds. describe_result()'s kinds that are stamped; a miss, a resist and a heal float up as before.
+const STAMP_KINDS: Array[String] = ["hit", "crit", "save_fail"]
+const STAMP_FROM := 2.4
+const STAMP_CRIT_FROM := 3.2
+const STAMP_SQUASH := 0.88
+const STAMP_TIME := 0.09
+const STAMP_SETTLE := 0.1
+const STAMP_HOLD := 0.3
+const STOP_NORMAL := 0.06         # real seconds the game freezes on a hit
 const STOP_CRIT := 0.12
 const STOP_KILL := 0.10
 const SLOWMO_KILL_TIME := 0.35     # real seconds of slow motion after a killing blow
@@ -83,6 +124,7 @@ const SHAKE_CRIT := 0.28
 const SHAKE_KILL := 0.34
 const SHAKE_BURST := 0.18
 const KNOCKBACK_DIST := 0.28
+const PUSH_SLIDE := 0.16
 
 # --- Weapon sounds (cues in scripts/audio/sound_catalog.gd) ------------------------
 const SWING_CUES := {
@@ -101,6 +143,14 @@ const IMPACT_CUES := {
 const COLOR_WEAPON := Color(1.0, 0.92, 0.6)
 const COLOR_TARGET_TILE := Color(1.0, 0.3, 0.2)
 const COLOR_MISS := Color(0.75, 0.75, 0.8)
+const COLOR_HEAL := Color(0.5, 1.0, 0.55)
+const COLOR_DUST := Color(0.62, 0.56, 0.48)
+## Sprite shapes (x, y) for body motion: a sprite has no attack frames, so its whole body moves.
+const SQUASH_CROUCH := Vector2(1.14, 0.86)
+const SQUASH_STRETCH := Vector2(0.84, 1.18)
+const SQUASH_HIT := Vector2(1.18, 0.82)
+const SQUASH_HIT_CRIT := Vector2(1.32, 0.68)
+const SQUASH_FALLEN := Vector2(1.3, 0.16)
 const SPELL_COLORS: Array[Color] = [
 	Color(1.0, 0.55, 0.15), Color(0.35, 0.75, 1.0), Color(0.75, 0.45, 1.0),
 	Color(0.4, 1.0, 0.55), Color(1.0, 0.4, 0.55), Color(1.0, 0.9, 0.3),
@@ -118,6 +168,7 @@ var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 var _stop_count := 0
+var _squashes := {}   # Unit -> its running squash tween
 var _impacts_left := 0
 var _tile_mesh: PlaneMesh
 var _slash_tex: ImageTexture
@@ -138,6 +189,7 @@ func setup(p_stage: Stage3D, p_battle: Battle) -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	_free_moved_overlay()
 
 # =============================================================================
 # Pure helpers (static, no scene needed: these are what the tests cover)
@@ -236,6 +288,9 @@ func _on_action_executed(user: Unit, ability: Ability, cell: Vector2i, results: 
 	if not _can_animate():
 		_apply_instant(results)
 		return
+	for r: Dictionary in results:
+		if r.has("pushed_from") and stage.has_unit(r["unit"]):
+			stage.hold_rest(r["unit"], r["pushed_from"], int(r["pushed_height"]))
 	_enqueue({"type": "action", "user": user, "ability": ability, "cell": cell, "results": results, "tag": tag})
 
 func _on_cast_cancelled(cast: Battle.PendingCast, reason: String) -> void:
@@ -326,7 +381,8 @@ func _play_action(ev: Dictionary) -> void:
 
 	_show_toast("Opportunity Attack" if tag == "reaction" else ability.display_name)
 	_focus_camera(origin, center, kind)
-	await _wait(CAMERA_SETTLE_WAIT)
+	var rolling := _start_rolls(user, results, ability)
+	await _wait(CAMERA_SETTLE_WAIT + (ROLL_LEAD if rolling else 0.0))
 	stage.face_toward(user, center)
 
 	var dir := _flat_dir(origin, center)
@@ -341,9 +397,11 @@ func _play_action(ev: Dictionary) -> void:
 		Kind.BURST:
 			await _stage_burst(user, origin, center, cell, ability, color)
 
+	_land_rolls()
 	await _run_impacts(results, ctx)
 	await _recover(user, origin)
-	await _wait(AFTER_IMPACT_LINGER)
+	await _wait(AFTER_IMPACT_LINGER + (ROLL_HOLD if rolling else 0.0))
+	clear_rolls()
 	for u in _participants(user, results):
 		if stage.has_unit(u) and u.is_alive():
 			stage.settle_unit(u)
@@ -380,7 +438,9 @@ func _focus_camera(origin: Vector3, center: Vector3, kind: int) -> void:
 func _stage_melee(user: Unit, origin: Vector3, center: Vector3, dir: Vector3, cell: Vector2i) -> void:
 	var lunge := clampf(_flat_dist(origin, center) - 0.5, 0.0, MELEE_LUNGE_MAX)
 	_flash_tile(cell, COLOR_TARGET_TILE, MELEE_WINDUP + MELEE_STRIKE + 0.2, 0.45)
+	_squash(user, SQUASH_CROUCH, MELEE_WINDUP, 0.0)
 	await _move_holder(user, origin - dir * MELEE_BACKSWING, MELEE_WINDUP, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_squash(user, SQUASH_STRETCH, MELEE_STRIKE, RECOVER_TIME)
 	await _move_holder(user, origin + dir * lunge, MELEE_STRIKE, Tween.TRANS_CUBIC, Tween.EASE_IN)
 
 func _stage_arrow(user: Unit, origin: Vector3, aim: Vector3, dir: Vector3, results: Array, cell: Vector2i, color: Color) -> void:
@@ -393,6 +453,7 @@ func _stage_arrow(user: Unit, origin: Vector3, aim: Vector3, dir: Vector3, resul
 		end = aim + side * 0.5 + dir * 0.2
 	var from := stage.unit_chest(user)
 	_recoil(user, origin, dir)
+	_squash(user, SQUASH_STRETCH, 0.05, RECOVER_TIME)
 	await _fly(from, end, clampf(from.distance_to(end) * 0.045, 0.16, 0.45), 0.25, color, true)
 
 func _stage_bolt(user: Unit, origin: Vector3, aim: Vector3, results: Array, cell: Vector2i, color: Color) -> void:
@@ -479,12 +540,16 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 	if r.get("healed", false):
 		stage.update_hp(u, int(r["hp_after"]))
 		unit_hit.emit(u)
-		_float_text(chest, {"text": "+%d" % int(r["gain"]), "color": Color(0.5, 1.0, 0.55), "size": 1.1})
+		_float_text(chest, {"text": "+%d" % int(r["gain"]), "color": COLOR_HEAL, "size": 1.1})
+		_ring(stage.unit_rest(u), COLOR_HEAL, 0.2, 0.8, 0.35)
+		_burst(chest, COLOR_HEAL, false)
+		_squash(u, SQUASH_STRETCH, 0.1, 0.25)
 		return
 
 	if not landed(r):
 		stage.update_hp(u, int(r["hp_after"]))
 		unit_hit.emit(u)
+		impact_felt.emit(ctx["user"], u, 0)
 		_float_text(chest, desc)
 		_flash_tile(u.cell, COLOR_MISS, 0.3, 0.35)
 		await _dodge(u, push)
@@ -498,10 +563,18 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 		_slash(chest, crit)
 	elif kind == Kind.BOLT:
 		_ring(stage.unit_rest(u), color, 0.2, 0.9, 0.3)
+		_ring(stage.unit_rest(u), color.lightened(0.4), 0.1, 0.5, 0.22)
 	_flash_unit(u, crit or died)
+	if not died:
+		_squash(u, SQUASH_HIT_CRIT if crit else SQUASH_HIT, 0.04, 0.24)
 	stage.update_hp(u, int(r["hp_after"]))
 	unit_hit.emit(u)
+	impact_felt.emit(ctx["user"], u, 3 if died else (2 if crit else 1))
+	if r.has("energy_earned"):
+		energy_earned.emit(ctx["user"], u, int(r["energy_earned"]))
 	_float_text(chest, desc)
+	if r.has("tier_word"):
+		_float_text(chest + Vector3.UP * 0.5, {"text": r["tier_word"], "color": COLOR_WEAPON, "size": 0.9, "typed": true})
 
 	# The freeze lands on the flash frame; shake and knockback burst out of it.
 	if died:
@@ -515,7 +588,12 @@ func _impact_visuals(r: Dictionary, ctx: Dictionary) -> void:
 		stage.camera_shake(SHAKE_KILL if died else (SHAKE_CRIT if crit else SHAKE_HIT), 0.3 if (crit or died) else 0.2)
 
 	if died:
+		if r.has("pushed_from"):
+			stage.release_rest(u)
 		await _death(u, push)
+	elif r.has("pushed_from"):   # the shove: across to where the rules already put it
+		stage.release_rest(u)
+		await _move_holder(u, stage.unit_rest(u), PUSH_SLIDE, Tween.TRANS_CUBIC, Tween.EASE_OUT)
 	else:
 		await _knockback(u, push, KNOCKBACK_DIST * (1.6 if crit else 1.0))
 
@@ -554,9 +632,12 @@ func _death(u: Unit, dir: Vector3) -> void:
 	var sprite := stage.sprite_of(u)
 	var rest := stage.unit_rest(u)
 	var t := _tween().set_parallel(true)
-	t.tween_property(holder, "position", rest + dir * 0.4 + Vector3(0.0, -0.25, 0.0), 0.5) \
+	t.tween_property(holder, "position", rest + dir * 0.4, 0.5) \
 		.set_delay(0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	t.tween_property(sprite, "modulate", Color(0.5, 0.5, 0.5, 0.0), 0.5).set_delay(0.1)
+	t.tween_property(sprite, "modulate", Color(0.5, 0.5, 0.5, 0.0), 0.5).set_delay(0.25)
+	_squash(u, SQUASH_FALLEN, 0.28, 0.0)   # it goes down flat on its feet, then fades
+	_burst(rest + Vector3(0.0, 0.1, 0.0), COLOR_DUST, false)
+	_ring(rest, COLOR_DUST, 0.2, 0.9, 0.4)
 	await t.finished
 	stage.hide_unit(u)
 
@@ -575,6 +656,24 @@ func _flash_unit(u: Unit, strong: bool) -> void:
 # =============================================================================
 # Attacker poses
 # =============================================================================
+
+## Body motion for a sprite with one pose: squashed or stretched from its feet to `shape` (x, y), then, when `back` > 0, springing home.
+func _squash(u: Unit, shape: Vector2, time: float, back: float) -> void:
+	if not stage.has_unit(u):
+		return
+	var sprite := stage.sprite_of(u)
+	var rest := stage.sprite_rest_y(u)
+	if _squashes.has(u) and (_squashes[u] as Tween).is_valid():
+		(_squashes[u] as Tween).kill()
+	var apply := func(v: Vector2) -> void:
+		if is_instance_valid(sprite):
+			sprite.scale = Vector3(v.x, v.y, 1.0)
+			sprite.position.y = rest * v.y
+	var t := _tween()
+	_squashes[u] = t
+	t.tween_method(apply, Vector2(sprite.scale.x, sprite.scale.y), shape, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if back > 0.0:
+		t.tween_method(apply, shape, Vector2.ONE, back).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _move_holder(u: Unit, to: Vector3, time: float, trans_type: int, ease_type: int) -> void:
 	var t := _tween()
@@ -615,6 +714,10 @@ func _recover(u: Unit, origin: Vector3) -> void:
 # colour ramps are shared. Only materials that are faded per instance (rings, tile quads, rune circle) are owned.
 
 const POOL_MAX := 48
+var _rolls: Array = []              # the cards showing now: {card, dice, face, unit, shows, at}
+var _roll_cards: Array[HBoxContainer] = []
+var _overlay_moved := false
+var _rolling := false
 var _pool: Dictionary = {}          # kind -> Array of idle nodes (hidden, still in the tree)
 var _shared_meshes: Dictionary = {} # key -> Mesh
 var _glow_mats: Dictionary = {}     # "rgba|vertex" -> StandardMaterial3D (never modified after creation)
@@ -911,6 +1014,253 @@ func _make_tile_quad() -> Node3D:
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return q
 
+## What a resolved roll shows: {kept, dropped, bonus, edge, tab, target_rolls}. {} when nothing was rolled.
+static func roll_face(info: Dictionary) -> Dictionary:
+	if info.has("hit"):
+		var mode := int(info.get("mode", Rules.Mode.NORMAL))
+		return {"kept": int(info["roll"]), "dropped": int(info.get("dropped", -1)), "bonus": int(info["bonus"]), "tab": "AC %d" % int(info["ac"]), "target_rolls": false,
+				"edge": 1 if mode == Rules.Mode.ADV else (-1 if mode == Rules.Mode.DIS else 0)}
+	if info.has("success"):
+		return {"kept": int(info["d20"]), "dropped": -1, "bonus": int(info["total"]) - int(info["d20"]), "tab": "DC %d" % int(info["dc"]), "target_rolls": true,
+				"edge": -1 if int(info.get("mode", Rules.Mode.NORMAL)) == Rules.Mode.DIS else 0}
+	return {}
+
+## The same before anything is rolled: the modifier and the number to meet. {} when this attack doesn't roll.
+func _preview_face(user: Unit, target: Unit, ability: Ability) -> Dictionary:
+	if target == user or target.side == user.side or ability.damage_dice == "":
+		return {}
+	match ability.roll:
+		Ability.Roll.ATTACK:
+			var mode := Rules.get_roll_mode(user, target, ability, battle.units)
+			return {"kept": -1, "dropped": 0 if mode != Rules.Mode.NORMAL else -1, "bonus": Rules.attack_bonus(user, target, ability), "tab": "AC %d" % Rules.armor_class(target),
+					"target_rolls": false, "edge": 1 if mode == Rules.Mode.ADV else (-1 if mode == Rules.Mode.DIS else 0)}
+		Ability.Roll.SAVE:
+			var dis := Rules.save_mode(user, target, ability, battle.units) == Rules.Mode.DIS
+			return {"kept": -1, "dropped": 0 if dis else -1, "bonus": target.mod(ability.save_stat) + target.prof, "tab": "DC %d" % Rules.spell_dc(user, ability), "target_rolls": true, "edge": -1 if dis else 0}
+	return {}
+
+## The attack preview on the same dice, unrolled: what the player is about to commit to. clear_rolls() or the attack itself takes it away.
+## pair = false: leave the profiles to whoever put them up (hovering a target shows only that target's, unlocked). target = null: no one in mind, just the dice.
+func show_attack_preview(user: Unit, target: Unit, ability: Ability, pair := true) -> void:
+	clear_rolls()
+	if not show_rolls:
+		return
+	if target == null:
+		if ability.roll == Ability.Roll.ATTACK and ability.damage_dice != "":
+			_add_roll(user, {"kept": -1, "dropped": -1, "bonus": Rules.base_attack_bonus(user, ability), "tab": "AC 0", "target_rolls": false, "edge": 0}, {"dice": true})
+			set_process(true)
+		return
+	var face := _preview_face(user, target, ability)
+	if not face.is_empty():
+		_lay_out(user, target, face, true, pair)
+		set_process(true)
+
+## One rule everywhere: the die and modifier on whoever rolls, the number to meet under an AC or DC tab on the other unit, both the same card. On the outer side of
+## their profiles; with no profile up, over their heads. A second target of an area shows the pair over its own head.
+func _lay_out(user: Unit, victim: Unit, face: Dictionary, first: bool, pair := true) -> void:
+	var roller := victim if face["target_rolls"] else user
+	var other := user if face["target_rolls"] else victim
+	if first and victim != user:
+		if pair and profile_pair.is_valid():
+			profile_pair.call(user, victim)
+		var heads := _profile(roller).is_empty() or _profile(other).is_empty()
+		_add_roll(roller, face, {"dice": true, "over_head": heads})
+		_add_roll(other, face, {"meets": true, "over_head": heads})
+	else:
+		_add_roll(victim, face, {"dice": true, "over_head": true, "beside": -1})
+		_add_roll(victim, face, {"meets": true, "over_head": true, "beside": 1})
+
+func _start_rolls(user: Unit, results: Array, _ability: Ability) -> bool:
+	clear_rolls()
+	if not show_rolls:
+		return false
+	var first := true
+	for r: Dictionary in results:
+		var face := roll_face(r["info"])
+		if face.is_empty() or not stage.has_unit(r["unit"]):
+			continue
+		_lay_out(user, r["unit"], face, first)
+		first = false
+	if _rolls.is_empty():
+		return false
+	_rolling = true
+	_tumble_rolls()
+	set_process(true)
+	return true
+
+func _add_roll(unit: Unit, face: Dictionary, shows: Dictionary) -> void:
+	var card := _roll_card(_rolls.size())
+	var dice_up: bool = shows.get("dice", false)
+	var meets: bool = shows.get("meets", false)
+	var target_words := String(face["tab"]).split(" ")   # "AC 12"
+	var tab := card.get_node("Stack/Tab") as PanelContainer
+	var tab_label := tab.get_child(0) as Label
+	if meets:
+		tab.visible = true
+		tab_label.text = target_words[0]
+		tab_label.add_theme_color_override("font_color", Palette.INK)
+	else:
+		tab.visible = int(face["edge"]) != 0
+		tab_label.text = "ADV" if int(face["edge"]) > 0 else "DIS"   # short, so the tab never widens the dice
+		tab_label.add_theme_color_override("font_color", Palette.ACCENT if int(face["edge"]) > 0 else Palette.HP_RED)
+	var dice: Array = [card.get_node("Stack/Body/Rows/Die0"), card.get_node("Stack/Body/Rows/Die1")]
+	dice[1].visible = int(face["dropped"]) >= 0 and not meets
+	dice[0].modulate = Color.WHITE   # a card from the pool may still be tinted by the last natural 20 or 1
+	dice[1].modulate = Color.WHITE
+	(dice[0].get_child(0) as Label).text = target_words[1] if meets else "?"
+	(dice[1].get_child(0) as Label).text = "?"
+	card.get_node("Side").visible = not meets
+	(card.get_node("Side/Bonus/Text") as Label).text = "%+d" % int(face["bonus"])
+	(card.get_node("Side/Spacer") as Control).custom_minimum_size.y = (ROLL_TAB_H if tab.visible else 0.0) + ROLL_BONUS_DROP
+	card.visible = true
+	card.modulate.a = 0.0   # first placed by _process, next frame
+	_rolls.append({"card": card, "dice": dice if dice_up else [], "face": face, "unit": unit, "shows": shows, "at": stage.unit_chest(unit) + Vector3.UP * ROLL_LIFT})
+
+func _profile(unit: Unit) -> Dictionary:
+	return profile_of.call(unit) if profile_of.is_valid() else {}
+
+func _tumble_rolls() -> void:
+	while _rolling:
+		for e: Dictionary in _rolls:
+			for die: Control in e["dice"]:
+				(die.get_child(0) as Label).text = str(randi_range(1, 20))   # the global generator: the fight's own rng has already decided
+		await _wait(ROLL_STEP)
+
+## The kept die stands on top, the other greys out. The modifier beside it never moved.
+func _land_rolls() -> void:
+	_rolling = false
+	for e: Dictionary in _rolls:
+		if (e["dice"] as Array).is_empty():
+			continue
+		var face: Dictionary = e["face"]
+		(e["dice"][0].get_child(0) as Label).text = str(int(face["kept"]))
+		(e["dice"][1].get_child(0) as Label).text = str(int(face["dropped"]))
+		e["dice"][1].modulate.a = 0.35
+		_slam_die(e["dice"][0] as Control, int(face["kept"]))
+		sound_cue.emit(&"dice_land")
+
+## The kept die lands hard. A natural 20 turns gold and a natural 1 red: the ink stays dark and only the white takes the tint.
+func _slam_die(die: Control, kept: int) -> void:
+	die.modulate = DIE_NAT_20 if kept == 20 else (DIE_NAT_1 if kept == 1 else Color.WHITE)
+	die.offset_transform_enabled = true
+	die.offset_transform_scale = Vector2.ONE * DIE_SLAM_FROM
+	die.offset_transform_rotation = deg_to_rad(DIE_SLAM_TURN)
+	var t := die.create_tween()
+	t.set_ignore_time_scale(true)
+	t.tween_property(die, "offset_transform_scale", Vector2.ONE * DIE_SLAM_SQUASH, DIE_SLAM_TIME).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(die, "offset_transform_rotation", 0.0, DIE_SLAM_TIME)
+	t.tween_property(die, "offset_transform_scale", Vector2.ONE, DIE_SETTLE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func clear_rolls() -> void:
+	_rolling = false
+	for card in _roll_cards:
+		card.visible = false
+	_rolls = []
+	set_process(false)
+
+## Each card stands on the outer side of its unit's profile, or over the unit's head, while the camera and the panels move.
+func _process(_delta: float) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var scale_to_ui := view / stage.camera.get_viewport().get_visible_rect().size
+	for e: Dictionary in _rolls:
+		var card := e["card"] as Control
+		card.reset_size()
+		var at := stage.camera.unproject_position(e["at"]) * scale_to_ui - Vector2(card.size.x * 0.5, card.size.y)
+		var profile := _profile(e["unit"]) if not e["shows"].get("over_head", false) else {}
+		if not profile.is_empty():
+			var rect: Rect2 = profile["rect"]
+			_set_bonus_side(card, profile["left"])
+			at = Vector2(rect.position.x - card.size.x - ROLL_GAP if profile["left"] else rect.end.x + ROLL_GAP, rect.position.y + ROLL_PANEL_TOP - (ROLL_TAB_H if card.get_node("Stack/Tab").visible else 0.0))
+		else:
+			var beside := int(e["shows"].get("beside", 0))
+			_set_bonus_side(card, beside < 0)
+			at.x += beside * (card.size.x * 0.5 + ROLL_GAP)
+		if not profile.is_empty():   # never over the words of the attack preview
+			var avoid: Rect2 = profile.get("avoid", Rect2())
+			if avoid.has_area() and Rect2(at, card.size).intersects(avoid):
+				at.y = avoid.position.y - card.size.y - ROLL_GAP
+		card.position = at.clamp(Vector2(ROLL_GAP, ROLL_GAP), view - card.size - Vector2(ROLL_GAP, ROLL_GAP)).round()
+		card.modulate.a = 1.0
+
+## Cards are kept and reused: the framed dice, a tab on top for Advantage or the AC / DC word, and a tab on the outer side for the modifier, so the frame is one size for both units.
+func _roll_card(index: int) -> HBoxContainer:
+	while _roll_cards.size() <= index:
+		var card := HBoxContainer.new()
+		card.theme = load("res://ui/theme/tactics_theme.tres")
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_theme_constant_override("separation", -HudStyle.FRAME_PX)
+		card.visible = false
+		_toast_panel.get_parent().add_child(card)
+		var side := VBoxContainer.new()
+		side.name = "Side"
+		side.add_theme_constant_override("separation", 0)
+		card.add_child(side)
+		var spacer := Control.new()
+		spacer.name = "Spacer"
+		side.add_child(spacer)
+		var bonus := PanelContainer.new()
+		bonus.name = "Bonus"
+		bonus.custom_minimum_size.y = ROLL_DIE_SIZE
+		var bonus_label := Label.new()
+		bonus_label.name = "Text"
+		bonus_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bonus_label.add_theme_font_size_override("font_size", ROLL_NUMBER_FONT)
+		bonus.add_child(bonus_label)
+		side.add_child(bonus)
+		var stack := VBoxContainer.new()
+		stack.name = "Stack"
+		stack.add_theme_constant_override("separation", -HudStyle.FRAME_PX)
+		card.add_child(stack)
+		var tab := PanelContainer.new()
+		tab.name = "Tab"
+		tab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tab.add_theme_stylebox_override("panel", HudStyle.tab(10.0, 6.0, 8.0))
+		tab.add_child(_roll_line("Text"))
+		stack.add_child(tab)
+		var body := PanelContainer.new()
+		body.name = "Body"
+		body.add_theme_stylebox_override("panel", HudStyle.frame(10.0, 8.0))
+		stack.add_child(body)
+		var rows := VBoxContainer.new()
+		rows.name = "Rows"
+		rows.add_theme_constant_override("separation", 6)
+		body.add_child(rows)
+		for i in 2:
+			rows.add_child(_roll_die("Die%d" % i))
+		_roll_cards.append(card)
+	return _roll_cards[index]
+
+func _roll_line(line_name: String) -> Label:
+	var l := Label.new()
+	l.name = line_name
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+## A square with a number on it: a die, not a figure in a sentence.
+func _roll_die(die_name: String) -> PanelContainer:
+	var die := PanelContainer.new()
+	die.name = die_name
+	die.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var box := StyleBoxFlat.new()
+	box.bg_color = Palette.PANEL
+	box.border_color = Palette.INK
+	box.set_border_width_all(2)
+	die.add_theme_stylebox_override("panel", box)
+	die.custom_minimum_size = Vector2(ROLL_DIE_SIZE, ROLL_DIE_SIZE)
+	var number := Label.new()
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	number.add_theme_font_size_override("font_size", ROLL_NUMBER_FONT)
+	die.add_child(number)
+	return die
+
+## The modifier's tab goes on the side away from the profile, so the frames touch the profiles the same way.
+func _set_bonus_side(card: HBoxContainer, on_left: bool) -> void:
+	var side := card.get_node("Side")
+	if side.get_index() != (0 if on_left else 1):
+		card.move_child(side, 0 if on_left else 1)
+	card.get_node("Side/Bonus").add_theme_stylebox_override("panel", HudStyle.side_tab(on_left, 10.0, 4.0))
+
 ## Floating number / word that pops, rises and fades. `desc`: {"text", "color", "size"}.
 func _float_text(pos: Vector3, desc: Dictionary) -> void:
 	var l := _take(&"text", _make_float_text) as Label3D
@@ -919,12 +1269,26 @@ func _float_text(pos: Vector3, desc: Dictionary) -> void:
 	l.modulate = desc["color"]
 	l.outline_modulate = Color(0.0, 0.0, 0.0, 0.9)
 	l.position = pos + Vector3(randf_range(-0.12, 0.12), 0.35, 0.0)
-	l.scale = Vector3.ONE * 0.4
 	var t := _tween().set_parallel(true)
-	t.tween_property(l, "position:y", l.position.y + 0.9, 0.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(l, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(l, "modulate:a", 0.0, 0.25).set_delay(0.55)
-	t.tween_property(l, "outline_modulate:a", 0.0, 0.25).set_delay(0.55)
+	t.set_ignore_time_scale(true)   # the stamp lands during the hit-stop, not after it
+	if STAMP_KINDS.has(desc.get("kind", "")):
+		# Damage is stamped on: it slams down from large, holds a moment to be read, then rises.
+		l.scale = Vector3.ONE * (STAMP_CRIT_FROM if desc["kind"] == "crit" else STAMP_FROM)
+		t.tween_property(l, "scale", Vector3.ONE * STAMP_SQUASH, STAMP_TIME).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+		t.tween_property(l, "scale", Vector3.ONE, STAMP_SETTLE).set_delay(STAMP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(l, "position:y", l.position.y + 0.6, 0.5).set_delay(STAMP_HOLD).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(l, "modulate:a", 0.0, 0.25).set_delay(STAMP_HOLD + 0.3)
+		t.tween_property(l, "outline_modulate:a", 0.0, 0.25).set_delay(STAMP_HOLD + 0.3)
+	else:
+		l.scale = Vector3.ONE * 0.4
+		if desc.get("typed", false):   # a status word: it spells itself out, as the text box does
+			var word := str(desc["text"])
+			l.text = ""
+			t.tween_method(func(n: int) -> void: l.text = word.left(n), 0, word.length(), WORD_TYPE_TIME)
+		t.tween_property(l, "position:y", l.position.y + 0.9, 0.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(l, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(l, "modulate:a", 0.0, 0.25).set_delay(0.55)
+		t.tween_property(l, "outline_modulate:a", 0.0, 0.25).set_delay(0.55)
 	t.finished.connect(_give.bind(&"text", l))
 
 func _make_float_text() -> Node3D:
@@ -1014,27 +1378,39 @@ func _get_circle_texture() -> ImageTexture:
 # Toast (ability name at the top of the screen)
 # =============================================================================
 
+## Moves the toast and the dice off their own layer and into `holder`, so the game's windows can draw over them. A z_index can't
+## cross CanvasLayers, so on the director's own layer 2 they would sit on top of every window in the UI's layer 1.
+func use_overlay(holder: Control) -> void:
+	var own_layer := _toast_panel.get_parent()
+	_toast_panel.reparent(holder, false)
+	for card in _roll_cards:
+		card.reparent(holder, false)
+	own_layer.queue_free()
+	_overlay_moved = true
+
+## Whatever use_overlay() moved away isn't a child any more, so it has to be freed by hand.
+func _free_moved_overlay() -> void:
+	if not _overlay_moved:
+		return
+	if is_instance_valid(_toast_panel):
+		_toast_panel.queue_free()
+	for card in _roll_cards:
+		if is_instance_valid(card):
+			card.queue_free()
+
 func _build_toast() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "CombatToastLayer"
 	layer.layer = 2
 	add_child(layer)
 	_toast_panel = PanelContainer.new()
+	_toast_panel.theme = load("res://ui/theme/tactics_theme.tres")
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.modulate.a = 0.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.1, 0.78)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 22.0
-	style.content_margin_right = 22.0
-	style.content_margin_top = 6.0
-	style.content_margin_bottom = 6.0
-	_toast_panel.add_theme_stylebox_override("panel", style)
+	_toast_panel.add_theme_stylebox_override("panel", HudStyle.frame(16.0, 6.0))
 	layer.add_child(_toast_panel)
 	_toast_label = Label.new()
-	_toast_label.add_theme_font_size_override("font_size", 30)
-	_toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_toast_label.add_theme_constant_override("outline_size", 6)
+	_toast_label.add_theme_font_size_override("font_size", ROLL_NUMBER_FONT)
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_child(_toast_label)
 	_toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)

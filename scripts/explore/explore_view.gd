@@ -1,13 +1,16 @@
 extends Node3D
 ## E3 exploration view (docs/exploration_mode.md 7-9): one scene for every location. Builds the location on the battle Stage3D
-## and Grid, puts the party on its entry (or where it stood before a RunFlow screen), and drives EXPLORE mode: click-to-move and
-## WASD steps, followers trailing the leader (party_trail.gd), split members (select 1-5 / Tab, click), regroup (G), walking off
-## an exit strip -> one tick -> the neighbour location (RunFlow reloads this scene).
+## and Grid, puts the party on its entry (or where it stood before a RunFlow screen), and drives EXPLORE mode: click-to-move,
+## followers trailing the leader (party_trail.gd), split members (select 1-5 / Tab, click), regroup (G), walking off
+## an exit strip -> one tick -> the neighbour location (RunFlow reloads this scene). The battle HUD stays on screen throughout:
+## its bar holds exploration actions until a fight takes it over (docs/decisions/2026-11-02-seamless-explore-readable-props.md).
 ## E4: a room's camp stands on its markers; it spots a member (aggro radius + line of sight) -> DEPLOY (place the party on the blue
 ## tiles, Enter) -> COMBAT; clicking a camp enemy twice attacks first (surprise round, no deploy). The fight runs in the battle view
-## (scenes/battle.tscn instanced with external = true) on this map; win -> EXP, room cleared, spoils; loss -> defeat; every living
-## member on one exit (strip + entry cells) at the end of a player turn -> flee (1 tick, not in elite / lord / castle fights).
+## (scenes/battle.tscn instanced with external = true) on this map; win -> the enemies are gone, spoils popup over the scene, EXP, room
+## cleared; loss -> defeat; every living member on one exit (strip + entry cells) at the end of a player turn -> flee (1 tick, not in
+## elite / lord / castle fights).
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
+const Battle = preload("res://scripts/battle/battle.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/run/progression/classes.gd")
@@ -37,6 +40,11 @@ const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
 const OverworldCacheScript = preload("res://scripts/run/overworld/overworld_cache.gd")
 const BoardGenScript = preload("res://scripts/run/board/board_generator.gd")
 const WorldScript = preload("res://scripts/explore/explore_world.gd")
+const EncounterTitle = preload("res://ui/explore/encounter_title.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const PlaytestLog = preload("res://scripts/run/playtest_log.gd")
+const PauseMenu = preload("res://ui/pause_menu.gd")
+const REWARD_SCENE: PackedScene = preload("res://scenes/run/reward.tscn")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
@@ -53,7 +61,10 @@ const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), 
 @onready var battle_view: BattleView = $Battle
 @onready var hud: HudScript = $UI/ExploreHUD
 
-var mode := Mode.TRANSITION
+var mode := Mode.TRANSITION:
+	set(value):
+		mode = value
+		_show_bar()
 var world
 var loc
 var scene
@@ -81,11 +92,25 @@ var _deploy_surprise := -1           # DEPLOY -> Battle.surprise_side (ambush: t
 var _pending_use := {}               # a prop the selected member walks up to, used on arrival
 var actor_figs := {}                 # E7: rival id -> Array[Unit] standing in the location
 var _talked := {}                    # rival id -> true: met this visit
+var _use_near := false               # the selected member stands next to something usable: the bar's Use slot lights up
+var _bag_open := false
+var _fight_ms := 0
+var _fight_turns := 0
 
 
 func _ready() -> void:
 	_ensure_actions()
-	hud.member_picked.connect(_select)
+	battle_view.turn_bar.member_picked.connect(_select)
+	battle_view.ground_line = hud.hint
+	battle_view.hud.explore_action.connect(_on_bar_action)
+	battle_view.hud.pause_requested.connect(_open_pause)
+	battle_view.hud.inventory_requested.connect(func() -> void:
+		if mode == Mode.EXPLORE:
+			_open_bag())
+	battle_view.equipment_window.closed.connect(_on_bag_closed)
+	battle_view.equipment_window.equipment_changed.connect(func(_u: Unit) -> void:
+		if _bag_open:
+			_sync_worn())
 	if not RunState.active:
 		# Debug: EXPLORE_CONTINUE=1 loads the save (as the title's Continue does).
 		if not (OS.get_environment("EXPLORE_CONTINUE") != "" and RunSave.load_run()):
@@ -98,6 +123,18 @@ func _ready() -> void:
 		hud.busy("The world could not be built (see the log).")
 		return
 	world = RunState.explore_world
+	if OS.get_environment("EXPLORE_TEST_BENCH") != "" and not RunState.has_meta(&"bench_test_done"):
+		# Debug: one extra member waiting on the bench.
+		RunState.set_meta(&"bench_test_done", true)
+		var extra = RunState.PartyMember.new()
+		extra.unit_data = load("res://data/units/acolyte.tres")
+		extra.member_name = "Bench Test"
+		extra.current_hp = extra.unit_data.max_hp
+		extra.equipment = Equipment.new()
+		extra.known_skills = []
+		extra.benched = true
+		RunState.party.append(extra)
+		RunState.board.flask.append(1)
 	var start := OS.get_environment("EXPLORE_START")
 	if start.is_valid_int() and not RunState.has_meta(&"explore_start_done"):
 		# Debug: EXPLORE_START=<location id> begins the run there (no tick).
@@ -115,6 +152,12 @@ func _ready() -> void:
 		# Debug (screenshots): look at another scene of the same shape on this location.
 		loc.scene_path = OS.get_environment("EXPLORE_SCENE_FILE")
 		loc.region = StringName(OS.get_environment("EXPLORE_REGION"))
+	content = Content.new()
+	content.name = "Content"
+	add_child(content)
+	content.setup(self)
+	# First, so a room won before the last reload counts as cleared before its camp is asked for.
+	var away_notes: Array[String] = content.finish_away()
 	camp = Combat.camp_of(loc, RunState.map, RunState.board, rng)
 	scene = Loader.load_location(loc, RunState.party.size(), rng, camp.get("biome"))
 	if not scene.valid:
@@ -124,8 +167,14 @@ func _ready() -> void:
 	Sound.set_music(&"explore")
 	Sound.set_ambience(loc.biome)
 	found_line = FoundText.line_for(RunState.seed, loc.id)
+	if int(RunState.explore.visits.get(loc.id, 0)) == 1:
+		var lesson := FoundText.lesson_for(RunState.explore.visited.size())
+		if lesson != "":
+			found_line = lesson
 	var fresh: bool = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
 	_build_location()
+	stage.use_kept_view()
+	battle_view.prepare_external()
 	var paint := GroundPaint.new()
 	paint.name = "GroundPaint"
 	stage.add_child(paint)
@@ -137,10 +186,6 @@ func _ready() -> void:
 	if not camp.is_empty():
 		fight = {"source": Combat.CAMP_SOURCE[String(loc.room_type)], "depth": RunState.map.depth_of(loc.room_node),
 				"node_id": loc.room_node, "enc_node": null, "space": -1, "lair": false}
-	content = Content.new()
-	content.name = "Content"
-	add_child(content)
-	content.setup(self)
 	content.place()
 	var here := OS.get_environment("EXPLORE_ACTOR_HERE")
 	if here != "" and not RunState.has_meta(&"actor_here_done"):
@@ -151,25 +196,55 @@ func _ready() -> void:
 			a.meet_player = false
 			break
 	_place_actors()
-	for note in content.finish_away():
+	for note in away_notes:
 		print("explore: " + note)
 		hud.say(note, 4.0)
 	hud.say((scene.title if scene.title != "" else _place_name(loc)) + ("
 " + found_line if found_line != "" else ""), 5.0 if found_line != "" else 3.0)
+	if RunState.has_meta(&"wipe_note"):
+		hud.say(String(RunState.get_meta(&"wipe_note")), 6.0)
+		RunState.remove_meta(&"wipe_note")
 	_refresh_hud()
 	var fade := ForegroundFade.new()
 	fade.name = "ForegroundFade"
 	stage.add_child(fade)
 	fade.setup(stage, grid)
+	paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))
 	refresh_highlights()
+	PlaytestLog.event("location %d, %s, tick %d" % [loc.id, scene.title if scene.title != "" else _place_name(loc), RunState.board.round])
 	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
 	await hud.fade(0.0, Tune.EXPLORE_FADE)
-	await _opening_shot()
 	mode = Mode.EXPLORE
 	if OS.get_environment("EXPLORE_SHOT") != "":
 		_shot(OS.get_environment("EXPLORE_SHOT"))
 		return
+	if OS.get_environment("EXPLORE_SHOT_BAG") != "":
+		# Debug: the equipment window while exploring, saved, then quit.
+		_open_bag()
+		await get_tree().create_timer(0.3).timeout
+		_save_shot(OS.get_environment("EXPLORE_SHOT_BAG"))
+		get_tree().quit()
+		return
+	if OS.get_environment("EXPLORE_SHOT_PAUSE") != "":
+		# Debug: the pause menu, saved, then quit.
+		_open_pause()
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		_save_shot(OS.get_environment("EXPLORE_SHOT_PAUSE"))
+		get_tree().quit()
+		return
+	if OS.get_environment("EXPLORE_SHOT_CARD") != "":
+		# Debug: the skill card a new run opens on, saved, then quit.
+		_level_up(true)
+		await get_tree().create_timer(0.5).timeout
+		content.card.finish_typing()
+		await get_tree().create_timer(0.3).timeout
+		_save_shot(OS.get_environment("EXPLORE_SHOT_CARD"))
+		get_tree().quit()
+		return
 	RunSave.save()   # D22: the location as it stands (a fight starting below is not saved mid-way)
+	if OS.get_environment("EXPLORE_M0_TEST") != "":
+		await _m0_test()
 	var gx := OS.get_environment("EXPLORE_GRANT_EXP")
 	if gx.is_valid_int() and not RunState.has_meta(&"grant_done"):
 		# Debug: EXPLORE_GRANT_EXP=n gives every member n EXP (level-up cards) and wounds the first member, then tries the flask.
@@ -252,7 +327,7 @@ func _build_location() -> void:
 			exit_to[c] = x.to
 
 
-func _place_party() -> void:
+func _place_party(snap := true) -> void:
 	var st = RunState.explore
 	var cells: Array[Vector2i] = []
 	if st.member_cells.size() == RunState.party.size():
@@ -270,7 +345,7 @@ func _place_party() -> void:
 	var taken := {}
 	for i in RunState.party.size():
 		var member = RunState.party[i]
-		if member.current_hp <= 0:
+		if member.current_hp <= 0 or member.benched:
 			continue
 		var cell := _free_near(cells[i], taken)
 		taken[cell] = true
@@ -285,7 +360,7 @@ func _place_party() -> void:
 	for u in units:
 		if u != lead:
 			u.face_toward(lead.cell)
-	stage.set_camera_home(stage.cell_top(lead.cell), true, 0.01)
+	stage.set_camera_home(stage.cell_top(lead.cell), true, 0.01 if snap else Tune.EXPLORE_FADE)
 
 
 func _split_for_units(split: Array[bool]) -> Array[bool]:
@@ -317,9 +392,8 @@ func _free_near(cell: Vector2i, taken: Dictionary) -> Vector2i:
 
 static func _ensure_actions() -> void:
 	var keys := {
-		&"explore_up": [KEY_W, KEY_UP], &"explore_down": [KEY_S, KEY_DOWN], &"explore_left": [KEY_A, KEY_LEFT], &"explore_right": [KEY_D, KEY_RIGHT],
 		&"explore_regroup": [KEY_G], &"explore_next": [KEY_TAB], &"explore_overview": [KEY_M], &"explore_interact": [KEY_F],
-		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L],
+		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L], &"explore_bag": [KEY_I],
 		&"explore_select_1": [KEY_1], &"explore_select_2": [KEY_2], &"explore_select_3": [KEY_3], &"explore_select_4": [KEY_4], &"explore_select_5": [KEY_5],
 	}
 	for action: StringName in keys:
@@ -333,7 +407,12 @@ static func _ensure_actions() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and mode in [Mode.EXPLORE, Mode.DEPLOY, Mode.COMBAT]:
+		_open_pause()   # the battle view had first refusal: an aim to back out of, a walk to take back
+		return
 	if mode == Mode.DEPLOY:
+		if event is InputEventMouseMotion:
+			_hover_moved()
 		_deploy_input(event)
 		return
 	if mode != Mode.EXPLORE:
@@ -343,10 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		refresh_highlights()
 		return
 	if event is InputEventMouseMotion:
-		var c := _mouse_cell()
-		if c != hover:
-			hover = c
-			refresh_highlights()
+		_hover_moved()
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -361,10 +437,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_order(selected, c)
 		return
-	for i in 4:
-		if event.is_action_pressed([&"explore_up", &"explore_right", &"explore_down", &"explore_left"][i], true):
-			_step_key(i)
-			return
 	for i in 5:
 		if event.is_action_pressed(StringName("explore_select_%d" % (i + 1))):
 			_select(i)
@@ -372,12 +444,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"explore_next"):
 		_select((selected + 1) % units.size())
 	elif event.is_action_pressed(&"explore_regroup"):
-		trail.regroup()
-		for i in orders.keys():
-			if i != trail.leader:
-				orders.erase(i)
-		hud.say("Regroup.")
-		_refresh_hud()
+		_regroup()
+	elif event.is_action_pressed(&"explore_bag"):
+		_open_bag()
 	elif event.is_action_pressed(&"explore_overview"):
 		open_overview()
 	elif event.is_action_pressed(&"explore_flask"):
@@ -385,11 +454,66 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"explore_levelup"):
 		_level_up(true)
 	elif event.is_action_pressed(&"explore_interact"):
-		var rec: Dictionary = content.prop_near(units[selected].cell)
-		if rec.is_empty():
-			hud.say("Nothing to use here.")
-		else:
-			_use(rec)
+		_use_near_member()
+
+
+func _use_near_member() -> void:
+	var rec: Dictionary = content.prop_near(units[selected].cell)
+	if rec.is_empty():
+		hud.say("Nothing to use here.")
+	else:
+		_use(rec)
+
+
+func _regroup() -> void:
+	trail.regroup()
+	for i in orders.keys():
+		if i != trail.leader:
+			orders.erase(i)
+	hud.say("Regroup.")
+	_refresh_hud()
+
+
+## The cell under the mouse changed: the path preview, what it is (a hover line), and whose panel to show.
+func _hover_moved() -> void:
+	var c := _mouse_cell()
+	if c == hover:
+		return
+	hover = c
+	refresh_highlights()
+	hud.hint(_hover_line(c))
+	stage.set_hover_cell(c)
+	_show_walk_arrow()
+	var who: Unit = _enemy_at(c)
+	if who == null:
+		for u in units:
+			if u.cell == c:
+				who = u
+	battle_view.hud.set_hover_unit(who)
+
+
+## Exploring, with no one already walking: an arrow from the selected unit to the tile under the mouse.
+func _show_walk_arrow() -> void:
+	var path: Array = []
+	if mode == Mode.EXPLORE and hover != Stage3D.NO_CELL and selected >= 0 and selected < units.size() and orders.is_empty() and not locked.has(hover):
+		var walk := _path(selected, hover)
+		if not walk.is_empty():
+			path.append(units[selected].cell)
+			path.append_array(walk)
+	stage.set_move_arrow(path)
+
+
+## One line on what the cell under the mouse is and does (docs/ui_game_readability.md).
+func _hover_line(cell: Vector2i) -> String:
+	if cell == Stage3D.NO_CELL or content == null:
+		return ""
+	if exit_to.has(cell):
+		if locked.has(cell):
+			return content.reason(locked[cell])
+		var to: int = exit_to[cell]
+		return "Exit: %s. Walk here to leave." % (_place_name(world.location(to)) if RunState.explore.visited.has(to) else "somewhere new")
+	var rec: Dictionary = content.prop_at(cell)
+	return content.line_for(rec) if not rec.is_empty() else content.scenery_line(cell)
 
 
 func _mouse_cell() -> Vector2i:
@@ -405,17 +529,6 @@ func _select(i: int) -> void:
 	refresh_highlights()
 
 
-## WASD relative to the camera: up = away from the camera, snapped to the nearest grid axis.
-func _step_key(screen_dir: int) -> void:
-	var fwd := -stage.camera.global_transform.basis.z
-	var right := stage.camera.global_transform.basis.x
-	var v: Vector3 = [fwd, right, -fwd, -right][screen_dir]
-	var d := Vector2i(signi(roundi(v.x)), 0) if absf(v.x) >= absf(v.z) else Vector2i(0, signi(roundi(v.z)))
-	if d == Vector2i.ZERO:
-		d = Vector2i(signf(v.x), 0) if absf(v.x) >= absf(v.z) else Vector2i(0, signf(v.z))
-	_order(selected, units[selected].cell + d)
-
-
 ## Walk unit `i` to `cell` (shortest path for its jump). A non-leader leaves the trail (D6 split).
 func _order(i: int, cell: Vector2i) -> void:
 	if i < 0 or i >= units.size() or cell == Stage3D.NO_CELL:
@@ -429,6 +542,7 @@ func _order(i: int, cell: Vector2i) -> void:
 	if i != trail.leader:
 		trail.split[i] = true
 	orders[i] = path
+	stage.set_move_arrow([])
 	_refresh_hud()
 
 
@@ -541,6 +655,9 @@ func _advance() -> void:
 		return
 	if moved:
 		refresh_highlights()
+		var near: bool = not content.prop_near(units[selected].cell).is_empty()
+		if near != _use_near:
+			_show_bar()
 
 
 ## The next cell of unit `i`'s order (popped). Something new in the way (a noticed trap, a member) -> re-plan to the same goal;
@@ -597,6 +714,16 @@ func _leave(to: int) -> void:
 	for a in RunState.board.actors_at(loc.id):
 		a.meet_player = false   # you walked away: whoever stood here moves on
 	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	_go_to_room(to)
+
+
+## On to the next room: the map shows the walk, moves the run and loads the room (run_map_view._walk_to_next_room). Without a built map, straight there.
+func _go_to_room(to: int) -> void:
+	if _island_kept():
+		RunState.set_meta(&"overview", true)
+		RunState.set_meta(&"travel_to", to)
+		RunFlow.go("overview")
+		return
 	Session.travel(loc.id, to)
 	RunFlow.go("explore")
 
@@ -664,23 +791,116 @@ func _refresh_hud() -> void:
 	var flask := 0
 	for f in board.flask:
 		flask += int(f)
+	var bench: int = RunState.bench_party().size()
+	var here: String = scene.title if scene != null and scene.title != "" else _place_name(loc)   # the room type behind _place_name is ours, not the player's
+	hud.refresh("%s\nGOLD %d   FLASK %d   STEP %d%s" % [here.to_upper(), RunState.gold, flask, board.round, "\nBENCH: %d BY THE FIRE" % bench if bench > 0 else ""])
+	if battle_view.battle == null:
+		battle_view.turn_bar.show_party(units, selected)
+	_show_bar()
+
+
+# --- The bar while exploring ------------------------------------------------------------------------------------------------
+
+## The battle HUD's bar with exploration actions on it. Locked in every mode but EXPLORE; a fight swaps it for abilities.
+func _show_bar() -> void:
+	if not is_node_ready() or units.is_empty() or mode == Mode.COMBAT or battle_view.battle != null:
+		return
+	battle_view.hud.show_exploring(units[clampi(selected, 0, units.size() - 1)], _bar_state(), mode == Mode.EXPLORE)
+
+
+## What the big button and the small ones can do right now, for Hotbar.set_exploring. Everything keeps its place; what can't be done goes grey and says why.
+func _bar_state() -> Dictionary:
+	var near: Dictionary = content.prop_near(units[clampi(selected, 0, units.size() - 1)].cell) if content != null and not units.is_empty() else {}
+	_use_near = not near.is_empty()
+	var points := _points()
+	var can_drink: bool = content != null and not content.director._flask_targets().is_empty()
+	return {
+		"use": {"enabled": _use_near, "tip": "Use (F): %s" % content.line_for(near) if _use_near else "Stand next to something with a marker, or click it to walk there."},
+		"map": {"enabled": true, "tip": "The island: roads walked, places seen (M)."},
+		"level": {"enabled": points > 0, "text": "LVL%d" % points if points > 0 else "LVL", "tip": "Level up (L): %d to spend." % points if points > 0 else "Nothing to spend."},
+		"flask": {"enabled": can_drink, "tip": "Drink a flask (H): heals one member." if can_drink else "Nobody hurt, or no charges left."},
+		"group": {"enabled": true, "tip": "Split members walk back to the leader (G)."},
+	}
+
+
+## Everything the level-up cards could spend right now. A skill pick counts only while something can be picked.
+func _points() -> int:
 	var points := 0
 	for m in RunState.party:
 		points += int(m.discipline_points) + int(m.stat_points) + (1 if Classes.can_promote(m) else 0)
-	var top := "TICK %d   GOLD %d   FLASK %d (H)%s   %s" % [board.round, RunState.gold, flask,
-			"   LEVEL UP: %d point(s) (L)" % points if points > 0 else "", _place_name(loc)]
-	var exits := []
-	for x in loc.exits:
-		var nb = world.location(x.to)
-		var named: bool = RunState.explore.visited.has(x.to)
-		exits.append({"dir": x.dir, "slot": x.slot, "name": _place_name(nb) if named else "?",
-				"locked": x.lock_id >= 0 and not board.opened_locks.has(x.lock_id)})
-	var party := []
+		if int(m.skill_picks) > 0 and not PartyUnit.skill_offer(m, RandomNumberGenerator.new(), 1).is_empty():
+			points += int(m.skill_picks)
+	return points
+
+
+func _on_bar_action(key: String) -> void:
+	if mode != Mode.EXPLORE:
+		return
+	match key:
+		"use": _use_near_member()
+		"flask": _flask()
+		"map": open_overview()
+		"group": _regroup()
+		"level": _level_up(true)
+
+
+func _open_pause() -> void:
+	if get_tree().paused:
+		return
+	var menu := PauseMenu.new()
+	menu.quit_to_title.connect(func() -> void:
+		if mode == Mode.EXPLORE:   # a fight isn't saved mid-way (D22): Continue goes back to the location's entry save
+			store_positions()
+			RunSave.save()
+		RunFlow.go("title"))
+	add_child(menu)
+
+
+## I / Bag: the fight's equipment window on the live Units. Exploration waits meanwhile.
+func _open_bag() -> void:
+	if mode != Mode.EXPLORE or units.is_empty():
+		return
+	mode = Mode.CARD
+	orders.clear()
+	_bag_open = true
+	hud.show_explore(false)
+	hud.hint("")
+	hud.say("", 0.01)
+	battle_view.equipment_window.set_party(units)
+	battle_view.equipment_window.open(units[selected], RunState.bag, true)
+
+
+func _on_bag_closed() -> void:
+	if not _bag_open:
+		return
+	_bag_open = false
+	_sync_worn()
+	hud.show_explore(true)
+	mode = Mode.EXPLORE
+	_refresh_hud()
+
+
+## What the Units wear goes back into RunState.party (saves and the next location read it there).
+func _sync_worn() -> void:
 	for i in units.size():
-		var u := units[i]
-		party.append({"name": u.data.resource_path.get_file().get_basename().capitalize(), "hp": u.hp, "max_hp": u.max_hp,
-				"selected": i == selected, "split": trail.split[i], "leader": i == trail.leader})
-	hud.refresh(top, exits, party)
+		if member_index[i] >= 0:
+			var member = RunState.party[member_index[i]]
+			member.equipment = Classes.rebuild_worn(member, units[i])
+			PartyUnit.remember(member, units[i])
+
+
+## Fresh Units where the party stands: a fight's turn state and statuses gone, level-ups and revived members in. Nothing visible moves.
+func _rebuild_party() -> void:
+	var was_selected := selected
+	store_positions()
+	battle_view.hud.set_hover_unit(null)
+	for u in units:
+		stage.remove_unit(u)
+	units.clear()
+	member_index.clear()
+	_place_party(false)
+	selected = clampi(was_selected, 0, maxi(units.size() - 1, 0))
+	_refresh_hud()
 
 
 func _place_name(l) -> String:
@@ -761,6 +981,11 @@ func _attack_click(e: Unit) -> void:
 func _start_combat(trigger: StringName) -> void:
 	orders.clear()
 	pending_exit = -1
+	mode = Mode.TRANSITION
+	hud.hint("")
+	await _title_card(trigger)
+	if not is_inside_tree() or mode != Mode.TRANSITION:
+		return
 	if trigger == &"surprise":
 		_begin_fight(Unit.Side.PLAYER)
 		return
@@ -777,6 +1002,35 @@ func _start_combat(trigger: StringName) -> void:
 	hud.busy("Deploy: click a member, then a blue tile. Enter starts the fight.")
 	_refresh_hud()
 	refresh_highlights()
+
+
+## The card that names the encounter before anything else happens. Skipped by a click, and in the debug runs.
+func _title_card(trigger: StringName) -> void:
+	var shot := OS.get_environment("EXPLORE_SHOT_TITLE")
+	if (OS.get_environment("EXPLORE_AUTOFIGHT") != "" and shot == "") or DisplayServer.get_name() == "headless":
+		return
+	var source: StringName = fight.get("source", &"battle")
+	var tag: String = {&"elite": "ELITE", &"miniboss": "LORD OF THIS PLACE", &"boss": "THE LAST FIGHT", &"actor": "THEY FOUND YOU"}.get(source, "ENCOUNTER")
+	if trigger == &"ambush":
+		tag = "AMBUSH"
+	var title: String = scene.title if scene.title != "" else _place_name(loc)
+	if fight.has("actor"):
+		var a = RunState.board.actor(int(fight["actor"]))
+		title = a.name if a != null and a.kind == &"rival" else "A Wandering Band"
+	var counts := {}
+	for e in enemies:
+		if e.is_alive():
+			counts[e.data.display_name] = int(counts.get(e.data.display_name, 0)) + 1
+	var who := PackedStringArray()
+	for n: String in counts:
+		who.append("%d %s" % [counts[n], n])
+	var how: String = {&"surprise": "You strike first.", &"ambush": "They strike first."}.get(trigger, "They saw you.")
+	Sound.set_music(&"combat")
+	var card := EncounterTitle.new()
+	$UI.add_child(card)
+	if shot != "":
+		get_tree().create_timer(0.8).timeout.connect(_save_shot.bind(shot))
+	await card.play(tag, title, "%s   %s" % [", ".join(who), how])
 
 
 func _deploy_input(event: InputEvent) -> void:
@@ -809,8 +1063,12 @@ func _begin_fight(surprise: int) -> void:
 	if mode == Mode.COMBAT:
 		return
 	mode = Mode.COMBAT
+	stage.set_move_arrow([])
 	deploy.clear()
+	hud.say("", 0.01)
+	hud.hint("")
 	hud.show_explore(false)
+	content.set_markers(false)
 	stage.set_highlights({})
 	var all: Array[Unit] = []
 	for u in units:
@@ -822,7 +1080,11 @@ func _begin_fight(surprise: int) -> void:
 	battle_view.external_ended.connect(_on_fight_ended, CONNECT_ONE_SHOT)
 	battle_view.prop_records = scene.map.grid_props
 	battle_view.opportunity_spent = bool(RunState.explore.loc_state.get(loc.id, {}).get(&"opportunity_used", false))
+	_fight_ms = Time.get_ticks_msec()
+	_fight_turns = 1   # the first turn starts inside begin_external, before it can be counted
+	PlaytestLog.event("fight starts: %s, %d enemies" % [String(fight.get("source", &"?")), enemies.size()])
 	battle_view.begin_external(grid, all, RunState.rng, surprise)
+	battle_view.battle.turn_started.connect(func(_u: Unit) -> void: _fight_turns += 1)
 	battle_view.battle.opportunity_used.connect(_on_opportunity_used)
 	battle_view.battle.rescue_flask = func(u: Unit, spend: bool) -> bool:
 		var slot: int = member_index[units.find(u)] if units.has(u) else -1
@@ -854,6 +1116,7 @@ func _on_opportunity_used(_op: StringName) -> void:
 	var ls: Dictionary = RunState.explore.loc_state.get(loc.id, {})
 	ls[&"opportunity_used"] = true
 	RunState.explore.loc_state[loc.id] = ls
+	content.clear_fight_marker()
 
 
 ## After a player turn: every living member on one exit (strip + its entry cells) -> flee (D17).
@@ -888,8 +1151,7 @@ func _on_fight_turn_ended(u: Unit) -> void:
 	hud.show_explore(true)
 	hud.say("You flee.")
 	await hud.fade(1.0, Tune.EXPLORE_FADE)
-	Session.travel(loc.id, to)
-	RunFlow.go("explore")
+	_go_to_room(to)
 
 
 func _on_fight_ended(won: bool) -> void:
@@ -897,44 +1159,141 @@ func _on_fight_ended(won: bool) -> void:
 		return
 	Sound.set_music(&"explore")
 	mode = Mode.TRANSITION
-	_write_back(won)
+	var wipe: bool = not won and not RunState.bench_party().is_empty()
+	_write_back(won, wipe)
+	PlaytestLog.event("fight %s: %d s, %d unit turns, party HP %s" % ["won" if won else "LOST", (Time.get_ticks_msec() - _fight_ms) / 1000, _fight_turns, _party_hp_text()])
+	if wipe:
+		_bench_takes_over()
+		return
 	if not won:
 		print("explore: party lost at location %d" % loc.id)
 		RunFlow.go("defeat")
 		return
+	PlaytestLog.fights_won += 1
 	var source: StringName = fight["source"]
-	if int(fight["node_id"]) >= 0 or fight.has("actor"):
-		# Finished on return by turn_director._return_from_away (content.finish_away): EXP, cleared, Sigil, key, quests, rival loot.
-		var board = RunState.board
+	var board = RunState.board
+	var away: bool = int(fight["node_id"]) >= 0 or fight.has("actor")
+	if away:
+		# Finished after the spoils by turn_director._return_from_away (content.finish_away): EXP, cleared, Sigil, key, quests, rival loot.
 		board.phase = &"away"
 		board.away_node = int(fight["node_id"])
 		board.away_space = -1
-		if int(fight["node_id"]) >= 0:
+		if not fight.has("actor"):
 			board.away_actor = -1
+		if int(fight["node_id"]) >= 0:
 			RunState.current_node = int(fight["node_id"])
 			RunState.encounter_node = null
 		else:
 			RunState.current_node = null
-		store_positions()
-		print("explore: won at location %d (%s)" % [loc.id, source])
-		RunFlow.go("victory" if source == &"boss" else "reward")
-		return
 	else:
-		RunState.explore.safe_until[loc.id] = RunState.board.round + Tune.SAFE_TICKS
+		RunState.explore.safe_until[loc.id] = board.round + Tune.SAFE_TICKS
 		if fight["lair"]:
-			RunState.board.consumed_spaces[loc.id] = true
+			board.consumed_spaces[loc.id] = true
 		RunState.current_node = null
 		RunState.encounter_node = fight["enc_node"]
-	var amount := Progression.exp_for(source, int(fight["depth"]))
-	for up in Progression.grant(RunState.party, amount):
-		print("explore: %s reached level %d" % [Classes.name_of(up["member"]), int(up["to"])])
-	print("explore: won at location %d (%s), +%d EXP each" % [loc.id, source, amount])
+		var amount := Progression.exp_for(source, int(fight["depth"]))
+		for up in Progression.grant(RunState.party, amount, RunState.rng):
+			print("explore: %s reached level %d" % [Classes.name_of(up["member"]), int(up["to"])])
+		print("explore: +%d EXP each" % amount)
+	print("explore: won at location %d (%s)" % [loc.id, source])
+	if source == &"boss":
+		PlaytestLog.event("run won: %d fights, %d lost" % [PlaytestLog.fights_won, PlaytestLog.units_lost])
+		store_positions()
+		RunFlow.go("victory")
+		return
+	# The scene carries on: the enemies leave the map, the party stands where it stood, the spoils come up over all of it.
+	_clear_fight()
+	await _show_spoils()
+	var notes: Array[String] = []
+	if away:
+		notes = content.finish_away()
+	RunState.encounter_node = null
+	await _level_up(false)
+	_rebuild_party()
 	store_positions()
-	RunFlow.go("victory" if source == &"boss" else "reward")
+	RunSave.save()
+	hud.show_explore(true)
+	content.set_markers(true)
+	for note in notes:
+		print("explore: " + note)
+		hud.say(note, 4.0)
+	mode = Mode.EXPLORE
+	refresh_highlights()
+	print("explore: fight over in place, %d enemies on the map, mode %s" % [enemies.size(), Mode.keys()[mode]])
+	if OS.get_environment("EXPLORE_M0_TEST") != "" and not RunState.has_meta(&"second_fight_done"):
+		# Debug: a second fight in this same scene, on the same HUD.
+		RunState.set_meta(&"second_fight_done", true)
+		RunState.explore.safe_until.erase(loc.id)
+		if _roll_encounter():
+			return
+	_autowalk()
+
+
+## The whole field fell with someone on the bench: the fallen and their gear are gone, and the bench walks on from its campfire. One tick.
+func _bench_takes_over() -> void:
+	var board = RunState.board
+	if fight.has("actor"):
+		board.phase = &"end"
+		board.away_actor = -1
+		RunState.encounter_node = null
+	var names := PackedStringArray()
+	for m in RunState.party:
+		m.benched = false
+		names.append(Classes.name_of(m))
+	var camp: int = RunState.explore.bench_camp if RunState.explore.bench_camp >= 0 else world.hub
+	RunState.explore.bench_camp = camp
+	RunState.set_meta(&"wipe_note", "None came back. %s walk on from the fire." % " and ".join(names))
+	PlaytestLog.event("WIPE: the bench takes over at location %d: %s" % [camp, ", ".join(names)])
+	print("explore: wipe at location %d, %d left, back to location %d" % [loc.id, RunState.party.size(), camp])
+	hud.show_explore(false)
+	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	board.round += 1
+	board.space = camp
+	RunState.explore.enter(camp, -1)
+	Session.world_tick()
+	RunFlow.go("explore")
+
+
+func _party_hp_text() -> String:
+	var parts := PackedStringArray()
+	for m in RunState.party:
+		parts.append("%s %d" % [m.member_name, m.current_hp])
+	return ", ".join(parts)
+
+
+func _clear_fight() -> void:
+	for e in enemies:
+		stage.remove_unit(e)
+	enemies.clear()
+	camp = {}
+	fight = {}
+	flee_warned = false
+	_attack_pick = null
+	battle_view.end_external()
+	_rebuild_party()
+
+
+## The spoils window over the scene, on the live Units so gear changed there is simply worn.
+func _show_spoils() -> void:
+	var live: Array[Unit] = []
+	for i in RunState.party.size():
+		var k := member_index.find(i)
+		if k >= 0:
+			live.append(units[k])
+	var pop = REWARD_SCENE.instantiate()
+	pop.live_units = live
+	$UI.add_child(pop)
+	if OS.get_environment("EXPLORE_AUTOFIGHT") != "":
+		if OS.get_environment("EXPLORE_SHOT_SPOILS") != "":
+			await get_tree().create_timer(1.0).timeout
+			_save_shot(OS.get_environment("EXPLORE_SHOT_SPOILS"))
+		pop.close_popup.call_deferred()   # debug: nobody is there to click Continue
+	await pop.closed
+	_sync_worn()
 
 
 ## HP and worn gear back into RunState.party (as battle_view._leave_battle). A won fight revives the fallen at REVIVE_HP.
-func _write_back(won: bool) -> void:
+func _write_back(won: bool, wipe := false) -> void:
 	var lost: Array[int] = []
 	for i in units.size():
 		var u := units[i]
@@ -943,14 +1302,18 @@ func _write_back(won: bool) -> void:
 		var member = RunState.party[member_index[i]]
 		member.current_hp = maxi(u.hp, RunTuning.REVIVE_HP if u.is_down() and won else 0)
 		member.equipment = Classes.rebuild_worn(member, u)
+		PartyUnit.remember(member, u)
 		if u.is_crystal or (u.is_down() and not won):   # counted out, or left behind by fleeing
 			var gear: Array = []
 			for slot in Equipment.ALL_SLOTS:
 				var item = member.equipment.get_item(slot)
 				if item != null and item.item_type != Item.ItemType.CONSUMABLE:
 					gear.append(item)
-			Crystals.drop(RunState.board, loc.id, Classes.name_of(member), u.cell, gear)
+			if not wipe or u.is_crystal:   # a wipe takes its fallen and their gear; a crystal from earlier in the fight still stands
+				Crystals.drop(RunState.board, loc.id, Classes.name_of(member), u.cell, gear)
 			print("explore: %s is lost to a crystal at location %d" % [Classes.name_of(member), loc.id])
+			PlaytestLog.units_lost += 1
+			PlaytestLog.event("%s lost" % Classes.name_of(member))
 			lost.append(member_index[i])
 	lost.sort()
 	lost.reverse()
@@ -968,12 +1331,31 @@ func _write_back(won: bool) -> void:
 func _autofight() -> void:
 	var how := OS.get_environment("EXPLORE_AUTOFIGHT")
 	if how == "surprise":
-		_start_combat(&"surprise")
+		await _start_combat(&"surprise")
 	else:
-		_start_combat(&"spotted")
+		await _start_combat(&"spotted")
 		await get_tree().create_timer(0.5).timeout
 		_begin_fight(-1)
 	await get_tree().create_timer(2.0).timeout
+	if OS.get_environment("EXPLORE_SHOT_FIGHT") != "":
+		_save_shot(OS.get_environment("EXPLORE_SHOT_FIGHT"))
+	if OS.get_environment("EXPLORE_M7_TEST") != "":
+		# Debug: the party passes for a while so enemies attack, and a kill plays out: every body motion runs.
+		var left := 14.0
+		var shot := OS.get_environment("EXPLORE_M7_SHOTS")
+		var n := 0
+		while left > 0.0 and battle_view.battle != null and battle_view.battle.state != Battle.State.ENDED:
+			var b = battle_view.battle
+			if b.current != null and b.current.side == Unit.Side.PLAYER and b.state == Battle.State.WAIT_INPUT and not b.presenting:
+				b.end_turn()
+			await get_tree().create_timer(0.2).timeout
+			left -= 0.2
+			if shot != "" and (b.presenting or battle_view.hud.showing_attack_preview()) and n < 8:
+				n += 1
+				_save_shot("%s_%d.png" % [shot, n])
+		if battle_view.battle != null and not enemies.is_empty():
+			await battle_view.director._death(enemies[0], Vector3.RIGHT)
+			print("explore: m7 death played, %d enemy sprites scale y %.2f" % [enemies.size(), stage.sprite_of(enemies[0]).scale.y])
 	var cur: Unit = battle_view.battle.current
 	print("explore autofight: battle state %d, current %s" % [battle_view.battle.state, cur.data.display_name if cur != null else "-"])
 	if how == "flee":
@@ -1112,6 +1494,24 @@ func _autofight_after_deploy() -> void:
 	for e in enemies:
 		e.hp = 0
 	battle_view.battle.check_end()
+
+
+## Debug: EXPLORE_M0_TEST=1 (docs/polish_roadmap.md M0): empties the first member's memory once and reports it at every location, so a
+## build that didn't last shows at once; opens and closes the bag on the live Units.
+func _m0_test() -> void:
+	await _level_up(false)
+	var m = RunState.party[0]
+	if not RunState.has_meta(&"m0_set") and OS.get_environment("EXPLORE_CONTINUE") == "":   # a loaded run must show what was saved
+		RunState.set_meta(&"m0_set", true)
+		var u := units[0]
+		for a in u.memorized_skills():
+			u.unmemorize(a)
+		_sync_worn()
+	print("explore: m0 %s known=%s memory=%s usable=%d picks=%d" % [Classes.name_of(m), str(m.known_skills), str(m.memory), units[0].memorized_skills().size(), m.skill_picks])
+	_open_bag()
+	var opened: bool = battle_view.equipment_window.visible
+	battle_view.equipment_window.close()
+	print("explore: m0 bag opened=%s, then mode %s" % [str(opened), Mode.keys()[mode]])
 
 
 ## Debug: EXPLORE_AUTOUSE=1 uses every prop of the location in turn, clicking the card's first enabled option each time, then
@@ -1274,7 +1674,8 @@ func start_actor_fight() -> void:
 		e.face_toward(units[trail.leader].cell)
 		enemies.append(e)
 		stage.add_unit(e)
-	fight = {"source": &"actor", "depth": loc.depth, "node_id": -1, "enc_node": n, "space": loc.id, "lair": false, "actor": a.id}
+	# A band that caught the party in a camp fights beside the camp: winning clears the room too, or its camp would stand again.
+	fight = {"source": &"actor", "depth": loc.depth, "node_id": loc.room_node if not camp.is_empty() else -1, "enc_node": n, "space": loc.id, "lair": false, "actor": a.id}
 	hud.show_explore(true)
 	hud.say("%s attacks!" % ("The band" if a.kind == &"monster" else a.name))
 	_start_combat(&"spotted")
@@ -1301,27 +1702,35 @@ func _flask() -> void:
 ## any time for banked points.
 func _level_up(asked: bool) -> void:
 	var levels := 0
-	var points := 0
 	for m in RunState.party:
 		levels += int(m.level)
-		points += int(m.discipline_points) + int(m.stat_points) + (1 if Classes.can_promote(m) else 0)
+	var points := _points()
 	var seen := int(RunState.get_meta(&"levels_seen", levels if not asked else 0))
-	if not RunState.has_meta(&"levels_seen"):
+	var first_look := not RunState.has_meta(&"levels_seen")   # a new run opens on its first skill picks
+	if first_look:
 		RunState.set_meta(&"levels_seen", levels)
 		seen = levels
 	if points == 0:
 		if asked:
 			hud.say("No points to spend.")
 		return
-	if not asked and levels <= seen:
+	if not asked and levels <= seen and not first_look:
 		return
+	if not asked and DisplayServer.get_name() == "headless" and OS.get_environment("EXPLORE_AUTOCARD") == "":
+		return   # debug runs with nobody to click
 	RunState.set_meta(&"levels_seen", levels)
 	set_card_mode(true)
 	await content.director._level_up_cards()
 	content.card.hide()
 	set_card_mode(false)
-	_refresh_hud()
+	_rebuild_party()   # the Units take on the new levels now, not at the next location
 
+
+
+## The map of this run is already built, so opening it costs no 25 s build.
+func _island_kept() -> bool:
+	var c = OverworldCacheScript.get_seed(RunState.seed)
+	return c is Dictionary and is_instance_valid(c["terrain"]) and c["map"] == RunState.map and RunState.map != null
 
 
 ## Build the island once per session (owner): when the overworld cache has no island for this seed, open the map scene in prebuild
@@ -1333,8 +1742,7 @@ func _needs_prebuild() -> bool:
 		return false
 	if OS.get_environment("EXPLORE_SHOT") != "":
 		return false
-	var c = OverworldCacheScript.get_seed(RunState.seed)
-	if c is Dictionary and is_instance_valid(c["terrain"]) and c["map"] == RunState.map and RunState.map != null:
+	if _island_kept():
 		return false
 	if RunState.map == null or RunState.explore_world == null:
 		var rng := RandomNumberGenerator.new()
@@ -1351,29 +1759,15 @@ func _needs_prebuild() -> bool:
 	return true
 
 
-## First visit of a run to an important room: the camera sweeps the scene, then settles on the party. Any input skips it (rules 12).
-func _opening_shot() -> void:
-	if loc.kind != &"room" or not Tune.OPENING_SHOT_ROOMS.has(String(loc.room_type)) or int(RunState.explore.visits.get(loc.id, 0)) != 1:
-		return
-	# Debug: EXPLORE_SWEEP=1 plays it before an EXPLORE_SHOT.
-	if DisplayServer.get_name() == "headless" or (OS.get_environment("EXPLORE_SHOT") != "" and OS.get_environment("EXPLORE_SWEEP") == ""):
-		return
-	var yaw: float = stage.yaw_degrees
-	var home: Vector3 = stage.cell_top(units[trail.leader].cell)
-	stage.set_camera_home(stage.map_center(), true, 0.01)
-	stage.yaw_degrees = yaw - Tune.OPENING_SHOT_TURN
-	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(stage, "yaw_degrees", yaw, Tune.OPENING_SHOT_TIME)
-	while tween.is_running() and not Input.is_anything_pressed():
-		await get_tree().process_frame
-	tween.kill()
-	stage.yaw_degrees = yaw
-	stage.set_camera_home(home, true, 0.35)
+func _save_shot(path: String) -> void:
+	get_viewport().get_texture().get_image().save_png(path)
+	print("explore: shot %s" % path)
 
 
 ## Debug: EXPLORE_SHOT=<png> frames the whole location, saves a screenshot and quits (with EXPLORE_START=<location>; needs a window).
 func _shot(path: String) -> void:
-	hud.show_explore(false)
+	if OS.get_environment("EXPLORE_SHOT_HUD") == "":
+		hud.show_explore(false)
 	stage.set_camera_home(stage.map_center(), true, 0.01)
 	for i in 30:
 		await get_tree().process_frame

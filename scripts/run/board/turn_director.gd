@@ -33,6 +33,7 @@ const Recruit = preload("res://scripts/run/progression/recruit_logic.gd")
 const ProgCfg = preload("res://data/run/progression_tuning.gd")
 const RivalCfg = preload("res://data/run/rival_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
 
 const DICE_EFFECTS: Array[StringName] = [&"double_die", &"short_die", &"fixed_die", &"lucky_die"]
 const HUB := BoardGraph.HUB_ID
@@ -150,7 +151,7 @@ func _grant_exp(notes: Array[String]) -> void:
 	if source == &"":
 		return
 	var amount := Progression.exp_for(source, depth, rival_lv)
-	var ups := Progression.grant(RunState.party, amount)
+	var ups := Progression.grant(RunState.party, amount, rng)
 	var line := "+%d EXP each." % amount
 	for up in ups:
 		line += " %s reached level %d!" % [Classes.name_of(up["member"]), int(up["to"])]
@@ -159,6 +160,9 @@ func _grant_exp(notes: Array[String]) -> void:
 ## Level-up card (8.2): each member with unspent points picks a discipline (and a stat at levels 3 / 5 / 7). Points can be banked.
 func _level_up_cards() -> void:
 	for m in RunState.party:
+		if m.growth_note != "":
+			await _notice("Level Up: %s" % Classes.name_of(m), "Experience tells.", m.growth_note)
+			m.growth_note = ""
 		if Classes.can_promote(m):
 			var opts: Array = []
 			for id: StringName in Classes.def_of(m)["promotes_to"]:
@@ -187,6 +191,23 @@ func _level_up_cards() -> void:
 			if pick == &"later":
 				break
 			Progression.spend_stat(m, pick)
+		while m.skill_picks > 0:
+			# Last, so a rank just raised can already open something. Nothing to offer: the pick waits for a rank that does.
+			var offer: Array = PartyUnit.skill_offer(m, rng)
+			if offer.is_empty():
+				break
+			var opts: Array = []
+			var lines := PackedStringArray()
+			for sk in offer:
+				opts.append({"id": sk.skill_id, "label": sk.display_name})
+				lines.append("%s (%d memory): %s" % [sk.display_name, sk.memory_cost, String(sk.effect_text).replace("{dmg}", sk.damage_dice)])
+			opts.append({"id": &"later", "label": "Later"})
+			var pick: StringName = await _choose("New Skill: %s" % Classes.name_of(m), "\n".join(lines), "Take one. The others may come again.", opts)
+			if pick == &"later":
+				break
+			for sk in offer:
+				if sk.skill_id == pick:
+					PartyUnit.take_skill(m, sk)
 	card.hide()
 
 ## Completes accepted quests whose room the player just cleared: their reward opens a lock for everyone (7.4).
@@ -412,7 +433,7 @@ func _land(sid: int) -> bool:
 			await _notice("Scattered Coins", "Coins glint in the dirt where someone fled in a hurry.", "+%d gold" % gold)
 		BoardGraph.SpaceType.SHRINE:
 			var lines := PackedStringArray()
-			for m in RunState.party:
+			for m in RunState.field_party():
 				var gained := Checks.heal(m, T.SHRINE_HEAL)
 				if gained > 0:
 					lines.append("%s +%d" % [Classes.name_of(m), gained])
@@ -439,6 +460,8 @@ func _enter_safe(id: int) -> bool:
 	if id == HUB or type == RunMap.NodeType.SHOP:
 		opts.append({"id": &"shop", "label": "Shop"})
 		opts.append({"id": &"recruit", "label": "Recruit (%d/%d)" % [RunState.party.size(), ProgCfg.PARTY_CAP], "disabled": RunState.party.size() >= ProgCfg.PARTY_CAP})
+	if _bench_is_here() and not RunState.bench_party().is_empty():
+		opts.append({"id": &"bench", "label": "Change who goes on"})
 	var gk := _quest(&"q_gatekeeper")
 	if id == HUB and not gk.is_empty() and not state.quests_taken.has(&"q_gatekeeper"):
 		opts.append({"id": &"gatekeeper", "label": "Talk to the gatekeeper"})
@@ -447,6 +470,9 @@ func _enter_safe(id: int) -> bool:
 	if pick == &"recruit":
 		await _recruit(id)
 		return await _enter_safe(id)
+	if pick == &"bench":
+		await _swap_bench()
+		return await _enter_safe(id)
 	if pick == &"gatekeeper":
 		state.quests_taken[&"q_gatekeeper"] = true
 		await _notice("Gatekeeper", String(gk["text"]), "Quest: clear the %s" % view.room_title(int(gk["goal"]["node"])).to_lower())
@@ -454,6 +480,8 @@ func _enter_safe(id: int) -> bool:
 	card.hide()
 	match pick:
 		&"rest":
+			if RunState.explore != null:
+				RunState.explore.bench_camp = RunState.explore.location   # the bench moves to the fire you rest at
 			_leave_for(id, "campfire")
 			return true
 		&"shop":
@@ -462,6 +490,36 @@ func _enter_safe(id: int) -> bool:
 			_leave_for(id, "shop")
 			return true
 	return false
+
+## The bench waits at the campfire last rested, or at the hub before any rest.
+func _bench_is_here() -> bool:
+	if RunState.explore == null:
+		return false
+	var camp: int = RunState.explore.bench_camp
+	return RunState.explore.location == (camp if camp >= 0 else RunState.explore_world.hub)
+
+## Who waits and who walks. Someone from the bench either fills a free place or trades with someone in the field.
+func _swap_bench() -> void:
+	var in_opts: Array = []
+	for m in RunState.bench_party():
+		in_opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s  %d/%d" % [Classes.name_of(m), m.current_hp, Checks.max_hp(m)]})
+	in_opts.append({"id": &"back", "label": "Back"})
+	var pick_in: StringName = await _choose("By the Fire", "Who comes along?", "%d of %d go on" % [RunState.field_party().size(), ProgCfg.FIELD_SIZE], in_opts)
+	if pick_in == &"back":
+		return
+	var coming = RunState.party[int(String(pick_in))]
+	if RunState.field_party().size() >= ProgCfg.FIELD_SIZE:
+		var out_opts: Array = []
+		for m in RunState.field_party():
+			out_opts.append({"id": StringName(str(RunState.party.find(m))), "label": "%s  %d/%d" % [Classes.name_of(m), m.current_hp, Checks.max_hp(m)]})
+		out_opts.append({"id": &"back", "label": "Back"})
+		var pick_out: StringName = await _choose("By the Fire", "Who stays?", "", out_opts)
+		if pick_out == &"back":
+			return
+		RunState.party[int(String(pick_out))].benched = true
+	coming.benched = false
+	if view.has_method(&"on_party_changed"):
+		view.on_party_changed()
 
 ## Returns true when the party may go on into the castle (2 Sigils, 11.2). The gate never stays open: each actor needs its own.
 func _castle_gate() -> bool:
@@ -523,7 +581,7 @@ func _trap(sid: int) -> void:
 			await _notice("Trap Disarmed", "%s cuts the line and lowers the weight. The road is safe now." % Classes.name_of(m), "Trap removed")
 			return
 	var lines := PackedStringArray()
-	for r in Checks.roll_all(RunState.party, &"dex", dc, rng):
+	for r in Checks.roll_all(RunState.field_party(), &"dex", dc, rng):
 		var who = r["member"]
 		if r["pass"]:
 			lines.append("%s %d - dodged" % [who.unit_data.display_name, int(r["total"])])
@@ -607,7 +665,7 @@ func _apply_outcome(o: Dictionary, depth: int, dc: int) -> String:
 		parts.append("+%d HP" % total)
 	if o.has("hurt"):
 		var hurt := 0
-		var rolls: Array = Checks.roll_all(RunState.party, o.get("save", &"con"), dc, rng) if o.has("save") else []
+		var rolls: Array = Checks.roll_all(RunState.field_party(), o.get("save", &"con"), dc, rng) if o.has("save") else []
 		for m in _living():
 			var saved := false
 			for r in rolls:
@@ -671,17 +729,17 @@ func _door(lock_id: int) -> bool:
 		var req: Dictionary = lk["reqs"][k]
 		match req["kind"]:
 			&"stat":
-				var who = Checks.requirement_met(req, RunState.party, RunState.bag, {})
+				var who = Checks.requirement_met(req, RunState.field_party(), RunState.bag, {})
 				lines.append("%s %+d  %s" % [Checks.STAT_LABELS[req["stat"]], int(req["value"]), ("(" + who.unit_data.display_name + " can)") if who != null else "(nobody)"])
 				if who != null:
 					opts.append({"id": StringName("req:%d" % k), "label": "%s forces it" % who.unit_data.display_name})
 			&"rank":
-				var who = Checks.requirement_met(req, RunState.party, RunState.bag, {})
+				var who = Checks.requirement_met(req, RunState.field_party(), RunState.bag, {})
 				lines.append("%s rank %d  %s" % [String(req["discipline"]).capitalize(), int(req["value"]), ("(" + who.unit_data.display_name + " can)") if who != null else "(nobody)"])
 				if who != null:
 					opts.append({"id": StringName("req:%d" % k), "label": "%s opens it (%s)" % [who.unit_data.display_name, String(req["discipline"]).capitalize()]})
 			&"item":
-				var has := Checks.requirement_met(req, RunState.party, RunState.bag, {}) != null
+				var has := Checks.requirement_met(req, RunState.field_party(), RunState.bag, {}) != null
 				lines.append("Iron Key  %s" % ("(in your bag)" if has else "(not found yet)"))
 				if has:
 					opts.append({"id": StringName("key:%d" % k), "label": "Use the Iron Key"})
@@ -960,11 +1018,14 @@ func _recruit(id: int) -> void:
 	m.equipment = Equipment.new()
 	RunState.gold -= int(o["price"])
 	Recruit.fill(m, o, RunState.party.map(func(p) -> String: return p.member_name), Profile.has_unlock(&"recruits"))
+	m.known_skills = []
+	m.skill_picks = m.level
+	m.benched = RunState.field_party().size() >= ProgCfg.FIELD_SIZE
 	for it in m.unit_data.starting_equipment:
 		m.equipment.try_equip(it)
 	RunState.party.append(m)
 	state.flask.append(T.FLASK_CHARGES_PER_UNIT)
-	await _notice("Recruit", "%s joins the party." % Classes.name_of(m), "Level %d" % m.level)
+	await _notice("Recruit", "%s goes to wait by the fire." % Classes.name_of(m) if m.benched else "%s joins the party." % Classes.name_of(m), "Level %d" % m.level)
 
 func _fight_actor(a: RefCounted, n) -> void:
 	card.hide()
@@ -1023,7 +1084,7 @@ func _cover(biome: StringName) -> String:
 	return "tall grass"
 
 func _living() -> Array:
-	return RunState.party.filter(func(m) -> bool: return m.current_hp > 0)
+	return RunState.field_party().filter(func(m) -> bool: return m.current_hp > 0)
 
 func _party_alive() -> bool:
 	return not _living().is_empty()
@@ -1038,7 +1099,7 @@ func _flask_targets() -> Array:
 	var out: Array = []
 	for i in RunState.party.size():
 		var m = RunState.party[i]
-		if i < state.flask.size() and int(state.flask[i]) > 0 and m.current_hp > 0 and m.current_hp < Checks.max_hp(m):
+		if not m.benched and i < state.flask.size() and int(state.flask[i]) > 0 and m.current_hp > 0 and m.current_hp < Checks.max_hp(m):
 			out.append(i)
 	return out
 

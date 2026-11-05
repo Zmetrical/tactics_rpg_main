@@ -24,9 +24,22 @@ class PartyMember extends RefCounted:
 	var rank_bonus := {}       # discipline id -> extra ranks
 	var stat_bonus := {}       # &"str" .. &"wis" -> + mod
 	var hp_bonus := 0
+	# Builds (docs/decisions/2026-11-02-demo-direction.md). null = a member from an older save: it knows what its ranks allow, as it did.
+	var known_skills = null    # Array of skill ids the player picked
+	var memory = null          # Array of ability names in memory slots; null = the default fill
+	var skill_picks := 0       # picks owed: 1 to start, 1 per level
+	var growth_note := ""      # what the last levels rolled, shown on the next level-up card
+	var benched := false       # waits at the campfire last rested (ExploreState.bench_camp), out of the field
 
 	func max_hp() -> int:
 		return int(unit_data.max_hp) + hp_bonus
+
+## Who is out on the road: everyone not on the bench.
+func field_party() -> Array:
+	return party.filter(func(m) -> bool: return not m.benched)
+
+func bench_party() -> Array:
+	return party.filter(func(m) -> bool: return m.benched)
 
 var seed: int = 0
 var rng := RandomNumberGenerator.new()
@@ -73,6 +86,8 @@ func new_run(p_seed: int) -> void:
 		member.unit_data = load(path)
 		member.member_name = Recruits.STARTING.get(path, "")
 		member.current_hp = member.unit_data.max_hp
+		member.known_skills = []
+		member.skill_picks = 1
 		member.equipment = Equipment.new()
 		Classes.apply_limits(member.equipment, Classes.id_of(member))
 		for item in member.unit_data.starting_equipment:

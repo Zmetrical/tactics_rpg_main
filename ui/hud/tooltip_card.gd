@@ -22,6 +22,8 @@ const Palette = preload("res://ui/theme/gbc_palette.gd")
 const UiTheme = preload("res://ui/theme/tactics_theme.tres")
 const HudStyle = preload("res://ui/hud/hud_style.gd")
 const Keywords = preload("res://scripts/spells/keywords.gd")
+## An ability's tip ("card": true) is drawn as a portrait card instead. See ui/hud/ability_card.gd.
+const AbilityCard = preload("res://ui/hud/ability_card.gd")
 
 const WIDTH := 300.0
 ## Width the text can use: the card minus the frame's left / right content margin (10 each, see _card()).
@@ -39,6 +41,8 @@ const KEYWORD_TEXT_W := KEYWORD_WIDTH - 20.0
 const CARD_GAP := 4
 
 static func build(tip: Dictionary) -> Control:
+	if tip.get("card", false):
+		return AbilityCard.new(tip)
 	var box := VBoxContainer.new()
 	var card := _card(WIDTH, box)
 
@@ -86,7 +90,7 @@ static func build(tip: Dictionary) -> Control:
 			_add_text(head, heading, Palette.INK, false, false, HEADING_W)
 			box.add_child(head)
 		for line in lines:
-			_add_text(box, "- %s" % String(line), Palette.INK, false, false)
+			_add_row(box, "-", Palette.INK, String(line), BULLET_TAG_W)
 	var footer: Array = tip.get("footer", [])
 	if not footer.is_empty():
 		box.add_child(_gap(2))

@@ -224,13 +224,18 @@ static func _apply_to(battle: Object, user: Unit, a: Ability, v: Unit) -> Dictio
 				bump = battle._push(user, v, row)
 				if not bump.is_empty() or not v.is_alive():
 					break
-			return bump if not bump.is_empty() else row
+			if bump.is_empty():
+				return row
+			if row.has("pushed_from"):   # it moved before it hit something: the bump's row carries the slide
+				bump["pushed_from"] = row["pushed_from"]
+				bump["pushed_height"] = row["pushed_height"]
+			return bump
 		&"silence_save":
 			var save: Dictionary = Rules.resolve_save(Rules.roll_d20(battle.rng), user, v, a)
 			battle.log_message.emit("%s rolls %d vs DC %d" % [v.unit_name, int(save["total"]), int(save["dc"])])
 			if save["success"]:
 				return _word_row(v, "RESISTED")
-			v.add_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.MAGICAL], maxi(amount, 1))
+			v.add_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.MAGICAL], maxi(amount, 1) + 1)   # +1: its own turn start ticks one off before it acts
 			return _word_row(v, "SILENCED")
 	return {}
 
@@ -291,7 +296,7 @@ static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Abili
 		var count := int(attacker.item_state.get(&"slow_hits", 0)) + 1
 		if count >= slow.every:
 			count = 0
-			if victim.add_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL], roundi(slow.amount)):
+			if victim.add_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL], roundi(slow.amount) + 1):   # +1: its own turn start ticks one off before it walks
 				battle.log_message.emit("%s is Slowed" % victim.unit_name)
 		attacker.item_state[&"slow_hits"] = count
 	return rows
@@ -477,7 +482,7 @@ static func passive_text(p: ItemPassive) -> String:
 	return ""
 
 ## Every line the forecast adds for what items would do on this blow, on either side.
-static func forecast_lines(attacker: Unit, target: Unit, a: Ability) -> Array[String]:
+static func forecast_lines(attacker: Unit, target: Unit, a: Ability, all_units: Array) -> Array[String]:
 	var lines: Array[String] = []
 	var physical := a.damage_type == Ability.DamageType.PHYSICAL
 	var hostile := attacker.side != target.side
@@ -498,7 +503,7 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability) -> Array[St
 		if rust != null:
 			lines.append("On hit: physical resist -%d%% for %d turns" % [_percent(rust.amount), rust.every])
 		var extra := advantage_bonus(attacker)
-		if extra > 0 and Rules.get_roll_mode(attacker, target, a, []) == Rules.Mode.ADV:
+		if extra > 0 and Rules.get_roll_mode(attacker, target, a, all_units) == Rules.Mode.ADV:
 			lines.append("Advantage: +%d damage" % extra)
 		if first_hit_less(target) > 0:
 			lines.append("Target's first hit this round: %d less" % first_hit_less(target))

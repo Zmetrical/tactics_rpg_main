@@ -332,7 +332,7 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 				if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
 					lines.append("Disadvantage: enemy adjacent")
 					break
-	lines.append_array(ItemEffects.forecast_lines(attacker, target, ability))
+	lines.append_array(ItemEffects.forecast_lines(attacker, target, ability, all_units))
 	return lines
 
 ## What this attack would do for the Battery, for the forecast: the pip it earns, or why it earns none.

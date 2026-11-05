@@ -42,6 +42,7 @@ func _init() -> void:
 	_test_hotbar_clicks()
 	_test_passives()
 	_test_ai_items()
+	_test_review_fixes()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -1078,3 +1079,84 @@ func _test_ai_items() -> void:
 	mender.physical_armor = mender.max_physical_armor
 	b._run_ai(mender)
 	_check("the AI really uses it: the ally is healed", wounded.hp > 8)
+
+# --- Stage 2 review ---------------------------------------------------------------
+
+func _test_review_fixes() -> void:
+	# A 1-turn status has to last through the victim's own next turn: start_turn ticks before it acts.
+	var rows := _pair()
+	var attacker: Unit = rows[0]
+	var victim: Unit = rows[1]
+	var b: Battle = rows[2]
+	_wear(attacker, _passive(&"slow_every_n", 1.0, 0, 1))
+	var rate := victim.tiles_per_ap()
+	_hit(b, attacker, victim, 1)
+	victim.start_turn()
+	_check("Slowed 1 turn slows its next turn", is_equal_approx(victim.tiles_per_ap(), rate * 0.5))
+	victim.start_turn()
+	_check("Slowed 1 turn is over after it", is_equal_approx(victim.tiles_per_ap(), rate))
+
+	var hush := _active(&"silence_save", 1, 4)
+	hush.roll = Ability.Roll.SAVE
+	var quiet := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var mute := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	mute.prof = -50
+	b = _arena([quiet, mute])
+	_give(quiet, hush)
+	b.use_ability(quiet, hush, mute.cell)
+	var spell := Ability.new()
+	spell.slot_level = 1
+	mute.start_turn()
+	_check("Silenced 1 turn silences its next turn", mute.silenced_from(spell))
+	mute.start_turn()
+	_check("Silenced 1 turn is over after it", not mute.silenced_from(spell))
+
+	# The Advantage line has to read the same units the attack does.
+	var sword := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var mark := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var beside := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	var longsword: Item = load("res://data/items/longsword.tres")
+	sword.equipment.try_equip(longsword, Equipment.Slot.PRIMARY)
+	_wear(sword, _passive(&"advantage_damage", 2.0))
+	var all := [sword, mark, beside]
+	_check("no Advantage: the forecast doesn't promise +2", not " ".join(Rules.explain(sword, mark, longsword.ability, all)).contains("+2 damage"))
+	all = [sword, mark]
+	_check("real Advantage: the forecast says +2", " ".join(Rules.explain(sword, mark, longsword.ability, all)).contains("+2 damage"))
+
+	# A push that moves and then bumps still slides the unit it moved.
+	var pusher := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var shoved := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	b = _arena([pusher, shoved, _bare(Unit.Side.ENEMY, Vector2i(0, 7))])
+	pusher.cell = Vector2i(4, 1)
+	shoved.cell = Vector2i(6, 1)
+	var gale := _give(pusher, _active(&"push", 2, 4))
+	var shown := []
+	b.action_executed.connect(func(_u: Unit, _a: Ability, _c: Vector2i, results: Array, _t: String) -> void: shown.append_array(results))
+	b.use_ability(pusher, gale, shoved.cell)
+	_check("moved one tile, then bumped", shoved.cell == Vector2i(7, 1) and shoved.hp == 40 - Tuning.PUSH_BUMP_DAMAGE)
+	_check("the row still slides it", shown.size() == 1 and shown[0].get("pushed_from") == Vector2i(6, 1))
+
+	# An index into abilities goes stale when an earlier item's stack empties.
+	var drinker := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	drinker.equipment.try_equip(load("res://data/items/health_potion.tres"), Equipment.Slot.MAIN_1)
+	var mail := _give(drinker, _active(&"reflect", 30))
+	var draught: Ability = drinker.equipment.get_item(Equipment.Slot.MAIN_1).ability
+	var ui = load("res://ui/hud/battle_ui.gd").new()
+	ui._active = drinker
+	ui._aim_id = drinker.abilities.find(draught)
+	ui._aim_ability = draught
+	_check("the HUD aims what was picked", ui._aimed_ability() == draught)
+	drinker.equipment.unequip(Equipment.Slot.MAIN_1)
+	_check("the next item is really at that index", drinker.abilities[ui._aim_id] == mail)
+	_check("a stack gone: the HUD doesn't aim the next item", ui._aimed_ability() == null)
+	ui.free()
+
+	# Only a blow meets the first-hit reduction, not a heal.
+	var healer := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
+	var shielded := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	_wear(shielded, _passive(&"first_hit_less", 3.0))
+	var salve := SkillDef.new()
+	salve.heals = true
+	salve.roll = Ability.Roll.AUTO
+	salve.damage_bonus = 8
+	_check("a heal forecast keeps its full number", int(load("res://ui/hud/attack_forecast.gd").build(healer, shielded, salve, Rules.Mode.NORMAL)["dmg"]) == 8)

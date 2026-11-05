@@ -132,6 +132,7 @@ var _resume: State = State.IDLE
 var _attack_active := false
 var _unlock_after_log := false   # an enemy attack finished while its log is still held: unlock when it is dismissed
 var _aim_id := -1   # the ability being aimed (index into Unit.abilities), or -1
+var _aim_ability: Ability = null   # what that index meant when picked: a used-up stack shifts the list under it
 var _aim_tier := 1   # the tier it is being aimed at; battle_view tells us through set_aim_tier()
 var _camera: Camera3D = null
 var _anchor_provider := Callable()
@@ -626,7 +627,7 @@ func _apply() -> void:
 func _aimed_ability() -> Ability:
 	if _active == null or _aim_id < 0 or _aim_id >= _active.abilities.size():
 		return null
-	return _active.abilities[_aim_id]
+	return _active.abilities[_aim_id] if _active.abilities[_aim_id] == _aim_ability else null
 
 # --- Bar choices ----------------------------------------------------------------------
 
@@ -642,6 +643,7 @@ func _on_action_picked(action_id: int) -> void:
 		aim_tier_up_requested.emit()
 		return
 	_aim_id = action_id
+	_aim_ability = _active.abilities[action_id] if _active != null and action_id >= 0 and action_id < _active.abilities.size() else null
 	_aim_tier = 1
 	if state == State.ROOT_MENU:
 		_enter(State.TARGET_SELECT)

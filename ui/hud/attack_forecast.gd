@@ -23,7 +23,7 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 	if mode == Rules.Mode.ADV and ability.roll == Ability.Roll.ATTACK:
 		bonus += ItemEffects.advantage_bonus(attacker)
 	var matchup := Rules.matchup_mult(attacker, defender, ability)
-	var less := ItemEffects.first_hit_less(defender)   # an item on the target takes this off the first hit
+	var less := 0 if ability.get("heals") == true else ItemEffects.first_hit_less(defender)   # an item on the target takes this off the first blow
 	var dmg_min := maxi(roundi(maxi(dice.x + bonus, 0) * matchup) - less, 0)
 	var dmg_max := maxi(roundi(maxi(dice.x * dice.y + bonus, 0) * matchup) - less, 0)
 	var dmg_avg := maxi(roundi(maxi(roundi(dice.x * (dice.y + 1) / 2.0) + bonus, 0) * matchup) - less, 0)

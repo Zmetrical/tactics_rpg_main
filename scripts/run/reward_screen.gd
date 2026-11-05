@@ -1,10 +1,11 @@
 extends Control
-## After a won fight: gold, the rolled gear (added to RunState.bag), and the existing equipment window
+## After a won fight: gold, the rolled gear (to a member's first free slot, else RunState.bag), and the existing equipment window
 ## so gear can be changed before the next node. No rules here beyond calling Loot.
 ## Exploration adds it over the running scene as a popup (live_units set first); it then emits closed and frees itself.
 
 signal closed
 
+const Classes = preload("res://scripts/progression/classes.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Loot = preload("res://scripts/run/loot.gd")
@@ -31,19 +32,7 @@ func _ready() -> void:
 	if RunState.node_for_encounter() != null:
 		node = RunState.node_for_encounter()
 	_is_boss = node.type == RunMap.NodeType.BOSS
-
-	var gold := Loot.gold_for(node, RunState.rng)
-	RunState.gold += gold
-	gold_label.text = "Gold +%d   (total %d)" % [gold, RunState.gold]
-
-	if _is_boss:   # the boss keeps its bigger reward: everything, no choice
-		for i in Loot.rolls_for(node):
-			var item := Loot.roll_item(RunState.rng, node.depth())
-			var added := RunState.bag.add(item) != null
-			cards.add_child(_make_card(item, added))
-	elif Loot.rolls_for(node) > 0:
-		_offer(node)
-
+	# The Units come first: a gain goes into their free slots, and the window and the party are kept in step from them.
 	if not live_units.is_empty():
 		var bg: ColorRect = $Bg
 		bg.color = Color(0.0, 0.0, 0.0, 0.45)   # the scene stays in view behind it
@@ -52,6 +41,18 @@ func _ready() -> void:
 	else:
 		for member in RunState.party:
 			_units.append(_make_unit(member))
+
+	var gold := Loot.gold_for(node, RunState.rng)
+	RunState.gold += gold
+	gold_label.text = "Gold +%d   (total %d)" % [gold, RunState.gold]
+
+	if _is_boss:   # the boss keeps its bigger reward: everything, no choice
+		for i in Loot.rolls_for(node):
+			var item := Loot.roll_item(RunState.rng, node.depth())
+			cards.add_child(_make_card(item, _take(item)))
+	elif Loot.rolls_for(node) > 0:
+		_offer(node)
+
 	window.set_party(_units)
 	window.unit_requested.connect(_open_unit)
 	window.equipment_changed.connect(_sync_unit)
@@ -78,11 +79,11 @@ func _offer(node: RunMap.MapNode) -> void:
 		button.text = "Take"
 		var note := Label.new()
 		button.pressed.connect(func() -> void:
-			if Loot.take(item, RunState.bag):
-				note.text = "Added to bag"
+			if _take(item):
+				note.text = "Taken"
 				finish.call()
 			else:
-				note.text = "Bag full: free room in Equip, then take")
+				note.text = "No free slot and the stash is full: free a slot in Equip, then take")
 		box.add_child(button)
 		box.add_child(note)
 		take_buttons.append(button)
@@ -106,10 +107,17 @@ func _make_card(item: Item, added: bool, show_bag := true) -> PanelContainer:
 	if item.ability != null and not item.ability.damage_dice.is_empty():
 		RunUi.label(box, "Damage: %s%+d" % [item.ability.damage_dice, item.ability.damage_bonus], Palette.INK_LIGHT)
 	if show_bag and added:
-		RunUi.label(box, "Added to bag", Palette.ACCENT)
+		RunUi.label(box, "Taken", Palette.ACCENT)
 	elif show_bag:
-		RunUi.label(box, "Bag full - Discard", Palette.HP_RED)
+		RunUi.label(box, "No room: left behind", Palette.HP_RED)
 	return panel
+
+## A gain goes to the first member with a free slot, else the stash (Loot.take). The member is synced at once.
+func _take(item: Item) -> bool:
+	var ok := Loot.take(item, RunState.bag, _units)
+	if ok:
+		_sync_all()
+	return ok
 
 ## The window edits Units, so each party member gets one with its HP and worn gear.
 func _make_unit(member) -> Unit:
@@ -131,12 +139,7 @@ func _sync_unit(u: Unit) -> void:
 	var i := _units.find(u)
 	if i < 0 or not live_units.is_empty():   # a popup's Units are the party's own: the scene syncs them when it closes
 		return
-	var worn := Equipment.new()
-	for slot in Equipment.ALL_SLOTS:
-		var item: Item = u.equipment.get_item(slot)
-		if item != null:
-			worn.try_equip(item, slot)
-	RunState.party[i].equipment = worn
+	RunState.party[i].equipment = Classes.rebuild_worn(RunState.party[i], u)
 
 func _sync_all() -> void:
 	for u in _units:

@@ -423,7 +423,7 @@ func _use_scene_prop(rec: Dictionary) -> bool:
 			var got := ""
 			if RunState.rng.randf() < Tune.SEARCH_ITEM_CHANCE:
 				var item = Loot.roll_item(RunState.rng, depth, 0)
-				if item != null and RunState.bag.add(item) != null:
+				if item != null and RunState.give(null, item):
 					got = item.display_name
 			if got == "":
 				var gold := roundi(float(RunState.rng.randi_range(Tune.SEARCH_GOLD_MIN, Tune.SEARCH_GOLD_MAX)) * (1.0 + BoardTune.GOLD_DEPTH_SCALE * float(depth)))
@@ -458,7 +458,7 @@ func _use_scene_prop(rec: Dictionary) -> bool:
 				await director._notice("Weapon Rack", "It comes apart in the hand.", "Nothing")
 				return true
 			var item = Loot.roll_item(RunState.rng, depth, 0)
-			var took: bool = item != null and RunState.bag.add(item) != null
+			var took: bool = item != null and RunState.give(null, item)
 			await director._notice("Weapon Rack", "It comes free, and it is still good." if took else "It comes free, but the bag is full.", item.display_name if took else "Nothing taken")
 	return true
 

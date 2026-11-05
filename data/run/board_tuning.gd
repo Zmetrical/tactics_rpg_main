@@ -97,7 +97,7 @@ const RIVALS := [
 	{"name": "Mira", "color": Color("#3f9a5a"), "party": ["res://data/units/ranger.tres", "res://data/units/goblin_archer.tres"]},
 	{"name": "Sable", "color": Color("#7b5ea7"), "party": ["res://data/units/ranger.tres", "res://data/units/mage.tres"]},
 ]
-const RIVAL_START_GOLD := 50              # = RunTuning.START_GOLD
+const RIVAL_START_GOLD := 80              # = RunTuning.START_GOLD
 const RIVAL_FIGHT_MIN := 0.85             # win chance a greedy rival wants before it starts a fight it can choose
 const RIVAL_REST_BELOW := 0.6             # HP share under which it heads for a campfire
 const RIVAL_FLASK_BELOW := 0.45           # HP share under which it drinks before rolling

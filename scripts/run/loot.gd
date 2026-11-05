@@ -1,7 +1,9 @@
 extends RefCounted
 ## Gear picks and gold for a won encounter. Static, pure logic, every pick comes from the rng you pass in.
-## Items are fixed: no rarity, no affixes. The base items in data/items/*.tres are never touched: a pick is a duplicate().
+## Items are fixed (docs/inventory/itemization.md "How items are gained"): a card is a basic or an upgraded item, upgraded
+## more often deeper in (upgraded_chance), about 1 in 6 is cursed, and artifacts never appear. A pick is Item.instance().
 
+const Catalog = preload("res://scripts/inventory/catalog.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const RunMap = preload("res://scripts/world/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
@@ -15,59 +17,74 @@ const CURSED_CHANCE := 1.0 / 6.0
 const USABLE_MIN := 2
 const SKIP_GOLD_BASE := 20
 const SKIP_GOLD_PER_LAYER := 5
+## Upgraded share of the plain cards at depth 0 and at RunTuning.BOSS_LAYER; straight between.
+const UPGRADED_START := 0.15
+const UPGRADED_DEEP := 0.40
+## An event's `item` bonus adds this to the upgraded chance.
+const BONUS_UPGRADED := 0.2
 
-const ITEMS_DIR := "res://data/items"
-
-static var _bases: Array[Item] = []
+static var _basics: Array[Item] = []
+static var _upgraded: Array[Item] = []
 static var _cursed: Array[Item] = []
 
-## Every non-consumable, non-cursed base item, sorted by path so the same rng gives the same pick.
+static func _sort() -> void:
+	if not _basics.is_empty():
+		return
+	for item in Catalog.all():
+		if item.item_type in [Item.ItemType.CONSUMABLE, Item.ItemType.KEY] or item.category in [Item.Category.NONE, Item.Category.ARTIFACT]:
+			continue
+		if item.cursed or item.category == Item.Category.CURSED:
+			_cursed.append(item)
+		elif item.recipe.is_empty():
+			_basics.append(item)
+		else:
+			_upgraded.append(item)
+
+## Every item a card or an event may give that isn't cursed: basics, then upgraded. Sorted by path (Catalog).
 static func base_items() -> Array[Item]:
-	if not _bases.is_empty():
-		return _bases
-	var files: Array[String] = []
-	for f in DirAccess.get_files_at(ITEMS_DIR):
-		var file := f.trim_suffix(".remap")  # exported builds list resources as <n>.tres.remap
-		if file.ends_with(".tres"):
-			files.append(file)
-	files.sort()
-	for file in files:
-		var item := load("%s/%s" % [ITEMS_DIR, file]) as Item
-		if item != null and item.item_type != Item.ItemType.CONSUMABLE:
-			if item.cursed:
-				_cursed.append(item)
-			else:
-				_bases.append(item)
-	return _bases
+	_sort()
+	return _basics + _upgraded
+
+static func upgraded_chance(depth: int) -> float:
+	return lerpf(UPGRADED_START, UPGRADED_DEEP, clampf(float(depth) / float(RunTuning.BOSS_LAYER), 0.0, 1.0))
 
 ## Three different items, at least USABLE_MIN of them usable by a living member. About CURSED_CHANCE of cards are cursed.
+## Each card picks its tier first and then an item of that tier not yet shown, so the shares hold whatever the pools' sizes.
 static func offer(rng: RandomNumberGenerator, node: RunMap.MapNode, party: Array, count := OFFER_SIZE) -> Array[Item]:
-	var pool := base_items()
-	var out: Array[Item] = []
-	var used := {}
-	while out.size() < count:
-		var is_cursed := rng.randf() < CURSED_CHANCE
-		var base: Item = _cursed[rng.randi() % _cursed.size()] if is_cursed else pool[rng.randi() % pool.size()]
-		if used.has(base):
-			continue
-		used[base] = true
-		out.append(base.duplicate() as Item)
+	_sort()
+	var chance := upgraded_chance(node.depth())
+	var picks: Array[Item] = []
+	var pools: Array = []
+	for i in count:
+		var pool: Array[Item] = _cursed if rng.randf() < CURSED_CHANCE else (_upgraded if rng.randf() < chance else _basics)
+		var base := _draw(rng, pool, picks, [])
+		if base == null:
+			pool = _basics
+			base = _draw(rng, pool, picks, [])
+		picks.append(base)
+		pools.append(pool)
 	if not _living(party).is_empty():
-		var usable := out.filter(func(it: Item) -> bool: return usable_by(it, party)).size()
-		for i in out.size():
+		var usable := picks.filter(func(it: Item) -> bool: return usable_by(it, party)).size()
+		for i in picks.size():
 			if usable >= USABLE_MIN:
 				break
-			if usable_by(out[i], party):
+			if usable_by(picks[i], party):
 				continue
-			var swap := _usable_base(rng, party, used)
-			used[swap] = true
-			out[i] = swap.duplicate() as Item
-			usable += 1
+			var swap := _draw(rng, pools[i], picks, party)
+			if swap == null:
+				swap = _draw(rng, _basics, picks, party)
+			if swap != null:
+				picks[i] = swap
+				usable += 1
+	var out: Array[Item] = []
+	for base in picks:
+		out.append(base.instance())
 	return out
 
-static func _usable_base(rng: RandomNumberGenerator, party: Array, used: Dictionary) -> Item:
-	var pool := base_items().filter(func(it: Item) -> bool: return not used.has(it) and usable_by(it, party))
-	return pool[rng.randi() % pool.size()]
+## An item of `pool` not in `taken`, usable by `party` when it is given; null when none is left.
+static func _draw(rng: RandomNumberGenerator, pool: Array[Item], taken: Array[Item], party: Array) -> Item:
+	var left := pool.filter(func(it: Item) -> bool: return not taken.has(it) and (party.is_empty() or usable_by(it, party)))
+	return left[rng.randi() % left.size()] if not left.is_empty() else null
 
 static func _living(party: Array) -> Array:
 	return party.filter(func(m) -> bool: return m.current_hp > 0)
@@ -85,16 +102,26 @@ static func usable_by(item: Item, party: Array) -> bool:
 static func skip_gold(node: RunMap.MapNode) -> int:
 	return (SKIP_GOLD_BASE + SKIP_GOLD_PER_LAYER * node.depth()) / 2
 
-## False when the bag has no room: the card stays open, so the item isn't lost.
-static func take(item: Item, bag: Object) -> bool:
+## A gain goes to the first living unit with a free slot for it, else the bag. False when neither has room:
+## the card stays open, so the item isn't lost. `units` are anything with equipment and current_hp (or hp).
+static func take(item: Item, bag: Object, units: Array = []) -> bool:
+	for u in units:
+		var hp = u.get("current_hp") if "current_hp" in u else u.get("hp")
+		if hp != null and int(hp) <= 0:
+			continue
+		var slot: int = u.equipment.first_free_for(item)
+		if slot != Equipment.Slot.NONE and u.equipment.try_equip(item, slot).ok:
+			return true
 	return bag.add(item) != null
 
-## One base item at random, as a plain copy. `layer` and `bonus` are kept so callers need no change.
-static func roll_item(rng: RandomNumberGenerator, _layer: int, _bonus: int = 0) -> Item:
-	var bases := base_items()
-	return bases[rng.randi() % bases.size()].duplicate() as Item
+## One item for an event, a chest or a dig: the cards' pool without cursed items. `bonus` > 0 adds BONUS_UPGRADED.
+static func roll_item(rng: RandomNumberGenerator, layer: int, bonus: int = 0) -> Item:
+	_sort()
+	var chance := upgraded_chance(layer) + (BONUS_UPGRADED if bonus > 0 else 0.0)
+	var pool: Array[Item] = _upgraded if rng.randf() < chance and not _upgraded.is_empty() else _basics
+	return pool[rng.randi() % pool.size()].instance()
 
-## Gold for winning at `node`: battle 15-25 + 5 per layer, elite x2, boss flat.
+## Gold for winning at `node`: a battle pays BATTLE_GOLD_MIN to MAX plus GOLD_PER_LAYER a layer, elite x2, boss flat.
 static func gold_for(node: RunMap.MapNode, rng: RandomNumberGenerator) -> int:
 	if node.type == RunMap.NodeType.BOSS:
 		return RunTuning.BOSS_GOLD

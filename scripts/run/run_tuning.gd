@@ -25,10 +25,11 @@ const ELITE_MIN_LAYER := 4
 const SHOP_MIN_LAYER := 2
 
 # --- Economy ---
-const START_GOLD := 50
-const BATTLE_GOLD_MIN := 20
-const BATTLE_GOLD_MAX := 30
-const GOLD_PER_LAYER := 5
+## Starting values for a run's gold target of about 2,000 (docs/inventory/itemization.md); the sim sets the final ones.
+const START_GOLD := 80
+const BATTLE_GOLD_MIN := 50
+const BATTLE_GOLD_MAX := 75
+const GOLD_PER_LAYER := 12
 const ELITE_GOLD_MULT := 2
 const BOSS_GOLD := 100
 const REWARD_ITEMS := 2

@@ -44,5 +44,5 @@ const HP_UTILITY := 0.4
 const ELIMINATE_UTILITY := 40.0  # a rival out of the race is worth this (x rivalry) to the winner: one less racer          # utility per expected HP lost x hp_value
 
 # --- Economy (10) ---
-const RIVAL_START_GOLD := 50     # = RunTuning.START_GOLD
+const RIVAL_START_GOLD := 80     # = RunTuning.START_GOLD
 const GEAR_PRICE_EST := 30       # plan estimate of a gear buy

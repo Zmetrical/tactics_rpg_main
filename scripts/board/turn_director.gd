@@ -618,7 +618,7 @@ func _treasure(sid: int) -> void:
 	RunState.gold += gold
 	var item: ItemScript = Loot.roll_item(rng, s.depth, 1 if better else 0)
 	var got := "+%d gold" % gold
-	if item != null and RunState.bag.add(item) != null:
+	if item != null and RunState.give(null, item):
 		got += ", %s" % item.display_name
 	await _notice("Treasure", "The chest gives up its contents." if better else "You pry the lid open.", got)
 
@@ -676,7 +676,7 @@ func _apply_outcome(o: Dictionary, depth: int, dc: int) -> String:
 		parts.append("-%d HP" % hurt)
 	if o.has("item"):
 		var item: ItemScript = Loot.roll_item(rng, depth, int(o["item"]))
-		if item != null and RunState.bag.add(item) != null:
+		if item != null and RunState.give(null, item):
 			parts.append(item.display_name)
 	return ", ".join(parts)
 

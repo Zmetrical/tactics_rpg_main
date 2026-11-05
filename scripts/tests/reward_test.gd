@@ -8,6 +8,7 @@ const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const RunMap = preload("res://scripts/world/run_map.gd")
+const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const ShopLogic = preload("res://scripts/run/shop_logic.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
@@ -30,6 +31,7 @@ func _init() -> void:
 	_test_pool()
 	_test_offer()
 	_test_gaps()
+	_test_tiers()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -117,7 +119,7 @@ func _test_pool() -> void:
 	var cursed := items.filter(func(i: Item) -> bool: return i.cursed)
 	var plain := items.size() - cursed.size()
 	print("note  %d items, %d cursed" % [plain, cursed.size()])
-	_check("about_40_items", plain >= 38 and plain <= 46)
+	_check("about_40_items", plain >= 38 and plain <= 47)   # 47 with the stand-in Last Light; Task 16 replaces the catalog
 	_check("six cursed items", cursed.size() == 6)
 	var families := {}
 	for it in items:
@@ -221,3 +223,81 @@ func _test_gaps() -> void:
 	_check("member_max_hp_returns", Progression.max_hp(m) == full)
 	var weak := _member("mage")
 	_check("usable_by is a class check: mage can't lift a greataxe", not Loot.usable_by(_item("greataxe"), [weak]))
+
+## Cards by depth (docs/inventory/itemization.md "How items are gained"): upgraded share among the plain cards, cursed among all.
+func _tier_share(depth: int, offers: int) -> Dictionary:
+	var party: Array = [_member("fighter"), _member("ranger"), _member("mage")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77 + depth
+	var node := _node()
+	node.layer = depth
+	var out := {"cards": 0, "cursed": 0, "upgraded": 0, "artifact": 0, "two_usable": true, "copies": true}
+	for i in offers:
+		var offer: Array[Item] = Loot.offer(rng, node, party)
+		var usable := 0
+		for it in offer:
+			out.cards += 1
+			out.cursed += 1 if it.cursed else 0
+			out.upgraded += 1 if not it.recipe.is_empty() and not it.cursed else 0
+			out.artifact += 1 if it.category == Item.Category.ARTIFACT else 0
+			out.copies = out.copies and it.resource_path == "" and it.base_path() != ""
+			usable += 1 if Loot.usable_by(it, party) else 0
+		out.two_usable = out.two_usable and usable >= Loot.USABLE_MIN
+	return out
+
+func _test_tiers() -> void:
+	_check("upgraded chance starts at 15%", is_equal_approx(Loot.upgraded_chance(0), 0.15))
+	_check("upgraded chance reaches 40% at the boss", is_equal_approx(Loot.upgraded_chance(RunTuning.BOSS_LAYER), 0.40))
+	_check("upgraded chance stops at 40%", is_equal_approx(Loot.upgraded_chance(RunTuning.BOSS_LAYER + 5), 0.40))
+	var start := _tier_share(0, 2000)
+	var plain_start := float(start.cards - start.cursed)
+	var up_start: float = start.upgraded / plain_start
+	print("note  depth 0: %.1f%% upgraded, %.1f%% cursed" % [up_start * 100.0, start.cursed * 100.0 / start.cards])
+	_check("depth 0: upgraded is 15%% within 3 (%.1f)" % (up_start * 100.0), absf(up_start - 0.15) <= 0.03)
+	_check("cursed is 1 in 6 within 3", absf(float(start.cursed) / start.cards - 1.0 / 6.0) <= 0.03)
+	var deep := _tier_share(RunTuning.BOSS_LAYER, 2000)
+	var up_deep: float = deep.upgraded / float(deep.cards - deep.cursed)
+	_check("boss depth: upgraded is 40%% within 3 (%.1f)" % (up_deep * 100.0), absf(up_deep - 0.40) <= 0.03)
+	_check("no artifact is ever a card", start.artifact == 0 and deep.artifact == 0)
+	_check("at least 2 usable cards", start.two_usable and deep.two_usable)
+	_check("cards are copies that know their file", start.copies and deep.copies)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var rolled_up := 0
+	var rolled_bonus := 0
+	var bad := false
+	for i in 2000:
+		var a := Loot.roll_item(rng, 0)
+		var b := Loot.roll_item(rng, 0, 1)
+		rolled_up += 1 if not a.recipe.is_empty() else 0
+		rolled_bonus += 1 if not b.recipe.is_empty() else 0
+		bad = bad or a.cursed or b.cursed or a.category == Item.Category.ARTIFACT or b.category == Item.Category.ARTIFACT
+	_check("an event roll uses the same pool", absf(rolled_up / 2000.0 - 0.15) <= 0.03 and not bad)
+	_check("an event bonus adds 0.2 upgraded", absf(rolled_bonus / 2000.0 - 0.35) <= 0.03)
+	_check("gold: start 80", RunTuning.START_GOLD == 80)
+	_check("gold: battles 50 to 75, +12 a layer", RunTuning.BATTLE_GOLD_MIN == 50 and RunTuning.BATTLE_GOLD_MAX == 75 and RunTuning.GOLD_PER_LAYER == 12)
+	var gold_node := _node()
+	gold_node.layer = 2
+	var g := Loot.gold_for(gold_node, rng)
+	_check("a layer 2 battle pays 74 to 99", g >= 74 and g <= 99)
+
+	# A full stash and full slots: the card stays open and the item is kept.
+	var keeper := Holder.new()
+	for slot in Equipment.ALL_SLOTS:
+		keeper.equipment.try_equip(_gear({"physical_armor": 1}, Item.ItemType.WEAPON if Equipment.is_weapon_slot(slot) else Item.ItemType.MAIN), slot)
+	var stash := Inventory.new()
+	while not stash.is_full():
+		stash.add(_gear({"hp_bonus": 1}))
+	var card := _item("copper_ring").instance()
+	_check("a full stash and slots refuse the card", not Loot.take(card, stash, [keeper]))
+	_check("the refused card is kept, not placed", not stash.items().has(card) and Equipment.ALL_SLOTS.all(func(s: int) -> bool: return keeper.equipment.get_item(s) != card))
+	var roomy := Holder.new()
+	_check("a gain goes to a unit's first free slot first", Loot.take(card, stash, [roomy]) and roomy.equipment.get_item(Equipment.Slot.MAIN_1) == card)
+	var dead := Holder.new()
+	dead.current_hp = 0
+	var ring := _item("jade_ring").instance()
+	_check("a gain skips a fallen member", not Loot.take(ring, stash, [dead]) and dead.equipment.get_item(Equipment.Slot.MAIN_1) == null)
+
+class Holder extends RefCounted:
+	var equipment = preload("res://scripts/inventory/equipment.gd").new()
+	var current_hp := 10

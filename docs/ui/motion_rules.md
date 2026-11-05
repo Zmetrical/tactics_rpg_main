@@ -17,7 +17,7 @@ The theme is a default, not a cage. A big moment, such as a kill or a promotion,
 ## The six rules
 
 1. **Answer inside 100 ms.** Under 100 ms feels instant, and past 240 ms the sense of control starts to break (Swink, ch. 2). Any press, click or key must visibly change something on its next frames, even when the result takes longer. Hover counts too.
-2. **Everything has a home.** Motion shows where a thing came from and where it went: a card from its slot, a cost from the card. If a thing's home is hidden, end the motion where the player can see it. Pips sent toward the hidden hotbar were lost behind the battle log.
+2. **Everything has a home.** Motion shows where a thing came from and where it went: a card from under its profile, a cost from the card. If a thing's home is hidden, end the motion where the player can see it. Pips sent toward the hidden hotbar were lost behind the battle log.
 3. **One impression at a time.** All effects of one event agree and land together (harmony, Swink ch. 17). The HUD reacts on the hit-stop frame, not before or after it. If two motions compete for the eye, cut one.
 4. **Never make the player wait to play.** Animations are flow gaps when they stand between a decision and the next one (Sylvester). Motion runs alongside input, never blocks it, and big moments are rare. A motion seen 200 times in a run must stay short.
 5. **Strength follows importance.** A scale of force is used everywhere: miss, hit, crit, kill. A plain hit stays modest so a kill still has room above it.
@@ -30,8 +30,8 @@ Real seconds, not scaled by `Engine.time_scale`.
 | Kind of motion | Time | Used by |
 |---|---|---|
 | Answer to input | up to 0.06 | press states, tab flash starts |
-| Small settle or pop | 0.10 to 0.15 | tier page pop 0.14, card leaving 0.15 |
-| Arrival | 0.18 to 0.25 | card deal 0.20, recoil settle 0.22 |
+| Small settle or pop | 0.10 to 0.15 | tier page pop 0.14, card folding 0.15 |
+| Arrival | 0.18 to 0.25 | card unfolding 0.20, recoil settle 0.22 |
 | Spend or drain | 0.25 to 0.45 | pips rising 0.40, HP chip drain 0.40 |
 | Big moment | 0.50 to 1.00, rare | a kill's slow motion, 0.35 now |
 
@@ -64,7 +64,7 @@ Avoid linear motion except in shakes and bars. Avoid elastic and bounce: they re
 
 - Move on whole pixels where it can be seen. No blur, no soft glow, no gradients.
 - Fades are for leaving only. Light comes as hard flashes: white over a shape for a moment, then gone.
-- The unit profile is a handheld battle box: portrait with the name under it, in its side's colour, beside the HP number and an HP plate and bar. Under the HP bar, in the same column, thin Armor and Barrier bars, each with its Shred or Fracture pips directly below. No ticks on the bars. AP and Energy live on the hotbar.
+- The unit profile is a handheld battle box: a frame holding the name and HP number on its top row, an HP plate and bar, then thin Armor and Barrier bars, each with its Shred or Fracture pips directly below, its number at the end of the pip row, and an AR or BR plate as tall as the HP plate labelling both. A big diamond portrait breaks out of the frame on the side next to the unit, the HP number sits beside it, and the HP bar's end runs under it, with the fill measured over what can be seen. On the unit's other side it's all mirrored, bars and pips included: they grow from the plate toward the portrait. No ticks on the bars. AP and Energy live on the hotbar. The dice stand on the profile's outer side, or on top when the screen has no room there.
 - Colours come from `ui/theme/gbc_palette.gd` and `Energy.COLORS`. Grey means spent or missed, ink means selected. Armor and Shred are grey, and Barrier and Fracture are violet, on every screen and for both sides.
 - The tilted panels are one picture through `shaders/pseudo3d_panel.gdshader`. Move that picture as a whole; never bend its contents.
 
@@ -91,16 +91,17 @@ Avoid linear motion except in shakes and bars. Avoid elastic and bounce: they re
 | Stacks change | new pip flashes on a gain, the whole strip flashes when spent, status word spells itself out | `StatBar.set_stacks`, `_float_text` |
 | Cooldown ends | slot pops up like a tab, a beat after the hotbar shows | `HotbarSlot._pop_ready` |
 | Any tooltip appears | after 0.1 s it slides 14 px out from the cursor over 0.12 s, not typed | `project.godot`, `ui/hud/tooltip_motion.gd` |
-| Select an ability | card deals from its slot beside the unit, profile swaps out, its text types in | `BattleUI._sync_own_card`, `UnitPanel3D.deal_card`, `AbilityCard._type_page` |
+| Select an ability | card unfolds below the profile like an accordion, its text types in | `BattleUI._sync_own_card`, `UnitPanel3D.unfold_card`, `AbilityCard._type_page` |
 | Change tier | page pops and types in, tab pips flash | `AbilityCard._pop_page` |
 | Confirm | cost pips empty on the card and rise off it | `BattleUI._fly_cost` |
 | Blow lands | damage number stamps on, card kicks, victim's panel shakes, bar snaps with a white chip while its number rolls | `CombatDirector._float_text`, `BattleUI.feel_impact`, `ui/hud/stat_bar.gd` |
 | Blow earns Energy | pip arcs from the victim to the attacker's panel and pops, Battery lights it when it returns | `BattleUI.fly_energy`, `flash_gained` |
 | Miss | panel sidesteps, card sags and greys | `feel_dodge`, `feel_sag` |
-| Attack ends | card returns to its slot, Battery marks what was spent | `retire_card`, `flash_spent` |
+| Attack ends | card folds back under the profile, Battery marks what was spent | `fold_card`, `flash_spent` |
 
 ## Decided against
 
+- **The card flying from its hotbar slot and replacing the profile.** Replaced by the owner's accordion (2026-11-05): the profile always stays up.
 - **Card dip and lean on Confirm.** Built, then removed by the owner (2026-11-05). Don't bring it back in another form without asking.
 - **A targeting line from the unit to the cursor.** Built, then removed by the owner (2026-11-05). Don't bring it back in another form without asking.
 - **The hotbar sliding away and back like a drawer.** Built, then rolled back by the owner (2026-11-05). It shows and hides at once.

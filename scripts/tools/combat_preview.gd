@@ -482,7 +482,7 @@ func _show_card() -> void:
 	card_holder.add_child(TooltipCard.build(tip))
 	if attacker_panel != null:
 		attacker_panel.show_card(AbilityText.tooltip(attacker, _action()))   # as in a fight, during the attack preview and the attack
-		attacker_panel.deal_card(Vector2.INF)
+		attacker_panel.unfold_card()
 
 
 func _show_forecast() -> void:

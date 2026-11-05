@@ -25,7 +25,7 @@ const RING_ROAD_DARKEN := 0.22
 const CONSUMED_DARKEN := 0.45               # a one-shot space after it triggered: BLANK, darker
 ## Highlight: the spaces the roll can reach blink towards REACH_COLOR, the landing space under the cursor / the chosen route is LIT.
 const REACH_COLOR := Color("#f5e6a8")       # run_map_view ROAD_REACH_TOP
-const LANDING_COLOR := Color("#3868d8")     # Palette.ACCENT
+const LANDING_COLOR := Color("#3f6f96")     # Palette.ACCENT
 const BLINK_SPEED := 2.2                    # run_map_view BLINK_SPEED
 const POP_TIME := 0.15
 

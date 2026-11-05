@@ -3,12 +3,12 @@ extends StyleBox
 ## and optionally a thin inner ring one pixel inside the border (the double line of the Pokemon text box).
 ## No bevel, no shadow, no gradient. Build it through hud_style.gd rather than by hand.
 
-var face := Color("f8f8f8")
-var edge := Color("181820")
+var face := Color("f8f2df")
+var edge := Color("2f2620")
 var edge_w := 2
 ## Draw the inner ring.
 var ring := false
-var ring_color := Color("787880")
+var ring_color := Color("85755f")
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if edge_w > 0:

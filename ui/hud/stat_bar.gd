@@ -25,12 +25,25 @@ const ROLL_TIME := 0.3
 @export var caption := "HP"
 @export var fill_color: Color = Palette.INK
 @export var segments := 0
-## The caption sits on an ink plate, as a handheld's HP label does, and the bar starts at its edge.
+## The caption sits on an ink plate, as a handheld's HP label does, and the bar starts at its edge. The plate stands as tall as the bar and its pips, so it labels both.
 @export var plate := false
 @export var bar_height := BAR_H
 ## Room kept for the numbers at the bar's right end.
 @export var numbers_width := NUMS_W
+## The numbers sit at the right end of the pip row, centred on it, and the bar keeps its full length.
+@export var numbers_on_pips := false
+## Space between the bar and its pips.
+@export var pip_gap := PIP_GAP
 @export var anim_seconds := 0.25
+
+var mirrored := false
+## This much of the bar's end is out of sight, under whatever stands there (the profile's portrait). The fill is measured over what can be
+## seen, so a bar never looks full before it is.
+var tuck_hidden := 0.0
+## The bar's end runs this far past the control's edge, so no corner of it shows beside what covers it.
+var tuck_reach := 0.0
+## The bar, pips and numbers stop this far short of the right edge.
+var end_trim := 0.0
 
 ## The colour of the stack pips under the bar.
 var pip_color: Color = Palette.INK
@@ -59,7 +72,7 @@ var _preview := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(0.0, maxf(bar_height, BAR_H) + 4.0)
+	custom_minimum_size = Vector2(0.0, bar_height + pip_gap + PIP_H if numbers_on_pips else maxf(bar_height, BAR_H) + 4.0)
 	set_process(false)
 
 func set_values(value: int, max_value: int, snap: bool) -> void:
@@ -133,20 +146,29 @@ func _set_pip_flash(amount: float) -> void:
 func stacks_shown() -> int:
 	return _stacks
 
+## With the profile on a unit's right, the plate sits at the right end and the bar and pips grow leftward. The words stay readable.
+func set_mirrored(on: bool) -> void:
+	if on != mirrored:
+		mirrored = on
+		queue_redraw()
+
+func _flip(rect: Rect2) -> Rect2:
+	return Rect2(size.x - rect.end.x, rect.position.y, rect.size.x, rect.size.y) if mirrored else rect
+
 ## One pip per stack, side by side the full width of the bar.
 func _draw_pips(rect: Rect2) -> void:
 	if _pip_total <= 0:
 		return
 	var w := floorf((rect.size.x - PIP_GAP * float(_pip_total - 1)) / float(_pip_total))
-	var y := rect.end.y + PIP_GAP
+	var y := rect.end.y + pip_gap
 	for i in _pip_total:
 		var pip := Rect2(rect.position.x + float(i) * (w + PIP_GAP), y, w, PIP_H)
 		if i == _pip_total - 1:
 			pip.size.x = rect.end.x - pip.position.x
-		draw_rect(pip, Palette.INK)
-		draw_rect(pip.grow(-2.0), pip_color if i < _stacks else Palette.BG)
+		draw_rect(_flip(pip), Palette.INK)
+		draw_rect(_flip(pip.grow(-2.0)), pip_color if i < _stacks else Palette.BG)
 		if _pip_flash > 0.0 and i >= _flash_from and i < _flash_to:
-			draw_rect(pip.grow(-2.0), Color(Palette.PANEL, _pip_flash))
+			draw_rect(_flip(pip.grow(-2.0)), Color(Palette.PANEL, _pip_flash))
 
 func shown_value() -> float:
 	return _shown
@@ -158,33 +180,51 @@ func chip_value() -> float:
 func rolled_value() -> float:
 	return _roll
 
+## How long a fill is at this share, counted from its plate.
+func fill_length(track: float, share: float) -> float:
+	if share >= 1.0:
+		return track
+	var seen := maxf(track - tuck_hidden, 2.0)
+	return maxf(2.0, floorf(seen * share / 2.0) * 2.0)
+
+## A stretch of the fill, `from` along it and `length` long. A fill grows out from its plate.
+func fill_rect(track: Rect2, from: float, length: float) -> Rect2:
+	return _flip(Rect2(track.position.x + from, track.position.y, length, track.size.y))
+
 func _draw() -> void:
 	var font := get_theme_default_font()
 	var live := _max > 0
 	var ink := Palette.INK if live else Palette.INK_LIGHT
-	var strip := PIP_H + PIP_GAP if _pip_total > 0 else 0.0
+	var strip := PIP_H + pip_gap if _pip_total > 0 else 0.0
 	var y := floorf((size.y - bar_height - strip) * 0.5)
 	var baseline := floorf((size.y + font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5)
 	var left := 0.0
 	if plate:
 		left = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + PLATE_PAD * 2.0
-		draw_rect(Rect2(0.0, y, left, bar_height), ink)
-		draw_string(font, Vector2(PLATE_PAD, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.HP_YELLOW)
+		draw_rect(_flip(Rect2(0.0, y, left, bar_height + strip)), Palette.INK)
+		draw_string(font, Vector2(size.x - left + PLATE_PAD if mirrored else PLATE_PAD, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.HP_YELLOW)
 	elif caption != "":
 		left = CAPTION_W
 		draw_string(font, Vector2(0.0, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, ink)
 	var numbers := "%d/%d" % [roundi(_roll), _max]
 	var numbers_w := 0.0
+	var pips_cut := 0.0
 	if number_label != null:
 		number_label.text = numbers
+	elif numbers_on_pips and _pip_total > 0:
+		pips_cut = numbers_width
+		var pip_middle := y + bar_height + pip_gap + PIP_H * 0.5
+		var on_pips := floorf(pip_middle + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5)
+		draw_string(font, Vector2(end_trim if mirrored else size.x - end_trim - numbers_width, on_pips), numbers, HORIZONTAL_ALIGNMENT_LEFT if mirrored else HORIZONTAL_ALIGNMENT_RIGHT, numbers_width, FONT, ink)
 	else:
 		numbers_w = numbers_width
 		draw_string(font, Vector2(size.x - numbers_width, baseline), numbers, HORIZONTAL_ALIGNMENT_RIGHT, numbers_width, FONT, ink)
-	var rect := Rect2(left, y, maxf(size.x - left - numbers_w, 8.0), bar_height)
-	_draw_pips(rect)
-	draw_rect(rect, ink)
+	var rect := Rect2(left, y, maxf(size.x - left - numbers_w - end_trim, 8.0), bar_height)
+	_draw_pips(Rect2(rect.position, Vector2(maxf(rect.size.x - pips_cut, 8.0), rect.size.y)))
+	rect.size.x += tuck_reach
+	draw_rect(_flip(rect), ink)
 	var inner := rect.grow(-2.0)
-	draw_rect(inner, Palette.BG)
+	draw_rect(_flip(inner), Palette.BG)
 	if not live:
 		return
 	var ratio := clampf(_shown / float(_max), 0.0, 1.0)
@@ -192,16 +232,16 @@ func _draw() -> void:
 	var chip_ratio := clampf(_chip / float(_max), 0.0, 1.0)
 	if segments <= 0:
 		if chip_ratio > ratio:
-			draw_rect(Rect2(inner.position, Vector2(floorf(inner.size.x * chip_ratio / 2.0) * 2.0, inner.size.y)), Palette.PANEL)
+			draw_rect(fill_rect(inner, 0.0, fill_length(inner.size.x, chip_ratio)), Palette.PANEL)
 		if ratio > 0.0:
-			var w := maxf(2.0, floorf(inner.size.x * ratio / 2.0) * 2.0)
-			var kept_w := 0.0 if kept_ratio <= 0.0 else minf(w, maxf(2.0, floorf(inner.size.x * kept_ratio / 2.0) * 2.0))
+			var w := fill_length(inner.size.x, ratio)
+			var kept_w := 0.0 if kept_ratio <= 0.0 else minf(w, fill_length(inner.size.x, kept_ratio))
 			if _preview <= 0:
 				kept_w = w
 			if kept_w > 0.0:
-				draw_rect(Rect2(inner.position, Vector2(kept_w, inner.size.y)), fill_color)
+				draw_rect(fill_rect(inner, 0.0, kept_w), fill_color)
 			if w > kept_w:
-				draw_rect(Rect2(inner.position + Vector2(kept_w, 0.0), Vector2(w - kept_w, inner.size.y)), Palette.SPENT_PREVIEW)
+				draw_rect(fill_rect(inner, kept_w, w - kept_w), Palette.SPENT_PREVIEW)
 		return
 	var seg_w := floorf((inner.size.x - SEG_GAP * float(segments - 1)) / float(segments))
 	var total := seg_w * float(segments) + SEG_GAP * float(segments - 1)
@@ -212,4 +252,4 @@ func _draw() -> void:
 		var face: Color = Palette.PANEL
 		if i < lit:
 			face = fill_color if i < kept else Palette.SPENT_PREVIEW
-		draw_rect(Rect2(x0 + float(i) * (seg_w + SEG_GAP), inner.position.y, seg_w, inner.size.y), face)
+		draw_rect(_flip(Rect2(x0 + float(i) * (seg_w + SEG_GAP), inner.position.y, seg_w, inner.size.y)), face)

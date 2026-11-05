@@ -93,7 +93,7 @@ const ROLL_DIE_SIZE := 54.0
 const ROLL_BONUS_DROP := 8.0       # the modifier's tab lines up with the top die, inside the frame's margin
 const ROLL_TAB_H := 34.0           # a tab's height, so the die's frame lines up with the profile's
 const ROLL_GAP := 6.0              # between a card and the profile it stands beside
-const ROLL_PANEL_TOP := 16.0       # a profile's headroom (UnitPanel3D.LIFT): the card lines up with the card, not the air above it
+const ROLL_PANEL_TOP := 16.0       # a profile's headroom (UnitPanel3D.LIFT): the dice line up with the frame, not the air above it
 
 # --- Hit feel ----------------------------------------------------------------
 const WORD_TYPE_TIME := 0.2
@@ -1158,7 +1158,13 @@ func clear_rolls() -> void:
 	_rolls = []
 	set_process(false)
 
-## Each card stands on the outer side of its unit's profile, or over the unit's head, while the camera and the panels move.
+## A card stands on its profile's outer side when the screen has room for it there. Otherwise it stands on top.
+static func roll_fits_beside(rect: Rect2, card_w: float, outer_is_left: bool, view_w: float) -> bool:
+	if outer_is_left:
+		return rect.position.x - card_w - ROLL_GAP >= ROLL_GAP
+	return rect.end.x + card_w + ROLL_GAP * 2.0 <= view_w
+
+## Each card stands on the outer side of its unit's profile, on top of it, or over the unit's head, while the camera and the panels move.
 func _process(_delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var scale_to_ui := view / stage.camera.get_viewport().get_visible_rect().size
@@ -1169,8 +1175,12 @@ func _process(_delta: float) -> void:
 		var profile := _profile(e["unit"]) if not e["shows"].get("over_head", false) else {}
 		if not profile.is_empty():
 			var rect: Rect2 = profile["rect"]
-			_set_bonus_side(card, profile["left"])
-			at = Vector2(rect.position.x - card.size.x - ROLL_GAP if profile["left"] else rect.end.x + ROLL_GAP, rect.position.y + ROLL_PANEL_TOP - (ROLL_TAB_H if card.get_node("Stack/Tab").visible else 0.0))
+			var on_left: bool = profile["left"]
+			_set_bonus_side(card, on_left)
+			if roll_fits_beside(rect, card.size.x, on_left, view.x):
+				at = Vector2(rect.position.x - card.size.x - ROLL_GAP if on_left else rect.end.x + ROLL_GAP, rect.position.y + ROLL_PANEL_TOP - (ROLL_TAB_H if card.get_node("Stack/Tab").visible else 0.0))
+			else:
+				at = Vector2(rect.position.x if on_left else rect.end.x - card.size.x, rect.position.y - card.size.y - ROLL_GAP)
 		else:
 			var beside := int(e["shows"].get("beside", 0))
 			_set_bonus_side(card, beside < 0)

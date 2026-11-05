@@ -183,7 +183,7 @@ def frame_pixel(x: int, y: int):
         return CORNER[min(cy, CORNER_N - 1)][min(cx, CORNER_N - 1)]
     cx = x if x < CORNER_N else (FRAME_ART - 1 - x if x >= FRAME_ART - CORNER_N else CORNER_N - 1)
     cy = y if y < CORNER_N else (FRAME_ART - 1 - y if y >= FRAME_ART - CORNER_N else CORNER_N - 1)
-    return {"X": (24, 24, 32, 255), "o": (248, 248, 248, 255), ".": None}[corner_at(cx, cy)]
+    return {"X": (47, 38, 32, 255), "o": (248, 242, 223, 255), ".": None}[corner_at(cx, cy)]
 
 def build_frame() -> None:
     n = FRAME_ART

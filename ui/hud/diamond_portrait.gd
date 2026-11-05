@@ -5,14 +5,16 @@ extends Control
 
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 
-const SIZE := 72
-const SPRITE_SCALE := 2
+const SIZE := 112
+const SPRITE_SCALE := 3
 const FRAME_PX := 32
 const LETTER_FONT := 32
-## Diamond insets (px from the outer tip): INK outline, accent band, INK line, then the fill.
-const INSET_ACCENT := 3
-const INSET_LINE := 6
-const INSET_FILL := 7
+## Diamond insets (px from the outer tip): INK outline, white band, INK line, accent band, INK line, then the fill.
+const INSET_WHITE := 3
+const INSET_LINE_OUTER := 10
+const INSET_ACCENT := 13
+const INSET_LINE := 18
+const INSET_FILL := 20
 
 var _view: Dictionary = {}
 
@@ -40,6 +42,8 @@ func _draw() -> void:
 		return
 	var accent: Color = _view["accent"]
 	_diamond(0, Palette.INK)
+	_diamond(INSET_WHITE, Palette.PANEL)
+	_diamond(INSET_LINE_OUTER, Palette.INK)
 	_diamond(INSET_ACCENT, accent)
 	_diamond(INSET_LINE, Palette.INK)
 	_diamond(INSET_FILL, Palette.BG)

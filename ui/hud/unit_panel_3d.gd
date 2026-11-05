@@ -1,6 +1,6 @@
 extends Control
-## Fire Emblem-style unit panel: diamond portrait, name, team tag, AP / MV, and the three vitals
-## bars (HP, Magic Barrier, Armor) with the Fracture / Shred rings. The SAME panel is used for the
+## Fire Emblem-style unit panel: a framed box holding the name, the HP number and the vitals bars (HP, Armor, Barrier) with the Shred / Fracture pips,
+## and a big diamond portrait breaking out of the frame on the side next to the unit. The HP bar's end runs under the portrait. On the unit's other side it's all mirrored. An ability's card unfolds below the profile, like an accordion. The SAME panel is used for the
 ## current unit, the hovered unit and the attack target, player or enemy. Faked in 2D, no 3D nodes:
 ##   1. the flat panel lives in a SubViewport (Viewport/Flat) and is drawn normally by Controls;
 ##   2. Screen shows that viewport through shaders/pseudo3d_panel.gdshader, which tapers and
@@ -19,12 +19,13 @@ enum PanelSide { LEFT, RIGHT }
 enum SideMode { FIXED, MAP_CENTER, OPPOSITE }
 
 const FLAT_W := 320
-## Portrait beside the name, HP and the two thin bars, padding.
-const H_BASE := 124
-## The name under the portrait. 8 letters fit at the large size, 11 at the small one, in the column's 100 px.
-const NAME_FONT := 16
-const NAME_FONT_SMALL := 12
-const NAME_LARGE_CHARS := 8
+const H_BASE := 128
+## The frame's width, and how far the portrait reaches back over it. The armor and barrier bars stop short of the portrait.
+const FRAME_W := 252
+const PORTRAIT_OVERLAP := 44
+## How far the HP bar runs past the frame's padding, and how much of it is under the portrait, on average.
+const HP_TUCK_REACH := 24.0
+const HP_TUCK_HIDDEN := 40.0
 ## Pixels the far edge rises (also the quad's headroom). Must match the shader's `lift`.
 const LIFT := 16
 ## Gap between the sprite's edge and the panel, and the keep-clear margin at the screen edge.
@@ -40,9 +41,11 @@ const FEEL_JOLT := 7.0
 const FEEL_JOLT_STEP := 0.04
 const FEEL_ARRIVE_SCALE := 0.3
 const FEEL_ARRIVE_TIME := 0.16
-const FEEL_DEAL_SCALE := 0.25
-const FEEL_DEAL_TIME := 0.2
-const FEEL_RETIRE_TIME := 0.15
+## The card below the profile: how far its top tucks under the profile's frame, how long it takes to open and close, and the hotbar's room below it.
+const CARD_TUCK := 2
+const FEEL_UNFOLD_TIME := 0.2
+const FEEL_FOLD_TIME := 0.15
+const CARD_CLEAR_BELOW := 190
 const FEEL_COST_INSET := Vector2(40.0, 24.0)
 const FEEL_DODGE := 16.0
 const FEEL_DODGE_OUT := 0.1
@@ -76,7 +79,7 @@ const FEEL_SAG_GREY := 0.75
 @onready var _portrait: DiamondPortrait = %Portrait
 @onready var _name: Label = %NameLabel
 @onready var _team: Label = %TeamTag
-@onready var _stats: Label = %Stats
+@onready var _hp_number: Label = %HpNumber
 @onready var _hp: StatBar = %HpBar
 @onready var _barrier: StatBar = %BarrierBar
 @onready var _armor: StatBar = %ArmorBar
@@ -85,7 +88,7 @@ var _camera: Camera3D = null
 var _anchor := Callable()
 var _half_world := 1.0
 var _active := false
-var _height := H_BASE   # the card's own height
+var _height := H_BASE   # the profile plus however much of the card is open
 var _footer_h := 0   # transparent strip under the card, inside the same flat viewport (see set_footer)
 var _far_is_right := true
 var _side: PanelSide = PanelSide.LEFT
@@ -93,6 +96,8 @@ var _material: ShaderMaterial = null
 var _side_applied := false
 var _card: AbilityCard = null
 var _feel: Tween = null
+var _fold: Tween = null   # apart from _feel: a blow's kick must not stop the card opening
+var _fold_open := 1.0     # how much of the card shows, 0 to 1
 var _retiring := false   # the card is on its way out: nothing may interrupt that but feel_stop()
 var map_center := Callable()   # () -> Vector3, world position of the map centre
 var opposite_of: Control = null   # a UnitPanel3D
@@ -102,12 +107,17 @@ func _ready() -> void:
 	_material = (_screen.material as ShaderMaterial).duplicate() as ShaderMaterial
 	_screen.material = _material
 	_screen.texture = _viewport.get_texture()
-	_hp.number_label = %HpNumber
+	_hp.number_label = _hp_number
 	_armor.fill_color = Palette.PHYSICAL_ARMOR
 	_barrier.fill_color = Palette.MAGIC_BARRIER
+	_hp.tuck_reach = HP_TUCK_REACH
+	_hp.tuck_hidden = HP_TUCK_HIDDEN
+	_armor.end_trim = float(PORTRAIT_OVERLAP)
+	_barrier.end_trim = float(PORTRAIT_OVERLAP)
 	_armor.pip_color = Palette.ARMOR_SHRED
 	_barrier.pip_color = Palette.FRACTURE
-	_apply_height(H_BASE)
+	_apply_height()
+	_apply_side()
 	visible = false
 
 ## Follow a point in the world (the unit's chest). `half_width_world` is half the sprite's width in
@@ -152,11 +162,6 @@ func set_view(view: Dictionary, same_unit: bool = false) -> void:
 	_name.text = view["name"]
 	_team.text = view["team"]
 	_name.add_theme_color_override("font_color", view["accent"])   # the name says whose side it is
-	# A long name drops to the small size, and to a second line if it has two words. Short ones keep the large size.
-	_name.add_theme_font_size_override("font_size", NAME_FONT if String(view["name"]).length() <= NAME_LARGE_CHARS else NAME_FONT_SMALL)
-	# AP and Energy live on the hotbar. Exploring has no hotbar counts, so memory stays here.
-	_stats.text = "MEMORY %d/%d" % [view["skills_used"], view["skills_max"]] if float(view["max_ap"]) <= 0.0 and int(view.get("skills_max", 0)) > 0 else ""
-	_stats.visible = _stats.text != ""
 	_hp.fill_color = Palette.hp_color(float(view["hp"]) / maxf(float(view["max_hp"]), 1.0))
 	var snap := not same_unit
 	_hp.set_values(view["hp"], view["max_hp"], snap)
@@ -179,10 +184,10 @@ func set_footer(node: Control, height: int) -> void:
 	_footer_h = height
 	node.reparent(_viewport, false)
 	node.theme = _flat.theme   # the viewport breaks theme inheritance
-	_apply_height(H_BASE)
+	_apply_height()
 
-## Shows an ability's card in place of the unit's profile, with the same tilt and placement (the attack preview and the
-## attack itself). tip = AbilityText.tooltip(). set_view() keeps updating the hidden profile, so clear_card() is up to date.
+## Shows an ability's card below the unit's profile, in the same tilted picture (the attack preview and the attack itself).
+## It starts open: unfold_card() plays the opening. tip = AbilityText.tooltip().
 func show_card(tip: Dictionary) -> void:
 	feel_stop()
 	_free_card()
@@ -192,45 +197,48 @@ func show_card(tip: Dictionary) -> void:
 	_card = AbilityCard.new(shown)
 	_card.resized.connect(_fit_card)
 	_viewport.add_child(_card)
-	_flat.visible = false
-	_apply_height(int(AbilityCard.CARD_H))
+	_card.position = Vector2(0.0, float(H_BASE - CARD_TUCK))
+	_fold_open = 1.0
+	_apply_height()
 	_replace()
 
 ## A wordy card with long gear lines can outgrow the portrait height. The viewport follows, so nothing is cut off.
 func _fit_card() -> void:
-	var needed := ceili(_card.size.y)
-	if needed != _height:
-		_apply_height(needed)
-		_replace()
+	_apply_height()
+	_replace()
 
-## The card arrives from the screen point `from` (its hotbar slot), small, and lands with a little overshoot. Vector2.INF = it pops up where it is.
-func deal_card(from: Vector2) -> void:
+## The card opens downward from under the profile. No overshoot: past fully open there is nothing more to show.
+func unfold_card() -> void:
 	if _card == null:
 		return
-	var start := Vector2.ZERO if from == Vector2.INF else from - (position + size * 0.5)
-	_screen.position = start
-	_screen.scale = Vector2.ONE * FEEL_DEAL_SCALE
-	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(_screen, "position", Vector2.ZERO, FEEL_DEAL_TIME)
-	t.tween_property(_screen, "scale", Vector2.ONE, FEEL_DEAL_TIME)
+	_set_fold(0.0)
+	_fold_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).tween_method(_set_fold, 0.0, 1.0, FEEL_UNFOLD_TIME)
 
-## The card goes back to the screen point `to` and the profile returns. Vector2.INF = it shrinks away where it is.
-func retire_card(to: Vector2) -> void:
+## The card closes back up under the profile, and then it's gone.
+func fold_card() -> void:
 	if _card == null or _retiring:
 		return
-	var end := _screen.position if to == Vector2.INF else to - (position + size * 0.5)
-	var t := _feel_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_retiring = true
-	t.tween_property(_screen, "position", end, FEEL_RETIRE_TIME)
-	t.tween_property(_screen, "scale", Vector2.ONE * FEEL_DEAL_SCALE, FEEL_RETIRE_TIME)
-	t.chain().tween_callback(func() -> void:
-		_feel = null
-		clear_card())
+	var t := _fold_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_method(_set_fold, _fold_open, 0.0, FEEL_FOLD_TIME)
+	t.tween_callback(clear_card)
+
+func _set_fold(amount: float) -> void:
+	_fold_open = amount
+	_apply_height()
+	_replace()
+
+func _fold_tween() -> Tween:
+	if _fold != null:
+		_fold.kill()
+	_fold = create_tween()
+	_fold.set_ignore_time_scale(true)
+	return _fold
 
 ## The screen point of the cost pips on a card, through the tilt: the shader's forward map, for the right end of its name bar.
 func card_cost_point() -> Vector2:
 	var total := float(_height + _footer_h)
-	var flat := Vector2(float(FLAT_W) - FEEL_COST_INSET.x, FEEL_COST_INSET.y)
+	var flat := Vector2(float(FLAT_W) - FEEL_COST_INSET.x, float(H_BASE - CARD_TUCK) + FEEL_COST_INSET.y)
 	var t := flat.x / float(FLAT_W)
 	if not _far_is_right:
 		t = 1.0 - t
@@ -278,11 +286,16 @@ func feel_sag() -> void:
 func _set_grey(amount: float) -> void:
 	_material.set_shader_parameter("desaturate", amount)
 
-## Back to rest at once, with nothing still moving. A card on its way out finishes leaving.
+## Back to rest at once, with nothing still moving. A card on its way out finishes leaving, and one on its way in finishes opening.
 func feel_stop() -> void:
 	if _feel != null:
 		_feel.kill()
 		_feel = null
+	if _fold != null:
+		_fold.kill()
+		_fold = null
+		if not _retiring and _card != null:
+			_set_fold(1.0)
 	_screen.position = Vector2.ZERO
 	_screen.scale = Vector2.ONE
 	_set_grey(0.0)
@@ -304,15 +317,14 @@ func set_card_tier(tier: int) -> void:
 	if _card != null:
 		_card.select(tier - 1)
 
-## Back to the unit's profile.
+## Back to the profile alone.
 func clear_card() -> void:
 	if _card == null:
 		return
 	_retiring = false
 	feel_stop()
 	_free_card()
-	_flat.visible = true
-	_apply_height(H_BASE)
+	_apply_height()
 	_replace()
 
 func has_card() -> bool:
@@ -369,11 +381,16 @@ func _process(_delta: float) -> void:
 		_placed_vp = vp
 	_place()
 
-func _apply_height(h: int) -> void:
-	_height = h
-	var total := h + _footer_h
+## How many pixels of the card show below the profile.
+func _card_shown() -> int:
+	return roundi(maxf(_card.size.y, AbilityCard.CARD_H) * _fold_open) - CARD_TUCK if _card != null and _fold_open > 0.0 else 0
+
+func _apply_height() -> void:
+	var shown := maxi(_card_shown(), 0)
+	_height = H_BASE + shown
+	var total := _height + _footer_h
 	_viewport.size = Vector2i(FLAT_W, total)
-	_flat.offset_bottom = -float(_footer_h)   # the card stays h tall; the footer strip below it stays transparent
+	_flat.offset_bottom = -float(shown + _footer_h)   # the profile stays its own height; what's below it is the card or the footer strip
 	size = Vector2(FLAT_W, total + _lift_px())
 	_screen.size = size
 	_material.set_shader_parameter("panel_size", Vector2(FLAT_W, total))
@@ -384,8 +401,9 @@ func _apply_height(h: int) -> void:
 func _lift_px() -> float:
 	return 0.0 if docked else float(LIFT)
 
+## Eased by the height, so the profile's top edge keeps its slope and stays still while the card opens under it.
 func _taper_now() -> float:
-	return 0.0 if docked else taper
+	return 0.0 if docked else taper * float(H_BASE) / float(_height + _footer_h)
 
 func _place() -> void:
 	if _camera == null or not _anchor.is_valid():
@@ -407,14 +425,15 @@ func _place() -> void:
 		elif side == PanelSide.RIGHT and right_x + FLAT_W > vp.x - MARGIN:
 			side = PanelSide.LEFT
 	var x := left_x if side == PanelSide.LEFT else right_x
-	var y := p.y - (LIFT + _height * 0.5)
+	var y := p.y - (LIFT + H_BASE * 0.5)   # by the profile: an opening card grows downward and leaves it where it is
 	x = clampf(x, MARGIN, maxf(vp.x - FLAT_W - MARGIN, MARGIN))
 	# Pushed against the screen edge it may now sit on the sprite: lift it clear (the sprite is square,
 	# so its half height is about its half width).
 	if x < p.x + half and x + FLAT_W > p.x - half:
 		var above := p.y - half - GAP - size.y
 		y = above if above >= MARGIN else p.y + half + GAP
-	y = clampf(y, MARGIN, maxf(vp.y - size.y - extra_below - MARGIN, MARGIN))
+	var below := CARD_CLEAR_BELOW if _card != null else 0
+	y = clampf(y, MARGIN, maxf(vp.y - size.y - maxi(extra_below, below) - MARGIN, MARGIN))
 	position = Vector2(roundf(x), roundf(y))
 	if side != _side or not _side_applied:
 		_side = side
@@ -422,6 +441,19 @@ func _place() -> void:
 		# The edge next to the sprite is the one that recedes.
 		_far_is_right = side == PanelSide.LEFT
 		_material.set_shader_parameter("far_is_right", _far_is_right)
+		_apply_side()
+
+## Left of the unit: the frame on the left, the portrait on the right next to the unit, with the name then the HP number on the top row. Right of the unit: all of it mirrored.
+func _apply_side() -> void:
+	var portrait_right := _side == PanelSide.LEFT
+	var spare := float(FLAT_W - FRAME_W)
+	_flat.offset_left = 0.0 if portrait_right else spare
+	_flat.offset_right = -spare if portrait_right else 0.0
+	_portrait.position = Vector2(FRAME_W - PORTRAIT_OVERLAP if portrait_right else 0, (H_BASE - DiamondPortrait.SIZE) / 2)
+	_hp_number.get_parent().move_child(_hp_number, -1 if portrait_right else 0)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if portrait_right else HORIZONTAL_ALIGNMENT_RIGHT
+	for bar: StatBar in [_hp, _armor, _barrier]:
+		bar.set_mirrored(not portrait_right)
 
 func _choose_side(p: Vector2) -> PanelSide:
 	match side_mode:

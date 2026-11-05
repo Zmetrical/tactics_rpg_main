@@ -12,7 +12,7 @@ const ANY := -1
 
 const NAMES: Array[String] = ["Combat", "Technique", "Arcane", "Divine"]
 const LETTERS: Array[String] = ["C", "T", "A", "D"]
-const COLORS: Array[Color] = [Color("e03830"), Color("38b840"), Color("3868d8"), Color("f8c820")]
+const COLORS: Array[Color] = [Color("c0492f"), Color("5d9e4a"), Color("3f6f96"), Color("e0b040")]
 
 const CLASS_TYPE := {&"fighter": Type.COMBAT, &"knight": Type.COMBAT, &"champion": Type.COMBAT,
 		&"scout": Type.TECHNIQUE, &"assassin": Type.TECHNIQUE, &"marksman": Type.TECHNIQUE,

@@ -21,6 +21,7 @@ const CARD_W := 320.0
 const CARD_H := 450.0   # fits the wordiest ability (scripts/tests/ability_card_test.gd checks them all)
 const FRAME_MARGIN := 6.0
 const FACE_MARGIN := 5.0
+const BANNER_LINE := 2
 const BOX_MARGIN := 5.0
 const ART_W := 68.0
 const GAP := 4
@@ -162,7 +163,10 @@ func _build_card(tip: Dictionary) -> Control:
 	card.custom_minimum_size = Vector2(CARD_W, CARD_H)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var face := _box(tip.get("banner", Palette.INK_LIGHT), 0, FACE_MARGIN)
+	var face_look := HudStyle.box(Palette.PANEL, tip.get("banner", Palette.INK_LIGHT), BANNER_LINE, FACE_MARGIN)
+	var face := PanelContainer.new()
+	face.add_theme_stylebox_override("panel", face_look)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(face)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", GAP)

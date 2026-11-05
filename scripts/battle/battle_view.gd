@@ -853,6 +853,7 @@ func _on_confirm_cancelled() -> void:
 		_pending_session = null
 	_update_highlights()
 	_frame_aim(_unit_at(hover_cell))
+	_update_roll_hints()   # nothing else redraws them: the battle state and the hovered tile haven't changed
 
 ## aim back (Esc / right-click / B in TARGET_SELECT): undo one aim step, else drop a raised tier back to Base,
 ## else leave targeting.

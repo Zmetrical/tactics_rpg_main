@@ -262,13 +262,6 @@ func _apply_lock() -> void:
 	_ap_bar.set_enabled(not idle and not _exploring)
 	_battery_bar.set_enabled(not idle and not _exploring)
 
-## The screen point of an ability's slot: where its card is dealt from. Vector2.INF when it has none.
-func slot_center(action_id: int) -> Vector2:
-	for s: HotbarSlot in _action_slots:
-		if not s.is_blank() and s.key == action_id:
-			return s.get_global_rect().get_center()
-	return Vector2.INF
-
 func flash_spent_energy(count: int) -> void:
 	_battery_bar.flash_spent(count)
 

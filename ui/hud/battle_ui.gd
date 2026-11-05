@@ -112,7 +112,6 @@ signal sound_cue(cue: StringName)
 ## The same at a set pitch, where the pitch is the point.
 signal sound_pitched(cue: StringName, pitch: float)
 
-var _card_home := Vector2.INF   # where the attack card was dealt from, and goes back to
 var _own_card := false   # the attack card up is the player's own selected ability (an enemy's is not)
 var _own_card_id := -1   # which ability it shows
 var _card_landed := false   # a blow of this attack has landed, so a miss on another target doesn't grey the card
@@ -235,21 +234,19 @@ func set_aim_tier(tier: int) -> void:
 	_active_panel.set_card_tier(tier)
 	_apply()
 
-## The attacker's profile becomes the ability's card, from the attack preview until the attack has played.
-## `from` = the screen point it is dealt from, the hotbar slot for the player's own attack. Vector2.INF pops it up in place.
-func show_attack_card(user: Unit, ability: Ability, tier := 1, from := Vector2.INF) -> void:
+## The ability's card unfolds below the attacker's profile, from the attack preview until the attack has played.
+func show_attack_card(user: Unit, ability: Ability, tier := 1) -> void:
 	var tip := AbilityText.tooltip(user, ability)
 	tip["start_tier"] = tier
-	_card_home = from
 	_card_landed = false
 	_active_panel.show_card(tip)
-	_active_panel.deal_card(from)
+	_active_panel.unfold_card()
 	sound_cue.emit(&"card_deal")
 
-## The card goes back where it came from, and the profile returns.
+## The card folds back up under the profile.
 func _retire_attack_card() -> void:
 	if _active_panel.has_card():
-		_active_panel.retire_card(_card_home)
+		_active_panel.fold_card()
 		sound_cue.emit(&"card_return")
 
 ## The hotbar is up on a new turn: its AP refills block by block.
@@ -267,7 +264,7 @@ func _sync_own_card() -> void:
 	if aiming and (not _own_card or _own_card_id != _aim_id):
 		_own_card = true
 		_own_card_id = _aim_id
-		show_attack_card(_active, aimed, _aim_tier, _bar.slot_center(_aim_id))
+		show_attack_card(_active, aimed, _aim_tier)
 	elif _own_card and not aiming and not _attack_active:
 		_own_card = false
 		_retire_attack_card()

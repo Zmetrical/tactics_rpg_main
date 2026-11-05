@@ -1,13 +1,11 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
-[ext_resource type="Texture2D" path="res://art/items/equipment.png" id="4_icon"]
 
 [resource]
 script = ExtResource("1_item")
 display_name = "Warding Thread"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Blue thread, knotted in a pattern older than the town."
 category = 3
 tier = 1

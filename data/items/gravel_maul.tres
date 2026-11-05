@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
 [ext_resource type="Resource" path="res://data/abilities/gravel_maul.tres" id="3_ability"]
-[ext_resource type="Texture2D" path="res://art/items/weapon_line.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/war_hammer.tres" id="part_war_hammer"]
 [ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
 
@@ -21,7 +20,6 @@ amount = 5.0
 script = ExtResource("1_item")
 display_name = "Gravel Maul"
 item_type = 0
-icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "A quarry stone on a quarry handle."
 weapon_type = 4

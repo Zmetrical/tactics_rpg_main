@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
-[ext_resource type="Texture2D" path="res://art/items/artifact.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/marching_boots.tres" id="part_marching_boots"]
 [ext_resource type="Resource" path="res://data/items/dodgers_leathers.tres" id="part_dodgers_leathers"]
 
@@ -14,7 +13,6 @@ id = &"no_opportunity"
 script = ExtResource("1_item")
 display_name = "Deserter's Boots"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "They have left more battles than most men have seen."
 category = 10
 tier = 3

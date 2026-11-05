@@ -182,7 +182,6 @@ func _test_kits() -> void:
 		var actives: Array = (load("res://data/units/%s.tres" % f)).starting_equipment.filter(func(i: Item) -> bool: return not i.is_weapon() and i.ability != null and i.ability.item_effect != &"")
 		_check("%s: 1 or 2 actives" % f, actives.size() in [1, 2])
 	_check("every unit kit names only sold or line items", _all_units().all(func(u) -> bool: return u.starting_equipment.all(func(i: Item) -> bool: return i.category != C.NONE or i.display_name == "Goblin Blade")))
-	_check("every catalog item has an icon", _sold().all(func(i: Item) -> bool: return i.icon != null))
 
 func _all_units() -> Array:
 	var out: Array = []

@@ -1,7 +1,6 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
-[ext_resource type="Texture2D" path="res://art/items/armor.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/field_primer.tres" id="part_field_primer"]
 [ext_resource type="Resource" path="res://data/items/silk_mantle.tres" id="part_silk_mantle"]
 
@@ -9,7 +8,6 @@
 script = ExtResource("1_item")
 display_name = "Warded Tome"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Bound in silk, shut with a silver clasp."
 off_hand_kind = &"tome"
 category = 8

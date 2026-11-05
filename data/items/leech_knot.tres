@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
-[ext_resource type="Texture2D" path="res://art/items/weapons.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/whetstone.tres" id="part_whetstone"]
 [ext_resource type="Resource" path="res://data/items/mending_moss.tres" id="part_mending_moss"]
 
@@ -15,7 +14,6 @@ amount = 0.2
 script = ExtResource("1_item")
 display_name = "Leech Knot"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Dark red cord. It is never dry."
 category = 9
 tier = 2

@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
-[ext_resource type="Texture2D" path="res://art/items/artifact.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/bastion_coat.tres" id="part_bastion_coat"]
 [ext_resource type="Resource" path="res://data/items/giants_heart.tres" id="part_giants_heart"]
 
@@ -14,7 +13,6 @@ id = &"first_hit_no_shred"
 script = ExtResource("1_item")
 display_name = "Gravewarden Plate"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Forged for the keeper of the old barrow. It kept him."
 category = 10
 tier = 3

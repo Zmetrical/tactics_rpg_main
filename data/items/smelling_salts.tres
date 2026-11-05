@@ -2,13 +2,11 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/items/smelling_salts.tres" id="3_ability"]
-[ext_resource type="Texture2D" path="res://art/items/consumable.png" id="4_icon"]
 
 [resource]
 script = ExtResource("1_item")
 display_name = "Smelling Salts"
 item_type = 7
-icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "One sniff and the world is loud again."
 category = 1

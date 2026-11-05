@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
 [ext_resource type="Resource" path="res://data/abilities/items/war_standard.tres" id="3_ability"]
-[ext_resource type="Texture2D" path="res://art/items/support.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/scrap_kit.tres" id="part_scrap_kit"]
 [ext_resource type="Resource" path="res://data/items/chain_shirt.tres" id="part_chain_shirt"]
 
@@ -17,7 +16,6 @@ amount = 0.05
 script = ExtResource("1_item")
 display_name = "War Standard"
 item_type = 1
-icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Plant it. Hold the line around it."
 category = 6

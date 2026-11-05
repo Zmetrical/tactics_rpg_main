@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/items/rally_horn.tres" id="3_ability"]
-[ext_resource type="Texture2D" path="res://art/items/support.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/breath_charm.tres" id="part_breath_charm"]
 [ext_resource type="Resource" path="res://data/items/quick_ring.tres" id="part_quick_ring"]
 
@@ -10,7 +9,6 @@
 script = ExtResource("1_item")
 display_name = "Rally Horn"
 item_type = 1
-icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "One long note, and tired legs remember."
 category = 6

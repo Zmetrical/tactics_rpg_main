@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
 [ext_resource type="Resource" path="res://data/abilities/stormwatch_bow.tres" id="3_ability"]
-[ext_resource type="Texture2D" path="res://art/items/weapon_line.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/longbow.tres" id="part_longbow"]
 [ext_resource type="Resource" path="res://data/items/war_pick_head.tres" id="part_war_pick_head"]
 
@@ -16,7 +15,6 @@ amount = 1.0
 script = ExtResource("1_item")
 display_name = "Stormwatch Bow"
 item_type = 0
-icon = ExtResource("4_icon")
 ability = ExtResource("3_ability")
 description = "Strung with gut from the cliff-goats."
 weapon_type = 5

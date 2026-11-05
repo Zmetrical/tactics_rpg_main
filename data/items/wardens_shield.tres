@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
-[ext_resource type="Texture2D" path="res://art/items/armor.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/round_shield.tres" id="part_round_shield"]
 [ext_resource type="Resource" path="res://data/items/scrap_kit.tres" id="part_scrap_kit"]
 
@@ -15,7 +14,6 @@ amount = 3.0
 script = ExtResource("1_item")
 display_name = "Warden's Shield"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Banded oak. The warden's last post held."
 off_hand_kind = &"shield"
 category = 8

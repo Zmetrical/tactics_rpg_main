@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
-[ext_resource type="Texture2D" path="res://art/items/artifact.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/memory_codex.tres" id="part_memory_codex"]
 [ext_resource type="Resource" path="res://data/items/sages_lens.tres" id="part_sages_lens"]
 
@@ -15,7 +14,6 @@ amount = 1.0
 script = ExtResource("1_item")
 display_name = "The Hollow Thought"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "A skull of glass. Something thinks in it."
 category = 10
 tier = 3

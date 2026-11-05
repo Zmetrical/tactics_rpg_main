@@ -6,8 +6,7 @@ Prices are totals, as in the spec. An upgrade lists its parts and its combine fe
 the fee make the stated total, and stops on any mismatch before writing. Old items the catalog replaces are kept for
 the units, events and tests that still name them, with their shop category cleared (NONE: never sold, never a card).
 
-It also gives every sold item its category's icon (art/items/<category>.png, drawn by tools/make_item_icons.py), and
-writes the starting kits in KITS into data/units/*.tres.
+It also writes the starting kits in KITS into data/units/*.tres. Items have no icon: the UI shows their name.
 """
 import os
 import re
@@ -18,7 +17,6 @@ ITEMS = "data/items"
 ABIL = "data/abilities"
 ITEM_ABIL = "data/abilities/items"
 
-ICON_EXT = '[ext_resource type="Texture2D" path="res://art/items/%s.png" id="4_icon"]'
 CAT = {"CONSUMABLE": 1, "ATTRIBUTE": 2, "EQUIPMENT": 3, "MISC": 4, "ACCESSORY": 5, "SUPPORT": 6, "MAGICAL": 7,
        "ARMOR": 8, "WEAPONS": 9, "ARTIFACT": 10, "CURSED": 11, "WEAPON_LINE": 12}
 MAIN, CONSUMABLE, WEAPON = 1, 7, 0
@@ -238,7 +236,6 @@ def item_text(name, cat, item_type, price, parts, fee, stats, passives, ability_
         ext.append('[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]')
     if ability_path:
         ext.append('[ext_resource type="Resource" path="%s" id="3_ability"]' % ability_path)
-    ext.append(ICON_EXT % cat.lower())
     part_ids = []
     for p in parts:
         pid = "part_%s" % p
@@ -256,8 +253,7 @@ def item_text(name, cat, item_type, price, parts, fee, stats, passives, ability_
         if p["surface"]:
             body.append('surface = &"%s"' % p["surface"])
         subs.append("\n".join(body))
-    res = ["[resource]", 'script = ExtResource("1_item")', "display_name = %s" % q(name), "item_type = %d" % item_type,
-           'icon = ExtResource("4_icon")']
+    res = ["[resource]", 'script = ExtResource("1_item")', "display_name = %s" % q(name), "item_type = %d" % item_type]
     if ability_path:
         res.append('ability = ExtResource("3_ability")')
     res.append("description = %s" % q(flavor))
@@ -348,30 +344,8 @@ def main():
         text = re.sub(r"^tier = \d+\n", "", text, flags=re.M)
         with open(path(rel), "w", newline="\n", encoding="utf-8") as f:
             f.write(text)
-    icons = give_icons(set(out))
     write_kits()
-    print("wrote %d catalog items, %d rods, %d T3 weapons; retired %d; icons on %d older files; %d kits"
-          % (len(ROWS), len(RODS), len(T3), len(RETIRED), icons, len(KITS)))
-
-def give_icons(written):
-    """Sold items this tool doesn't write (the existing line weapons, the cursed items) get their category's icon too."""
-    names = {v: k for k, v in CAT.items()}
-    done = 0
-    for f in sorted(os.listdir(path(ITEMS))):
-        rel = "%s/%s" % (ITEMS, f)
-        if not f.endswith(".tres") or rel in written:
-            continue
-        text = read(rel)
-        cat = field(text, "category")
-        if cat is None or 'id="4_icon"' in text:
-            continue
-        ext = ICON_EXT % names[int(cat)].lower()
-        text = re.sub(r"^(\[ext_resource [^\n]*\]\n)(?!\[ext_resource)", lambda m: m.group(1) + ext + "\n", text, count=1, flags=re.M)
-        text = re.sub(r"^(script = ExtResource\(\"1_item\"\)\n)", r'\1icon = ExtResource("4_icon")\n', text, count=1, flags=re.M)
-        with open(path(rel), "w", newline="", encoding="utf-8") as fh:
-            fh.write(text)
-        done += 1
-    return done
+    print("wrote %d catalog items, %d rods, %d T3 weapons; retired %d; %d kits" % (len(ROWS), len(RODS), len(T3), len(RETIRED), len(KITS)))
 
 def write_kits():
     for unit, files in KITS.items():

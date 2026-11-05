@@ -1,7 +1,6 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
-[ext_resource type="Texture2D" path="res://art/items/accessory.png" id="4_icon"]
 [ext_resource type="Resource" path="res://data/items/fox_slippers.tres" id="part_fox_slippers"]
 [ext_resource type="Resource" path="res://data/items/pilgrims_token.tres" id="part_pilgrims_token"]
 
@@ -9,7 +8,6 @@
 script = ExtResource("1_item")
 display_name = "Skirmisher Band"
 item_type = 1
-icon = ExtResource("4_icon")
 description = "Worn by those who strike and are gone."
 category = 5
 tier = 2

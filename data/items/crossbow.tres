@@ -2,11 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
 [ext_resource type="Resource" path="res://data/abilities/crossbow.tres" id="2_ability"]
-[ext_resource type="Texture2D" path="res://art/items/weapon_line.png" id="4_icon"]
 
 [resource]
 script = ExtResource("1_item")
-icon = ExtResource("4_icon")
 display_name = "Crossbow"
 ability = ExtResource("2_ability")
 description = "Two-handed. Strong against Plate. Advantage from higher ground.

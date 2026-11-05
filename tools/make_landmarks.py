@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Set-piece prefabs too big for tools/make_prefabs.py's kinds. ruin_mountain_pass = the ELITE_PASS node (one overworld elite per island,
-data/run/overworld_sites.gd ELITE_PASS_*), coloured by data/run/overworld_stamp.gd PASS_TONES (CLAY = the dark cave lining).
+data/world/overworld_sites.gd ELITE_PASS_*), coloured by data/world/overworld_stamp.gd PASS_TONES (CLAY = the dark cave lining).
 Run from the project root: python3 tools/make_landmarks.py
 Same canvas, hash and checks as tools/make_prefabs.py (rows = z, north on top, columns = x, layer 0 = first voxel over the ground).
 """
@@ -12,7 +12,7 @@ DOOR = (6, 21)   # in front of the lower cave portal: the token stands there, th
 
 
 def ruin_mountain_pass():
-    """Brief: data/run/prefabs/ruin_mountain_pass.txt. West terrace massif with dais, colonnade and stairs, a chasm, a rope bridge into a
+    """Brief: data/world/prefabs/ruin_mountain_pass.txt. West terrace massif with dais, colonnade and stairs, a chasm, a rope bridge into a
     hollow east spire, and a waterfall out of the spire's south face into a stone plunge basin."""
     w, d = 28, 22
     c = Canvas("ruin_mountain_pass", w, d, LANDMARK_PAL, "S",

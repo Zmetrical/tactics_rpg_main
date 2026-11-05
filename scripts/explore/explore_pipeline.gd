@@ -1,24 +1,24 @@
 extends RefCounted
 ## The overworld data pipeline without the view, for the exploration world: board graph -> layout ->
 ## terrain -> sites -> flatten -> castle (+ wall) -> layout of the sites -> A* paths -> pathvox -> bridges -> stamp -> road segments
-## -> board spaces. Same order as scripts/tools/board_world_test.gd (and run_map_view._place_sites). No voxel meshing, no nodes kept
+## -> board spaces. Same order as scripts/tests/board_world_test.gd (and run_map_view._place_sites). No voxel meshing, no nodes kept
 ## except the terrain node (the caller frees it). ~25 s per seed (paths dominate): build once per run, cache the ExploreWorld.
 ## Returns {ok, why, graph, terrain, castle, roads (by node pair key Vector2i(from, to)), segs, ms (stage -> ms)}.
-const BoardGen = preload("res://scripts/run/board/board_generator.gd")
-const BoardSpaces = preload("res://scripts/run/board/board_spaces.gd")
-const LayoutScript = preload("res://scripts/run/overworld_layout.gd")
-const TerrainScript = preload("res://scripts/run/overworld_terrain.gd")
-const SitesScript = preload("res://scripts/run/overworld_sites.gd")
-const FlattenScript = preload("res://scripts/run/overworld_flatten.gd")
-const CastleScript = preload("res://scripts/run/overworld_castle.gd")
-const PathsScript = preload("res://scripts/run/overworld_paths.gd")
-const PathVoxScript = preload("res://scripts/run/overworld_pathvox.gd")
-const BridgesScript = preload("res://scripts/run/overworld_bridges.gd")
-const StampScript = preload("res://scripts/run/overworld_stamp.gd")
-const WallScript = preload("res://scripts/run/overworld_castle_wall.gd")
-const DecorScript = preload("res://scripts/run/overworld_decor.gd")
-const Segs = preload("res://scripts/run/overworld_road_segments.gd")
-const DebugConfig = preload("res://data/run/overworld_debug_config.gd")
+const BoardGen = preload("res://scripts/board/board_generator.gd")
+const BoardSpaces = preload("res://scripts/board/board_spaces.gd")
+const LayoutScript = preload("res://scripts/world/overworld_layout.gd")
+const TerrainScript = preload("res://scripts/world/overworld_terrain.gd")
+const SitesScript = preload("res://scripts/world/overworld_sites.gd")
+const FlattenScript = preload("res://scripts/world/overworld_flatten.gd")
+const CastleScript = preload("res://scripts/world/overworld_castle.gd")
+const PathsScript = preload("res://scripts/world/overworld_paths.gd")
+const PathVoxScript = preload("res://scripts/world/overworld_pathvox.gd")
+const BridgesScript = preload("res://scripts/world/overworld_bridges.gd")
+const StampScript = preload("res://scripts/world/overworld_stamp.gd")
+const WallScript = preload("res://scripts/world/overworld_castle_wall.gd")
+const DecorScript = preload("res://scripts/world/overworld_decor.gd")
+const Segs = preload("res://scripts/world/overworld_road_segments.gd")
+const DebugConfig = preload("res://data/world/overworld_debug_config.gd")
 
 
 static func run(seed: int) -> Dictionary:

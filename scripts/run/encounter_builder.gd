@@ -6,7 +6,7 @@ extends RefCounted
 
 const BiomeData = preload("res://scripts/battle/biome_data.gd")
 const MapLoader = preload("res://scripts/battle/map_loader.gd")
-const RunMap = preload("res://scripts/run/run_map.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
 const BIOMES := {

@@ -1,5 +1,5 @@
 extends RefCounted
-## Energy types and who makes which (docs/decisions/2026-11-03-ap-energy-economy.md). A unit's own pips always have its class line's type.
+## Energy types and who makes which (docs/decisions/combat/2026-11-03-ap-energy-economy.md). A unit's own pips always have its class line's type.
 ## Consts and lookups only. Battery rules live on Unit, generation and Rupture in Battle.
 
 const Ability = preload("res://scripts/battle/ability.gd")

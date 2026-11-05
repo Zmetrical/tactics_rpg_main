@@ -1,5 +1,5 @@
 extends Node
-## Foreground framing (docs/set_dressing_rules.md 12): tall scenery stays in the shot until it stands between the camera and a unit or the
+## Foreground framing (docs/exploration/set_dressing_rules.md 12): tall scenery stays in the shot until it stands between the camera and a unit or the
 ## cursor, then turns see-through. Follows the camera as it turns. A few checks a second; look only.
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const SyntyProp = preload("res://scripts/explore/synty_prop.gd")

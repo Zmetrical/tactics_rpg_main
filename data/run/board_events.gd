@@ -1,5 +1,5 @@
 extends RefCounted
-## EVENT spaces (overworld-board-design-v5.md 4.1 / 6.1). Terse: what is here, never why (docs/decisions/2026-11-02-found-not-told.md). Edit freely.
+## EVENT spaces (overworld-board-design-v5.md 4.1 / 6.1). Terse: what is here, never why (docs/decisions/story/2026-11-02-found-not-told.md). Edit freely.
 ## An option with `class` shows only while a living member of that class line qualifies, needs no roll, and rivals ignore it.
 ## Each event: title, text, options. An option either asks a pick-one check (stat, dc_bonus over the depth DC) with a pass / fail outcome,
 ## or is a plain choice (no check) with one outcome. Outcomes: {gold: int (x depth scale), heal: float (fraction, living members),

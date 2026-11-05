@@ -1,6 +1,6 @@
 extends RefCounted
 ## Every tunable number of the dice board (overworld-board-design-v5.md section 16). Consts only.
-## Board code: scripts/run/board/. Map numbers that the old layered map shares stay in scripts/run/run_tuning.gd.
+## Board code: scripts/board/. Map numbers that the old layered map shares stay in scripts/run/run_tuning.gd.
 
 # --- Shape (3.2, 3.6) ---
 const TRUNK_DEPTH := 9                 # d0..d8, 3 zones of 3 depths; difficulty band only, not the room count

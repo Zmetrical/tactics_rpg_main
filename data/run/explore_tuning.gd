@@ -1,5 +1,5 @@
 extends RefCounted
-## Exploration mode tunables (docs/exploration_mode.md section 16). E1 keys only so far; later phases add theirs here.
+## Exploration mode tunables (docs/exploration/exploration_mode.md section 16). E1 keys only so far; later phases add theirs here.
 
 ## true: new runs and every "map" return (title, shop, campfire, spoils) go to the exploration scene instead of the dice board.
 const EXPLORE_MODE := true
@@ -43,7 +43,7 @@ const SALT_ENC := 0xE7C0
 ## Interactable placeholder looks (scripts/explore/interactable.gd): kind -> [[size, centre, colour], ...] in tile units, base on y = 0.
 ## Swap for real art later; only the look changes.
 ## Interactables shown with one of the owner's models (scenes/explore/props/<name>.tscn) in place of placeholder boxes. People are shown by
-## an object they would stand at, never a figure (docs/ui_game_readability.md). Unlisted kinds have no fitting model yet.
+## an object they would stand at, never a figure (docs/ui/ui_game_readability.md). Unlisted kinds have no fitting model yet.
 const INTERACT_LOOKS := {&"chest": "syn_chest", &"pouch": "syn_sack_01", &"cache": "syn_sack_stack_01", &"signpost": "syn_direction_sign_01", &"shrine": "syn_grave_cross", &"cracked_wall": "syn_broken_wall_01",
 		&"traveller": "syn_firepit", &"trader": "syn_hand_cart_01", &"recruiter": "syn_battle_banner_01", &"quest_giver": "syn_quest_board", &"rubble": "syn_stone_stack_01", &"thick_bush": "syn_bush_cluster_01",
 		&"gate": "syn_bar_gate", &"ward": "syn_iron_gate", &"sealed_door": "syn_door_boarding", &"lift": "syn_ladder", &"ledge": "syn_stone_stack_02", &"plate": "syn_stone_pile_01"}

@@ -1,5 +1,5 @@
 extends RefCounted
-## What a place shows on arrival, now and then: found, not told (docs/decisions/2026-11-02-found-not-told.md). Data only; edit freely.
+## What a place shows on arrival, now and then: found, not told (docs/decisions/story/2026-11-02-found-not-told.md). Data only; edit freely.
 ## Picked by a hash of the seed and the location, so a place always says the same thing, and no game rng is touched.
 
 const CHANCE_IN := 4   # about one location in this many has a line
@@ -45,8 +45,8 @@ const ENDINGS := {
 }
 
 ## The line for this place, or "" for most places.
-## What the first roads teach, the same way everything else is found: what happened to someone (docs/decisions/2026-11-02-demo-direction.md). Each
-## line is a true rule of the game, for the owner to read: weapon conditions (docs/decisions/2026-11-02-weapons-and-classes.md), the ground, leaving.
+## What the first roads teach, the same way everything else is found: what happened to someone (docs/decisions/direction/2026-11-02-demo-direction.md). Each
+## line is a true rule of the game, for the owner to read: weapon conditions (docs/decisions/combat/2026-11-02-weapons-and-classes.md), the ground, leaving.
 const LESSONS: Array[String] = [
 	"A dead man, one small wound, in the back. A dagger did that, and his mail did not help.",
 	"A sign: Archers, plant your feet. Those who walked and shot are buried here.",

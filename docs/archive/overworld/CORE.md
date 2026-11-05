@@ -35,7 +35,7 @@ RULES:
 - END OF EVERY STEP: overwrite docs/STATE.md (max 200 words): files changed, API signatures, meta kept, constants file, hash, known gaps, unverified items.
 
 CASTLE ON LAYERED MOUNTAIN (BOSS summit + 6 ELITE wards on 3 terrace layers): generated, terrain-shaped, not a prefab. Reference: castle_ref.png (repo root). Shape rules: overworld_castle.md sections 0 and 0b.
-- Files: scripts/run/overworld_castle.gd (RefCounted, no nodes, no class_name) = massif plan, terraces, wards, elite hosting, stairs, validator. scripts/run/overworld_castle_wards.gd = summit and ward builds, stairs, walls, ruin, detail. Tunables ONLY in data/run/overworld_castle_cfg.gd. Salt SALT_CASTLE, integer hash / local RNG, sorted keys. Test: scripts/tools/overworld_castle_test.gd. Renders: scripts/tools/castle_shot.gd.
+- Files: scripts/world/overworld_castle.gd (RefCounted, no nodes, no class_name) = massif plan, terraces, wards, elite hosting, stairs, validator. scripts/world/overworld_castle_wards.gd = summit and ward builds, stairs, walls, ruin, detail. Tunables ONLY in data/world/overworld_castle_cfg.gd. Salt SALT_CASTLE, integer hash / local RNG, sorted keys. Test: scripts/tests/overworld_castle_test.gd. Renders: scripts/tools/castle_shot.gd.
 - RunMap (owner approved): run_tuning.gd CASTLE_ELITES [3, 2, 1] = ELITE-only layers after the bonfires (layers 8-10, boss 11). map_generator.gd links bonfires -> Layer 1 (3) -> Layer 2 (2) -> Layer 3 (1) -> boss without crossings, plus one Layer 2 elite -> boss. Mid-map elites stay ordinary ELITE nodes.
 - Structure: summit L0 (BOSS) + terrace layers stacked on the mountain flank: Layer 1 lowest (3 wards), Layer 2 (2 wards), Layer 3 highest (1 Bastion, cliff side). Each ward hosts one castle elite (2 x 2 cell footprint on the ward floor). Wards of a layer share its floor. Vertical links: a stair per RunMap edge between elites / to the boss, a descent to the foot from every Layer 1 ward, landings, covered runs where cut deep. Lateral links: wall-walks to a spine, ledge walks between neighbouring wards of a layer.
 - Facing: one front, towards the player's spawn (START). Long slope, grand stair, main Layer 1 ward and main road face START; the cliff and the Bastion are behind. The other approaches come from the flanks.
@@ -47,7 +47,7 @@ CASTLE ON LAYERED MOUNTAIN (BOSS summit + 6 ELITE wards on 3 terrace layers): ge
 - Every castle column reaches ground or fill. No floating voxels (bridges, galleries, roof eaves and stair lintels excepted, carried at both ends).
 - Stairs: axis-aligned, each cell step within MAX_STAIR_RISE, landings. No diagonals.
 - Layers differ in height by >= 6. Wards of different layers never share a floor.
-- The OUTER WALL is not part of the castle. C9 (v4.1) = scripts/run/overworld_castle_wall.gd, its own module (toggle CASTLE_OUTER_WALL): a ruined curtain on the ground outside the massif zone at WALL_GAP, every bonfire outside it, one opening per hosted Layer 1 elite; paths cross it only at their own elite's opening (terrain meta "wall_cells", owner approved). Outlying watchtowers: scripts/run/overworld_castle_perimeter.gd.
+- The OUTER WALL is not part of the castle. C9 (v4.1) = scripts/world/overworld_castle_wall.gd, its own module (toggle CASTLE_OUTER_WALL): a ruined curtain on the ground outside the massif zone at WALL_GAP, every bonfire outside it, one opening per hosted Layer 1 elite; paths cross it only at their own elite's opening (terrain meta "wall_cells", owner approved). Outlying watchtowers: scripts/world/overworld_castle_perimeter.gd.
 - Castle links are scenery; real routes are the path edges. The path that reaches an elite ends at its footprint on the ward floor. overworld_paths.gd reads the castle's terrain meta "entry_zones" only to spread the paths over a ward's ways in (owner approved); nothing else in it is castle-specific.
 - Other sites keep MIN_GAP from the massif zone. Decor trees and scatter keep off the zone +2; the castle plants its own groves at the foot and on the low ledges.
 - Fallback: any failure -> fortress prefab for BOSS, castle elites picked as ordinary sites. Map never broken.
@@ -58,7 +58,7 @@ CASTLE ON LAYERED MOUNTAIN (BOSS summit + 6 ELITE wards on 3 terrace layers): ge
 
 ```
 FOG OF WAR + ROAD SEGMENTS: presentation layer over the overworld.
-- Files: scripts/run/overworld_road_segments.gd (point data, RefCounted), scripts/run/overworld_fog.gd (mask + reveal, Node), scripts/run/overworld_road_markers.gd (MultiMesh markers), shaders/overworld_fog.gdshader. Tunables ONLY in data/run/overworld_fog_cfg.gd.
+- Files: scripts/world/overworld_road_segments.gd (point data, RefCounted), scripts/world/overworld_fog.gd (mask + reveal, Node), scripts/world/overworld_road_markers.gd (MultiMesh markers), shaders/overworld_fog.gdshader. Tunables ONLY in data/world/overworld_fog_cfg.gd.
 - Roads are never rebuilt. Points are read from existing path cells. Overworld voxel hash identical with the feature on or off.
 - Points at even spacing + every turn + forced points (stairs, bridges, wall openings, gates, forks). Staircase jogs are not turns.
 - Fog hides, never blocks. RunMap reachability unchanged.

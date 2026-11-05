@@ -5,9 +5,9 @@ extends RefCounted
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Item = preload("res://scripts/inventory/item.gd")
-const RunMap = preload("res://scripts/run/run_map.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 
 enum Rarity { COMMON, UNCOMMON, RARE, UNIQUE }
@@ -20,7 +20,7 @@ const ODDS_DEEP: Array[float] = [30.0, 45.0, 25.0]
 const DEFENSE_BONUS: Array[int] = [0, 2, 5, 5]
 const DAMAGE_BONUS: Array[int] = [0, 1, 3, 3]
 
-## Rolled affixes, Diablo's chase with numbers only (docs/decisions/2026-11-02-rewards-and-builds.md): how many per rarity, then
+## Rolled affixes, Diablo's chase with numbers only (docs/decisions/party/2026-11-02-rewards-and-builds.md): how many per rarity, then
 ## [Item field, either value, prefix, suffix, item types it can land on]. Move and range-like numbers change where you stand, so they matter most.
 const AFFIX_COUNT: Array[int] = [0, 1, 2]
 const ARMOR_TYPES: Array[int] = [Item.ItemType.HEAD, Item.ItemType.TORSO, Item.ItemType.LEGS, Item.ItemType.BRACE]
@@ -54,7 +54,7 @@ const UNIQUES := {
 const ELITE_RARITY_BONUS := 3
 const BOSS_RARITY_BONUS := 6
 const BOSS_ROLLS := 3
-## The three cards after a fight (docs/decisions/2026-11-02-rewards-and-builds.md).
+## The three cards after a fight (docs/decisions/party/2026-11-02-rewards-and-builds.md).
 const OFFER_SIZE := 3
 const CURSED_CHANCE := 1.0 / 6.0
 const USABLE_MIN := 2

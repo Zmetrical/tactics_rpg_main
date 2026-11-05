@@ -26,7 +26,7 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var off_hand_kind: StringName = &""
 ## Armor pieces only: its weight (Weapons.Armor). A class can wear up to its own armor type.
 @export var armor_type: int = 0
-## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/run/board/dice.gd): &"double_die", &"short_die",
+## Dice board effect of a CONSUMABLE used on the overworld before a roll (scripts/board/dice.gd): &"double_die", &"short_die",
 ## &"fixed_die", &"lucky_die"; empty = not a dice item. KEY items: the key id a lock asks for (&"iron_key_r1", &"sigil_ridge").
 @export var board_effect: StringName = &""
 ## Cells the item covers in the bag (width, height). Leave at 0, 0 to use the default for its type (see bag_size()).
@@ -37,7 +37,7 @@ const HAND_NAMES: Array[String] = ["One-handed", "Two-handed", "Off-hand only"]
 @export var physical_armor: int = 0
 @export var magic_barrier: int = 0
 
-## Numbers this item moves while worn. Every effect fits on a stat line: rule-changing gear is out (docs/decisions/2026-11-02-rewards-and-builds.md).
+## Numbers this item moves while worn. Every effect fits on a stat line: rule-changing gear is out (docs/decisions/party/2026-11-02-rewards-and-builds.md).
 @export_group("Stats")
 @export var move_bonus: int = 0
 @export var jump_bonus: int = 0

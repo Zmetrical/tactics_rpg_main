@@ -1,5 +1,5 @@
 extends MeshInstance3D
-## A bobbing diamond over something the player can act on (docs/ui_game_readability.md). Always drawn on top, so scenery cannot hide it.
+## A bobbing diamond over something the player can act on (docs/ui/ui_game_readability.md). Always drawn on top, so scenery cannot hide it.
 ## A UI mark, not scenery. Look only.
 
 const USABLE := Color(1.0, 0.82, 0.25)   # use it now

@@ -8,7 +8,7 @@ extends Node
 
 const SoundCatalog = preload("res://scripts/audio/sound_catalog.gd")
 const SoundSettings = preload("res://scripts/audio/sound_settings.gd")
-const SoundPanel = preload("res://ui/sound_panel.gd")
+const SoundPanel = preload("res://ui/shared/sound_panel.gd")
 
 const POOL_SIZE := 12
 const COOLDOWN_MSEC := 50          # a burst hitting six units in a frame plays one hit, not six
@@ -149,7 +149,7 @@ func set_volume(bus_key: String, linear: float) -> void:
 func get_volume(bus_key: String) -> float:
 	return float(_volumes.get(bus_key, SoundSettings.DEFAULTS.get(bus_key, 1.0)))
 
-## Shows or hides the sliders (ui/sound_panel.gd). F10 does this on any screen.
+## Shows or hides the sliders (ui/shared/sound_panel.gd). F10 does this on any screen.
 func panel_open() -> bool:
 	return _panel != null and _panel.visible
 

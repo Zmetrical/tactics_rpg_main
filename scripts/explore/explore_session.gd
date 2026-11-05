@@ -1,11 +1,11 @@
 extends RefCounted
-## Gets a run ready for exploration (docs/exploration_mode.md 5.1, 15): the ExploreWorld (user:// cache, else the 25 s pipeline),
+## Gets a run ready for exploration (docs/exploration/exploration_mode.md 5.1, 15): the ExploreWorld (user:// cache, else the 25 s pipeline),
 ## the board graph (RunState.map; spaces restored from the cache), the BoardState (RunState.board: hub space, flask, rivals and
 ## bands spawned) and the ExploreState (RunState.explore, standing in the HUB). Static; the view awaits ensure().
-const BoardGen = preload("res://scripts/run/board/board_generator.gd")
-const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
-const BoardState = preload("res://scripts/run/board/board_state.gd")
-const BoardAI = preload("res://scripts/run/board/board_ai.gd")
+const BoardGen = preload("res://scripts/board/board_generator.gd")
+const BoardGraph = preload("res://scripts/board/board_graph.gd")
+const BoardState = preload("res://scripts/board/board_state.gd")
+const BoardAI = preload("res://scripts/board/board_ai.gd")
 const Pipeline = preload("res://scripts/explore/explore_pipeline.gd")
 const World = preload("res://scripts/explore/explore_world.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")

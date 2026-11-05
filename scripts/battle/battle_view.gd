@@ -13,7 +13,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const MapLoader = preload("res://scripts/battle/map_loader.gd")
-const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const PartyUnit = preload("res://scripts/progression/party_unit.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -30,9 +30,9 @@ const UnitData = preload("res://scripts/battle/unit_data.gd")
 
 # HUD scripts are preloaded (not referenced by class_name) so the scene runs without the
 # editor's global-class cache, like the rest of this project.
-const TurnForecast = preload("res://ui/turn_forecast.gd")
-const AttackForecast = preload("res://ui/attack_forecast.gd")
-const TurnOrderBarScript = preload("res://ui/turn_order_bar.gd")
+const TurnForecast = preload("res://ui/hud/turn_forecast.gd")
+const AttackForecast = preload("res://ui/hud/attack_forecast.gd")
+const TurnOrderBarScript = preload("res://ui/hud/turn_order_bar.gd")
 const BattleUIScript = preload("res://ui/hud/battle_ui.gd")
 ## Camera framing while aiming: seconds to glide, and how far to push in on a close pair.
 const AIM_CAMERA_TIME := 0.3
@@ -40,10 +40,10 @@ const AIM_ZOOM := 0.8
 ## Seconds to glide to the current unit at the start of its turn and after it moves.
 const CENTER_CAMERA_TIME := 0.45
 const UnitView = preload("res://ui/hud/unit_view.gd")
-const ChargeTrackerScript = preload("res://ui/charge_tracker.gd")
-const ReactionPromptScript = preload("res://ui/reaction_prompt.gd")
-const BattleBannerScript = preload("res://ui/battle_banner.gd")
-const EquipmentWindowScript = preload("res://ui/equipment_window.gd")
+const ChargeTrackerScript = preload("res://ui/hud/charge_tracker.gd")
+const ReactionPromptScript = preload("res://ui/hud/reaction_prompt.gd")
+const BattleBannerScript = preload("res://ui/hud/battle_banner.gd")
+const EquipmentWindowScript = preload("res://ui/inventory/equipment_window.gd")
 
 var biome_name := ""
 
@@ -209,7 +209,7 @@ func _ready() -> void:
 
 	_start_battle(units, true)
 
-## Exploration mode (docs/exploration_mode.md 10.1): fight on a map and units someone else built and already put on the stage
+## Exploration mode (docs/exploration/exploration_mode.md 10.1): fight on a map and units someone else built and already put on the stage
 ## (scripts/explore/combat_switch.gd). `p_units` = party + enemies on `p_grid`. `surprise_side` = Battle.surprise_side.
 ## Ends with external_ended(won) after the result banner instead of moving the run on.
 func begin_external(p_grid: Grid, p_units: Array[Unit], p_rng: RandomNumberGenerator, surprise_side := -1) -> void:

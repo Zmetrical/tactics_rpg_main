@@ -663,7 +663,7 @@ func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vecto
 			break
 
 # --- Reactions: instants at a stack threshold ---------------------------------
-# docs/decisions/2026-11-04-reactions-and-stack-reset.md
+# docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md
 
 ## A hit left `victim` at 3 or more stacks of its type: a window opens once the action is over.
 ## A reaction's own hit opens one only by reaching a new threshold.

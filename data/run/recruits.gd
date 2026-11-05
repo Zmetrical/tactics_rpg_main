@@ -1,5 +1,5 @@
 extends RefCounted
-## Named people (docs/decisions/2026-11-02-death-that-matters.md). Consts only. No bonds; a personal skill is a plain catalog skill only they can use.
+## Named people (docs/decisions/party/2026-11-02-death-that-matters.md). Consts only. No bonds; a personal skill is a plain catalog skill only they can use.
 
 const STARTING := {"res://data/units/fighter.tres": "Aldric", "res://data/units/ranger.tres": "Kit", "res://data/units/mage.tres": "Ysolde"}
 

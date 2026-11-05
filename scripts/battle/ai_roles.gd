@@ -1,5 +1,5 @@
 extends RefCounted
-## What each kind of enemy cares about (docs/decisions/2026-11-02-enemies-that-think.md). One brain, different weights. Tune them here.
+## What each kind of enemy cares about (docs/decisions/combat/2026-11-02-enemies-that-think.md). One brain, different weights. Tune them here.
 
 const DEFAULT := &"brawler"
 

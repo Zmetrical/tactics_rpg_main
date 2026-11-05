@@ -1,5 +1,5 @@
 extends RefCounted
-## The party trail (docs/exploration_mode.md 8.1, D5): followers walk the leader's recent cells, one tile apart, like a train.
+## The party trail (docs/exploration/exploration_mode.md 8.1, D5): followers walk the leader's recent cells, one tile apart, like a train.
 ## Pure logic on the battle Grid: the view asks where everyone steps next and plays the hops. Split members are out of the trail
 ## (they only move on their own orders) until regroup().
 const Grid = preload("res://scripts/battle/grid.gd")

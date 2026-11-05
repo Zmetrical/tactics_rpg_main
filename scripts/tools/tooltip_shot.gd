@@ -3,9 +3,9 @@ extends SceneTree
 ## TOOLTIP_SHOT=<path> godot --path . --resolution 1920x1080 -s res://scripts/tools/tooltip_shot.gd
 
 const Ability = preload("res://scripts/battle/ability.gd")
-const AbilityText = preload("res://ui/ability_text.gd")
+const AbilityText = preload("res://ui/shared/ability_text.gd")
 const ForecastBox = preload("res://ui/hud/forecast_box.tscn")
-const ItemText = preload("res://ui/item_text.gd")
+const ItemText = preload("res://ui/inventory/item_text.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## Hits feed an impact pool (after the armor/barrier resist). One stack is earned per full
 ## THRESHOLD_FRACTION of max Core Health in the pool, never less than STACK_IMPACT_MIN or more than STACK_IMPACT_MAX.
 ## Leftover progress below one threshold stays across hits, but is wiped when that unit starts its turn.
-## A stack type the unit gained none of since its last turn is lost entirely at that turn's start (docs/decisions/2026-11-04-reactions-and-stack-reset.md).
+## A stack type the unit gained none of since its last turn is lost entirely at that turn's start (docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md).
 const THRESHOLD_FRACTION := 0.12
 const STACK_IMPACT_MIN := 3.0
 const STACK_IMPACT_MAX := 8.0
@@ -55,7 +55,7 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple"]
-## Permanent death (docs/decisions/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
+## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
 const RESCUE_HP_RATIO := 0.25
@@ -103,7 +103,7 @@ const FRACTURE_THRESHOLD_PER_CON := 0.08
 const FRACTURE_THRESHOLD_BONUS_MAX := 0.5
 
 # --- Action Points ----------------------------------------------------------
-## docs/decisions/2026-11-03-ap-energy-economy.md. Attacks, walking and bonus actions all spend AP, in whole points.
+## docs/decisions/combat/2026-11-03-ap-energy-economy.md. Attacks, walking and bonus actions all spend AP, in whole points.
 ## Spells can be cast at Tier 1 (Base), 2 or 3: a higher tier costs more Energy, never more AP.
 const AP_MAX := 5.0
 ## AP recovered at the start of each unit's own turn (capped at the unit's max): one point can carry over.

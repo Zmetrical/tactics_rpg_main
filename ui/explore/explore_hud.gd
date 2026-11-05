@@ -1,5 +1,5 @@
 extends Control
-## What exploring adds to the battle HUD, which stays on screen throughout (docs/ui_game_readability.md, Layout): a small run panel, top right,
+## What exploring adds to the battle HUD, which stays on screen throughout (docs/ui/ui_game_readability.md, Layout): a small run panel, top right,
 ## and one line above the bar for whatever needs saying: a message first, else what the cell under the mouse is. Fights use the same line.
 ## The fade lives here too. Facts in through refresh() / say() / hint(). Never reads the run state itself.
 const HudStyle = preload("res://ui/hud/hud_style.gd")

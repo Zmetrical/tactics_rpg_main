@@ -1,5 +1,5 @@
 extends Node3D
-## Paints the ground of an exploration location (docs/set_dressing_rules.md 7): one flat quad on every tile top, coloured from the region's
+## Paints the ground of an exploration location (docs/exploration/set_dressing_rules.md 7): one flat quad on every tile top, coloured from the region's
 ## palette (data/run/explore_regions.gd LOOK) with soft patches, a road tone on the road cells and a blend at its edge. One MultiMesh, per
 ## instance colour. The tile blocks underneath get the region's earth colour for their sides. Look only: the Grid is untouched.
 const Regions = preload("res://data/run/explore_regions.gd")

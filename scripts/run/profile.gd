@@ -1,5 +1,5 @@
 extends RefCounted
-## What carries between runs (docs/decisions/2026-11-02-found-not-told.md): endings seen and what they unlocked. Separate from the run save.
+## What carries between runs (docs/decisions/story/2026-11-02-found-not-told.md): endings seen and what they unlocked. Separate from the run save.
 ## Each new ending unlocks the next thing. Nothing here makes the base game easier by grinding.
 
 const PATH := "user://profile.cfg"

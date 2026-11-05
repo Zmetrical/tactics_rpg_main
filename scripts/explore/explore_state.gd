@@ -1,5 +1,5 @@
 extends RefCounted
-## Mutable exploration run data (docs/exploration_mode.md 15.1), owned by RunState.explore. The exploration scene is rebuilt on
+## Mutable exploration run data (docs/exploration/exploration_mode.md 15.1), owned by RunState.explore. The exploration scene is rebuilt on
 ## every location change and after every RunFlow screen, so everything it must resume from lives here. World time is
 ## RunState.board.round (one tick per location entered, D7); board state (locks, quests, actors, flask) stays in BoardState.
 

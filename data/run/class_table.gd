@@ -1,5 +1,5 @@
 extends RefCounted
-## The 12 classes (docs/decisions/2026-11-02-weapons-and-classes.md). Consts only. Promoted classes list every weapon, base ones included.
+## The 12 classes (docs/decisions/combat/2026-11-02-weapons-and-classes.md). Consts only. Promoted classes list every weapon, base ones included.
 ## off_hand: which Item.off_hand_kind the class can hold.
 const Weapons = preload("res://scripts/battle/weapons.gd")
 const SWORD := Weapons.Type.SWORD

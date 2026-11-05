@@ -1,5 +1,5 @@
 extends RefCounted
-## Loads one exploration location (docs/exploration_mode.md 7): MapLoader.build for tiles / props / grid props / start markers (the
+## Loads one exploration location (docs/exploration/exploration_mode.md 7): MapLoader.build for tiles / props / grid props / start markers (the
 ## location scene is a plain battle map), then the exploration groups (Exits, Entries, Interact, RivalSpots, EnemyStarts groups), then
 ## the location's fit: mirror on x, then rot x 90 degrees clockwise (explore_world.gd side_of). Rotation is exact on integer cells.
 ## Returns a LocationScene of plain data keyed by neighbour location id; no node of the packed scene is kept. Headless-safe.

@@ -4,7 +4,7 @@ extends Node
 ## The popup is moved, not its contents: contents moved inside it would be cut off at its edge.
 
 const SLIDE := 14       # pixels it starts nearer the cursor
-const TIME := 0.12      # short: rule 1 of docs/motion_rules.md, a hover answers at once
+const TIME := 0.12      # short: rule 1 of docs/ui/motion_rules.md, a hover answers at once
 
 func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)

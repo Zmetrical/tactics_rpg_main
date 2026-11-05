@@ -1,5 +1,5 @@
 extends RefCounted
-## A plain text record of a play session, for the stopwatch run (docs/polish_roadmap.md M2): when each location, fight, loss and ending
+## A plain text record of a play session, for the stopwatch run (docs/direction/polish_roadmap.md M2): when each location, fight, loss and ending
 ## happened, so run length and fight length are measured rather than remembered. Appends to user://playtest_log.txt. Never touches the save.
 
 const PATH := "user://playtest_log.txt"

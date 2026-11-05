@@ -1,8 +1,8 @@
 extends RefCounted
 ## Dice board space looks (overworld-board-design-v5.md 4.1, owner: "outline ring + mini prefab"). Consts only.
 ## Every space is a flat square outline on the road, the same frame as a room's hover / walk-target frame (FRAME_WIDTH / FRAME_HEIGHT of
-## data/run/overworld_stamp.gd), axis-aligned like it (owner: "make the circles square"). A content space also carries a mini prefab in its ring once revealed: a few voxels in
-## the prefab text style (data/run/prefabs/*.txt): one layer per block, bottom first, rows north to south, "." = air, keys in PROP_COLORS.
+## data/world/overworld_stamp.gd), axis-aligned like it (owner: "make the circles square"). A content space also carries a mini prefab in its ring once revealed: a few voxels in
+## the prefab text style (data/world/prefabs/*.txt): one layer per block, bottom first, rows north to south, "." = air, keys in PROP_COLORS.
 
 const RING_RADIUS := 0.62          # outer half-diagonal, world units (a road cell is 1): 4 segments at 45 deg = a 0.88 wide square
 const RING_WIDTH := 0.14
@@ -18,7 +18,7 @@ const RING_COLORS: Array[Color] = [
 	Color("#e9dfc4"), Color("#c04848"), Color("#4a7fb0"), Color("#b08a3a"), Color("#e3b341"), Color("#7b5ea7"), Color("#4a8a5a"),
 ]
 const PASSAGE_COLOR := Color("#787880")     # SHORTCUT / SKIP / DROP / LIFT spaces (Palette.INK_LIGHT)
-## Owner: every square takes the road outline tone (the trail top darkened like data/run/overworld_paths.gd OUTLINE_DARKEN); the space
+## Owner: every square takes the road outline tone (the trail top darkened like data/world/overworld_paths.gd OUTLINE_DARKEN); the space
 ## type reads from its mini prefab. RING_COLORS stays for other uses (hover text, debug).
 const RING_ROAD_COLOR := Color("c3a46c")
 const RING_ROAD_DARKEN := 0.22

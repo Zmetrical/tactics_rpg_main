@@ -9,7 +9,7 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Loot = preload("res://scripts/run/loot.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
-const RunMap = preload("res://scripts/run/run_map.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
 const RunUi = preload("res://scripts/run/run_ui.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 

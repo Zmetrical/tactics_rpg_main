@@ -61,10 +61,10 @@ const TRANSITIONS: Dictionary = {
 const LOG_PREEMPTS: Array[State] = [State.IDLE, State.ROOT_MENU, State.TARGET_SELECT, State.CONFIRM]
 
 const Palette = preload("res://ui/theme/gbc_palette.gd")
-const SideTint = preload("res://ui/side_tint.gd")
+const SideTint = preload("res://ui/shared/side_tint.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
-const AbilityText = preload("res://ui/ability_text.gd")
+const AbilityText = preload("res://ui/shared/ability_text.gd")
 const CostPipsScript = preload("res://ui/hud/cost_pips.gd")
 const TurnTabScript = preload("res://ui/hud/turn_tab.gd")
 ## The log's text blip: a small step in pitch by letter, so a line doesn't drone.
@@ -132,7 +132,7 @@ var _aim_tier := 1   # the tier it is being aimed at; battle_view tells us throu
 var _camera: Camera3D = null
 var _anchor_provider := Callable()
 var _half_world := 1.0
-var _exploring := false      # the same HUD outside a fight: exploration actions on the bar (docs/decisions/2026-11-02-seamless-explore-readable-props.md)
+var _exploring := false      # the same HUD outside a fight: exploration actions on the bar (docs/decisions/exploration/2026-11-02-seamless-explore-readable-props.md)
 var _explore_states := {}
 var _explore_live := false   # false: shown but locked (a card, a title card, Deploy)
 

@@ -18,7 +18,7 @@ const TooltipSlide = preload("res://ui/hud/tooltip_motion.gd")
 const Keywords = preload("res://scripts/spells/keywords.gd")
 
 const CARD_W := 320.0
-const CARD_H := 450.0   # fits the wordiest ability (scripts/tools/ability_card_test.gd checks them all)
+const CARD_H := 450.0   # fits the wordiest ability (scripts/tests/ability_card_test.gd checks them all)
 const FRAME_MARGIN := 6.0
 const FACE_MARGIN := 5.0
 const BOX_MARGIN := 5.0

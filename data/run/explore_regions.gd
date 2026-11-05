@@ -1,9 +1,9 @@
 extends RefCounted
-## Exploration scene sets per overworld region (docs/exploration_mode.md 6.2 / 6.4). Runtime side only: folder, battle roster biome,
+## Exploration scene sets per overworld region (docs/exploration/exploration_mode.md 6.2 / 6.4). Runtime side only: folder, battle roster biome,
 ## fallback order. The builder's dressing lists (trees, prefabs, heights per region) live in tools/make_scenes.py REGIONS; keep the
 ## keys of both in step.
 
-## Style.REGION_* order (scripts/run/overworld_style.gd REGION_KEY_NAMES), then the castle set.
+## Style.REGION_* order (scripts/world/overworld_style.gd REGION_KEY_NAMES), then the castle set.
 const KEYS: Array[StringName] = [&"DEEP_FOREST", &"CLIFF_TERRACES", &"RIVER_VALLEY", &"LAVENDER_GROVE", &"VILLAGE_BASIN", &"RUINED_HILL", &"CASTLE"]
 
 const FOLDER := {
@@ -52,7 +52,7 @@ const CLOSED := {
 	&"CASTLE": ["castle_wall_01"],
 }
 
-## The scene's mood (metadata/mood, docs/set_dressing_rules.md 12), laid over the region's light: sun colour and strength, low or high sun,
+## The scene's mood (metadata/mood, docs/exploration/set_dressing_rules.md 12), laid over the region's light: sun colour and strength, low or high sun,
 ## and how far sky and ambient turn to the mood's own colour.
 const MOODS := {
 	"dawn": {"sun": Color("ffd9c0"), "energy": 0.85, "angle": Vector3(-24.0, -70.0, 0.0), "sky": Color("c9c6d8"), "ambient": Color("a0a8c4"), "mix": 0.55},
@@ -61,7 +61,7 @@ const MOODS := {
 	"overcast": {"sun": Color("dfe2e6"), "energy": 0.6, "angle": Vector3(-60.0, -10.0, 0.0), "sky": Color("a9afb4"), "ambient": Color("b0b4b8"), "mix": 0.6},
 }
 
-## Region look (scripts/explore/ground_paint.gd, docs/set_dressing_rules.md 7): lane_cover = props over unused room lanes; ground tones (soft patches between them), road, block sides,
+## Region look (scripts/explore/ground_paint.gd, docs/exploration/set_dressing_rules.md 7): lane_cover = props over unused room lanes; ground tones (soft patches between them), road, block sides,
 ## sky, ambient, sun.
 const LOOK := {
 	&"DEEP_FOREST": {"lane_cover": ["grass_tuft_01", "grass_tuft_02", "mushroom_group_01", "grass_short_01"], "ground": [Color("3f5a2e"), Color("4a6632"), Color("56703a")], "road": Color("6b5a3e"), "side": Color("4a3d2c"),

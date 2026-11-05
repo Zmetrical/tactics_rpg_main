@@ -1,6 +1,6 @@
 @tool
 extends "res://scripts/battle/grid_prop.gd"
-## Something the party can use in an exploration scene (docs/exploration_mode.md 12.1): chest, pouch, shrine, signpost, traveller,
+## Something the party can use in an exploration scene (docs/exploration/exploration_mode.md 12.1): chest, pouch, shrine, signpost, traveller,
 ## trap plate, lock props (gate, rubble, ward, sealed door, lift), hidden-road props (cracked wall, thick bush), ledge, HUB / SHOP
 ## people (trader, recruiter, quest giver), rival cache. Plain data + a placeholder look (ExploreTuning.INTERACT_BOXES); what an
 ## interaction does lives in the exploration view (E5), never here. A GridProp, so it blocks its cells while it stands.

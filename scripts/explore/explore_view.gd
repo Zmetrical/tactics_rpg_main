@@ -1,9 +1,9 @@
 extends Node3D
-## E3 exploration view (docs/exploration_mode.md 7-9): one scene for every location. Builds the location on the battle Stage3D
+## E3 exploration view (docs/exploration/exploration_mode.md 7-9): one scene for every location. Builds the location on the battle Stage3D
 ## and Grid, puts the party on its entry (or where it stood before a RunFlow screen), and drives EXPLORE mode: click-to-move,
 ## followers trailing the leader (party_trail.gd), split members (select 1-5 / Tab, click), regroup (G), walking off
 ## an exit strip -> one tick -> the neighbour location (RunFlow reloads this scene). The battle HUD stays on screen throughout:
-## its bar holds exploration actions until a fight takes it over (docs/decisions/2026-11-02-seamless-explore-readable-props.md).
+## its bar holds exploration actions until a fight takes it over (docs/decisions/exploration/2026-11-02-seamless-explore-readable-props.md).
 ## E4: a room's camp stands on its markers; it spots a member (aggro radius + line of sight) -> DEPLOY (place the party on the blue
 ## tiles, Enter) -> COMBAT; clicking a camp enemy twice attacks first (surprise round, no deploy). The fight runs in the battle view
 ## (scenes/battle.tscn instanced with external = true) on this map; win -> the enemies are gone, spoils popup over the scene, EXP, room
@@ -13,10 +13,10 @@ const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const FoundText = preload("res://data/run/found_text.gd")
-const Crystals = preload("res://scripts/run/progression/crystals.gd")
+const Crystals = preload("res://scripts/progression/crystals.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const BattleView = preload("res://scripts/battle/battle_view.gd")
@@ -28,7 +28,7 @@ const Regions = preload("res://data/run/explore_regions.gd")
 const HudScript = preload("res://ui/explore/explore_hud.gd")
 const Combat = preload("res://scripts/explore/combat_switch.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
-const Progression = preload("res://scripts/run/progression/progression.gd")
+const Progression = preload("res://scripts/progression/progression.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Content = preload("res://scripts/explore/explore_content.gd")
@@ -37,13 +37,13 @@ const RunSave = preload("res://scripts/explore/run_save.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
 const Dress = preload("res://scripts/explore/location_dress.gd")
 const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
-const OverworldCacheScript = preload("res://scripts/run/overworld/overworld_cache.gd")
-const BoardGenScript = preload("res://scripts/run/board/board_generator.gd")
+const OverworldCacheScript = preload("res://scripts/world/overworld_cache.gd")
+const BoardGenScript = preload("res://scripts/board/board_generator.gd")
 const WorldScript = preload("res://scripts/explore/explore_world.gd")
 const EncounterTitle = preload("res://ui/explore/encounter_title.gd")
-const PartyUnit = preload("res://scripts/run/progression/party_unit.gd")
+const PartyUnit = preload("res://scripts/progression/party_unit.gd")
 const PlaytestLog = preload("res://scripts/run/playtest_log.gd")
-const PauseMenu = preload("res://ui/pause_menu.gd")
+const PauseMenu = preload("res://ui/shared/pause_menu.gd")
 const REWARD_SCENE: PackedScene = preload("res://scenes/run/reward.tscn")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
@@ -503,7 +503,7 @@ func _show_walk_arrow() -> void:
 	stage.set_move_arrow(path)
 
 
-## One line on what the cell under the mouse is and does (docs/ui_game_readability.md).
+## One line on what the cell under the mouse is and does (docs/ui/ui_game_readability.md).
 func _hover_line(cell: Vector2i) -> String:
 	if cell == Stage3D.NO_CELL or content == null:
 		return ""
@@ -1496,7 +1496,7 @@ func _autofight_after_deploy() -> void:
 	battle_view.battle.check_end()
 
 
-## Debug: EXPLORE_M0_TEST=1 (docs/polish_roadmap.md M0): empties the first member's memory once and reports it at every location, so a
+## Debug: EXPLORE_M0_TEST=1 (docs/direction/polish_roadmap.md M0): empties the first member's memory once and reports it at every location, so a
 ## build that didn't last shows at once; opens and closes the bag on the live Units.
 func _m0_test() -> void:
 	await _level_up(false)

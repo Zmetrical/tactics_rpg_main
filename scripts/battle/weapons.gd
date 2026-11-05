@@ -1,5 +1,5 @@
 extends RefCounted
-## Weapon families, armor types, matchups and staff schools (docs/decisions/2026-11-02-weapons-and-classes.md). Consts only, plus names.
+## Weapon families, armor types, matchups and staff schools (docs/decisions/combat/2026-11-02-weapons-and-classes.md). Consts only, plus names.
 
 enum Type { NONE, SWORD, SPEAR, AXE, MACE, BOW, CROSSBOW, DAGGER, STAFF }
 enum Armor { UNARMORED, MAIL, PLATE }
@@ -12,12 +12,12 @@ const STRONG := {Type.SWORD: Armor.UNARMORED, Type.AXE: Armor.PLATE, Type.MACE: 
 		Type.BOW: Armor.UNARMORED, Type.CROSSBOW: Armor.PLATE, Type.DAGGER: Armor.MAIL}
 const MATCHUP_MULT := 1.25
 
-## Magic's condition: a school earns Advantage when the target stands on its ground (docs/decisions/2026-11-02-magic-reads-the-ground.md).
+## Magic's condition: a school earns Advantage when the target stands on its ground (docs/decisions/combat/2026-11-02-magic-reads-the-ground.md).
 const SCHOOL_GROUND := {&"cinder": [&"oil", &"fire"], &"torrent": [&"water", &"ice"], &"tempest": [&"water", &"smoke"],
 		&"verdant": [&"brambles"], &"tremor": [&"rubble"]}
 const OWN_SCHOOL_GRADE := 4   # Ability.Grade.B: a staff casts its own school at least this well
 
-## How a family's own attack works (docs/decisions/2026-11-03-weapon-identity.md). Read through Rules.form_of; a skill keeps its own aim.
+## How a family's own attack works (docs/decisions/combat/2026-11-03-weapon-identity.md). Read through Rules.form_of; a skill keeps its own aim.
 ##   shape: &"line" every tile of a straight line, &"arc" the tile and its two neighbours across, &"first" the first unit along a straight line. Allies count.
 ##   min_range: nearer than this can't be aimed at. still: can't be used after moving. push: tiles the target is shoved. slip: walking off after attacking draws no attack.
 const FORMS := {Type.SPEAR: {"shape": &"line"}, Type.AXE: {"shape": &"arc"}, Type.MACE: {"push": 1}, Type.DAGGER: {"slip": true},

@@ -1,11 +1,11 @@
 extends Node3D
 ## Step 6a preview: scenes/run/prefab_preview.tscn (run it with F6 or `godot res://scenes/run/prefab_preview.tscn`).
-## Loads every prefab of data/run/prefabs/ and draws all 8 variants of the chosen one in a grid (top row = unmirrored 0 / 90 / 180 / 270 degrees,
+## Loads every prefab of data/world/prefabs/ and draws all 8 variants of the chosen one in a grid (top row = unmirrored 0 / 90 / 180 / 270 degrees,
 ## bottom row = mirrored). Markers per variant: pale plate = footprint, red post = pivot cell, green block = cell in front of the door.
-## Keys and colours: data/run/overworld_prefab.gd (PREVIEW_*). Pure viewer: reads prefabs, writes nothing.
-const Cfg = preload("res://data/run/overworld_prefab.gd")
-const Voxel = preload("res://data/run/overworld_voxel.gd")
-const PrefabScript = preload("res://scripts/run/overworld_prefab.gd")
+## Keys and colours: data/world/overworld_prefab.gd (PREVIEW_*). Pure viewer: reads prefabs, writes nothing.
+const Cfg = preload("res://data/world/overworld_prefab.gd")
+const Voxel = preload("res://data/world/overworld_voxel.gd")
+const PrefabScript = preload("res://scripts/world/overworld_prefab.gd")
 
 ## Face order = OverworldVoxel.FACE_SHADE: +Y, -Y, +X, -X, +Z, -Z. Corners of the unit cube per face, normal step per face.
 const FACE_DIRS: Array[Vector3i] = [Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]

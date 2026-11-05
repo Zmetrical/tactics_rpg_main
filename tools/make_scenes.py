@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E1 (docs/exploration_mode.md 6): writes the exploration location scenes and their prop scenes.
+"""E1 (docs/exploration/exploration_mode.md 6): writes the exploration location scenes and their prop scenes.
 Run from the project root: python tools/make_scenes.py            (ONLY=path|room|castle|props to narrow it)
 
 Output:
@@ -16,7 +16,7 @@ Path squares are authored in one canonical orientation (straight N-S, turn N-E, 
 Room exit slots: 3 per side at 1/4, 1/2, 3/4 of the side, numbered clockwise (N: west to east, E: north to south, S: east to west,
 W: south to north). Unused slots are closed by the view at runtime.
 Deterministic (integer hash, no random module). Never overwrites a scene whose root has `metadata/hand_edited = true`.
-Dressing follows docs/set_dressing_rules.md: zones by distance from the road, buildings on levelled plots, story clusters, variety.
+Dressing follows docs/exploration/set_dressing_rules.md: zones by distance from the road, buildings on levelled plots, story clusters, variety.
 Needs tools/synty_resolved.json (tools/import_synty.py) and tools/synty_bounds.json (scripts/tools/synty_measure.gd).
 Every scene is checked before it is written (exits connected for jump 1, entries, markers reachable, deploy room); a failing layout is
 reported and skipped. Region dressing lives in REGIONS below; runtime keys in data/run/explore_regions.gd (keep in step).
@@ -239,7 +239,7 @@ INTERACTABLES = {
     "recruiter": (SEMI, False, [(0, 0)]), "quest_giver": (SEMI, False, [(0, 0)]), "cache": (SEMI, True, [(0, 0)]),
 }
 
-# Scene composition (docs/set_dressing_rules.md). A scene is one THEME of its region: a composed idea built from rows along the road, tree
+# Scene composition (docs/exploration/set_dressing_rules.md). A scene is one THEME of its region: a composed idea built from rows along the road, tree
 # masses with real clearings, plots and story clusters. Not an even scatter.
 REGIONS = {
     "deep_forest": dict(relief=1, road=0, pond=0, themes=["dense_wood", "clearing", "fallen_wood", "pine_wood"]),
@@ -766,7 +766,7 @@ def check(s):
 
 HOUSES = [("house", 5), ("house_a", 2), ("hut", 2)]
 
-# --- Dioramas (docs/set_dressing_rules.md 4-12) ------------------------------------------------------------------------------
+# --- Dioramas (docs/exploration/set_dressing_rules.md 4-12) ------------------------------------------------------------------------------
 # A scene is built in order: story -> land -> frame -> hero and story props (a Stamp: placements in the story's own coordinates) -> roads that
 # go around them -> planting. Nothing is placed only because a tile is free.
 

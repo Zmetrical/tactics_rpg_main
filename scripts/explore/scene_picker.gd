@@ -1,5 +1,5 @@
 extends RefCounted
-## Picks a location's scene variant (docs/exploration_mode.md 6.3). Static, deterministic: the sorted candidates of the location's
+## Picks a location's scene variant (docs/exploration/exploration_mode.md 6.3). Static, deterministic: the sorted candidates of the location's
 ## set, indexed by hash([seed, SALT_SCENE, location id]). Fallbacks, each logged as an `explore: fallback` line in `problems`:
 ## path: same shape without the modifier -> the region's FALLBACK regions (modifier, then none); gate squares use path/castle/;
 ## rooms: same type in the FALLBACK regions; hub / shop -> village_basin; castle rooms -> castle/; elite -> battle.

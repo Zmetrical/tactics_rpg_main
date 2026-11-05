@@ -1,12 +1,12 @@
 extends RefCounted
-## The exploration world (docs/exploration_mode.md 5): one Location per non-dropped board space (rooms and road squares), its exits
+## The exploration world (docs/exploration/exploration_mode.md 5): one Location per non-dropped board space (rooms and road squares), its exits
 ## (one per board link, on a compass side + slot), region, shape, modifier, the scene variant and how that scene is turned to fit.
 ## Pure data, built once per run from explore_pipeline.gd's result, cached as JSON (to_dict / from_dict). No nodes, no global rng.
 ## Compass: N = -Z, E = +X, S = +Z, W = -X (the overview's axes). Path squares use scene sides after (mirror, rot): see side_of().
-const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
-const RunMapScript = preload("res://scripts/run/run_map.gd")
-const PathsScript = preload("res://scripts/run/overworld_paths.gd")
-const Style = preload("res://scripts/run/overworld_style.gd")
+const BoardGraph = preload("res://scripts/board/board_graph.gd")
+const RunMapScript = preload("res://scripts/world/run_map.gd")
+const PathsScript = preload("res://scripts/world/overworld_paths.gd")
+const Style = preload("res://scripts/world/overworld_style.gd")
 const Regions = preload("res://data/run/explore_regions.gd")
 const Picker = preload("res://scripts/explore/scene_picker.gd")
 
@@ -19,7 +19,7 @@ const SIDE_NAMES: Array[String] = ["N", "E", "S", "W"]
 const CANON := {&"end": [N], &"straight": [N, S], &"turn": [N, E], &"t": [N, E, S], &"cross": [N, E, S, W]}
 const ROOM_SLOTS := 3          # exits per side for rooms and junctions (D24)
 const PATH_MAX_EXITS := 4      # more -> junction scene (D25)
-## Board castle ward kinds (data/run/overworld_castle_cfg.gd ELITE_KINDS + BASTION) -> castle scene set.
+## Board castle ward kinds (data/world/overworld_castle_cfg.gd ELITE_KINDS + BASTION) -> castle scene set.
 const WARD_SCENES := {"BARBICAN": "barbican", "HALL": "hall", "CHAPEL_COURT": "chapel", "ARCADE": "arcade", "WATCH_KEEP": "watch", "BASTION": "bastion"}
 const CASTLE_ROOM_TYPES: Array[String] = ["castle_gate", "keep", "barbican", "hall", "chapel", "arcade", "watch", "bastion"]
 

@@ -42,7 +42,7 @@ const SFX := {
 	&"dice_land": ["res://audio/sfx/ui_click_2.wav"],
 }
 
-## dB added when a cue plays, for files not levelled by scripts/tools/build_sfx.py. Absent means 0.
+## dB added when a cue plays, for files not levelled by tools/build_sfx.py. Absent means 0.
 const GAIN_DB := {
 	&"footstep": -10.0,
 	&"text_blip": -9.0,

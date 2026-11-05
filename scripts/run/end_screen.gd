@@ -6,7 +6,7 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const RunUi = preload("res://scripts/run/run_ui.gd")
 
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const FoundText = preload("res://data/run/found_text.gd")
 const Profile = preload("res://scripts/run/profile.gd")
 const PlaytestLog = preload("res://scripts/run/playtest_log.gd")

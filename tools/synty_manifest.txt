@@ -1,5 +1,5 @@
 # Scenery models from the owner's Unity projects (Synty POLYGON packs), imported by tools/import_synty.py; tools/make_scenes.py turns
-# each model into scenes/explore/props/syn_<kind>.tscn (scripts/explore/synty_prop.gd). What belongs here: docs/set_dressing_rules.md.
+# each model into scenes/explore/props/syn_<kind>.tscn (scripts/explore/synty_prop.gd). What belongs here: docs/exploration/set_dressing_rules.md.
 # Columns: family  block  height  clear  pack/file   (a * in the file name brings every matching model of that family)
 #   block  = box   (blocks walking and shots on its whole measured footprint: buildings, rocks)
 #            solid (blocks walking and shots on its centre tile: trunks)
@@ -105,7 +105,7 @@ tower_watch    box    x0.42   0  PolygonFantasyKingdom/SM_Bld_Preset_Tower_01_Op
 
 # --- Castle ---------------------------------------------------------------------------------------------------------------------
 
-# Castle kit (docs/set_dressing_rules.md): PolygonKnights pieces that snap on a 5 m / 3 m grid, assembled in KITS of tools/make_scenes.py. One scale: 5 m = 3 tiles.
+# Castle kit (docs/exploration/set_dressing_rules.md): PolygonKnights pieces that snap on a 5 m / 3 m grid, assembled in KITS of tools/make_scenes.py. One scale: 5 m = 3 tiles.
 kn_wall box x0.6 1 PolygonKnights/SM_Bld_Castle_Wall_01.fbx
 kn_wall_gate box x0.6 1 PolygonKnights/SM_Bld_Castle_Wall_Gate_01.fbx
 kn_tower box x0.6 1 PolygonKnights/SM_Bld_Castle_Tower_0?.fbx
@@ -138,7 +138,7 @@ kn_rockwall_stairarchway box x0.6 1 PolygonKnights/SM_Bld_Rockwall_StairArchway_
 kn_stairslarge box x0.6 1 PolygonKnights/SM_Bld_StairsLarge_0?.fbx
 kn_stairslarge_corner box x0.6 1 PolygonKnights/SM_Bld_StairsLarge_Corner_0?.fbx
 
-# Story pieces (docs/set_dressing_rules.md 5): what a place's story is proved with. Buildings and war machines at the building scale.
+# Story pieces (docs/exploration/set_dressing_rules.md 5): what a place's story is proved with. Buildings and war machines at the building scale.
 ruined_house box x0.42 1 PolygonFantasyKingdom/SM_Prop_Destroyed_House_Preset_0*.fbx
 burnt_piece box x0.42 0 PolygonFantasyKingdom/SM_Prop_Destroyed_House_Piece_0?_Burnt.fbx
 house_debris decor x0.42 0 PolygonFantasyKingdom/SM_Prop_Destroyed_House_Debris_0*.fbx

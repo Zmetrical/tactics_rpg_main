@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 6b: writes the story and ruin prefabs into data/run/prefabs/*.txt (format: scripts/run/overworld_prefab.gd).
+"""Step 6b: writes the story and ruin prefabs into data/world/prefabs/*.txt (format: scripts/world/overworld_prefab.gd).
 Run from the project root: python3 tools/make_prefabs.py
 Deterministic (own integer hash, no random module). The .txt files are the source of truth once written; edit them by hand if you like.
 Rows = z (north on top), columns = x, one char per voxel. Layer 0 = first voxel over the ground, layer -1 = replaces the top ground voxel.
@@ -8,7 +8,7 @@ Every solid voxel is checked to touch the ground (6-connected to a voxel on laye
 import os
 import sys
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "run", "prefabs")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "world", "prefabs")
 N, E, S, W = "N", "E", "S", "W"
 
 
@@ -740,8 +740,8 @@ def ruin_terraces():
 
 # ---------------------------------------------------------------------------------------------------------------------------
 # Castle pieces (docs/archive/overworld/overworld_castle.md, owner: the castle buildings are prefabs like the node structures). Placed by
-# scripts/run/overworld_castle_wards.gd on the summit (castle_keep_*) and on the ward terraces (castle_<ward kind>_*). Colours come from the
-# castle tones (data/run/overworld_castle_cfg.gd TONES: sandstone, slate roofs, terracotta accent on "root"). Style: chunky, round towers with
+# scripts/world/overworld_castle_wards.gd on the summit (castle_keep_*) and on the ward terraces (castle_<ward kind>_*). Colours come from the
+# castle tones (data/world/overworld_castle_cfg.gd TONES: sandstone, slate roofs, terracotta accent on "root"). Style: chunky, round towers with
 # slate cones, stepped gable roofs, arched windows / gates / colonnades, ruined in clean steps.
 # ---------------------------------------------------------------------------------------------------------------------------
 CASTLE_PAL = {"S": "stone", "R": "roof", "W": "wood", "B": "bush", "A": "root"}

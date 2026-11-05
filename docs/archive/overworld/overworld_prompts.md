@@ -78,7 +78,7 @@ CONTEXT (current code):
 - Props = 3-9 box primitives (map_models.gd), one mesh per kind. GBC palette. No sun shadows, no SSAO.
 - MUST SURVIVE: deterministic seed salts, RunMap read-only (8 layers x 4 cols + boss, edges never cross), token travel along corridor cells, hover picking on room footprints, rotatable camera/zoom/pan, mist, seed plate.
 
-STEP 0 (attach reference.png): Read scripts/run/overworld_layout.gd, overworld_terrain.gd, overworld_decor.gd, run_map_view.gd, map_furniture.gd, data/run/overworld_style.gd, map_models.gd, map_pixels.gd, scenes/run/run_map.tscn. NO code. Report:
+STEP 0 (attach reference.png): Read scripts/world/overworld_layout.gd, overworld_terrain.gd, overworld_decor.gd, run_map_view.gd, map_furniture.gd, data/world/overworld_style.gd, map_models.gd, map_pixels.gd, scenes/run/run_map.tscn. NO code. Report:
 1. Pipeline file by file + exact data contract run_map_view/map_furniture consume.
 2. RunMap node type -> story/battle mapping; edge -> road/trail; flag edges that would break.
 3. VOXEL_SIZE + grid size so full generation incl. A* is < ~2.5 s. Show arithmetic. Must be fine enough for the reference's detail (houses ~4-6 voxels wide, ruins towers ~3 wide, mesas 8-14 tall). Say how camera framing, token size, labels, hover boxes scale.
@@ -180,7 +180,7 @@ STEP 4a: For each RunMap node compute ideal anchor from layer/column (west to ea
 - BATTLE/ELITE: clearings, river crossings, ridge saddles, mesa feet; ELITE prefers RUINED_HILL or mesa top.
 - START: low west edge.
 Hard rules: not in water, not on cliff face, min spacing, west-east layer order.
-Debug: score heatmap + chosen sites. Weights in data/run/overworld_sites.gd.
+Debug: score heatmap + chosen sites. Weights in data/world/overworld_sites.gd.
 Done when: scores explain every choice; deterministic tie-breaks.
 ```
 
@@ -204,7 +204,7 @@ Done when: every node sits on flat ground; picking and tokens work; hash stable.
 ```
 STEP 5a: No voxel changes. Per RunMap edge: 4-dir A*, state (cell, heading). ROAD if either end is story node else TRAIL.
 Costs: step 1; rise small=cheap, large=high, > MAX_STAIR_RISE forbidden (unless tunnel); water forbidden unless bridge <= MAX_BRIDGE_SPAN; cliff forbidden; forest density; turn penalty; discount on existing path cells. Routes to mesa tops must find a stair-able slope or ledge route.
-Output per-edge cell list + class in the structure run_map_view reads. Constants in data/run/overworld_paths.gd.
+Output per-edge cell list + class in the structure run_map_view reads. Constants in data/world/overworld_paths.gd.
 Debug: colour by class. Print A* ms per edge.
 Done when: all edges routed on 20 seeds incl. mesa-top nodes, no diagonals, equal hashes.
 ```
@@ -234,7 +234,7 @@ Done when: passes on 20 seeds.
 
 ### 6a. Prefab format + loader
 ```
-STEP 6a: Data-driven prefabs in data/run/prefabs/: layered text grids with palette keys, pivot, entrance side, footprint. 90-degree rotation + mirroring. Preview scene.
+STEP 6a: Data-driven prefabs in data/world/prefabs/: layered text grids with palette keys, pivot, entrance side, footprint. 90-degree rotation + mirroring. Preview scene.
 Done when: sample prefab loads, rotates, mirrors, previews.
 ```
 

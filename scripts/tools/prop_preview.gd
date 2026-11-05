@@ -1,13 +1,13 @@
 extends Node3D
 ## Step 7a preview: scenes/run/prop_preview.tscn (run it with F6 or `godot res://scenes/run/prop_preview.tscn`).
-## Two views, SPACE switches (keys and colours: data/run/overworld_props.gd, PREVIEW_*):
+## Two views, SPACE switches (keys and colours: data/world/overworld_props.gd, PREVIEW_*):
 ##  - grid: one row per species, one column per variant (every variant of every species, side by side);
 ##  - field: the species picked with LEFT / RIGHT on a PREVIEW_FIELD cell lawn, one prop per cell, variant from OverworldPropVariants.Picker
 ##    (raster order, so no two of the 8 neighbours are the same variant), yaw seeded per cell. Drawn through build_multimeshes: the label shows
 ##    the MultiMeshInstance3D (draw call) and instance count.
 ## Q / E turn the view by 90 degrees, R = next seed (variants are redrawn), wheel = zoom. Pure viewer: writes nothing.
-const Cfg = preload("res://data/run/overworld_props.gd")
-const Variants = preload("res://scripts/run/overworld_prop_variants.gd")
+const Cfg = preload("res://data/world/overworld_props.gd")
+const Variants = preload("res://scripts/world/overworld_prop_variants.gd")
 
 var _seed: int = Cfg.PREVIEW_SEED
 var _field_view := false

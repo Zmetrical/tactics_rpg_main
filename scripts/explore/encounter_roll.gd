@@ -1,7 +1,7 @@
 extends RefCounted
-## Random encounters on path squares (docs/exploration_mode.md 11, D10, D8). Static, pure, deterministic: the roll is a hash of
+## Random encounters on path squares (docs/exploration/exploration_mode.md 11, D10, D8). Static, pure, deterministic: the roll is a hash of
 ## (seed, SALT_ENC, location, tick), so reloading a save re-rolls the same value.
-const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
+const BoardGraph = preload("res://scripts/board/board_graph.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
 
 

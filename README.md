@@ -12,7 +12,7 @@ A party explores a generated island, one handcrafted location at a time, and rac
 
 ## Where it stands
 
-Roadmap Phases 1 to 8 and the AP and Energy economy are built. Most still await the owner's test, and the export test is deferred. The next step is `docs/polish_roadmap.md`, a draft for the owner's review. Status per phase is in `docs/roadmap.md`, under "Start here". Current faults are in `docs/game_review_demo.md`.
+Roadmap Phases 1 to 8 and the AP and Energy economy are built. Most still await the owner's test, and the export test is deferred. The next step is `docs/direction/polish_roadmap.md`, a draft for the owner's review. Status per phase is in `docs/direction/roadmap.md`, under "Start here". Current faults are in `docs/direction/game_review_demo.md`.
 
 ## Run it
 
@@ -38,10 +38,10 @@ Check `git status` before assuming work is saved: this branch often carries a lo
 
 ## Test it
 
-Tests and tools are scripts in `scripts/tools/`, with no test framework. Run one like this:
+Tests and sims are scripts in `scripts/tests/`, with no test framework. Run one like this:
 
 ```bash
-godot --headless --path . -s res://scripts/tools/surface_test.gd
+godot --headless --path . -s res://scripts/tests/surface_test.gd
 ```
 
 | Area | Scripts |
@@ -62,11 +62,16 @@ Scripts run under `-s` don't have autoloads, so `Identifier not found: RunState`
 | `scenes/` | `run/` screens and previews, `explore/` generated locations and props, `maps/` battle maps |
 | `scripts/battle/` | Battle loop, rules, tuning (`combat_tuning.gd`), AI, battlefield surfaces |
 | `scripts/explore/` | Exploration view, world, location loading, saves (`run_save.gd`) |
-| `scripts/run/` | Run state and flow, rewards, progression, board rules, rivals, island generator |
+| `scripts/run/` | Run state and flow, loot, shop, campfire and end screens |
+| `scripts/world/` | Island generator, castle, roads, fog and the overview map. `debug/` holds its overlays |
+| `scripts/board/` | World rules and state shared by every actor: movement, locks, bands, events |
+| `scripts/rival/` | Rival AI: beliefs, GOAP planning, negotiation |
+| `scripts/progression/` | Classes, levels, recruits, crystals |
 | `scripts/spells/`, `scripts/skills/`, `scripts/inventory/`, `scripts/audio/` | Spells, skills, items and gear, sound |
-| `scripts/tools/` | Tests, sims and debug tools. Not part of the game. |
-| `ui/` | `hud/` is the battle HUD, `explore/` the exploration HUD, the top level holds shared panels |
-| `data/` | Units, abilities, items, biomes, and `run/` tuning, events and prefabs |
+| `scripts/tests/` | Tests, sims and checks. Not part of the game. |
+| `scripts/tools/` | Previews, screenshots and measuring tools. Not part of the game. |
+| `ui/` | `hud/` battle HUD, `explore/` exploration HUD, `inventory/` gear and stat windows, `shared/` used everywhere, `theme/` look |
+| `data/` | `abilities/`, `items/`, `units/`, `biomes/`, `rivals/`, `run/` game tuning and text, `world/` island tuning and prefabs |
 | `art/`, `audio/`, `shaders/` | Assets. `art/explore/` is rebuilt from the owner's Unity projects by `tools/import_synty.py`. |
 | `tools/` | Offline Python: `make_scenes.py` builds the exploration scenes, others make prefabs and sprites |
 | `records/` | Draft VFX sheets from `scripts/tools/vfx_drafts.gd` |
@@ -76,40 +81,40 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 
 ## Docs
 
-**Direction.** Read `docs/roadmap.md` first, section "Start here". It also lists ideas the owner rejected, so don't re-propose them.
+**Direction.** Read `docs/direction/roadmap.md` first, section "Start here". It also lists ideas the owner rejected, so don't re-propose them.
 
 | Doc | Use |
 |---|---|
-| `docs/roadmap.md` | Systems roadmap, phases 1 to 8, how the owner wants to work |
-| `docs/polish_roadmap.md` | The next step: from systems to a finished game |
-| `docs/game_review_demo.md` | Review snapshot of 2026-11-02; many of its faults are since fixed |
+| `docs/direction/roadmap.md` | Systems roadmap, phases 1 to 8, how the owner wants to work |
+| `docs/direction/polish_roadmap.md` | The next step: from systems to a finished game |
+| `docs/direction/game_review_demo.md` | Review snapshot of 2026-11-02; many of its faults are since fixed |
 
 **Check designs against these.**
 
 | Doc | Use |
 |---|---|
-| `docs/game_design_criteria.md` | What the game must do to be good |
-| `docs/ui_game_readability.md` | Interface and scene checklist |
-| `docs/motion_rules.md` | Read before adding HUD or combat animation |
-| `docs/set_dressing_rules.md` | Scenery: theme, banned list, scale, composition |
-| `docs/world_background.md` | Private lore. Never quote it in the game. |
+| `docs/direction/game_design_criteria.md` | What the game must do to be good |
+| `docs/ui/ui_game_readability.md` | Interface and scene checklist |
+| `docs/ui/motion_rules.md` | Read before adding HUD or combat animation |
+| `docs/exploration/set_dressing_rules.md` | Scenery: theme, banned list, scale, composition |
+| `docs/story/world_background.md` | Private lore. Never quote it in the game. |
 
 **How systems work.**
 
 | Doc | Covers |
 |---|---|
 | `docs/features.md` | Every feature of the current build. Start here |
-| `docs/action_points.md` | AP and Energy |
-| `docs/combat_stats.md` | Hit chance, cooldowns, gear requirements |
-| `docs/defense_system.md` | Armor and barrier pools, cascading status |
-| `docs/skills.md` | Disciplines and learning requirements |
-| `docs/spell_system.md` | Spell framework |
-| `docs/hotbar.md` | Battle hotbar |
-| `docs/seamless_combat.md` | On-map attack playback |
-| `docs/exploration_mode.md` | Exploration design and phases |
-| `docs/terrain_tileset.md`, `docs/unit_sprites.md` | Terrain tiles, unit sprites |
+| `docs/combat/action_points.md` | AP and Energy |
+| `docs/combat/combat_stats.md` | Hit chance, cooldowns, gear requirements |
+| `docs/combat/defense_system.md` | Armor and barrier pools, cascading status |
+| `docs/combat/skills.md` | Disciplines and learning requirements |
+| `docs/combat/spell_system.md` | Spell framework |
+| `docs/ui/hotbar.md` | Battle hotbar |
+| `docs/combat/seamless_combat.md` | On-map attack playback |
+| `docs/exploration/exploration_mode.md` | Exploration design and phases |
+| `docs/art/terrain_tileset.md`, `docs/art/unit_sprites.md` | Terrain tiles, unit sprites |
 
-**Decisions.** `docs/decisions/` records the owner's choices and why, one dated file per topic. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.
+**Decisions.** `docs/decisions/` records the owner's choices and why, in folders by topic: `combat/`, `exploration/`, `party/`, `story/`, `audio/`, `direction/`. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.
 
 **Archive.** Out of date as guides, kept because the code they describe still runs.
 

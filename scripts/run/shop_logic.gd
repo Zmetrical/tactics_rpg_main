@@ -5,7 +5,7 @@ extends RefCounted
 const Inventory = preload("res://scripts/inventory/inventory.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const Loot = preload("res://scripts/run/loot.gd")
-const RunMap = preload("res://scripts/run/run_map.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 
 static func price_of(item: Item) -> int:

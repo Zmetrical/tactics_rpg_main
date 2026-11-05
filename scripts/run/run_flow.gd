@@ -19,7 +19,7 @@ const SCENES := {
 }
 
 func go(state_name: String) -> void:
-	# Exploration mode replaces the dice board (docs/exploration_mode.md): every way back to "the map" lands in the exploration scene.
+	# Exploration mode replaces the dice board (docs/exploration/exploration_mode.md): every way back to "the map" lands in the exploration scene.
 	if state_name == "map" and ExploreTuning.EXPLORE_MODE:
 		state_name = "explore"
 	if state_name == "victory" or state_name == "defeat":

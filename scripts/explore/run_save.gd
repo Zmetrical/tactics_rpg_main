@@ -1,14 +1,14 @@
 extends RefCounted
-## The run's save file (docs/exploration_mode.md 15.3, D22): written at every location change and whenever the exploration scene
+## The run's save file (docs/exploration/exploration_mode.md 15.3, D22): written at every location change and whenever the exploration scene
 ## settles, never mid-fight. user://run_save.dat (Godot text Variant format, var_to_str: ints, StringNames and vectors keep their
 ## types) + user://save/items/*.tres for items that only exist in memory (rolled loot, keys, Sigils). The world, the locations and
 ## the board graph are rebuilt from the seed (explore_session.gd). Rivals keep their party, place, gold and loot; their plans and
 ## fog are rebuilt on load (BoardAI._wake), so a loaded rival re-plans from what it sees.
-const BoardState = preload("res://scripts/run/board/board_state.gd")
-const BoardActor = preload("res://scripts/run/board/board_actor.gd")
-const BoardAI = preload("res://scripts/run/board/board_ai.gd")
+const BoardState = preload("res://scripts/board/board_state.gd")
+const BoardActor = preload("res://scripts/board/board_actor.gd")
+const BoardAI = preload("res://scripts/board/board_ai.gd")
 const ExploreState = preload("res://scripts/explore/explore_state.gd")
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")

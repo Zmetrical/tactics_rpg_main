@@ -1,21 +1,21 @@
 extends Node
-## E5 (docs/exploration_mode.md 12, D13-D18): the things you use in a location. Places the interactable props (the square's content on
+## E5 (docs/exploration/exploration_mode.md 12, D13-D18): the things you use in a location. Places the interactable props (the square's content on
 ## its slot, lock / hidden-road / passage props on exit strips, the room's people) and resolves using them with the dice board's own
-## handlers (scripts/run/board/turn_director.gd: _land, _door, _search_hidden, _offer_passages, _enter_safe) on the encounter card.
+## handlers (scripts/board/turn_director.gd: _land, _door, _search_hidden, _offer_passages, _enter_safe) on the encounter card.
 ## This node is the "view" those handlers call back (room_title, refresh_space, update_strip, leave_map, on_lock_opened...).
 ## Traps: a hidden plate is noticed by a passive WIS check (12.3) or fires when stepped on (everyone saves DEX).
-const BoardGraph = preload("res://scripts/run/board/board_graph.gd")
-const Rules = preload("res://scripts/run/board/board_rules.gd")
-const Checks = preload("res://scripts/run/board/checks.gd")
+const BoardGraph = preload("res://scripts/board/board_graph.gd")
+const Rules = preload("res://scripts/board/board_rules.gd")
+const Checks = preload("res://scripts/board/checks.gd")
 const BoardTune = preload("res://data/run/board_tuning.gd")
-const Crystals = preload("res://scripts/run/progression/crystals.gd")
-const TurnDirector = preload("res://scripts/run/board/turn_director.gd")
+const Crystals = preload("res://scripts/progression/crystals.gd")
+const TurnDirector = preload("res://scripts/board/turn_director.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Loot = preload("res://scripts/run/loot.gd")
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const UseMarker = preload("res://scripts/explore/use_marker.gd")
 const CARD_SCENE: PackedScene = preload("res://scenes/run/encounter_card.tscn")
 
@@ -23,7 +23,7 @@ const PROPS := "res://scenes/explore/props/%s.tscn"
 const ROOM_NAMES: Array[String] = ["Battle", "Elite", "Campfire", "Shop", "Boss", "Lord", "Rival Camp", "Castle Gate"]
 const LOCK_PROPS := {BoardGraph.LockKind.BARRICADE: "rubble", BoardGraph.LockKind.GATE: "gate", BoardGraph.LockKind.WARD: "ward", BoardGraph.LockKind.SKIP: "gate"}
 const BUSH_REGIONS: Array[StringName] = [&"DEEP_FOREST", &"LAVENDER_GROVE", &"RIVER_VALLEY", &"VILLAGE_BASIN"]
-## Things a scene's story already holds that the party can use (docs/decisions/2026-11-02-seamless-explore-readable-props.md): words in the
+## Things a scene's story already holds that the party can use (docs/decisions/exploration/2026-11-02-seamless-explore-readable-props.md): words in the
 ## prop's file name, marker height, each kind once per location. Hay and barrels belong to a fight (Opportunities).
 const SCENE_USES := [
 	[&"search", ["cart_", "camp_crate", "crate_stack"], 1.7],

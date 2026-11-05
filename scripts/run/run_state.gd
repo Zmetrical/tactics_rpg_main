@@ -6,14 +6,14 @@ const Equipment = preload("res://scripts/inventory/equipment.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
 
-const Classes = preload("res://scripts/run/progression/classes.gd")
+const Classes = preload("res://scripts/progression/classes.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 
 class PartyMember extends RefCounted:
 	var unit_data: UnitData
 	var member_name := ""
-	var class_id: StringName = &""   # scripts/run/progression/classes.gd; empty = the unit's starting class
+	var class_id: StringName = &""   # scripts/progression/classes.gd; empty = the unit's starting class
 	var current_hp: int = 0
 	var equipment: Equipment
 	# Growth (rival spec v2 section 8): UnitData is shared, so levels live on the member.
@@ -24,7 +24,7 @@ class PartyMember extends RefCounted:
 	var rank_bonus := {}       # discipline id -> extra ranks
 	var stat_bonus := {}       # &"str" .. &"wis" -> + mod
 	var hp_bonus := 0
-	# Builds (docs/decisions/2026-11-02-demo-direction.md). null = a member from an older save: it knows what its ranks allow, as it did.
+	# Builds (docs/decisions/direction/2026-11-02-demo-direction.md). null = a member from an older save: it knows what its ranks allow, as it did.
 	var known_skills = null    # Array of skill ids the player picked
 	var memory = null          # Array of ability names in memory slots; null = the default fill
 	var skill_picks := 0       # picks owed: 1 to start, 1 per level
@@ -49,9 +49,9 @@ var bag: Inventory = Inventory.new()
 ## Filled in a later phase.
 var map = null
 var current_node = null
-## Dice board (scripts/run/board/board_state.gd), null on the old layered map. Created by run_map_view with the board.
+## Dice board (scripts/board/board_state.gd), null on the old layered map. Created by run_map_view with the board.
 var board = null
-## Exploration mode (docs/exploration_mode.md): the ExploreWorld (scripts/explore/explore_world.gd) and the ExploreState
+## Exploration mode (docs/exploration/exploration_mode.md): the ExploreWorld (scripts/explore/explore_world.gd) and the ExploreState
 ## (scripts/explore/explore_state.gd). null until the exploration scene first opens; scripts/explore/explore_session.gd fills them.
 var explore_world = null
 var explore = null

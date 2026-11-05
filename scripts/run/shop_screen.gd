@@ -2,7 +2,7 @@ extends Control
 ## Shop: shows the node's stock (rolled once, kept on the MapNode), buy buttons, gold. No selling.
 
 const Item = preload("res://scripts/inventory/item.gd")
-const RunMap = preload("res://scripts/run/run_map.gd")
+const RunMap = preload("res://scripts/world/run_map.gd")
 const RunUi = preload("res://scripts/run/run_ui.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const ShopLogic = preload("res://scripts/run/shop_logic.gd")

@@ -33,7 +33,7 @@ const TEXT := {
 	&"fire_stacks": ["Fire the Stacks", "Lights the straw and everything touching it."],
 }
 
-## Actions every unit has, always in the same place on the bar (docs/decisions/2026-11-03-ap-energy-economy.md). The rules are in Battle._use_move_action.
+## Actions every unit has, always in the same place on the bar (docs/decisions/combat/2026-11-03-ap-energy-economy.md). The rules are in Battle._use_move_action.
 const MOVE_OPS: Array[StringName] = [&"dash", &"jump", &"disengage", &"pass"]
 const MOVE_TEXT := {
 	&"dash": ["Dash", "Run in a straight line, up to your Move in tiles. Once a turn. Draws opportunity attacks, and ground still applies."],

@@ -26,7 +26,7 @@ Target:
 
 ### 2a. Segment points (data)
 
-New file `scripts/run/overworld_road_segments.gd` (RefCounted, no nodes). Input: per RunMap edge, the ordered list of path cells from `overworld_paths.gd` output (C0 finds where this lives; if paths only exist as an unordered column set, rebuild the order by walking neighbours from the source node footprint to the target footprint, read-only).
+New file `scripts/world/overworld_road_segments.gd` (RefCounted, no nodes). Input: per RunMap edge, the ordered list of path cells from `overworld_paths.gd` output (C0 finds where this lives; if paths only exist as an unordered column set, rebuild the order by walking neighbours from the source node footprint to the target footprint, read-only).
 
 Per edge:
 1. **Ordered polyline**: cell centres from the source node footprint edge to the target footprint edge.
@@ -83,7 +83,7 @@ Branching: a node with 2-3 outgoing edges unfolds all of them, so the player see
 
 ```
 FOG OF WAR + ROAD SEGMENTS: presentation layer over the overworld.
-- Files: scripts/run/overworld_road_segments.gd (point data, RefCounted), scripts/run/overworld_fog.gd (mask + reveal, Node), scripts/run/overworld_road_markers.gd (MultiMesh markers), shaders/overworld_fog.gdshader. Tunables ONLY in data/run/overworld_fog_cfg.gd.
+- Files: scripts/world/overworld_road_segments.gd (point data, RefCounted), scripts/world/overworld_fog.gd (mask + reveal, Node), scripts/world/overworld_road_markers.gd (MultiMesh markers), shaders/overworld_fog.gdshader. Tunables ONLY in data/world/overworld_fog_cfg.gd.
 - Roads are never rebuilt. Points are read from existing path cells. Overworld voxel hash identical with the feature on or off.
 - Points at even spacing + every turn + forced points (stairs, bridges, wall openings, gates, forks). Staircase jogs are not turns.
 - Fog hides, never blocks. RunMap reachability unchanged.
@@ -113,7 +113,7 @@ Done when: STATE.md answers all 10 and picks fog Option A or B.
 ### F1. Config
 
 ```
-STEP F1: data/run/overworld_fog_cfg.gd with the keys in section 5. No behaviour change.
+STEP F1: data/world/overworld_fog_cfg.gd with the keys in section 5. No behaviour change.
 Done when: game runs, hash unchanged.
 ```
 

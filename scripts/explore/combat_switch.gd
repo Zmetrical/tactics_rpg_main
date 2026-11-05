@@ -1,12 +1,12 @@
 extends RefCounted
-## E4 combat rules for exploration (docs/exploration_mode.md 10): which rooms hold a camp, the camp's encounter, aggro (radius +
+## E4 combat rules for exploration (docs/exploration/exploration_mode.md 10): which rooms hold a camp, the camp's encounter, aggro (radius +
 ## line of sight), the deployment zone, fleeing, the EXP source. Static, pure (Grid + data in, answers out); the exploration view
 ## owns the modes, the units and the battle view.
 const Grid = preload("res://scripts/battle/grid.gd")
 const BiomeData = preload("res://scripts/battle/biome_data.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
-const RunMapScript = preload("res://scripts/run/run_map.gd")
+const RunMapScript = preload("res://scripts/world/run_map.gd")
 
 ## Room types (explore_world.gd room_type) that hold a camp, -> Progression EXP source.
 const CAMP_SOURCE := {"battle": &"battle", "elite": &"elite", "miniboss": &"miniboss", "keep": &"boss",

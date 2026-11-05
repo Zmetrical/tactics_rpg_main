@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Only mechanics the engine already has are used: damage dice / type, scaling, area, charge time,
 ## cooldown, and the status riders on SkillDef (exposed / restrained / wet). Effects the engine can't do yet
-## (leaps, taunts, stealth, terrain, pushes) are listed in docs/skills.md, not promised in the tooltips.
+## (leaps, taunts, stealth, terrain, pushes) are listed in docs/combat/skills.md, not promised in the tooltips.
 
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
@@ -139,7 +139,7 @@ static func _rows() -> Array:
 		[&"thorn_volley", "Thorn Volley", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 4, 6, 0, 0, 3, 2.0,
 			{"energy": 1, "weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained for 1 turn.",
 			 "req": {&"ranger": 2, &"verdant": 1}, "status": &"restrained", "turns": 1}],
-		# --- Instants: usable as reactions (docs/decisions/2026-11-04-reactions-and-stack-reset.md) ---
+		# --- Instants: usable as reactions (docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md) ---
 		[&"opening_slash", "Opening Slash", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
 			{"instant": true, "weapons": BLADES, "effect": "[Instant] A cut into an opening for {dmg}. Spends Shred on a status: [Consume]."}],
 		[&"pin_shot", "Pin Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 5, 0, 0, 2, 2.0,

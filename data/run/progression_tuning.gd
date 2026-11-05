@@ -14,7 +14,7 @@ const PROMOTION_LEVEL := 4
 const OUTSIDE_RANK_CAP := 1                # rank limit in the one discipline outside a class
 
 const PARTY_CAP := 5
-const FIELD_SIZE := 4                      # the rest wait on the bench (docs/decisions/2026-11-02-demo-direction.md)
+const FIELD_SIZE := 4                      # the rest wait on the bench (docs/decisions/direction/2026-11-02-demo-direction.md)
 const BENCH_EXP_FACTOR := 0.5              # the bench hears about the fight; it wasn't there
 
 ## Random growth, Fire Emblem style: odds per level for each stat +1 by class, about 0.8 stats a level. A level that rolls nothing gives the

@@ -90,7 +90,28 @@ Each such item has up to three layers, and the card shows only the live ones:
 - No health and no lifesteal on these items.
 - The card shows the core, the live group line and the live twist. With no wearer (the shop, the catalog) it shows every group.
 
-### 6. Categories and tiers
+### 6. Build variety: an item must not be boring
+
+Owner rule of 2026-11-06. Items and weapons together are where builds differ, so a tier 3 item has to be worth building around. Dota 2, League of Legends and Hades are the models for what makes an item good, not a list to copy. Read each test as a question to answer before the item goes in the spec.
+
+| Test | Taken from | What it means here | Passes | Fails |
+|---|---|---|---|---|
+| **It changes a decision** | Dota 2: Blink Dagger and Black King Bar change where a hero stands and when it fights | The item changes where you stand, who you hit, or when you act. A tier 3 item that only adds numbers fails | Twinstrike Bracer makes you walk 2 tiles before your first attack | "+15% damage" with nothing else |
+| **It hooks onto one action** | Hades: each boon changes one action (attack, special, cast or dash) | It changes something the unit already does: the weapon attack, a skill, a walk, a turn start. The player reads it as part of their kit, not a new system | Ember Edge hooks the attack that follows a skill | A new resource to manage with no tie to an action |
+| **It plays differently per weapon** | This game's own rule 5 | Two units with different weapons use the same item differently. If they wouldn't, it belongs on a stat line at tier 1 or 2 | Cleaver Teeth: a Spear hits the enemy behind, an Axe hits all around you | The same effect for every weapon |
+| **It pairs with other items** | Hades: duo boons, which need two gods' boons | Some items are stronger together, and the pairing is chosen on purpose and named in the item's notes | Ember Edge with Twinstrike Bracer: a skill lights the edge, then the walk-in attack lands twice | Two items that only add to the same number |
+| **Its parts keep a choice open** | League of Legends: one component leads to several finished items | A tier 2 part should lead to at least two tier 3 items, so buying a part doesn't lock the build yet | Breaker Charm leads to Twinstrike Bracer and Sundering Chain | A part with only one use |
+| **No item is strictly better** | Both MOBAs: every item has a situation it loses in | Every item in a role beats the others somewhere: by weapon, by enemy, by position or by party | Fury Engine wants long fights; Reaper's Meter wants many weak enemies | An item that wins every fight its rival wins |
+| **It has a cost or a condition** | Dota 2 trade-offs; League of Legends' stacking items | A big effect asks for something: a stack to build, a position, a price such as -2 weapon damage, or a stat it doesn't give | Spellsurge Crown: +15% to skills, but weapon attacks deal 2 less | A big effect that is always on for free |
+| **The enemy can see it** | Both MOBAs: items are visible, so the other side plays around them | Its stacks, auras and lit effects show in the forecast or on the board, so the player can play around an enemy's item | Sundering Chain's stacks show as "Sundered: -3 AC" | A hidden counter |
+
+How to use it:
+- **Tier 3 must pass all eight.** Tier 2 must pass "it hooks onto one action" or be a plain stat part. Tier 1 is allowed to be one number: it is a part, not a build.
+- **Write the answers in the item's row in "Weapon-variant items"** or the catalog: its pairing, the situation it loses in, and its cost.
+- **Check in play, not only on paper.** In `scenes/run/combat_preview.tscn`, try the item with two weapons from different groups. If the turn plays the same, it fails "it plays differently per weapon".
+- **Revisit when** `gear_sim` shows one item bought in most winning builds, or a playtest finds a run where the item choice didn't matter.
+
+### 7. Categories and tiers
 
 Tiers (owner, 2026-11-06):
 
@@ -257,7 +278,7 @@ The gold target for a run is about 2,000. Shops buy anything back at 50% of its 
 
 ## Adding an item
 
-1. **Pick its category and role.** Say which unit wants it and what it competes with in that unit's 6 slots.
+1. **Pick its category and role.** Say which unit wants it and what it competes with in that unit's 6 slots. A tier 3 item must pass the build-variety tests in rule 6.
 2. **Write its row in the spec.** Add a line to the category's table in `docs/inventory/itemization.md` "Catalog", with its parts, price and effect sentence.
 3. **Add the row to `tools/make_items.py` `ROWS`:** `(file, name, category, price, stats, passives, active, extra fields, flavor)`.
    - A basic's price is a number. An upgrade's is `(["part file", ...], combine fee, stated total)`.

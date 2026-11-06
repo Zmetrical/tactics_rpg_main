@@ -71,7 +71,8 @@ var item_state: Dictionary = {}
 ## What item_state forgets when this unit's turn begins: this turn's or this round's "first" flags and what its actives keep going until then.
 const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult", &"hit_taken", &"shred_hit", &"free_opp", &"tier_up_used",
 		# WeaponVariants: this turn's walk, firsts, a lit Ember Edge, and what a drop gave until the turn ends
-		&"walked", &"fury_first", &"fury_walk_lost", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used"]
+		&"walked", &"fury_first", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used",
+		&"reap_ap", &"surge_lit"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -415,6 +416,7 @@ func is_down() -> bool:
 
 func go_down(turns: int) -> void:
 	down_turns = turns
+	WeaponVariants.on_down(self)
 
 func stand_up(new_hp: int) -> void:
 	down_turns = 0

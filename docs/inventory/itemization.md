@@ -302,15 +302,15 @@ Recipes appear from depth 6. Never on reward cards.
 | Deserter's Boots | Marching Boots + Dodger's Leathers + 140 | 350 | +2 Move, +1 DEX, -1 AC. Walking away draws no opportunity attack |
 | Bloodwake | Leech Knot + Reaver's Brand + 130 | 400 | +1 STR, +4 damage. Heals 30% of the physical damage you deal to Core Health. Active, 1 AP, 4 turns: doubled until your next turn |
 | Winter's Crown | Frostglass Wand + Warded Mantle + 150 | 400 | +12 Magic Barrier, +1 INT, +10% magic resist. Aura 2: enemies walk 1 fewer tile per AP. Active, 2 AP, 4 turns: cold, radius 2, and those in it become Wet |
-| Fury Engine | Reaver's Brand + Keen Edge + 90 | 400 | +1 STR, +3 damage, +1 crit range. Weapon variant: stacks damage on each landed hit (item_design.md) |
-| Reaper's Meter | Hunter's Eye + Ripper Hook + 130 | 400 | +1 DEX, +5% accuracy, +1 damage. Weapon variant: each drop gives +2 damage, up to +6 |
-| Stormcoil | Rust Talisman + Cinder Wand + 130 | 400 | +1 DEX, +2 damage. Weapon variant: every third landed hit arcs for 5 magic damage |
+| Focus Engine | Reaver's Brand + Keen Edge + 90 | 400 | +1 STR, +3 damage, +1 crit range. Weapon variant: hits in a row on one enemy stack damage against it (item_design.md) |
+| Reaper's Meter | Hunter's Eye + Ripper Hook + 130 | 400 | +1 DEX, +5% accuracy, +1 damage. Weapon variant: each drop gives +1 damage, up to +4, and the first drop each turn gives back 1 AP |
+| Stormcoil | Rust Talisman + Cinder Wand + 130 | 400 | +1 DEX, +2 damage. Weapon variant: every third landed attack stores a charge, spent as magic arcs when enemies stand close |
 | Ember Edge | Skirmisher Band + Memory Codex + 160 | 400 | +1 DEX, +1 INT, +1 memory, +5% accuracy. Weapon variant: a skill makes the next weapon attack deal +6 |
 | Twinstrike Bracer | Marching Boots + Breaker Charm + 160 | 400 | +1 Move, +2 damage. Weapon variant: after walking 2 tiles, the first attack repeats at 60% |
 | Cleaver Teeth | Spined Mail + Rust Talisman + 120 | 400 | +8 Physical Armor, +2 damage. Weapon variant: weapon attacks also hit an enemy near the target for 40% |
 | Radiant Brazier | Bastion Coat + Cinder Wand + 160 | 400 | +14 Physical Armor, +1 damage. Weapon variant: Aura 2, enemies take 3 magic damage at the start of their turn |
 | Sundering Chain | Stillheart Sigil + Breaker Charm + 70 | 400 | +1 CON, +4 Physical Armor, +2 damage. Weapon variant: landed hits give -1 AC, up to -4 |
-| Spellsurge Crown | Sage's Lens + Gale Rod + 140 | 400 | +2 INT, +15% charge speed. Weapon variant: skills and spells +15%, weapon attacks 2 less |
+| Spellsurge Crown | Sage's Lens + Gale Rod + 140 | 400 | +2 INT, +15% charge speed. Weapon variant: skills and spells that cost 2 or more Energy deal +25% |
 
 ## Cursed
 

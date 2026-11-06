@@ -1017,6 +1017,16 @@ func _cancel_casts_of(caster: Unit) -> void:
 
 ## `scales` (unit -> multiplier) lets one roll deal different fractions to different victims
 ## (echoes, bounces, shockwaves). Missing unit = 1.0.
+## The enemy an action is aimed at: the one on the aimed tile, else the first enemy it hits.
+func _primary_target(user: Unit, victims: Array, cell: Vector2i) -> Unit:
+	var on_tile := unit_at(cell)
+	if on_tile != null and on_tile.side != user.side and victims.has(on_tile):
+		return on_tile
+	for v: Unit in victims:
+		if v.side != user.side:
+			return v
+	return null
+
 func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String = "", scales: Dictionary = {}, tier := 1) -> void:
 	user.face_toward(cell)
 	var results: Array = []
@@ -1030,6 +1040,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		shared = int(shared_parts["total"])
 	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
 	var best_tier := 0
+	var main := tag != "cleave" and tag != "echo"   # the unit's own action: only it builds item stacks
+	var primary := _primary_target(user, victims, cell)   # one action counts once for item counters
 	for v: Unit in victims:
 		if v.is_down():
 			results.append(_hit_down(user, v, ability))
@@ -1064,13 +1076,13 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if rider_vs != null and rider_vs != &"" and v.has_status(rider_vs):
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
 		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
-		amount = WeaponVariants.damage(self, user, v, ability, amount)
+		amount = WeaponVariants.damage(self, user, v, ability, amount, scale, tier)
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
 		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
 		if v.side != user.side and dealt > 0 and not info.get("success", false):
-			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"])))
+			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"]), main, v == primary))
 		if v.side != user.side and dealt > 0:
 			if yielder == null:
 				yielder = v
@@ -1104,7 +1116,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	_leave_ground(user, ability, cell)
 	ItemEffects.leave_spell_surface(self, user, ability, cell)
 	if tag == "" or tag == "cast":   # a reaction, a cleave or an echo starts no more of them
-		WeaponVariants.after_action(self, user, ability, victims, cell)
+		WeaponVariants.after_action(self, user, ability, victims, cell, tier)
 	_resolve_opened = false
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_resolve_opened = true

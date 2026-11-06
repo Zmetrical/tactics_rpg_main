@@ -105,34 +105,63 @@ func _test_items_and_cards() -> void:
 func _test_fury() -> void:
 	var u := _wearer(WV.FURY, "longsword")
 	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
-	var b := _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
-	_check("fury: the sword attack lands", _attack(b, u, v.cell))
-	_check("fury: first hit alone with the target gives 3", u.item_state.get(&"fury", 0) == 3)
+	var w := _bare(Unit.Side.ENEMY, Vector2i(1, 2))
+	var b := _arena([u, v, w])
+	v.hp = 400
+	v.max_hp = 400
+	w.hp = 400
+	w.max_hp = 400
+	var sword := u.weapon_for(null).ability
+	_check("focus: the sword attack lands", _attack(b, u, v.cell))
+	_check("focus: a sword's first hit alone with the target gives 3", u.item_state.get(&"fury", 0) == 3)
+	_check("focus: the target shows Focused", v.item_state.get(&"focused", 0) == 3)
 	_attack(b, u, v.cell)
-	_check("fury: a later hit gives 1", u.item_state.get(&"fury", 0) == 4)
-	_check("fury: stacks add damage", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 14)
-	u.pay_walk(3)
-	_check("fury: walking 3 tiles loses 2", u.item_state.get(&"fury", 0) == 2)
+	_attack(b, u, v.cell)
+	_check("focus: caps at 4 stacks", u.item_state.get(&"fury", 0) == 4)
+	_check("focus: +2 a stack against the focused enemy", WV.damage(b, u, v, sword, 10) == 18)
+	_check("focus: nothing against another enemy", WV.damage(b, u, w, sword, 10) == 10)
+	_attack(b, u, w.cell)
+	_check("focus: another enemy starts again", u.item_state.get(&"fury", 0) == 1 and not v.item_state.has(&"focused"))
+	_check("focus: a 40% cleave gets 40% of the bonus", WV.damage(b, u, w, sword, 4, 0.4) == 5)
+	w.hp = 1
+	_attack(b, u, w.cell)
+	_check("focus: dropping the target ends it", u.item_state.get(&"fury", 0) == 0 and not u.item_state.has(&"focus_target"))
+	var axe := _wearer(WV.FURY, "hatchet")
+	var a1 := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var a2 := _bare(Unit.Side.ENEMY, Vector2i(2, 2))
+	var a3 := _bare(Unit.Side.ENEMY, Vector2i(2, 0))
+	b = _arena([axe, a1, a2, a3])
+	for e: Unit in [a1, a2, a3]:
+		e.hp = 400
+		e.max_hp = 400
+	_attack(b, axe, a1.cell)
+	_check("focus: an axe swing on 3 enemies counts once", axe.item_state.get(&"fury", 0) == 1)
 	var bow := _wearer(WV.FURY, "hunting_bow")
-	var far := _bare(Unit.Side.ENEMY, Vector2i(1, 4))
-	b = _arena([bow, far])
-	bow.item_state[&"fury"] = 7
-	_attack(b, bow, far.cell)
-	_check("fury: ranged caps at 7", bow.item_state.get(&"fury", 0) == 7)
-	bow.pay_walk(4)
-	_check("fury: ranged never loses stacks to walking", bow.item_state.get(&"fury", 0) == 7)
+	var f1 := _bare(Unit.Side.ENEMY, Vector2i(1, 4))
+	var f2 := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	b = _arena([bow, f1, f2])
+	f2.hp = 400
+	f2.max_hp = 400
+	bow.item_state[&"fury"] = 4
+	bow.item_state[&"focus_target"] = f1
+	_attack(b, bow, f2.cell)
+	_check("focus: ranged keeps half on a new target", bow.item_state.get(&"fury", 0) == 3)
 
 func _test_reaper() -> void:
 	var u := _wearer(WV.REAPER, "longsword")
 	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
 	var b := _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
-	_check("reaper: -5% accuracy with no stacks", WV.accuracy(u, null) == -5)
+	_check("reaper: no accuracy penalty", WV.accuracy(u, null) == 0)
+	var cost := u.ap_cost_of(u.weapon_for(null).ability)
 	v.hp = 1
 	_attack(b, u, v.cell)
 	_check("reaper: a drop gives a stack", u.item_state.get(&"reaper", 0) == 1)
+	_check("reaper: the first drop each turn gives back 1 AP", is_equal_approx(u.ap, 4.0 - cost + 1.0))
 	_check("reaper: a light weapon's drop gives +1 Move", WV.move_bonus(u) == 1)
 	u.item_state[&"reaper"] = 3
-	_check("reaper: 3 stacks give +6 damage", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 16)
+	_check("reaper: 3 stacks give +3 damage", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 13)
+	u.go_down(2)
+	_check("reaper: going Down loses every stack", not u.item_state.has(&"reaper"))
 	var bow := _wearer(WV.REAPER, "hunting_bow")
 	var base := Rules.range_of(bow, bow.weapon_for(null).ability)
 	bow.item_state[&"reaper"] = 3
@@ -153,7 +182,15 @@ func _test_stormcoil() -> void:
 	_attack(b, u, v.cell)
 	_check("stormcoil: no arc before the third hit", near.hp == 40)
 	_attack(b, u, v.cell)
-	_check("stormcoil: the third hit arcs for 5", near.hp == 35)
+	_check("stormcoil: the third hit charges and arcs for 5", near.hp == 35 and u.item_state.get(&"coil_charges", 0) == 0)
+	var lone := _wearer(WV.COIL, "longsword")
+	var boss := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([lone, boss, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
+	boss.hp = 400
+	boss.max_hp = 400
+	for i in 9:
+		_attack(b, lone, boss.cell)
+	_check("stormcoil: with no one near, charges store up to 2", lone.item_state.get(&"coil_charges", 0) == 2)
 
 func _test_ember() -> void:
 	var u := _wearer(WV.EMBER, "longsword")
@@ -201,6 +238,14 @@ func _test_cleaver() -> void:
 	_attack(b, u, v.cell)
 	_check("cleaver: an enemy next to the target is hit", side.hp < 40)
 	_check("cleaver: an ally next to the target is not", ally.hp == 40)
+	var spear := _wearer(WV.CLEAVER, "spear")
+	var front := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var past := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	b = _arena([spear, front, past])
+	front.hp = 400
+	front.max_hp = 400
+	_attack(b, spear, front.cell)
+	_check("cleaver: a spear hits the enemy just past its line", past.hp < 40)
 
 func _test_brazier() -> void:
 	var u := _wearer(WV.BRAZIER, "longsword")
@@ -235,14 +280,25 @@ func _test_sunder() -> void:
 	_attack(b, staff, v.cell)
 	_check("sunder: a staff's spell lowers saves instead", v.item_state.get(&"sunder_save", 0) >= 1 and not v.item_state.has(&"sunder_ac"))
 
+func _big(energy: int, magical := false) -> Ability:
+	var s := _skill()
+	s.energy_cost = energy
+	if magical:
+		s.damage_type = Ability.DamageType.MAGICAL
+	return s
+
 func _test_surge() -> void:
 	var u := _wearer(WV.SURGE, "longsword")
 	var v := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
 	var b := _arena([u, v])
-	_check("surge: a sword's skill alone with the target deals +25%", WV.damage(b, u, v, _skill(), 20) == 25)
-	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 4))])
-	_check("surge: a skill deals +15%", WV.damage(b, u, v, _skill(), 20) == 23)
-	_check("surge: a weapon attack deals 2 less", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 8)
+	var sword := u.weapon_for(null).ability
+	_check("surge: a skill under 2 Energy gets nothing", WV.damage(b, u, v, _big(1), 20) == 20)
+	_check("surge: a 2 Energy skill deals +25%", WV.damage(b, u, v, _big(2), 20) == 25)
+	_check("surge: a tier counts toward the cost", WV.damage(b, u, v, _big(1), 20, 1.0, 2) == 25)
+	_check("surge: no weapon tax", WV.damage(b, u, v, sword, 10) == 10)
+	WV.after_action(b, u, _big(2), [], v.cell)
+	_check("surge: light melee's next weapon attack deals +2", WV.damage(b, u, v, sword, 10) == 12)
 	var staff := _wearer(WV.SURGE, "ember_staff")
 	b = _arena([staff, v])
-	_check("surge: a staff's basic spell deals +25% with no penalty", WV.damage(b, staff, v, staff.weapon_for(null).ability, 20) == 25)
+	_check("surge: a staff's 2 Energy spell deals +25%", WV.damage(b, staff, v, _big(2, true), 20) == 25)
+	_check("surge: a staff's free basic spell gets nothing", WV.damage(b, staff, v, staff.weapon_for(null).ability, 20) == 20)

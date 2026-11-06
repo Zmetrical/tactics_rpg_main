@@ -101,7 +101,7 @@ Owner rule of 2026-11-06. Items and weapons together are where builds differ, so
 | **It plays differently per weapon** | This game's own rule 5 | Two units with different weapons use the same item differently. If they wouldn't, it belongs on a stat line at tier 1 or 2 | Cleaver Teeth: a Spear hits the enemy behind, an Axe hits all around you | The same effect for every weapon |
 | **It pairs with other items** | Hades: duo boons, which need two gods' boons | Some items are stronger together, and the pairing is chosen on purpose and named in the item's notes | Ember Edge with Twinstrike Bracer: a skill lights the edge, then the walk-in attack lands twice | Two items that only add to the same number |
 | **Its parts keep a choice open** | League of Legends: one component leads to several finished items | A tier 2 part should lead to at least two tier 3 items, so buying a part doesn't lock the build yet | Breaker Charm leads to Twinstrike Bracer and Sundering Chain | A part with only one use |
-| **No item is strictly better** | Both MOBAs: every item has a situation it loses in | Every item in a role beats the others somewhere: by weapon, by enemy, by position or by party | Fury Engine wants long fights; Reaper's Meter wants many weak enemies | An item that wins every fight its rival wins |
+| **No item is strictly better** | Both MOBAs: every item has a situation it loses in | Every item in a role beats the others somewhere: by weapon, by enemy, by position or by party | Focus Engine wants one tough enemy; Reaper's Meter wants many weak ones | An item that wins every fight its rival wins |
 | **It has a cost or a condition** | Dota 2 trade-offs; League of Legends' stacking items | A big effect asks for something: a stack to build, a position, a price such as -2 weapon damage, or a stat it doesn't give | Spellsurge Crown: +15% to skills, but weapon attacks deal 2 less | A big effect that is always on for free |
 | **The enemy can see it** | Both MOBAs: items are visible, so the other side plays around them | Its stacks, auras and lit effects show in the forecast or on the board, so the player can play around an enemy's item | Sundering Chain's stacks show as "Sundered: -3 AC" | A hidden counter |
 
@@ -138,7 +138,7 @@ Upgrades have no recipe items. They are combined from parts plus a gold fee, at 
 
 Owner's idea list of 2026-11-07, sorted by what the game already has. A trigger is the moment an item's effect fires. Each one below is read against rules 1 to 7 and the game's own systems. The verdicts are Claude's reading, not owner decisions: "Needs a decision" rows wait for the owner.
 
-The names are the game's, not the source games'. "Energized" stays out as a word, because Energy is the class pips (`docs/combat/action_points.md`). Item stacks are called stacks, like Fury Engine's.
+The names are the game's, not the source games'. "Energized" stays out as a word, because Energy is the class pips (`docs/combat/action_points.md`). Item stacks are called stacks, like Focus Engine's.
 
 **Action and spell triggers**
 
@@ -174,7 +174,7 @@ The names are the game's, not the source games'. "Energized" stays out as a word
 |---|---|---|---|
 | Zone | An effect that depends on who stands within N tiles | Auras, Radiant Brazier | In |
 | Next to an enemy (Proximity Charge) | Each own turn that starts next to an enemy adds a stack; the next attack spends them | None | Fits: it changes where you stand, and the stacks show |
-| Stacks from walking or hits | Walking or hitting builds stacks; the cap gives a bonus | Fury Engine, Reaper's Meter, Twinstrike Bracer | In |
+| Stacks from walking or hits | Walking or hitting builds stacks; the cap gives a bonus | Focus Engine, Reaper's Meter, Twinstrike Bracer | In |
 
 **Status and ally triggers**
 
@@ -201,18 +201,30 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 
 "Until the battle ends" stacks reset at each battle's start, like cooldowns and charges.
 
+Remade on 2026-11-07 after the owner's review (`docs/decisions/party/2026-11-07-weapon-variant-remake.md`): Focus Engine (was Fury Engine), Reaper's Meter, Stormcoil, Twinstrike Bracer, Cleaver Teeth and Spellsurge Crown changed. Each item now pays out in something different:
+
+| Item | Pays out in |
+|---|---|
+| Focus Engine | Damage against one enemy: the boss-killer |
+| Reaper's Meter | Tempo: AP back on a drop, and a little damage: the pack-killer |
+| Stormcoil | Stored magic arcs, spent when enemies stand close |
+| Ember Edge | One big attack after a skill |
+| Twinstrike Bracer | A repeat after walking in |
+| Cleaver Teeth | Extra enemies hit by every attack |
+| Spellsurge Crown | Bigger skills that cost 2 or more Energy |
+
 ### Hyper carry
 
-**Fury Engine.** Core: each landed hit gives +1 damage until the battle ends, up to +10. Moving 3 or more tiles in a turn loses 2 stacks.
+**Focus Engine** (was Fury Engine). Core: each attack that lands on the same enemy as your last one gives a Focus stack: +2 damage against that enemy, up to +8 (4 stacks). Hitting another enemy, or dropping it, starts again. The target shows as Focused. Cost: it does nothing against a crowd, and switching targets throws the stacks away.
 
 | Group | Line | Twist |
 |---|---|---|
-| L | Your first landed hit each turn counts as two | It counts as three when your condition is met |
-| H | Each landed hit gives 2 stacks | 3 stacks when your condition is met |
-| R | Moving never loses stacks, but the cap is +7 | 2 stacks when your condition is met |
-| S | Stacks come from landed spells instead of hits | 2 stacks when your condition is met |
+| L | Your first landed hit each turn gives 2 stacks | 3 when your condition is met |
+| H | A hit gives 2 stacks when your condition is met | None |
+| R | Hitting another enemy keeps half your stacks | None |
+| S | Stacks come from landed spells only | 2 stacks when your condition is met |
 
-**Reaper's Meter.** Core: each enemy you drop gives +2 damage until the battle ends, up to +6. You have -5% accuracy until you have 2 stacks.
+**Reaper's Meter.** Core: each enemy you drop gives +1 damage until the battle ends, up to +4. Your first drop each turn gives back 1 AP. Going Down loses every stack. The accuracy penalty is gone.
 
 | Group | Line | Twist |
 |---|---|---|
@@ -221,13 +233,13 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 | R | At 3 stacks, +1 range | Bow: also +10% accuracy. Crossbow: can fire after moving, once per turn |
 | S | Each stack also gives +5% charge speed | None |
 
-**Stormcoil.** Core: every third landed hit arcs to up to 3 enemies within 3 tiles, for 5 magic damage each.
+**Stormcoil.** Core: every third attack that lands stores a charge, up to 2. A landed hit with another enemy within 3 tiles of its target spends one: it arcs to up to 3 of them for 5 magic damage each. The decision is where to fight: line up a cluster to spend the charges. Arcs are magic, so they skip Physical Armor; check them against Plate.
 
 | Group | Line | Twist |
 |---|---|---|
-| L | The core as written | Spear: arcs reach 4 tiles. Dagger: counts every second hit from behind |
-| H | Every second landed hit arcs | Axe: arcs hit every enemy within 2. Mace: each arc pushes its target 1 tile |
-| R | Arcs reach 4 tiles but deal 4 | A hit when your condition is met counts as two |
+| L | The core as written | Spear: arcs reach 4 tiles. Dagger: an attack from behind counts as two |
+| H | Every second attack that lands stores a charge | Axe: arcs hit every enemy within 2. Mace: each arc pushes its target 1 tile |
+| R | Arcs reach 4 tiles but deal 4 | An attack when your condition is met counts as two |
 | S | Counts landed spells, deals 6, and makes the targets Wet | Tempest staff: arcs deal +3 to Wet targets |
 
 ### Skirmisher
@@ -247,7 +259,7 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 |---|---|---|
 | L | The repeat can't miss | Sword: repeats on the same target. Spear: repeats on a different enemy in reach. Dagger: the repeat counts as from behind |
 | H | The repeat deals 50% and hits more than one target | Axe: hits every enemy next to you. Mace: pushes 1 more tile |
-| R | The repeat is a second shot | Bow: also triggers when you fire at maximum range. Crossbow: triggers on standing still instead of moving, since it can't fire after moving |
+| R | The repeat is a second shot, at 40%, since ranged meets its trigger most turns | Bow: also triggers when you fire at maximum range. Crossbow: triggers on standing still instead of moving, since it can't fire after moving |
 | S | The repeat is an echo cast at 50% on an adjacent tile | It leaves your school's ground there |
 
 ### Brawler
@@ -256,7 +268,7 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 
 | Group | Line | Twist |
 |---|---|---|
-| L | Cleaves up to 2 other enemies | Sword: an arc across 2 enemies next to the target. Spear: the enemy behind the target, at 50%. Dagger: one enemy next to both you and the target |
+| L | Cleaves up to 2 other enemies | Sword: an arc across 2 enemies next to the target. Spear: the enemy just past the end of its line, at 50%, since the line already hits every tile up to its range. Dagger: one enemy next to both you and the target |
 | H | Hits around you instead of around the target | Axe: every enemy next to you. Mace: 30% to enemies next to you, and pushes them 1 tile |
 | R | Hits past the target | Bow: pierces to the enemy directly behind. Crossbow: bursts in radius 1 around the target |
 | S | Your basic spell splashes to enemies next to the target | None |
@@ -281,14 +293,14 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 
 ### Spell carry
 
-**Spellsurge Crown.** Core: skills and spells deal +15%. Weapon attacks deal -2 damage.
+**Spellsurge Crown.** Core: a skill or spell that costs 2 or more Energy deals +25%. A tier counts toward its cost, and the cost is read before any discount, so The Hollow Thought helps reach it. No weapon tax. It rewards saving Energy for the big skill.
 
 | Group | Line | Twist |
 |---|---|---|
-| L | The core as written | +25% instead when your condition is met |
-| H | The core as written | +25% instead when your condition is met |
-| R | +1 range on your skills | +25% instead when your condition is met |
-| S | +25% on spells, the basic spell included, and no weapon penalty | +35% instead when your condition is met |
+| L | After such a skill, your next weapon attack this turn deals +2 | None |
+| H | After such a skill, your next weapon attack this turn deals +2 | None |
+| R | +1 range on your skills | None |
+| S | The core as written | +35% instead when your condition is met |
 
 ### How they are built
 
@@ -296,7 +308,9 @@ Owner's list of 2026-11-06, using the layers in rule 5. All nine are tier 3, bui
 - **Cleaver Teeth hits enemies only**, an exception to "shapes hit everyone in them, allies too". Its extra hits are not a shape: they pick enemies.
 - **A Crossbow may fire after moving** with a lit Ember Edge, or once a turn with Reaper's Meter at 3 stacks.
 - **AC down** (Sundering Chain) is counted as +5% to hit per stack for every attacker, since the game's AC only matters above its base.
-- **Repeats and cleaves** are the same attack resolved again on new targets at a fraction. They count as landed hits for the other items, earn no second Energy pip, and start no further repeat or cleave.
+- **One action counts once.** Counters (Focus, Stormcoil) count only the action's target: the enemy on the aimed tile, else the first enemy it hits. An Axe swing on 3 enemies, a Spear line or a cleave adds one, not three.
+- **Repeats and cleaves build no stacks.** They are the same attack resolved again on new targets at a fraction. They build no Focus, Stormcoil, Sundering Chain or Reaper's Meter stacks, earn no second Energy pip, and start no further repeat or cleave. Their flat bonuses shrink with their fraction: a 40% cleave gets 40% of Focus's +8.
+- **Shown on the unit.** Focus, Focused, Reaper's Meter, Stormcoil charges, a lit Ember Edge, a lit Spellsurge and Sundered show in the unit's Status row (`ui/inventory/status_text.gd` `ITEM_STATES`) and in the forecast. Cleaver Teeth's extra targets show in the forecast. The game has no status markers on the board itself, for any status.
 - **Not done yet:** the AI doesn't plan around these items, and the forecast's damage number doesn't include their bonuses (the forecast lines name them).
 
 ## Prices

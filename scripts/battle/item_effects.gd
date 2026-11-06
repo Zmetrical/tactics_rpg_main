@@ -263,7 +263,8 @@ static func first_hit_less(victim: Unit) -> int:
 	return 0 if victim.item_state.has(&"hit_taken") else _amount(victim, &"first_hit_less")
 
 ## A blow landed on an enemy and did damage: on-hit effects, never a chance. Rows for what the fight should show.
-static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Ability, dealt_to_core: int) -> Array:
+## `main` and `primary`: see WeaponVariants.on_hit.
+static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Ability, dealt_to_core: int, main := true, primary := true) -> Array:
 	var rows: Array = []
 	if attacker.item_passives.is_empty():
 		return rows
@@ -275,7 +276,7 @@ static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Abili
 			attacker.hp += gain
 			battle.log_message.emit("%s drinks %d HP from the blow" % [attacker.unit_name, gain])
 			rows.append({"unit": attacker, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": attacker.hp, "report": {}})
-	rows.append_array(WeaponVariants.on_hit(battle, attacker, victim, a))
+	rows.append_array(WeaponVariants.on_hit(battle, attacker, victim, a, main, primary))
 	if not victim.is_alive():
 		return rows
 	if physical:
@@ -517,5 +518,5 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, all_units: 
 			lines.append("Spines: %d%% comes back at you" % int(target.item_state.get(&"reflect", 0)))
 		if target.has_status(Tuning.STATUS_STILL):
 			lines.append("Target is Still: no stacks")
-		lines.append_array(WeaponVariants.forecast_lines(attacker, target, a))
+		lines.append_array(WeaponVariants.forecast_lines(attacker, target, a, all_units))
 	return lines

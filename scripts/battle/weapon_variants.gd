@@ -31,20 +31,20 @@ const SURGE := &"spellsurge_crown"
 
 ## Every card: the core, then per group its line and, per family, the twist. "condition" = the family's own Advantage position.
 const CARDS := {
-	FURY: {"core": "Each landed hit gives +1 damage until the battle ends, up to +10. Walking 3 or more tiles in a turn loses 2 stacks.",
+	FURY: {"core": "Each attack that lands on the same enemy as your last one gives a Focus stack: +2 damage against it, up to +8. Hitting another enemy, or dropping it, starts again. The target shows as Focused.",
 		Group.LIGHT: ["Your first landed hit each turn gives 2 stacks.", {0: "3 when your condition is met."}],
-		Group.HEAVY: ["Each landed hit gives 2 stacks.", {0: "3 when your condition is met."}],
-		Group.RANGED: ["Walking never loses stacks, but the cap is +7.", {0: "2 stacks when your condition is met."}],
-		Group.STAFF: ["Stacks come from landed spells instead of hits.", {0: "2 stacks when your condition is met."}]},
-	REAPER: {"core": "Each enemy you drop gives +2 damage until the battle ends, up to +6. -5% accuracy until you have 2 stacks.",
+		Group.HEAVY: ["A hit gives 2 stacks when your condition is met.", {}],
+		Group.RANGED: ["Hitting another enemy keeps half your stacks.", {}],
+		Group.STAFF: ["Stacks come from landed spells only.", {0: "2 stacks when your condition is met."}]},
+	REAPER: {"core": "Each enemy you drop gives +1 damage until the battle ends, up to +4. Your first drop each turn gives back 1 AP. Going Down loses every stack.",
 		Group.LIGHT: ["Each drop gives +1 Move this turn.", {Weapons.Type.SPEAR: "Also +1 reach this turn.", Weapons.Type.DAGGER: "You are also Obscured until your next turn."}],
 		Group.HEAVY: ["Each drop adds 1 Armor Shred to the enemy nearest the victim.", {Weapons.Type.AXE: "2 Armor Shred when your condition is met.", Weapons.Type.MACE: "That enemy is also pushed 1 tile."}],
 		Group.RANGED: ["At 3 stacks, +1 range.", {Weapons.Type.BOW: "At 3 stacks, also +10% accuracy.", Weapons.Type.CROSSBOW: "At 3 stacks, you can fire after moving, once per turn."}],
 		Group.STAFF: ["Each stack also gives +5% charge speed.", {}]},
-	COIL: {"core": "Every third landed hit arcs to up to 3 enemies within 3 tiles of the target, for 5 magic damage each.",
-		Group.LIGHT: ["As the core.", {Weapons.Type.SPEAR: "Arcs reach 4 tiles.", Weapons.Type.DAGGER: "Every second hit from behind arcs."}],
-		Group.HEAVY: ["Every second landed hit arcs.", {Weapons.Type.AXE: "Arcs hit every enemy within 2 tiles.", Weapons.Type.MACE: "Each arc pushes its target 1 tile."}],
-		Group.RANGED: ["Arcs reach 4 tiles but deal 4.", {0: "A hit when your condition is met counts as two."}],
+	COIL: {"core": "Every third attack that lands stores a charge, up to 2. A landed hit with another enemy within 3 tiles of its target spends one: it arcs to up to 3 of them for 5 magic damage each.",
+		Group.LIGHT: ["As the core.", {Weapons.Type.SPEAR: "Arcs reach 4 tiles.", Weapons.Type.DAGGER: "An attack from behind counts as two."}],
+		Group.HEAVY: ["Every second attack that lands stores a charge.", {Weapons.Type.AXE: "Arcs hit every enemy within 2 tiles.", Weapons.Type.MACE: "Each arc pushes its target 1 tile."}],
+		Group.RANGED: ["Arcs reach 4 tiles but deal 4.", {0: "An attack when your condition is met counts as two."}],
 		Group.STAFF: ["Counts landed spells, deals 6, and the targets become Wet.", {0: "A Tempest staff's arcs deal +3 to Wet targets."}]},
 	EMBER: {"core": "After you use a skill or spell, your next weapon attack this turn deals +6. Once per turn.",
 		Group.LIGHT: ["That attack costs 1 less AP.", {Weapons.Type.SWORD: "It deals +2 more.", Weapons.Type.SPEAR: "It gets +1 reach.", Weapons.Type.DAGGER: "Your condition counts as met."}],
@@ -54,10 +54,10 @@ const CARDS := {
 	TWIN: {"core": "After you walk 2 or more tiles, your first weapon attack this turn repeats once, free, at 60%.",
 		Group.LIGHT: ["The repeat can't miss.", {Weapons.Type.SWORD: "It repeats on the same target.", Weapons.Type.SPEAR: "It repeats on a different enemy in reach.", Weapons.Type.DAGGER: "It counts as from behind."}],
 		Group.HEAVY: ["The repeat deals 50% and hits more than one enemy.", {Weapons.Type.AXE: "It hits every enemy next to you.", Weapons.Type.MACE: "It hits the target and the enemies next to it, and pushes 1 more tile."}],
-		Group.RANGED: ["The repeat is a second shot.", {Weapons.Type.BOW: "It also repeats when you fire at maximum range.", Weapons.Type.CROSSBOW: "It repeats when you have not moved, instead of after walking."}],
+		Group.RANGED: ["The repeat is a second shot, at 40%.", {Weapons.Type.BOW: "It also repeats when you fire at maximum range.", Weapons.Type.CROSSBOW: "It repeats when you have not moved, instead of after walking."}],
 		Group.STAFF: ["The repeat is an echo at 50% on an enemy next to the target.", {0: "The echo leaves your school's ground there."}]},
 	CLEAVER: {"core": "Your weapon attacks also hit another enemy next to the target, for 40%. Allies are never hit.",
-		Group.LIGHT: ["Cleaves up to 2 other enemies.", {Weapons.Type.SWORD: "Up to 2 enemies next to the target.", Weapons.Type.SPEAR: "Instead, the enemy behind the target, at 50%.", Weapons.Type.DAGGER: "Instead, one enemy next to both you and the target."}],
+		Group.LIGHT: ["Cleaves up to 2 other enemies.", {Weapons.Type.SWORD: "Up to 2 enemies next to the target.", Weapons.Type.SPEAR: "Instead, the enemy just past the end of your line, at 50%.", Weapons.Type.DAGGER: "Instead, one enemy next to both you and the target."}],
 		Group.HEAVY: ["Hits around you instead of around the target.", {Weapons.Type.AXE: "Every enemy next to you.", Weapons.Type.MACE: "30% to every enemy next to you, and pushes them 1 tile."}],
 		Group.RANGED: ["Hits past the target.", {Weapons.Type.BOW: "Pierces to the enemy directly behind it.", Weapons.Type.CROSSBOW: "Bursts on every enemy within 1 tile of it."}],
 		Group.STAFF: ["Your basic spell splashes to every enemy next to the target.", {}]},
@@ -71,11 +71,11 @@ const CARDS := {
 		Group.HEAVY: ["The cap is -5.", {Weapons.Type.AXE: "A hit also gives 1 stack to every other enemy next to you.", Weapons.Type.MACE: "2 stacks when your condition is met."}],
 		Group.RANGED: ["Stacks last 3 turns.", {0: "2 stacks when your condition is met."}],
 		Group.STAFF: ["Instead, each stack lowers the target's saves by 1.", {0: "2 stacks when your condition is met."}]},
-	SURGE: {"core": "Skills and spells deal +15%. Weapon attacks deal 2 less.",
-		Group.LIGHT: ["As the core.", {0: "+25% instead when your condition is met."}],
-		Group.HEAVY: ["As the core.", {0: "+25% instead when your condition is met."}],
-		Group.RANGED: ["Your skills get +1 range.", {0: "+25% instead when your condition is met."}],
-		Group.STAFF: ["Spells deal +25%, the basic spell included, and no weapon penalty.", {0: "+35% instead when your condition is met."}]},
+	SURGE: {"core": "A skill or spell that costs 2 or more Energy deals +25%. A tier counts toward its cost.",
+		Group.LIGHT: ["After such a skill, your next weapon attack this turn deals +2.", {}],
+		Group.HEAVY: ["After such a skill, your next weapon attack this turn deals +2.", {}],
+		Group.RANGED: ["Your skills get +1 range.", {}],
+		Group.STAFF: ["As the core.", {0: "+35% instead when your condition is met."}]},
 }
 
 ## The unit an echo is resolving for: its condition counts as met (Rules.weapon_condition), and a light weapon's echo can't miss (Rules.resolve_attack).
@@ -159,7 +159,8 @@ static func card_lines(id: StringName, weapon_type: int = -1) -> Array[String]:
 # --- Damage --------------------------------------------------------------------------------------------------
 
 ## What a blow on an enemy deals after these items: stacks, a primed Ember Edge, the Crown, a Brazier on a staff. Battle._resolve calls it per victim.
-static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int) -> int:
+## `amount` is already scaled for a cleave or an echo; `scale` is that fraction, so the flat bonuses shrink with it. `tier` is the cast's tier.
+static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int, scale := 1.0, tier := 1) -> int:
 	if user == null or user.item_passives.is_empty() or amount <= 0 or v.side == user.side:
 		return amount
 	var g := group(user)
@@ -167,52 +168,48 @@ static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int)
 	var spell := is_spell(a)
 	var add := 0
 	var mult := 1.0
-	if has(user, FURY):
-		add += _stacks(user, &"fury")
+	if has(user, FURY) and _focused_on(user, v):
+		add += 2 * _stacks(user, &"fury")
 	if has(user, REAPER):
-		add += 2 * _stacks(user, &"reaper")
+		add += _stacks(user, &"reaper")
 	if _primed(user) and _ember_consumer(user, a):
 		if g == Group.STAFF:
 			add += 6 + (2 if _cond(battle, user, v, a) else 0)
 		else:
 			add += 6 + (2 if family(user) == Weapons.Type.SWORD else 0)
 	if has(user, SURGE):
-		var c := _cond(battle, user, v, a)
-		if g == Group.STAFF and spell:
-			mult += 0.35 if c else 0.25
-		elif is_skill(a) and not weapon_attack:
-			mult += 0.25 if c and g != Group.NONE else 0.15
-		elif weapon_attack and g != Group.STAFF:
-			add -= 2
+		if not weapon_attack and (is_skill(a) or spell) and _big_cast(a, tier):
+			mult += 0.35 if g == Group.STAFF and _cond(battle, user, v, a) else 0.25
+		elif weapon_attack and user.item_state.has(&"surge_lit"):
+			add += 2
 	if has(user, BRAZIER) and g == Group.STAFF and spell and Grid.distance(user.cell, v.cell) <= _brazier(battle, user, v)[0]:
 		add += 2 if _cond(battle, user, v, a) else 1
-	return maxi(roundi((amount + add) * mult), 0)
+	return maxi(roundi((amount + add * scale) * mult), 0)
+
+## Spellsurge Crown: the cast's Energy cost, its tier included and before any discount, is 2 or more.
+static func _big_cast(a: Ability, tier: int) -> bool:
+	return a.energy_cost_for_tier(tier) >= 2
+
+## Focus Engine: `v` is the enemy `user`'s stacks are on.
+static func _focused_on(user: Unit, v: Unit) -> bool:
+	return user.item_state.get(&"focus_target") == v
 
 # --- A landed hit --------------------------------------------------------------------------------------------
 
 ## A blow by `user` landed on enemy `v` and did damage (ItemEffects.on_landed_hit). Rows for what the fight should show.
-static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
+## `main`: the blow is the unit's own action, not a cleave or an echo, which build no stacks. `primary`: `v` is that action's
+## target, so an action that hits several enemies counts once for the counters (Focus, Stormcoil).
+static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability, main := true, primary := true) -> Array:
 	var rows: Array = []
-	if user.item_passives.is_empty():
+	if user.item_passives.is_empty() or not main:
 		return rows
 	var g := group(user)
 	var fam := family(user)
 	var c := _cond(battle, user, v, a)
 	var spell := is_spell(a)
-	if has(user, FURY):
-		var gain := 1
-		match g:
-			Group.LIGHT:
-				if not user.item_state.has(&"fury_first"):
-					user.item_state[&"fury_first"] = true
-					gain = 3 if c else 2
-			Group.HEAVY:
-				gain = 3 if c else 2
-			Group.RANGED:
-				gain = 2 if c else 1
-			Group.STAFF:
-				gain = (2 if c else 1) if spell else 0
-		user.item_state[&"fury"] = mini(_stacks(user, &"fury") + gain, 7 if g == Group.RANGED else 10)
+	var dropped := not v.is_alive() or v.is_down()
+	if has(user, FURY) and primary and (g != Group.STAFF or spell):
+		_focus(user, v, g, c, dropped)
 	if has(user, SUNDER) and v.is_alive():
 		var n := 1
 		match g:
@@ -236,16 +233,54 @@ static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
 			v.add_shred(2 if fam == Weapons.Type.AXE and c else 1)
 		elif g == Group.STAFF:
 			_add_fracture(v, 1)
-	if has(user, COIL) and (g != Group.STAFF or spell):
-		var every := 2 if g == Group.HEAVY or fam == Weapons.Type.DAGGER and Rules.is_behind(user, v) else 3
-		var hits := _stacks(user, &"coil") + (2 if g == Group.RANGED and c else 1)
-		if hits >= every:
+	if has(user, COIL) and primary and (g != Group.STAFF or spell):
+		var every := 2 if g == Group.HEAVY else 3
+		var double := g == Group.RANGED and c or fam == Weapons.Type.DAGGER and Rules.is_behind(user, v)
+		var hits := _stacks(user, &"coil") + (2 if double else 1)
+		var charges := _stacks(user, &"coil_charges")
+		while hits >= every and charges < COIL_MAX:
+			hits -= every
+			charges += 1
+		if charges >= COIL_MAX:
 			hits = 0
+		if charges > 0 and not _arc_targets(battle, user, v).is_empty():
+			charges -= 1
 			rows.append_array(_arcs(battle, user, v))
 		user.item_state[&"coil"] = hits
-	if has(user, REAPER) and (not v.is_alive() or v.is_down()):
+		user.item_state[&"coil_charges"] = charges
+	if has(user, REAPER) and dropped:
 		rows.append_array(_reap(battle, user, v, a))
 	return rows
+
+const FOCUS_MAX := 4
+const COIL_MAX := 2
+const REAPER_MAX := 4
+
+## Focus Engine: a landed hit on the focused enemy adds stacks; on another enemy it starts again (ranged keeps half). A drop ends it.
+static func _focus(user: Unit, v: Unit, g: int, c: bool, dropped: bool) -> void:
+	var stacks := _stacks(user, &"fury")
+	var last: Variant = user.item_state.get(&"focus_target")
+	if last != v:
+		if last is Unit and is_instance_valid(last):
+			(last as Unit).item_state.erase(&"focused")
+		stacks = stacks / 2 if g == Group.RANGED else 0
+	var gain := 1
+	match g:
+		Group.LIGHT:
+			if not user.item_state.has(&"fury_first"):
+				user.item_state[&"fury_first"] = true
+				gain = 3 if c else 2
+		Group.HEAVY, Group.STAFF:
+			gain = 2 if c else 1
+	if dropped:
+		user.item_state.erase(&"focus_target")
+		user.item_state[&"fury"] = 0
+		v.item_state.erase(&"focused")
+		return
+	stacks = mini(stacks + gain, FOCUS_MAX)
+	user.item_state[&"focus_target"] = v
+	user.item_state[&"fury"] = stacks
+	v.item_state[&"focused"] = stacks
 
 static func _sunder(v: Unit, n: int, cap: int, turns: int, saves: bool) -> void:
 	if v.has_status(Tuning.STATUS_STILL):
@@ -260,13 +295,10 @@ static func _add_fracture(v: Unit, stacks: int) -> void:
 	v.fracture_stacks = mini(v.fracture_stacks + stacks, Tuning.MAX_STACKS)
 	v.fracture_fed = true
 
-## Stormcoil's arcs from the target, nearest enemy first.
-static func _arcs(battle: Object, user: Unit, v: Unit) -> Array:
-	var rows: Array = []
-	var g := group(user)
+## Who Stormcoil's arcs from `v` would hit, nearest enemy first.
+static func _arc_targets(battle: Object, user: Unit, v: Unit) -> Array:
 	var fam := family(user)
-	var reach := 4 if fam == Weapons.Type.SPEAR or g == Group.RANGED else 3
-	var dmg := 4 if g == Group.RANGED else (6 if g == Group.STAFF else 5)
+	var reach := 4 if fam == Weapons.Type.SPEAR or group(user) == Group.RANGED else 3
 	var most := 3
 	if fam == Weapons.Type.AXE:
 		reach = 2
@@ -276,10 +308,19 @@ static func _arcs(battle: Object, user: Unit, v: Unit) -> Array:
 		if e != v and Grid.distance(e.cell, v.cell) <= reach:
 			near.append(e)
 	near.sort_custom(func(x: Unit, y: Unit) -> bool: return Grid.distance(x.cell, v.cell) < Grid.distance(y.cell, v.cell))
+	return near.slice(0, most)
+
+## Stormcoil's arcs from the target, spending one stored charge.
+static func _arcs(battle: Object, user: Unit, v: Unit) -> Array:
+	var rows: Array = []
+	var g := group(user)
+	var fam := family(user)
+	var dmg := 4 if g == Group.RANGED else (6 if g == Group.STAFF else 5)
+	var near := _arc_targets(battle, user, v)
 	var tempest := g == Group.STAFF and user.weapon_for(null).school == &"tempest"
 	if not near.is_empty():
 		battle.log_message.emit("%s's Stormcoil arcs" % user.unit_name)
-	for e: Unit in near.slice(0, most):
+	for e: Unit in near:
 		var row: Dictionary = battle._apply_damage(null, e, dmg + (3 if tempest and e.has_status(Tuning.STATUS_WET) else 0), {}, Ability.DamageType.MAGICAL)
 		row["tier_word"] = "ARC"
 		rows.append(row)
@@ -294,8 +335,11 @@ static func _arcs(battle: Object, user: Unit, v: Unit) -> Array:
 ## Reaper's Meter: a drop.
 static func _reap(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
 	var rows: Array = []
-	user.item_state[&"reaper"] = mini(_stacks(user, &"reaper") + 1, 3)
+	user.item_state[&"reaper"] = mini(_stacks(user, &"reaper") + 1, REAPER_MAX)
 	battle.log_message.emit("%s's Reaper's Meter: %d" % [user.unit_name, _stacks(user, &"reaper")])
+	if not user.item_state.has(&"reap_ap"):
+		user.item_state[&"reap_ap"] = true
+		user.ap = minf(user.ap + 1.0, user.max_ap)
 	var fam := family(user)
 	match group(user):
 		Group.LIGHT:
@@ -320,11 +364,16 @@ static func _reap(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
 # --- After an action -----------------------------------------------------------------------------------------
 
 ## Battle._resolve, once a player's or enemy's own action is done (not a reaction, a cleave or an echo): Ember Edge, Cleaver Teeth, Twinstrike.
-static func after_action(battle: Object, user: Unit, a: Ability, victims: Array, cell: Vector2i) -> void:
+static func after_action(battle: Object, user: Unit, a: Ability, victims: Array, cell: Vector2i, tier := 1) -> void:
 	if user.item_passives.is_empty() or not user.is_alive() or battle.state == battle.State.ENDED:
 		return
 	var weapon_attack := is_weapon_attack(user, a)
 	var g := group(user)
+	if has(user, SURGE) and (g == Group.LIGHT or g == Group.HEAVY):
+		if weapon_attack:
+			user.item_state.erase(&"surge_lit")
+		elif is_skill(a) and _big_cast(a, tier):
+			user.item_state[&"surge_lit"] = true
 	if has(user, EMBER):
 		if user.item_state.has(&"ember") and _ember_consumer(user, a):
 			user.item_state.erase(&"ember")
@@ -353,12 +402,24 @@ static func after_action(battle: Object, user: Unit, a: Ability, victims: Array,
 		_twin(battle, user, a, target, cell)
 
 static func _cleave(battle: Object, user: Unit, a: Ability, victims: Array, target: Unit, cell: Vector2i) -> void:
+	var picked := cleave_targets(_enemies(battle, user), user, a, victims, cell)
+	var extra: Array = picked[0]
+	if extra.is_empty():
+		return
+	var scales := {}
+	for e: Unit in extra:
+		scales[e] = picked[1]
+	battle.log_message.emit("%s's Cleaver Teeth bite on" % user.unit_name)
+	battle._resolve(user, a, extra, cell, "cleave", scales)
+
+## [the enemies Cleaver Teeth would hit, their share]. `enemies`: the living hostiles; `victims`: who the attack already hit.
+static func cleave_targets(enemies: Array, user: Unit, a: Ability, victims: Array, cell: Vector2i) -> Array:
 	var fam := family(user)
 	var dir := (cell - user.cell).clampi(-1, 1)
 	var extra: Array = []
 	var scale := 0.4
 	var pool: Array = []
-	for e: Unit in _enemies(battle, user):
+	for e: Unit in enemies:
 		if not victims.has(e):
 			pool.append(e)
 	var next_to := func(c: Vector2i, most: int) -> Array:
@@ -377,7 +438,7 @@ static func _cleave(battle: Object, user: Unit, a: Ability, victims: Array, targ
 		Weapons.Type.SWORD:
 			extra = next_to.call(cell, 2)
 		Weapons.Type.SPEAR:
-			extra = at.call(cell + dir)
+			extra = at.call(user.cell + dir * (Rules.range_of(user, a) + 1))   # the line already hits every tile up to its range
 			scale = 0.5
 		Weapons.Type.DAGGER:
 			for e: Unit in pool:
@@ -399,13 +460,7 @@ static func _cleave(battle: Object, user: Unit, a: Ability, victims: Array, targ
 			extra = next_to.call(cell, 99)
 		_:
 			extra = next_to.call(cell, 1)
-	if extra.is_empty():
-		return
-	var scales := {}
-	for e: Unit in extra:
-		scales[e] = scale
-	battle.log_message.emit("%s's Cleaver Teeth bite on" % user.unit_name)
-	battle._resolve(user, a, extra, cell, "cleave", scales)
+	return [extra, scale]
 
 static func _twin(battle: Object, user: Unit, a: Ability, target: Unit, cell: Vector2i) -> void:
 	var fam := family(user)
@@ -418,7 +473,7 @@ static func _twin(battle: Object, user: Unit, a: Ability, target: Unit, cell: Ve
 	if not go:
 		return
 	var list: Array = []
-	var scale := 0.5 if g == Group.HEAVY or g == Group.STAFF else 0.6
+	var scale := 0.5 if g == Group.HEAVY or g == Group.STAFF else (0.4 if g == Group.RANGED else 0.6)
 	var alive := target.is_alive() and not target.is_down()
 	match fam:
 		Weapons.Type.SPEAR:
@@ -530,15 +585,15 @@ static func _brazier(battle: Object, w: Unit, unit: Unit) -> Array:
 				dmg += 2
 	return [radius, dmg]
 
-## Unit.pay_walk: tiles walked this turn. Fury Engine loses 2 stacks once the walk reaches 3 tiles, except ranged.
+## Unit.pay_walk: tiles walked this turn, for Twinstrike Bracer.
 static func on_walk(u: Unit, tiles: int) -> void:
 	if u.item_passives.is_empty():
 		return
-	var walked := _stacks(u, &"walked") + tiles
-	u.item_state[&"walked"] = walked
-	if walked >= 3 and has(u, FURY) and group(u) != Group.RANGED and not u.item_state.has(&"fury_walk_lost"):
-		u.item_state[&"fury_walk_lost"] = true
-		u.item_state[&"fury"] = maxi(_stacks(u, &"fury") - 2, 0)
+	u.item_state[&"walked"] = _stacks(u, &"walked") + tiles
+
+## Unit.go_down: Reaper's Meter loses every stack.
+static func on_down(u: Unit) -> void:
+	u.item_state.erase(&"reaper")
 
 # --- Numbers Rules and Unit read -----------------------------------------------------------------------------
 
@@ -561,15 +616,11 @@ static func range_bonus(u: Unit, a: Ability) -> int:
 		bonus += 1
 	return bonus
 
-## Percent points to hit: Reaper's Meter on the attacker, Sundering Chain stacks on the target.
+## Percent points to hit: Reaper's Meter on a Bow, Sundering Chain stacks on the target.
 static func accuracy(attacker: Unit, target: Unit) -> int:
 	var total := 0
-	if attacker != null and has(attacker, REAPER):
-		var n := _stacks(attacker, &"reaper")
-		if n < 2:
-			total -= 5
-		if n >= 3 and family(attacker) == Weapons.Type.BOW:
-			total += 10
+	if attacker != null and has(attacker, REAPER) and _stacks(attacker, &"reaper") >= 3 and family(attacker) == Weapons.Type.BOW:
+		total += 10
 	if target != null:
 		total += 5 * _stacks(target, &"sunder_ac")
 	return total
@@ -614,18 +665,40 @@ static func sure_hit(u: Unit) -> bool:
 
 # --- Forecast ------------------------------------------------------------------------------------------------
 
-static func forecast_lines(attacker: Unit, target: Unit, a: Ability) -> Array[String]:
+## `units`: everyone in the fight, for Cleaver Teeth's targets.
+static func forecast_lines(attacker: Unit, target: Unit, a: Ability, units: Array = []) -> Array[String]:
 	var lines: Array[String] = []
-	if has(attacker, FURY) and _stacks(attacker, &"fury") > 0:
-		lines.append("Fury Engine: +%d damage" % _stacks(attacker, &"fury"))
+	var hostile := target != null and attacker.side != target.side
+	if has(attacker, FURY) and hostile:
+		if _focused_on(attacker, target):
+			lines.append("Focus: +%d damage (Focused x%d)" % [2 * _stacks(attacker, &"fury"), _stacks(attacker, &"fury")])
+		elif _stacks(attacker, &"fury") > 0:
+			lines.append("Focus: a new target starts again")
 	if has(attacker, REAPER) and _stacks(attacker, &"reaper") > 0:
-		lines.append("Reaper's Meter: +%d damage" % (2 * _stacks(attacker, &"reaper")))
+		lines.append("Reaper's Meter: +%d damage" % _stacks(attacker, &"reaper"))
 	if _primed(attacker) and _ember_consumer(attacker, a):
 		lines.append("Ember Edge: +6 damage")
 	if has(attacker, COIL):
-		lines.append("Stormcoil: %d hits toward an arc" % _stacks(attacker, &"coil"))
-	if _stacks(target, &"sunder_ac") > 0:
+		lines.append("Stormcoil: %d charge%s, %d/%d to the next" % [_stacks(attacker, &"coil_charges"), "" if _stacks(attacker, &"coil_charges") == 1 else "s",
+				_stacks(attacker, &"coil"), 2 if group(attacker) == Group.HEAVY else 3])
+	if has(attacker, SURGE):
+		if not is_weapon_attack(attacker, a) and (is_skill(a) or is_spell(a)) and _big_cast(a, 1):
+			lines.append("Spellsurge Crown: +25%")
+		elif is_weapon_attack(attacker, a) and attacker.item_state.has(&"surge_lit"):
+			lines.append("Spellsurge Crown: +2 damage")
+	if has(attacker, CLEAVER) and hostile and is_weapon_attack(attacker, a) and not units.is_empty():
+		var enemies: Array = []
+		for e: Unit in units:
+			if e.side != attacker.side and e.is_alive() and not e.is_down():
+				enemies.append(e)
+		var picked := cleave_targets(enemies, attacker, a, [target], target.cell)
+		if not (picked[0] as Array).is_empty():
+			var names: Array[String] = []
+			for e: Unit in picked[0]:
+				names.append(e.unit_name)
+			lines.append("Cleaver Teeth: also %s for %d%%" % [", ".join(names), roundi(100 * float(picked[1]))])
+	if target != null and _stacks(target, &"sunder_ac") > 0:
 		lines.append("Sundered: -%d AC" % _stacks(target, &"sunder_ac"))
-	if _stacks(target, &"sunder_save") > 0:
+	if target != null and _stacks(target, &"sunder_save") > 0:
 		lines.append("Sundered: -%d to saves" % _stacks(target, &"sunder_save"))
 	return lines

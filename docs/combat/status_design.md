@@ -125,7 +125,7 @@ Kept elsewhere on the unit, not in `Unit.statuses`, so they don't show in the St
 | Sundered | Negative | Sundering Chain stacks: +5% to hit against it per stack | `Unit.item_state` |
 | Item haste | Positive | Double tiles per AP this turn | `Unit.item_state` |
 | Rally | Positive | +AP at the start of the next turn | `Unit.item_state` |
-| Item stacks | Positive | Fury Engine, Reaper's Meter and other weapon-variant stacks | `Unit.item_state` |
+| Item stacks | Positive (Focused and Sundered: negative) | Focus Engine, Reaper's Meter, Stormcoil, Ember Edge and Spellsurge Crown. They show in the Status row (`StatusText.ITEM_STATES`) | `Unit.item_state` |
 
 ## Negative status ideas
 

@@ -54,7 +54,26 @@ static func entries(u: Unit) -> Array[Dictionary]:
 			"id": out.size(), "short": info["short"], "usable": true, "cooldown": turns, "accent": _color_for(id),
 			"tip": {"title": info["name"], "subtitle": "STATUS", "body": info["text"], "footer": [_turns(turns)]},
 		})
+	for row: Array in ITEM_STATES:
+		var n := int(u.item_state.get(row[0], 0)) if not (u.item_state.get(row[0]) is bool) else (1 if u.item_state[row[0]] else 0)
+		if n <= 0:
+			continue
+		out.append({
+			"id": out.size(), "short": row[2], "usable": true, "cooldown": n, "accent": Palette.ACCENT,
+			"tip": {"title": row[1], "subtitle": "ITEM", "body": row[3], "footer": []},
+		})
 	return out
+
+## What a weapon-variant item has built on this unit (Unit.item_state): key, name, short name, text. The corner number is the count.
+const ITEM_STATES := [
+	[&"focused", "Focused", "FOCS", "An enemy's Focus Engine is on this unit: each hit in a row from it deals 2 more per stack."],
+	[&"fury", "Focus", "FOCU", "Focus Engine stacks: +2 damage each against the Focused enemy."],
+	[&"reaper", "Reaper's Meter", "REAP", "+1 damage each, until the battle ends. Lost on going Down."],
+	[&"coil_charges", "Stormcoil", "COIL", "Stored charges. A landed hit with another enemy near its target arcs."],
+	[&"ember", "Ember Edge lit", "EMBR", "The next weapon attack this turn deals +6."],
+	[&"surge_lit", "Spellsurge", "SURG", "The next weapon attack this turn deals +2."],
+	[&"sunder_ac", "Sundered", "SUND", "-1 AC per stack: everyone hits this unit more often."],
+]
 
 static func _stack_row(index: int, title: String, short: String, stacks: int, color: Color, text: String) -> Dictionary:
 	return {

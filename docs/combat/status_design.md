@@ -107,7 +107,21 @@ Obscured helps the unit that has it, but the code lists it in `Tuning.BAD_STATUS
 | Battle Hymn | Verdant instant | +2 to the STR, DEX and INT mods through its next turn |
 | Stone Skin | Tremor instant | +2 to the CON and WIS mods through its next turn |
 
-Item haste (`haste_walk`, double tiles per AP this turn) and Rally (+AP next turn) work like buffs, but are kept in `Unit.item_state`, not as statuses, so they don't show in the Status row.
+These 13 are every status id the code puts on a unit (`Unit.statuses`, `Tuning.BAD_STATUSES`, `SkillCatalog` riders), checked on 2026-11-07. Weakened is listed above but is not stored as a status: it lowers resist directly, so it shows no icon.
+
+### States that act like statuses
+
+Kept elsewhere on the unit, not in `Unit.statuses`, so they don't show in the Status row.
+
+| State | Kind | What it does | Where |
+|---|---|---|---|
+| Down | Negative | A party unit at 0 HP: can't act, can be rescued, Ruptures on going Down | `Unit.is_down` |
+| Drained | Negative | Has yielded 3 pips; yields no more until its own turn starts | `Unit.yielded` |
+| Charging | Neither | Has a charged cast waiting; its turn clock keeps building, and it can't react | `Battle.is_charging` |
+| Sundered | Negative | Sundering Chain stacks: +5% to hit against it per stack | `Unit.item_state` |
+| Item haste | Positive | Double tiles per AP this turn | `Unit.item_state` |
+| Rally | Positive | +AP at the start of the next turn | `Unit.item_state` |
+| Item stacks | Positive | Fury Engine, Reaper's Meter and other weapon-variant stacks | `Unit.item_state` |
 
 ## Negative status ideas
 

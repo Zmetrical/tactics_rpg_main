@@ -1,5 +1,6 @@
 extends Node3D
 ## Debug browser for the exploration scenes (scenes/explore/, not props): next / previous, and a search over path, region and theme.
+## The list has a tab per kind (Rooms, Road squares, Castle) and, inside a tab, an accordion per theme (rooms) or road shape. A search shows its match count on each tab.
 ## Each scene is drawn as the exploration view draws it: the same stage, props, ground paint and light, but with no world, run or save.
 ## There are no location links here: a room opens its north and south middle exits and closes the rest, a road square opens all of its own.
 ## Path content (chests, gates) is not placed.
@@ -15,6 +16,10 @@ const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
 const ROOT := "res://scenes/explore"
 const PARTY_SIZE := 4
 const MOVE_SPEED := 14.0   # WASD, tiles per second
+const INDENT := 12
+const TAB_COLUMNS := 3
+## The tabs, in order, by the folder a scene sits in under scenes/explore. A folder not named here gets a tab of its own after these.
+const TAB_OF := {"room": "Rooms", "path": "Road squares", "castle": "Castle"}
 
 @export_file("*.tscn") var start_scene := ""
 
@@ -24,9 +29,15 @@ const MOVE_SPEED := 14.0   # WASD, tiles per second
 @onready var list: VBoxContainer = $UI/Root/ListPanel/Box/Scroll/List
 @onready var info: Label = $UI/Root/Bar/Row/Info
 
-var entries: Array[Dictionary] = []   # {path, label, region, theme, words, button}
-var shown: Array[int] = []            # entries matching the search, in order
+var entries: Array[Dictionary] = []   # {path, label, region, theme, words, tab, leaf, button}
+var shown: Array[int] = []            # entries matching the search in the tab showing, in order
 var current := -1
+var tab_names: Array[String] = []     # the tabs, in order
+var tab_cat := ""                     # the tab showing
+var tab_buttons := {}                 # tab -> its button
+var leaves: Array[Dictionary] = []    # the tab's accordions, each with its "tab" title
+var leaf_at := {}
+var searching := false
 var stage: Stage3D = null
 
 
@@ -58,8 +69,10 @@ func _ready() -> void:
 	search.gui_input.connect(_on_search_input)
 	_scan(ROOT)
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["label"]) < String(b["label"]))
+	_order_tabs()
 	for i in entries.size():
 		_add_button(i)
+	_build_tabs()
 	_filter("")
 	var first := OS.get_environment("EXPLORE_SCENE")
 	if first.is_empty():
@@ -123,8 +136,17 @@ func _scan(dir: String) -> void:
 		var theme_name := _meta_text(text, "theme")
 		var label := path.trim_prefix(ROOT + "/").trim_suffix(".tscn").trim_prefix("path/")
 		var title := _meta_text(text, "title")
-		entries.append({"path": path, "label": label, "region": region, "theme": theme_name, "shape": _meta_text(text, "shape"),
-				"words": ("%s %s %s %s" % [path.trim_prefix(ROOT), region, theme_name, title]).to_lower()})
+		var shape := _meta_text(text, "shape")
+		var rel := path.trim_prefix(ROOT + "/")
+		var folder := rel.get_slice("/", 0)
+		var tab := String(TAB_OF.get(folder, folder.capitalize()))
+		var group := "General"
+		if folder == "room" and rel.count("/") >= 2:
+			group = rel.get_slice("/", 1).replace("_", " ").capitalize()
+		elif folder == "path":
+			group = shape.capitalize() if shape != "" else "Other"
+		entries.append({"path": path, "label": label, "region": region, "theme": theme_name, "shape": shape, "tab": tab, "group": group,
+				"words": ("%s %s %s %s %s" % [path.trim_prefix(ROOT), region, theme_name, title, tab]).to_lower()})
 
 
 static func _meta_text(text: String, key: String) -> String:
@@ -145,7 +167,9 @@ func _add_button(i: int) -> void:
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.tooltip_text = "%s\n%s" % [entries[i]["path"], entries[i]["theme"]]
 	b.pressed.connect(show_scene.bind(i))
-	list.add_child(b)
+	var l := _leaf_index(String(entries[i]["tab"]), String(entries[i]["group"]))
+	(leaves[l]["body"] as Control).add_child(b)
+	entries[i]["leaf"] = l
 	entries[i]["button"] = b
 
 
@@ -164,17 +188,128 @@ func _style_search() -> void:
 ## All the words must appear somewhere in the path, region or theme ("castle gate", "forest cross").
 func _filter(text: String) -> void:
 	var words := text.to_lower().split(" ", false)
+	searching = not words.is_empty()
 	shown.clear()
+	var leaf_hits := {}   # accordion -> how many of its scenes match, in the tab showing
+	var tab_hits := {}    # tab -> how many of its scenes match
 	for i in entries.size():
 		var ok := true
 		for w in words:
 			if not String(entries[i]["words"]).contains(w):
 				ok = false
 				break
-		(entries[i]["button"] as Button).visible = ok
+		var in_tab: bool = entries[i]["tab"] == tab_cat
+		(entries[i]["button"] as Button).visible = ok and in_tab
 		if ok:
-			shown.append(i)
+			tab_hits[entries[i]["tab"]] = int(tab_hits.get(entries[i]["tab"], 0)) + 1
+			if in_tab:
+				shown.append(i)
+				var l := int(entries[i]["leaf"])
+				leaf_hits[l] = int(leaf_hits.get(l, 0)) + 1
+	for l in leaves.size():
+		leaves[l]["count"] = int(leaf_hits.get(l, 0))
+		leaves[l]["note"] = "(%d)" % int(leaves[l]["count"])
+		_draw_section(leaves[l])
+	for tab: String in tab_buttons:
+		(tab_buttons[tab] as Button).text = ("%s (%d)" % [tab, int(tab_hits.get(tab, 0))]) if searching else tab
 	_update_count()
+
+
+## The tabs in TAB_OF's order, then any other folder. The first one shows.
+func _order_tabs() -> void:
+	var have := {}
+	for e in entries:
+		have[e["tab"]] = true
+	for folder: String in TAB_OF:
+		if have.has(TAB_OF[folder]):
+			tab_names.append(String(TAB_OF[folder]))
+	for e in entries:
+		if not tab_names.has(e["tab"]):
+			tab_names.append(String(e["tab"]))
+	if not tab_names.is_empty():
+		tab_cat = tab_names[0]
+
+
+## One equal-width button per tab, in a grid under the search.
+func _build_tabs() -> void:
+	var grid := GridContainer.new()
+	grid.columns = clampi(tab_names.size(), 1, TAB_COLUMNS)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	var box := search.get_parent()
+	box.add_child(grid)
+	box.move_child(grid, search.get_index() + 1)
+	var group := ButtonGroup.new()
+	for tab in tab_names:
+		var tb := Button.new()
+		tb.text = tab
+		tb.toggle_mode = true
+		tb.button_group = group
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tb.button_pressed = tab == tab_cat
+		tb.pressed.connect(_set_tab.bind(tab))
+		grid.add_child(tb)
+		tab_buttons[tab] = tb
+
+
+func _set_tab(tab: String) -> void:
+	tab_cat = tab
+	(tab_buttons[tab] as Button).set_pressed_no_signal(true)
+	_filter(search.text)
+
+
+## The accordion for a group in a tab, made the first time it is asked for, open.
+func _leaf_index(tab: String, group: String) -> int:
+	var key := tab + "/" + group
+	if not leaf_at.has(key):
+		var sec := _section(list, group, true, INDENT)
+		sec["tab"] = tab
+		leaf_at[key] = leaves.size()
+		leaves.append(sec)
+	return int(leaf_at[key])
+
+
+## One accordion section: a header that shows or hides its scenes. {title, open, count, note, head, wrap, body}.
+func _section(parent: Control, title: String, open: bool, indent := 0) -> Dictionary:
+	var sec := {"title": title, "open": open, "count": -1, "note": ""}
+	var head := Button.new()
+	head.focus_mode = Control.FOCUS_NONE
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.pressed.connect(func() -> void: _set_open(sec, not sec["open"]))
+	parent.add_child(head)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var wrap: Control = body
+	if indent > 0:
+		var margin := MarginContainer.new()
+		margin.add_theme_constant_override("margin_left", indent)
+		margin.add_child(body)
+		wrap = margin
+	parent.add_child(wrap)
+	sec["head"] = head
+	sec["wrap"] = wrap
+	sec["body"] = body
+	_draw_section(sec)
+	return sec
+
+
+func _set_open(sec: Dictionary, on: bool) -> void:
+	sec["open"] = on
+	_draw_section(sec)
+
+
+## A section with no matches is hidden. While a search is typed, a section with a match stands open whatever its header says.
+func _draw_section(sec: Dictionary) -> void:
+	var live := int(sec["count"]) != 0
+	var is_open := live and (bool(sec["open"]) or searching)
+	var note := String(sec["note"])
+	var head := sec["head"] as Button
+	head.text = "%s %s%s" % ["[-]" if is_open else "[+]", sec["title"], "  " + note if note != "" else ""]
+	head.visible = live
+	(sec["wrap"] as Control).visible = is_open
 
 
 func _update_count() -> void:
@@ -198,8 +333,11 @@ func show_scene(i: int) -> void:
 		(entries[current]["button"] as Button).set_pressed_no_signal(false)
 	current = i
 	var e := entries[i]
+	if e["tab"] != tab_cat:
+		_set_tab(e["tab"])   # a scene named by EXPLORE_SCENE can be on another tab
 	var b := e["button"] as Button
 	b.set_pressed_no_signal(true)
+	_set_open(leaves[int(e["leaf"])], true)   # a step by key can land in a closed accordion
 	scroll.ensure_control_visible.call_deferred(b)
 	_update_count()
 	var why := _build(e)

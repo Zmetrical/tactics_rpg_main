@@ -5,11 +5,11 @@ How to pack this project into a small zip for an AI to read, and why each file t
 ## Make it
 
 ```bash
-python tools/make_ai_zip.py
+python tools/make_zip.py
 ```
 
-Output: `ai_zip/tactics_rpg_ai_<branch>_<commit>.zip` (the `ai_zip/` folder is git-ignored and `.gdignore`'d).
-Preview the file list without writing anything: `python tools/make_ai_zip.py --list`.
+Output: `zip/tactics_rpg_<branch>_<commit>.zip` (the `zip/` folder is git-ignored and `.gdignore`'d).
+Preview the file list without writing anything: `python tools/make_zip.py --list`.
 
 The script starts from git's file list: tracked files, plus new files that `.gitignore` does not ignore. Anything git ignores never goes in.
 
@@ -17,7 +17,7 @@ The script starts from git's file list: tracked files, plus new files that `.git
 
 An AI reads text. It cannot use models, textures or sound, and every byte of generated or boilerplate text costs tokens without adding facts. The zip keeps every file that holds a decision (code, data, scenes made by hand, docs) and leaves out the rest.
 
-Nothing is dropped silently. The zip holds `_AI_ZIP/EXCLUDED.txt`, which lists every left-out path, grouped by reason, with counts and sizes. So the AI still knows which assets and scenes exist, and can ask for one.
+Nothing is dropped silently. The zip holds `_ZIP/EXCLUDED.txt`, which lists every left-out path, grouped by reason, with counts and sizes. So the AI still knows which assets and scenes exist, and can ask for one.
 
 ## Snapshot (2026-11-06, branch `itemization`, commit `e24bb50`)
 
@@ -39,7 +39,7 @@ Most of what is left is real code: `scripts/` is about 2.6 MB of it. Cutting mor
 | `.godot/` | Godot's editor and import cache (git-ignored). Rebuilt on open. |
 | `.claude/` | Claude Code settings and worktrees: full copies of the project, 25 MB. Dropped by the script. |
 | `.superpowers/` | Subagent work folders: review diffs, logs, test save copies. Dropped by the script. |
-| `ai_zip/` | The script's own output. |
+| `zip/` | The script's own output. |
 | `*.tmp`, `run_save.dat`, logs | Scratch and the owner's save. `run_save.dat` lives in the user folder, not here; never share it. |
 
 ### Binary assets (listed in `EXCLUDED.txt`)
@@ -96,8 +96,45 @@ Kept in full: every hand-edited scene (root has `metadata/hand_edited = true`, w
 
 Paste this with the zip:
 
-> This is a light copy of a Godot 4.7 project. Read `README.md` first, then `CLAUDE.md`. Binary assets, Godot `.import`/`.uid` sidecars, a third-party addon and most generated exploration scenes are left out. `_AI_ZIP/EXCLUDED.txt` lists every left-out file and why. Rules: `docs/ai_zip.md`.
+> This is a light copy of a Godot 4.7 project. Read `_ZIP/READ_FIRST.md` before anything else, and send your changes back the way it says.
+
+`_ZIP/READ_FIRST.md` is written by the script (the `READ_FIRST` text in `tools/make_zip.py`). It points the AI at `README.md`, `CLAUDE.md` and `_ZIP/EXCLUDED.txt`, and sets the format for what it sends back.
+
+## What the AI sends back
+
+The format rule is for an AI that is given the zip. It does not apply to work done in the project folder itself.
+
+One zip named `feature_patch.zip`:
+
+| Entry | What |
+|---|---|
+| `<project path>` | Each new or changed file, whole, at its path from the project root. No unchanged files, no diffs. |
+| `_PATCH/DELETED.txt` | Optional. Project paths to delete, one per line. |
+| `_PATCH/NOTES.md` | What changed and why, per file, and how to test it. |
+
+Not allowed in the patch: binary assets, `.import`/`.uid` files (Godot makes these), `addons/`, and generated scenes (change the generator instead). Whole files instead of diffs because a diff made against a copy can fail to apply; a whole file always replaces cleanly, and git shows the real diff afterwards.
+
+## Deploy the patch
+
+Save it as `zip/feature_patch.zip` (or pass its path), check it, then apply:
+
+```bash
+python tools/apply_patch.py --dry-run
+```
+
+```bash
+python tools/apply_patch.py
+```
+
+The script:
+
+- refuses the whole patch if any path is absolute, has `..`, or points into `.git/`, `.godot/`, `.claude/`, `.superpowers/` or `_ZIP/`, or at `run_save.dat`;
+- deletes only files git tracks, so every change can be undone with git;
+- stops if a file it would touch has uncommitted changes (`--force` overrides);
+- prints each file as add / change / delete, then the patch's `NOTES.md`.
+
+Then review with `git diff`, run the tests the notes name, and commit.
 
 ## Change the rules
 
-Edit the constants at the top of `tools/make_ai_zip.py` (`BINARY_EXT`, `SIDECAR_EXT`, `EXCLUDED_DIRS`, `GENERATED_FILES`, `GENERATED_SCENE_GROUPS`), then update this file to match. Check the result with `--list` and the token estimate it prints. A new big folder of generated output should get a sample rule, not a full drop, so the AI still sees its format.
+Edit the constants at the top of `tools/make_zip.py` (`BINARY_EXT`, `SIDECAR_EXT`, `EXCLUDED_DIRS`, `GENERATED_FILES`, `GENERATED_SCENE_GROUPS`), then update this file to match. Check the result with `--list` and the token estimate it prints. A new big folder of generated output should get a sample rule, not a full drop, so the AI still sees its format.

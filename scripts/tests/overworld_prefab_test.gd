@@ -9,14 +9,14 @@ extends SceneTree
 ##  - voxel_list: STRIDE 4, sorted by (vx, vz, y), pivot lands on the origin, layer 0 on floor_y, count = solid voxels;
 ##  - bad files give errors, never a crash (ragged row, unknown key, unknown material, bad entrance, door off its side, pivot outside, no layer);
 ##  - load_dir finds the sample; building twice gives the same hashes;
-##  - the preview mesh (prefab_preview.gd build_mesh) has faces, 4 vertices per face, and every variant has the same face count.
+##  - the preview mesh (map_prefab_preview.gd build_mesh) has faces, 4 vertices per face, and every variant has the same face count.
 ## Step 6b adds (_story_checks), for the 14 files named in data/world/overworld_prefab.gd KINDS:
 ##  - all load, story prefabs have an entrance (S) and a door with 2 free voxels above the door floor, scenery has none;
 ##  - no floating voxels: every solid voxel is 6-connected to a voxel on layer <= 0 (also after rotation / mirror);
 ##  - all 14 differ (hash); villages >= 20 wide and >= 400 voxels; fortresses >= 1500 voxels and 10..16 tall; lone tower 3x3 and 8..12 tall.
 ## Written, NOT run in the authoring sandbox (no Godot).
 const PrefabScript = preload("res://scripts/world/overworld_prefab.gd")
-const PreviewScript = preload("res://scripts/tools/prefab_preview.gd")
+const PreviewScript = preload("res://scripts/tools/map_prefab_preview.gd")
 const Voxel = preload("res://data/world/overworld_voxel.gd")
 
 const SAMPLE := "res://data/world/prefabs/sample_hut.txt"

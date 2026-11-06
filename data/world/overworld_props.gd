@@ -1,6 +1,5 @@
 extends RefCounted
-## Step 7a tunables: tree / prop variants (scripts/world/overworld_prop_variants.gd) and their preview
-## (scenes/run/prop_preview.tscn, scripts/tools/prop_preview.gd).
+## Step 7a tunables: tree / prop variants (scripts/world/overworld_prop_variants.gd).
 ## A species has VARIANTS[species] voxel models, each made from a seeded rule (trunk height, crown size / shape, colour tier).
 ## One voxel = OverworldVoxel.VOXEL_SIZE (0.25), so 4 voxels = 1 cell. Model origin = ground centre (x, z centred on voxel 0,0; y = 0 is the ground).
 const Pal = preload("res://data/world/overworld_palette.gd")
@@ -46,18 +45,3 @@ const MUSHROOM_CAPS: Array[Color] = [Color("e8788c"), Color("f0a090"), Color("c8
 const MUSHROOM_STEM := Color("fff0dc")
 const MUSHROOM_SPOT := Color("fff8f0")
 
-## --- Preview ----------------------------------------------------------------------------------------------------------------------
-const PREVIEW_PREV_KEY := KEY_LEFT      # species (field view)
-const PREVIEW_NEXT_KEY := KEY_RIGHT
-const PREVIEW_MODE_KEY := KEY_SPACE     # variant grid <-> neighbour field
-const PREVIEW_YAW_LEFT_KEY := KEY_Q
-const PREVIEW_YAW_RIGHT_KEY := KEY_E
-const PREVIEW_RESEED_KEY := KEY_R       # next seed
-const PREVIEW_GAP := 1.75               # world units between two variants (grid view), centre to centre
-const PREVIEW_FIELD := Vector2i(16, 10) # cells (field view): one prop per cell, picked with the no-identical-neighbour rule
-const PREVIEW_BG := Color("e8dcc4")
-const PREVIEW_GROUND := Color("a8dcb0")
-const PREVIEW_SEED := 12345
-const PREVIEW_YAW_START := 35.0
-const PREVIEW_PITCH := 35.0
-const PREVIEW_ZOOM_STEP := 1.1

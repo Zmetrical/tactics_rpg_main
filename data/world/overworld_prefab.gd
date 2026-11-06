@@ -1,5 +1,5 @@
 extends RefCounted
-## Step 6a tunables: prefab files (scripts/world/overworld_prefab.gd) and their preview (scenes/run/prefab_preview.tscn, scripts/tools/prefab_preview.gd).
+## Step 6a tunables: prefab files (scripts/world/overworld_prefab.gd).
 ## A prefab is one text file in DIR, see the header of scripts/world/overworld_prefab.gd for the format.
 
 ## Folder scanned by OverworldPrefab.load_dir(). Only files with extension EXT are read, sorted by file name.
@@ -41,21 +41,3 @@ const KINDS := {
 	"battle_hall": ["ruin_elevated_hall"],   # the BATTLE_HALL node, same tool
 }
 
-## --- Preview ---------------------------------------------------------------------------------------------------------------
-## Left / right = previous / next prefab, Q / E = turn the view 90 degrees, P = show / hide footprint, pivot and entrance markers,
-## mouse wheel = zoom. All 8 variants (4 rotations x mirror) are laid out in a grid: top row unmirrored, bottom row mirrored.
-const PREVIEW_PREV_KEY := KEY_LEFT
-const PREVIEW_NEXT_KEY := KEY_RIGHT
-const PREVIEW_YAW_LEFT_KEY := KEY_Q
-const PREVIEW_YAW_RIGHT_KEY := KEY_E
-const PREVIEW_MARKERS_KEY := KEY_P
-const PREVIEW_MARKERS_START_ON := true
-const PREVIEW_COLUMNS := 4
-const PREVIEW_GAP_VOX := 4            # empty voxels between two variants
-const PREVIEW_BG := Color("e8dcc4")
-const PREVIEW_YAW_START := 45.0       # degrees
-const PREVIEW_PITCH := 35.0           # degrees looking down
-const PREVIEW_ZOOM_STEP := 1.1
-const PLATE_COLOR := Color(1.0, 1.0, 1.0, 0.35)
-const PIVOT_COLOR := Color("d03030")
-const ENTRANCE_COLOR := Color("30b050")

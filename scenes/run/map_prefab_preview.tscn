@@ -1,0 +1,110 @@
+[gd_scene format=3 uid="uid://dheewai8ftxsg"]
+
+[ext_resource type="Script" uid="uid://dm6go2yvptsma" path="res://scripts/tools/map_prefab_preview.gd" id="1_prev"]
+[ext_resource type="Theme" uid="uid://b13buca2qhtpo" path="res://ui/theme/tactics_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://dixg4wvf1a368" path="res://ui/hud/hud_divider.gd" id="3_div"]
+
+[node name="MapPrefabPreview" type="Node3D" unique_id=755047312]
+script = ExtResource("1_prev")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1358642902]
+layer = 2
+
+[node name="Root" type="Control" parent="UI" unique_id=248241130]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="ListPanel" type="PanelContainer" parent="UI/Root" unique_id=1528274144]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 348.0
+offset_bottom = -8.0
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/ListPanel" unique_id=720735669]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Root/ListPanel/Box" unique_id=2127905233]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Map Prefab Preview"
+horizontal_alignment = 1
+
+[node name="Divider" type="Control" parent="UI/Root/ListPanel/Box" unique_id=666559381]
+layout_mode = 2
+script = ExtResource("3_div")
+vertical = false
+
+[node name="Search" type="LineEdit" parent="UI/Root/ListPanel/Box" unique_id=1148671331]
+layout_mode = 2
+placeholder_text = "Search: name, group, role"
+
+[node name="Count" type="Label" parent="UI/Root/ListPanel/Box" unique_id=991098538]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="UI/Root/ListPanel/Box" unique_id=604296309]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="UI/Root/ListPanel/Box/Scroll" unique_id=1538544760]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Keys" type="Label" parent="UI/Root/ListPanel/Box" unique_id=1264716475]
+layout_mode = 2
+text = "Left / Right: prefab    /: search    F: markers
+Q / E: turn    Wheel: zoom    WASD: move"
+autowrap_mode = 2
+
+[node name="Bar" type="PanelContainer" parent="UI/Root" unique_id=1455016791]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 356.0
+offset_top = -60.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Row" type="HBoxContainer" parent="UI/Root/Bar" unique_id=2073590295]
+layout_mode = 2
+
+[node name="Prev" type="Button" parent="UI/Root/Bar/Row" unique_id=1500680808]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+focus_mode = 0
+text = "Previous"
+
+[node name="Info" type="Label" parent="UI/Root/Bar/Row" unique_id=459652516]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Markers" type="Button" parent="UI/Root/Bar/Row" unique_id=2043320928]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Markers"
+
+[node name="Next" type="Button" parent="UI/Root/Bar/Row" unique_id=773509854]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+focus_mode = 0
+text = "Next"

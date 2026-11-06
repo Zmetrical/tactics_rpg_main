@@ -28,7 +28,8 @@ The main scene is `scenes/run/title.tscn`. A new seed generates a world first, w
 |---|---|
 | `scenes/run/combat_preview.tscn` | Combat test bench: no world, no run, no save. Build new combat here first. |
 | `scenes/run/explore_scene_preview.tscn` | Browse every exploration scene. Set `EXPLORE_SCENE=<path>` to open one first. |
-| `scenes/run/prop_preview.tscn`, `scenes/run/prefab_preview.tscn` | Inspect props and prefabs. |
+| `scenes/run/explore_prop_preview.tscn` | Browse every exploration prop (scenery, kits, interactables) a family at a time, with footprints. Set `EXPLORE_PROP=<path>` to open its family first. |
+| `scenes/run/map_prefab_preview.tscn` | Browse the overview map's voxel prefabs (sites, set pieces, castle) with every variant and the footprint, pivot and door markers. Set `MAP_PREFAB=<name>` to open one first. |
 
 ## Protect the save
 
@@ -106,15 +107,17 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/features.md` | Every feature of the current build. Start here |
 | `docs/combat/action_points.md` | AP and Energy |
 | `docs/combat/combat_stats.md` | Hit chance, cooldowns, gear requirements |
+| `docs/combat/weapon_design.md` | Rules and checklist for adding or balancing a weapon or weapon family |
 | `docs/combat/defense_system.md` | Armor and barrier pools, cascading status |
 | `docs/combat/skills.md` | Disciplines and learning requirements |
 | `docs/combat/spell_system.md` | Spell framework |
 | `docs/ui/hotbar.md` | Battle hotbar |
 | `docs/combat/seamless_combat.md` | On-map attack playback |
 | `docs/inventory/itemization.md` | Slots, recipes and item catalog: designed, not yet built |
+| `docs/inventory/item_design.md` | Rules, prices and checklist for adding or balancing an item |
 | `docs/exploration/exploration_mode.md` | Exploration design and phases |
 | `docs/art/terrain_tileset.md`, `docs/art/unit_sprites.md` | Terrain tiles, unit sprites |
-| `docs/ai_zip.md` | Pack a light zip for an AI to read (`tools/make_ai_zip.py`), and what it leaves out |
+| `docs/make_zip.md` | Pack a light zip for an AI to read (`tools/make_zip.py`), what it leaves out, and deploy the `feature_patch.zip` it sends back (`tools/apply_patch.py`) |
 
 **Decisions.** `docs/decisions/` records the owner's choices and why, in folders by topic: `combat/`, `exploration/`, `party/`, `story/`, `audio/`, `direction/`. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.
 

@@ -59,7 +59,16 @@ An effect that the ids above can't express is new code. Add it to `ItemEffects` 
 
 ### 5. Weapon variants
 
-Owner idea of 2026-11-06, built in `scripts/battle/weapon_variants.gd`. Some items read the wielded weapon, so one item plays differently per build. Each such item has up to three layers, and the card shows only the live ones:
+Owner idea of 2026-11-06, built in `scripts/battle/weapon_variants.gd`. Some items read the wielded weapon, so one item plays differently per build.
+
+Two ways were weighed, and the rule mixes them:
+
+| Way | What it is | Verdict |
+|---|---|---|
+| Authored variants by group | A base effect plus one "while wielding" line per weapon group | In, as the group line |
+| Full morph | The whole effect changes per family | Out as a whole effect: the most variety, but too much to balance. In only as the family twist, a short clause inside the group line |
+
+Each such item has up to three layers, and the card shows only the live ones:
 
 | Layer | What it is | Rule |
 |---|---|---|
@@ -77,9 +86,9 @@ Owner idea of 2026-11-06, built in `scripts/battle/weapon_variants.gd`. Some ite
 - The groups are by how a family plays, not by matchup. The matchup pairs (Sword and Bow, Mace and Dagger, Axe and Crossbow) split melee from ranged, so they make poor groups.
 - "Your condition" is the family's Advantage position: Sword alone with the target, Spear beside an ally, Dagger behind the target, Axe with 2 or more enemies next to you, Mace with the target's back to a wall or a unit, Bow at maximum range, Crossbow from higher ground, Staff with the target on its school's ground.
 - Only Primary counts. A weapon swap (1 AP) changes the live lines at once.
-- A whole effect that changes per family (full morph) is out: too much to balance.
+- The twist is what keeps families apart inside a group: Sword, Spear and Dagger share a group line but differ by their twist. A twist that says "when your condition is met" costs no authoring, because each family reads its own condition.
 - No health and no lifesteal on these items.
-- The card shows the core, the live group line and the live twist. The other groups' lines show only in the catalog's detail view.
+- The card shows the core, the live group line and the live twist. With no wearer (the shop, the catalog) it shows every group.
 
 ### 6. Categories and tiers
 

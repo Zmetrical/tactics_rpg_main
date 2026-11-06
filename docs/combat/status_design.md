@@ -9,11 +9,20 @@ How to add a status effect, which tier it belongs to, and what the game already 
 
 The "Status ideas" section is the owner's idea list of 2026-11-07, sorted by Claude. Its tiers and verdicts are proposals, not decisions.
 
+## Negative and positive
+
+| Kind | What it is | Rules |
+|---|---|---|
+| **Negative** | Put on a unit by its enemy, to take something away | Rules 1 to 4. Has a tier. Cleanse removes it and Still blocks it (`Tuning.BAD_STATUSES`) |
+| **Positive** | Put on a unit by itself or an ally, to give it something | Rule 5. No tier. Cleanse and Still leave it alone |
+
+Every table below says which kind it holds.
+
 ## The rules
 
-### 1. Statuses come in three tiers
+### 1. Negative statuses come in three tiers
 
-The game already climbs in three steps, from stacks (`Unit.apply_cascading_status`). A new status takes the tier of what it takes away:
+The game already climbs in three steps, from stacks (`Unit.apply_cascading_status`). A new negative status takes the tier of what it takes away:
 
 | Tier | What it takes away | Today |
 |---|---|---|
@@ -54,9 +63,23 @@ The ground already combines: water and cold make ice, fire on water makes smoke,
 - **The combination spends both parts,** like stacks are spent.
 - **It uses two systems the game has** (a status and the ground, or a status and stacks). That is the roadmap's fit test.
 
+### 5. Positive statuses
+
+Proposed rules, drawn from the buffs the game has (Battle Hymn, Stone Skin, Still, Spines). Not owner decisions yet.
+
+- **It gives one thing, as a number:** a stat mod, max Armor or Barrier, Move, range, hit chance, or a refill each turn.
+- **It lasts through the unit's next turn,** like Battle Hymn, unless its card says how many turns.
+- **The same buff doesn't stack:** the strongest counts, as with item effects. Two different buffs do stack.
+- **A stat buff is a mod, not a score.** Battle Hymn gives +2 to the STR, DEX and INT mods. The item limit of +3 per stat counts items only, not buffs.
+- **Positive statuses have no tiers.** A buff that gives a whole extra action or turn is too strong for one status. Make it a skill or an item active with a cooldown instead.
+- **Refills each turn** (HP, Armor, Barrier) follow the item rule: added at the unit's own turn start, up to its maximum. Items that ban health (weapon-variant items) can't give the HP one.
+- **The enemy sees it.** It shows on the unit, with turns left, like a negative status.
+
 ## Statuses in the game
 
 From `ui/inventory/status_text.gd` and `docs/combat/defense_system.md`.
+
+### Negative
 
 | Status | Tier | Comes from | Effect |
 |---|---|---|---|
@@ -70,9 +93,21 @@ From `ui/inventory/status_text.gd` and `docs/combat/defense_system.md`.
 | Strained | 2 | 3 Fracture | Abilities cost 1 more AP, next turn |
 | Stunned | 3 | 5 Shred | Loses its next turn; attackers have Advantage. A boss loses 2 AP |
 | Silenced | 3 | 5 Fracture | No magic next turn; attackers have Advantage. Item actives still work |
-| Still, Spines, Battle Hymn, Stone Skin | Buff | Item actives, instants | See their cards |
 
-## Status ideas
+Obscured helps the unit that has it, but the code lists it in `Tuning.BAD_STATUSES`, so Cleanse removes it and Still blocks it. Moving it to the positive kind needs a code change.
+
+### Positive
+
+| Status | Comes from | Effect |
+|---|---|---|
+| Still | Item active | No stacks, no impact and no bad statuses until its next turn. Damage still lands |
+| Spines | Item active | Melee attackers take a share of the damage they deal, until its next turn |
+| Battle Hymn | Verdant instant | +2 to the STR, DEX and INT mods through its next turn |
+| Stone Skin | Tremor instant | +2 to the CON and WIS mods through its next turn |
+
+Item haste (`haste_walk`, double tiles per AP this turn) and Rally (+AP next turn) work like buffs, but are kept in `Unit.item_state`, not as statuses, so they don't show in the Status row.
+
+## Negative status ideas
 
 The owner's list, put in tiers by rule 1 and written in the game's terms. "Needs a decision" means it touches a rule only the owner can change.
 
@@ -108,16 +143,32 @@ The owner's list, put in tiers by rule 1 and written in the game's terms. "Needs
 | Preserver (Muted, Atrophied, Tethered and cut off from the ground at once) | Four tier 3 statuses in one | Out as one status: it is more than a whole turn. Each part can be its own status |
 | Tethered | Can't walk away from a tile or a unit; can still attack | Tier 2 by rule 1: it limits walking only. It is Rooted with an anchor |
 | Delayed | Its next turn comes later on the charge timeline | Fits. Turn order is the charge timeline (`ROUND_TICKS`), so "later" is a number of ticks |
-| Hastened (Action Advance) | An ally's next turn comes sooner | A buff, not a bad status. Fits as a skill or item active |
 
 Swap and Pull are skills, not statuses: see `docs/combat/skill_design.md`.
 
+## Positive status ideas
+
+The owner's list of 2026-11-07, written in the game's terms by rule 5.
+
+| Idea | In the game's terms | Verdict |
+|---|---|---|
+| Courage | +2 CON mod | Fits. Stone Skin already gives +2 CON and WIS; Courage would be its one-stat version |
+| Enlightened | +2 INT mod | Fits. Battle Hymn already includes +2 INT |
+| Farsight | +2 range and +10% hit chance on ranged weapons and skills | Fits at smaller numbers. The game counts tiles, not metres, so "3m" is about 2 tiles. +50% hit chance would make almost every shot land, so try +10%. The item passive `range_bonus` already does the range part |
+| Fortified | +6 max Physical Armor, and fills that much | Fits. "Max" alone does nothing until the pool refills, so it fills the new part too. When it ends, Armor above the max is lost |
+| Magic Shell | +6 max Magic Barrier, and fills that much | Fits, as Fortified's magic twin. The game calls it Magic Barrier, not Magic Armor |
+| Hasted | +2 Move | Fits. 1 AP walks Move/2 tiles, so +2 Move is +1 tile per AP. Item haste already doubles tiles per AP for a turn |
+| Healing | +HP at each own turn start | Fits, like the `aura_hp_regen` aura and `hp_regen` items |
+| Mending | +Physical Armor at each own turn start | Fits, like `armor_regen` |
+| Soothing Cold | +Magic Barrier at each own turn start | Fits, like `barrier_regen`. Fits Torrent's water and ice |
+| Hastened (Action Advance) | The ally's next turn comes sooner on the charge timeline | Out as a status by rule 5: a sooner turn is near a whole extra turn. It fits as a skill or item active with a cooldown (`docs/combat/skill_design.md`) |
+
 ## Adding a status
 
-1. **Pick its tier** by rule 1, and say how it is put on (rule 2).
+1. **Pick its kind.** A negative status gets its tier by rule 1 and its source by rule 2. A positive one follows rule 5.
 2. **Add it to `INFO`** in `ui/inventory/status_text.gd`: name, 4-letter short name, one sentence.
 3. **Store it in `Unit.statuses`** (id -> turns left) and read it where it acts: walking in `Unit.tiles_per_ap`, AP in `Unit.start_turn`, Advantage in `Rules.get_roll_mode`, actions in the Battle's action list.
-4. **Make it bad or good** for Cleanse and Still.
+4. **A negative status goes in `Tuning.BAD_STATUSES`,** so Cleanse removes it and Still blocks it. A positive one stays out.
 5. **Teach the AI** in `scripts/battle/ai_brain.gd`: what landing it is worth (`TIER_VALUE`), and what having it stops.
 6. **Give tier 3 its boss version.**
 7. **Test it** on the real Battle.

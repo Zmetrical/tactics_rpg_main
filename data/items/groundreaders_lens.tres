@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/thornroot_wand.tres" id="part_thornroot_wand"]
+[ext_resource type="Resource" path="res://data/items/warded_mantle.tres" id="part_warded_mantle"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"groundreaders_lens"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Groundreader's Lens"
+item_type = 1
+description = "Held low, it shows what the soil remembers."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_thornroot_wand"), ExtResource("part_warded_mantle")])
+combine_gold = 120
+magic_barrier = 10
+magic_resist = 0.1
+hp_bonus = 3
+move_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

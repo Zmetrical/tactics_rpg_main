@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/gale_rod.tres" id="part_gale_rod"]
+[ext_resource type="Resource" path="res://data/items/scholars_band.tres" id="part_scholars_band"]
+[ext_resource type="Resource" path="res://data/items/mind_knot.tres" id="part_mind_knot"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"longshot_prism"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Longshot Prism"
+item_type = 1
+description = "Look through it and the far hill is close."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_gale_rod"), ExtResource("part_scholars_band"), ExtResource("part_mind_knot")])
+combine_gold = 135
+int_bonus = 2
+memory_bonus = 1
+magic_barrier = 4
+charge_bonus = 0.05
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/gale_rod.tres" id="part_gale_rod"]
+[ext_resource type="Resource" path="res://data/items/frostglass_wand.tres" id="part_frostglass_wand"]
+[ext_resource type="Resource" path="res://data/items/scholars_band.tres" id="part_scholars_band"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"spectrum_prism"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Spectrum Prism"
+item_type = 1
+description = "No two faces throw the same colour."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_gale_rod"), ExtResource("part_frostglass_wand"), ExtResource("part_scholars_band")])
+combine_gold = 100
+int_bonus = 2
+magic_barrier = 6
+charge_bonus = 0.05
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/cinder_wand.tres" id="part_cinder_wand"]
+[ext_resource type="Resource" path="res://data/items/thornroot_wand.tres" id="part_thornroot_wand"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"spillway_cup"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Spillway Cup"
+item_type = 1
+description = "It is never quite full and never quite empty."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_cinder_wand"), ExtResource("part_thornroot_wand")])
+combine_gold = 130
+damage_flat = 1
+hp_bonus = 3
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

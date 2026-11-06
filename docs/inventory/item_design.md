@@ -52,7 +52,7 @@ An item is Resource data with a small set of typed effects, never a script per i
 | Passive | `ItemPassive` (`id`, `amount`, `radius`, `every`, `max_charges`, `surface`) in `Item.passives` | `lifesteal`, `first_hit_less`, `first_hit_no_shred`, `ignore_obscured`, `resist_down_on_hit`, `slow_every_n`, `shred_first_hit`, `tier_discount`, `no_opportunity`, `advantage_damage`, `free_opportunity`, `push_extra`, `bump_damage`, `range_bonus`, `shred_each_bolt`, `spell_leaves_surface` |
 | Aura | An `ItemPassive` with `radius` | `aura_hp_regen`, `aura_physical_resist`, `aura_magic_resist`, `aura_enemy_slow` |
 | Charges | An `ItemPassive` with `max_charges`, spent by the active `spend_charges` | `charge_on_enemy_skill` |
-| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown`. Tank items: `anvil_plate`, `challengers_mark`, `rampart_ledger`, `spite_plate`, `standfast_greaves`, `guardians_pledge`, `grudgekeeper`, `gatekeepers_chain`, `lodestone_aegis`, `shieldwall_standard` |
+| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown`. Tank items: `anvil_plate`, `challengers_mark`, `rampart_ledger`, `spite_plate`, `standfast_greaves`, `guardians_pledge`, `grudgekeeper`, `gatekeepers_chain`, `lodestone_aegis`, `shieldwall_standard`. Mage items: `overwound_spring`, `spillway_cup`, `smolderglass`, `longshot_prism`, `groundreaders_lens`, `reprisal_veil`, `quickwhisper_locket`, `spectrum_prism`, `concord_thurible`, `shatterbell`, `overflow_phial`, `windstep_boots` |
 | Active | `Item.ability`: an `Ability` with `item_effect`, `effect_amount`, `effect_radius`, `surface`, `uses_per_battle`, `ap_cost`, `cooldown_turns`, `range_tiles` | On yourself: `gain_pip`, `still`, `reflect`, `haste_walk`, `spend_charges`, `lifesteal_up`. On allies: `heal`, `restore_armor`, `restore_barrier`, `rally_ap`, `cleanse`, `obscure`. Others: `rescue`, `push`, `silence_save`, `place_surface` |
 
 An effect that the ids above can't express is new code. Add it to `ItemEffects` with its card sentence in `active_text` or `passive_text`, plus its forecast line, AI scoring (`scripts/battle/ai_brain.gd` scores item actives), and a test. Prefer reusing a game system: `place_surface` uses `Battlefield` and all its reactions, and `push` uses the usual bump rule.
@@ -447,6 +447,141 @@ Pairs with War Standard's active (its part) and any skill-heavy tank. Loses on a
 - **Opportunity attacks** can come from Gatekeeper's Chain's extra triggers (`WeaponVariants.provokes`) and use the wielded weapon when the unit has no plain melee attack (`opportunity_ability`).
 - **Braced** units can't be pushed (`Battle._push`). **Challenged** is a negative status: Cleanse removes it and Still blocks it.
 - **The AI** scores its attacks on the unit that Challenged it at x1.5, and on anyone else at the Challenge's cut. It doesn't plan around the other tank items yet.
+
+## Mage items
+
+Owner's list of 2026-11-07, built the same day. Twelve tier 3 items, 350 to 400, each with at least one tier 2 part (rows in `tools/make_items.py`). Each pays out in something different. They have a staff line (S) and a light-melee line (L) only: on heavy melee or a ranged weapon they work as the core. Code: `scripts/battle/weapon_variants.gd`, "Mage items". Decisions and what was assumed: `docs/decisions/party/2026-11-07-mage-items.md`. Every number is a starting value until `gear_sim` has been run on them.
+
+| Item | Parts | Total | Stats | Pays out in |
+|---|---|---|---|---|
+| Overwound Spring | Gale Rod + Warded Tome + 120 | 380 | +1 INT, +1 memory, +10 Magic Barrier | Damage for time |
+| Spillway Cup | Cinder Wand + Thornroot Wand + 130 | 370 | +1 damage, +3 HP | Overkill |
+| Smolderglass | Cinder Wand + Sage's Lens + 100 | 360 | +2 INT, +15% charge speed, +1 damage | Damage over time |
+| Longshot Prism | Gale Rod + Scholar's Band + Mind Knot + 135 | 360 | +2 INT, +1 memory, +4 Magic Barrier, +5% charge speed | Distance |
+| Groundreader's Lens | Thornroot Wand + Warded Mantle + 120 | 370 | +10 Magic Barrier, +10% magic resist, +3 HP, -1 Move | Advantage |
+| Reprisal Veil | Ward Banner + Vigil Band + 160 | 350 | +8 Magic Barrier, +1 WIS, +1 Barrier each turn | Turning defense into damage |
+| Quickwhisper Locket | Silver Bell + Veil Cloak + 130 | 370 | +1 DEX, +1 WIS, +8 Magic Barrier | Reactions |
+| Spectrum Prism | Gale Rod + Frostglass Wand + Scholar's Band + 100 | 400 | +2 INT, +6 Magic Barrier, +5% charge speed | Alternating schools |
+| Concord Thurible | Mender's Censer + Silver Bell + 150 | 360 | +1 WIS, +4 HP | Ally support |
+| Shatterbell | Hush Censer + Cinder Wand + 100 | 370 | +1 WIS, +4 Magic Barrier, +1 damage | Spreading Fracture |
+| Overflow Phial | Warded Tome + Tally Rod + Mind Knot + 125 | 380 | +2 memory, +10 Magic Barrier, +4 HP | A full Battery |
+| Windstep Boots | Gale Rod + Veil Cloak + 120 | 370 | +1 INT, +1 DEX, +4 Magic Barrier | Free walking |
+
+**Overwound Spring.** Core: A charged skill or spell you start takes 3 more ticks and deals +30%. Any damage you take while it charges removes the bonus, but the ticks stay.
+
+| Group | Line |
+|---|---|
+| L | 2 more ticks for +25% instead. Dagger: you are Obscured while it charges |
+| S | As the core. Twist: +40% instead when your condition is met |
+
+Pairs with Longshot Prism, Windstep Boots, and Winter's Crown (its slow aura keeps enemies off you). Loses when fast enemies reach you, or the locked target walks away. Cost: +3 ticks, and the bonus is lost when hit. Seen: the longer lock shows on the board.
+
+**Spillway Cup.** Core: When your skill or spell drops an enemy, the damage past its HP, up to 10, hits the nearest other unit within 3 tiles. That can be an ally. A tie goes to the unit that comes first in the battle's order, never a roll.
+
+| Group | Line |
+|---|---|
+| L | A weapon attack's drop spills too, up to 6, on enemies only |
+| S | The spill leaves your school's ground on that tile. Twist: up to 14 when your condition is met |
+
+Pairs with Smolderglass and Cinder Wand's fire. Loses when the enemy is a boss, or a lone enemy has nobody near it. Cost: an ally can be hit. Seen: the log names who the spill hits.
+
+**Smolderglass.** Core: A skill or spell that damages an enemy Torments it: 4% of its max HP (at least 2) as magic damage at the start of its next 2 turns. Being Wet ends it, even your own water. A Torment kill is not your skill's drop, so it doesn't spill.
+
+| Group | Line |
+|---|---|
+| L | Your first landed weapon attack each turn Torments too, for 3% (at least 1) |
+| S | As the core. Twist: 6% when your condition is met |
+
+Pairs with Spillway Cup. Loses when the enemies are low-HP, or the target is Wet. Cost: Wet ends the burn. Seen: Tormented in the Status row.
+
+**Longshot Prism.** Core: Skills and spells deal +20% to targets 4 or more tiles away, and 20% less within 2.
+
+| Group | Line |
+|---|---|
+| L | Within 2 tiles, skills deal only 10% less, and weapon attacks deal +10% |
+| S | As the core. Twist: +1 skill range when your condition is met |
+
+Pairs with Overwound Spring and Windstep Boots. Loses when enemies close in and you fight in melee. Cost: -20% within 2 tiles. Seen: the forecast's damage reasons.
+
+**Groundreader's Lens.** Core: Your magic's condition is met when your school's ground is on the target's tile or any tile next to it.
+
+| Group | Line |
+|---|---|
+| L | Your weapon's condition is also met when the target stands on one of your schools' ground, so a Dagger needn't be behind |
+| S | Your own tile's ground counts too |
+
+Pairs with the ground actives on Cinder Wand, Frostglass Wand and Thornroot Wand. Loses when you have no way to make ground. Cost: -1 Move. Seen: the forecast names it as the Advantage reason.
+
+**Reprisal Veil.** Core: Each hit your Magic Barrier fully absorbs gives a Ward stack, up to 3. Your next skill or spell spends them all for +2 damage each. A hit that reaches your HP clears them.
+
+| Group | Line |
+|---|---|
+| L | Physical hits your Physical Armor fully absorbs count too, which suits the Battlemage's mail |
+| S | Each stack spent also restores 1 Magic Barrier |
+
+Pairs with Warded Mantle, Silk Mantle and Ward Banner's restore. Loses when enemies deal physical or pierced damage. Cost: the stacks vanish when your HP is hit. Seen: Ward in the Status row.
+
+**Quickwhisper Locket.** Core: Your Instants cost 1 less AP as reactions, and 1 more on your own turn.
+
+| Group | Line |
+|---|---|
+| L | Your opportunity attacks deal +3 |
+| S | A reaction that lands leaves your school's ground on the target's tile. Twist: also on the tiles next to it when your condition is met |
+
+Pairs with Flash, Spark, Ice Shard and Water Ward. Loses when you have no Instants memorized, or you're short of AP. Cost: Instants cost 3 AP on your own turn. Seen: the reaction prompt shows the price.
+
+**Spectrum Prism.** Core: A skill or spell of a school you haven't used this turn deals +4. One of a school you already used this turn deals 20% less.
+
+| Group | Line |
+|---|---|
+| L | A weapon attack counts as its own school, so spell, swing, spell all pay |
+| S | Your basic spell counts as your staff's school. Twist: +6 instead when your condition is met |
+
+Pairs with the Mage's starting Cinder and Torrent. Loses when you play a single school. Cost: -20% on a repeated school. Seen: the forecast's damage reasons.
+
+**Concord Thurible.** Core: When your skill or item active heals, restores Armor or Barrier, or cleanses an ally within 3 tiles, you and that ally each deal +2 on your next skill or spell, until your next turn.
+
+| Group | Line |
+|---|---|
+| L | The bonus applies to weapon attacks too |
+| S | As the core. Twist: +3 when your condition is met |
+
+Pairs with Water Ward, Silver Bell and Ward Banner. Loses when you fight alone or have no support skill. Cost: the ally must be within 3 tiles, and it gives you no healing. Seen: Concord in the Status row.
+
+**Shatterbell.** Core: A skill or spell that lands on an enemy with 3 or more Fracture spends 3 of them: every other enemy within 1 tile of it takes 6 magic damage and gains 1 Fracture. Enemies only.
+
+| Group | Line |
+|---|---|
+| L | As the core. Dagger: an attack from behind sets it off at 2 stacks |
+| S | On a Tempest staff it reaches 2 tiles |
+
+Pairs with Silenced (Broken at 5 Fracture). Loses when the enemy is a lone boss, or has high CON, which raises the impact needed per Fracture. Cost: the spent stacks give no Strained tier. Seen: Fracture stacks show on the unit.
+
+**Overflow Phial.** Core: When a pip would be lost to a full Battery, your next skill or spell deals +3 instead, stacking to +9, spent on use.
+
+| Group | Line |
+|---|---|
+| L | A pip lost this way also gives +1 Move this turn |
+| S | As the core. Twist: +4 a stack when your condition is met |
+
+Pairs with Spark Vial. Loses when you spend pips: it works against Spellsurge Crown. Cost: going Down with it makes your Rupture 1 tile wider. Seen: Overflow in the Status row.
+
+**Windstep Boots.** Core: After you use a skill or spell, your next 2 tiles of walking this turn cost no AP, if the walk ends farther from the nearest enemy than it began. Once a turn.
+
+| Group | Line |
+|---|---|
+| L | The walk must end next to an enemy instead, so a Battlemage charges in |
+| S | As the core |
+
+Pairs with Longshot Prism and Overwound Spring. Loses when you're cornered, or the map is open and enemies are fast. Cost: the walk's direction is fixed. Seen: Windstep in the Status row.
+
+### How the mage items are built
+
+- **Overwound Spring is always on.** The owner's text said "you may add 3 ticks"; the game has no place to choose it yet, so every charged skill or spell winds up. A toggle on the cast is a follow-up.
+- **Groundreader's Lens** reads the ground beside the target through `WeaponVariants.current_battle`, the battle now running, since `Rules` has no battlefield of its own.
+- **Windstep Boots** takes its free tiles off the walk's price when you click. The walkable tiles on the board still shade at the full price.
+- **Concord Thurible** gives its bonus to an ally who carries no item, so `WeaponVariants.damage` runs for any unit holding a Concord bonus.
+- **Not done yet:** the AI doesn't plan around these items, and the forecast's damage number doesn't include their bonuses.
 
 ## Prices
 

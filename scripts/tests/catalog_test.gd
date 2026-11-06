@@ -39,7 +39,7 @@ func _init() -> void:
 
 func _test_catalog() -> void:
 	var want := {C.CONSUMABLE: 9, C.ATTRIBUTE: 6, C.EQUIPMENT: 11, C.MISC: 11, C.ACCESSORY: 8, C.SUPPORT: 6, C.MAGICAL: 8,
-			C.ARMOR: 7, C.WEAPONS: 7, C.ARTIFACT: 25, C.CURSED: 6}   # 6 tier 3 items, 9 weapon-variant ones and 10 tank ones
+			C.ARMOR: 7, C.WEAPONS: 7, C.ARTIFACT: 37, C.CURSED: 6}   # 6 tier 3 items, 9 weapon-variant, 10 tank and 12 mage ones
 	for c in want:
 		var n := Catalog.by_category(c).size()
 		_check("category %d holds %d (has %d)" % [c, want[c], n], n == want[c])

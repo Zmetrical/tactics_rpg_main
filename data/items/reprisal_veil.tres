@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/ward_banner.tres" id="part_ward_banner"]
+[ext_resource type="Resource" path="res://data/items/vigil_band.tres" id="part_vigil_band"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"reprisal_veil"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Reprisal Veil"
+item_type = 1
+description = "Each spell it stops, it keeps."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_ward_banner"), ExtResource("part_vigil_band")])
+combine_gold = 160
+magic_barrier = 8
+wis_bonus = 1
+barrier_regen = 1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

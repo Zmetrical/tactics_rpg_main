@@ -38,6 +38,18 @@ const GRUDGE := &"grudgekeeper"
 const GATE := &"gatekeepers_chain"
 const LODESTONE := &"lodestone_aegis"
 const SHIELDWALL := &"shieldwall_standard"
+const SPRING := &"overwound_spring"
+const SPILL := &"spillway_cup"
+const SMOLDER := &"smolderglass"
+const LONGSHOT := &"longshot_prism"
+const GROUNDREAD := &"groundreaders_lens"
+const REPRISAL := &"reprisal_veil"
+const QUICK := &"quickwhisper_locket"
+const SPECTRUM := &"spectrum_prism"
+const CONCORD := &"concord_thurible"
+const SHATTER := &"shatterbell"
+const OVERFLOW := &"overflow_phial"
+const WINDSTEP := &"windstep_boots"
 
 ## Every card: the core, then per group its line and, per family, the twist. "condition" = the family's own Advantage position.
 const CARDS := {
@@ -136,6 +148,42 @@ const CARDS := {
 		Group.HEAVY: ["6 Physical Armor.", {Weapons.Type.AXE: "Allies next to you restore 3 more."}],
 		Group.RANGED: ["Radius 4.", {Weapons.Type.BOW: "2 more when your condition is met."}],
 		Group.STAFF: ["Restores Magic Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
+	SPRING: {"core": "A charged skill or spell you start takes 3 more ticks and deals +30%. Any damage you take while it charges removes the bonus, but the ticks stay.",
+		Group.LIGHT: ["2 more ticks for +25% instead.", {Weapons.Type.DAGGER: "You are Obscured while it charges."}],
+		Group.STAFF: ["As the core.", {0: "+40% instead when your condition is met."}]},
+	SPILL: {"core": "When your skill or spell drops an enemy, the damage past its HP, up to 10, hits the nearest other unit within 3 tiles. That can be an ally.",
+		Group.LIGHT: ["A weapon attack's drop spills too, up to 6, on enemies only.", {}],
+		Group.STAFF: ["The spill also leaves your school's ground on that tile.", {0: "Up to 14 when your condition is met."}]},
+	SMOLDER: {"core": "A skill or spell that damages an enemy Torments it: 4% of its max HP (at least 2) as magic damage at the start of its next 2 turns. Being Wet ends it.",
+		Group.LIGHT: ["Your first landed weapon attack each turn Torments too, for 3% (at least 1).", {}],
+		Group.STAFF: ["As the core.", {0: "6% when your condition is met."}]},
+	LONGSHOT: {"core": "Skills and spells deal +20% to targets 4 or more tiles away, and 20% less within 2.",
+		Group.LIGHT: ["Within 2 tiles, skills deal only 10% less, and weapon attacks deal +10%.", {}],
+		Group.STAFF: ["As the core.", {0: "+1 skill range when your condition is met."}]},
+	GROUNDREAD: {"core": "Your magic's condition is met when your school's ground is on the target's tile or any tile next to it.",
+		Group.LIGHT: ["Your weapon's condition is also met when the target stands on one of your schools' ground.", {}],
+		Group.STAFF: ["Your own tile's ground counts too.", {}]},
+	REPRISAL: {"core": "Each hit your Magic Barrier fully absorbs gives a Ward stack, up to 3. Your next skill or spell spends them all for +2 damage each. A hit that reaches your HP clears them.",
+		Group.LIGHT: ["Physical hits your Physical Armor fully absorbs count too.", {}],
+		Group.STAFF: ["Each stack spent also restores 1 Magic Barrier.", {}]},
+	QUICK: {"core": "Your Instants cost 1 less AP as reactions, and 1 more on your own turn.",
+		Group.LIGHT: ["Your opportunity attacks deal +3.", {}],
+		Group.STAFF: ["A reaction that lands leaves your school's ground on the target's tile.", {0: "Also on the tiles next to it when your condition is met."}]},
+	SPECTRUM: {"core": "A skill or spell of a school you haven't used this turn deals +4. One of a school you already used this turn deals 20% less.",
+		Group.LIGHT: ["A weapon attack counts as its own school.", {}],
+		Group.STAFF: ["Your basic spell counts as your staff's school.", {0: "+6 instead when your condition is met."}]},
+	CONCORD: {"core": "When your skill or item active heals, restores or cleanses an ally within 3 tiles, you and that ally each deal +2 on your next skill or spell, until your next turn.",
+		Group.LIGHT: ["The bonus applies to weapon attacks too.", {}],
+		Group.STAFF: ["As the core.", {0: "+3 when your condition is met."}]},
+	SHATTER: {"core": "A skill or spell that lands on an enemy with 3 or more Fracture spends 3 of them: every other enemy within 1 tile of it takes 6 magic damage and gains 1 Fracture.",
+		Group.LIGHT: ["As the core.", {Weapons.Type.DAGGER: "A Dagger attack from behind sets it off at 2 stacks."}],
+		Group.STAFF: ["On a Tempest staff it reaches 2 tiles.", {}]},
+	OVERFLOW: {"core": "When a pip would be lost to a full Battery, your next skill or spell deals +3 instead, stacking to +9. Going Down with this item makes your Rupture 1 tile wider.",
+		Group.LIGHT: ["A pip lost this way also gives +1 Move this turn.", {}],
+		Group.STAFF: ["As the core.", {0: "+4 a stack when your condition is met."}]},
+	WINDSTEP: {"core": "After you use a skill or spell, your next 2 tiles of walking this turn cost no AP, if the walk ends farther from the nearest enemy than it began.",
+		Group.LIGHT: ["The walk must end next to an enemy instead.", {}],
+		Group.STAFF: ["As the core.", {}]},
 }
 
 ## The unit an echo is resolving for: its condition counts as met (Rules.weapon_condition), and a light weapon's echo can't miss (Rules.resolve_attack).
@@ -223,13 +271,16 @@ static func card_lines(id: StringName, weapon_type: int = -1) -> Array[String]:
 ## What a blow on an enemy deals after these items: stacks, a primed Ember Edge, the Crown, a Brazier on a staff. Battle._resolve calls it per victim.
 ## `amount` is already scaled for a cleave or an echo; `scale` is that fraction, so the flat bonuses shrink with it. `tier` is the cast's tier.
 static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int, scale := 1.0, tier := 1) -> int:
-	if user == null or user.item_passives.is_empty() or amount <= 0 or v.side == user.side:
+	if user == null or amount <= 0 or v.side == user.side or user.item_passives.is_empty() and not user.item_state.has(&"concord"):
 		return amount
 	var g := group(user)
 	var weapon_attack := is_weapon_attack(user, a)
 	var spell := is_spell(a)
 	var add := 0
 	var mult := 1.0
+	var mage := _mage_damage(battle, user, v, a)
+	add += int(mage[0])
+	mult += float(mage[1])
 	if has(user, FURY) and _focused_on(user, v):
 		add += 2 * _stacks(user, &"fury")
 	if has(user, REAPER):
@@ -314,6 +365,7 @@ static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability, main := true
 	if has(user, REAPER) and dropped:
 		rows.append_array(_reap(battle, user, v, a))
 	rows.append_array(_tank_on_hit(battle, user, v, a, primary))
+	rows.append_array(_mage_on_hit(battle, user, v, a, primary))
 	return rows
 
 const FOCUS_MAX := 4
@@ -429,8 +481,12 @@ static func _reap(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
 
 ## Battle._resolve, once a player's or enemy's own action is done (not a reaction, a cleave or an echo): Ember Edge, Cleaver Teeth, Twinstrike.
 static func after_action(battle: Object, user: Unit, a: Ability, victims: Array, cell: Vector2i, tier := 1) -> void:
+	if _stacks(user, &"concord") > 0 and (_magic_act(user, a) or user.item_state.has(&"concord_weapon") and is_weapon_attack(user, a)):
+		user.item_state.erase(&"concord")
+		user.item_state.erase(&"concord_weapon")
 	if user.item_passives.is_empty() or not user.is_alive() or battle.state == battle.State.ENDED:
 		return
+	_mage_after(battle, user, a, cell)
 	var weapon_attack := is_weapon_attack(user, a)
 	var g := group(user)
 	if has(user, SURGE) and (g == Group.LIGHT or g == Group.HEAVY):
@@ -601,6 +657,7 @@ static func _twin(battle: Object, user: Unit, a: Ability, target: Unit, cell: Ve
 static func on_turn_start(battle: Object, unit: Unit) -> Array:
 	var rows: Array = []
 	_tank_turn_start(battle, unit)
+	rows.append_array(_mage_turn_start(battle, unit))
 	if unit.item_state.has(&"sunder_turns"):
 		var left := _stacks(unit, &"sunder_turns") - 1
 		if left <= 0:
@@ -704,10 +761,11 @@ static func save_penalty(target: Unit) -> int:
 	return _stacks(target, &"sunder_save") if target != null else 0
 
 static func ap_discount(u: Unit, a: Ability) -> float:
-	return 1.0 if _primed(u) and group(u) == Group.LIGHT and is_weapon_attack(u, a) else 0.0
+	var off := 1.0 if _primed(u) and group(u) == Group.LIGHT and is_weapon_attack(u, a) else 0.0
+	return off - instant_shift(u, a)
 
 static func move_bonus(u: Unit) -> int:
-	return _stacks(u, &"reap_move")
+	return _stacks(u, &"reap_move") + _stacks(u, &"overflow_move")
 
 static func charge_bonus(u: Unit) -> float:
 	return 0.05 * _stacks(u, &"reaper") if has(u, REAPER) and group(u) == Group.STAFF else 0.0
@@ -1032,6 +1090,7 @@ static func on_hurt(battle: Object, attacker: Unit, victim: Unit, a: Ability, re
 	var rows: Array = []
 	if attacker == null or attacker.side == victim.side or victim.item_passives.is_empty():
 		return rows
+	_mage_hurt(victim, a, report)
 	if has(victim, GRUDGE):
 		victim.item_state[&"grudge_pending"] = _stacks(victim, &"grudge_pending") + int(report.get("stacks_gained", 0))
 	var g := group(victim)
@@ -1204,3 +1263,324 @@ static func guard_line(units: Array, attacker: Unit, target: Unit, a: Ability) -
 		if share > 0.0:
 			return "Guardian's Pledge: %s takes %d%%" % [w.unit_name, roundi(share * 100)]
 	return ""
+
+# --- Mage items (2026-11-07) ---------------------------------------------------------------------------------
+# docs/inventory/item_design.md "Mage items". Same layers; most only have staff (S) and light-melee (L) lines.
+
+## The battle now running, for rules that need the ground around a tile (Groundreader's Lens, Longshot Prism's reach).
+static var current_battle: Object = null
+
+## A skill or spell, not a weapon attack: what most mage items read.
+static func _magic_act(u: Unit, a: Ability) -> bool:
+	return a != null and not is_weapon_attack(u, a) and (is_skill(a) or is_spell(a))
+
+## The school an action counts as for Spectrum Prism, or &"" when it counts as none.
+static func _school_tag(u: Unit, a: Ability) -> StringName:
+	var own: Variant = a.get("discipline")
+	if own != null and own != &"":
+		return own
+	var sch: Variant = a.get("school")
+	if a.get("spell_id") != null and sch != null and String(sch) != "":
+		return StringName(String(sch).to_lower())
+	if is_weapon_attack(u, a):
+		if group(u) == Group.STAFF:
+			return u.weapon_for(a).school
+		if group(u) == Group.LIGHT:
+			return StringName("weapon_%d" % family(u))
+	return &""
+
+## The magic schools `u` can stand on: its staff's, and those of the disciplines it has ranks in.
+static func _schools(u: Unit) -> Array:
+	var out: Array = []
+	var w = u.weapon_for(null)
+	if w != null and w.school != &"":
+		out.append(w.school)
+	for d: StringName in u.discipline_ranks.keys():
+		if Weapons.SCHOOL_GROUND.has(d) and not out.has(d):
+			out.append(d)
+	return out
+
+## Rules.weapon_condition, magic: Groundreader's Lens reads the ground next to the target, and on a staff the caster's own tile.
+static func ground_near(attacker: Unit, target: Unit, school: StringName) -> String:
+	if not has(attacker, GROUNDREAD) or current_battle == null:
+		return ""
+	var grounds: Array = Weapons.SCHOOL_GROUND.get(school, [])
+	if grounds.is_empty():
+		return ""
+	var cells: Array = [target.cell]
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		cells.append(target.cell + d)
+	if group(attacker) == Group.STAFF:
+		cells.append(attacker.cell)
+	for c: Vector2i in cells:
+		if grounds.has(current_battle.field.surface_at(c)):
+			return "Groundreader's Lens"
+	return ""
+
+## Rules.weapon_condition, physical: on light melee, Groundreader's Lens also meets it when the target stands on one of your schools' ground.
+static func ground_weapon(attacker: Unit, target: Unit) -> String:
+	if not has(attacker, GROUNDREAD) or group(attacker) != Group.LIGHT or target.standing_on == &"":
+		return ""
+	for school in _schools(attacker):
+		if Weapons.SCHOOL_GROUND.get(school, []).has(target.standing_on):
+			return "Groundreader's Lens"
+	return ""
+
+## Longshot Prism's distance factor for a blow from `u` on `v`.
+static func _longshot(battle: Object, u: Unit, v: Unit, a: Ability) -> float:
+	if not has(u, LONGSHOT):
+		return 0.0
+	var d := Grid.distance(u.cell, v.cell)
+	var light := group(u) == Group.LIGHT
+	if _magic_act(u, a):
+		if d >= 4:
+			return 0.2
+		if d <= 2:
+			return -0.1 if light else -0.2
+	elif light and is_weapon_attack(u, a) and d <= 2:
+		return 0.1
+	return 0.0
+
+## Rules.legal_aim: Longshot Prism on a staff gives +1 skill range when the target at `aim` meets the condition.
+static func aim_range_bonus(u: Unit, a: Ability, aim: Vector2i) -> int:
+	if not has(u, LONGSHOT) or group(u) != Group.STAFF or current_battle == null or not _magic_act(u, a):
+		return 0
+	var t: Unit = current_battle.unit_at(aim)
+	return 1 if t != null and t.side != u.side and _cond(current_battle, u, t, a) else 0
+
+## The mage items' flat and percent changes to a blow from `u` on enemy `v`: [add, mult change]. Called from damage().
+static func _mage_damage(battle: Object, u: Unit, v: Unit, a: Ability) -> Array:
+	var add := 0
+	var mult := 0.0
+	var g := group(u)
+	var magic := _magic_act(u, a)
+	var c := _cond(battle, u, v, a)
+	if has(u, SPRING) and tag_now == "cast" and u.item_state.has(&"wound"):
+		mult += float(u.item_state[&"wound"]) + (0.1 if g == Group.STAFF and c else 0.0)
+	mult += _longshot(battle, u, v, a)
+	if has(u, REPRISAL) and magic:
+		add += 2 * _stacks(u, &"ward")
+	if has(u, QUICK) and tag_now == "reaction" and g == Group.LIGHT:
+		add += 3
+	if has(u, SPECTRUM):
+		var school := _school_tag(u, a)
+		if school != &"":
+			var used: Array = u.item_state.get(&"schools_used", [])
+			if used.has(school):
+				mult -= 0.2
+			else:
+				add += 6 if g == Group.STAFF and c else 4
+	var concord := _stacks(u, &"concord")
+	if concord > 0 and (magic or u.item_state.has(&"concord_weapon") and is_weapon_attack(u, a)):
+		add += concord
+	if has(u, OVERFLOW) and magic and _stacks(u, &"overflow") > 0:
+		var n := _stacks(u, &"overflow")
+		add += n * (4 if g == Group.STAFF and c else 3)
+	return [add, mult]
+
+## The mage items on a landed blow by `u` on enemy `v`: Torment, Shatterbell. Called from on_hit().
+static func _mage_on_hit(battle: Object, u: Unit, v: Unit, a: Ability, primary: bool) -> Array:
+	var rows: Array = []
+	var g := group(u)
+	var magic := _magic_act(u, a)
+	var alive := v.is_alive() and not v.is_down()
+	if has(u, SMOLDER) and alive:
+		var light_first := g == Group.LIGHT and is_weapon_attack(u, a) and primary and not u.item_state.has(&"torment_first")
+		if magic or light_first:
+			var share := 0.03 if light_first and not magic else (0.06 if g == Group.STAFF and _cond(battle, u, v, a) else 0.04)
+			var least := 1 if light_first and not magic else 2
+			v.item_state[&"torment"] = maxi(_stacks(v, &"torment"), maxi(roundi(v.max_hp * share), least))
+			v.item_state[&"torment_turns"] = 2
+			if light_first:
+				u.item_state[&"torment_first"] = true
+			battle.log_message.emit("%s is Tormented" % v.unit_name)
+	if has(u, SHATTER) and alive:
+		var dagger := family(u) == Weapons.Type.DAGGER and is_weapon_attack(u, a) and Rules.is_behind(u, v)
+		var need := 2 if dagger else 3
+		if (magic or dagger) and v.fracture_stacks >= need:
+			v.fracture_stacks -= need
+			var reach := 2 if g == Group.STAFF and u.weapon_for(null).school == &"tempest" else 1
+			battle.log_message.emit("%s's Shatterbell rings" % u.unit_name)
+			for e: Unit in _enemies(battle, u):
+				if e != v and Grid.distance(e.cell, v.cell) <= reach:
+					var row: Dictionary = battle._apply_damage(null, e, 6, {}, Ability.DamageType.MAGICAL)
+					row["tier_word"] = "SHATTER"
+					rows.append(row)
+					if e.is_alive():
+						_add_fracture(e, 1)
+	if has(u, QUICK) and u.reacting and g == Group.STAFF and current_battle != null:
+		var ground: Array = Weapons.SCHOOL_GROUND.get(u.weapon_for(null).school, [])
+		if not ground.is_empty():
+			var cells: Array = [v.cell]
+			if _cond(battle, u, v, a):
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					cells.append(v.cell + d)
+			battle.field.apply(ground[0], cells)
+			battle._ground_changed()
+	return rows
+
+## Spillway Cup: `v` was dropped by `u`'s blow, `overkill` past its HP. Rows for the spill.
+static func spill(battle: Object, u: Unit, v: Unit, a: Ability, overkill: int) -> Array:
+	var rows: Array = []
+	if not has(u, SPILL) or overkill <= 0 or tag_now == "cleave" or tag_now == "echo":
+		return rows
+	var g := group(u)
+	var magic := _magic_act(u, a)
+	var weapon_drop := g == Group.LIGHT and is_weapon_attack(u, a)
+	if not magic and not weapon_drop:
+		return rows
+	var cap := 6 if weapon_drop and not magic else (14 if g == Group.STAFF and _cond(battle, u, v, a) else 10)
+	var best: Unit = null
+	for w: Unit in battle.units:
+		if w == v or w == u or not w.is_alive() or w.is_down() or Grid.distance(w.cell, v.cell) > 3:
+			continue
+		if weapon_drop and not magic and w.side == u.side:
+			continue
+		if best == null or Grid.distance(w.cell, v.cell) < Grid.distance(best.cell, v.cell):
+			best = w
+	if best == null:
+		return rows
+	battle.log_message.emit("%s's Spillway Cup spills onto %s" % [u.unit_name, best.unit_name])
+	var row: Dictionary = battle._apply_damage(u, best, mini(overkill, cap), {}, a.damage_type)
+	row["tier_word"] = "SPILL"
+	rows.append(row)
+	if g == Group.STAFF:
+		var ground: Array = Weapons.SCHOOL_GROUND.get(u.weapon_for(null).school, [])
+		if not ground.is_empty():
+			battle.field.apply(ground[0], [best.cell])
+			battle._ground_changed()
+	return rows
+
+## The mage items once `u`'s own action is done. Called from after_action().
+static func _mage_after(battle: Object, u: Unit, a: Ability, cell: Vector2i) -> void:
+	var magic := _magic_act(u, a)
+	if has(u, SPECTRUM):
+		var school := _school_tag(u, a)
+		if school != &"":
+			var used: Array = u.item_state.get(&"schools_used", []).duplicate()
+			if not used.has(school):
+				used.append(school)
+			u.item_state[&"schools_used"] = used
+	if magic:
+		if has(u, REPRISAL) and _stacks(u, &"ward") > 0:
+			if group(u) == Group.STAFF:
+				u.magic_barrier = mini(u.magic_barrier + _stacks(u, &"ward"), u.max_magic_barrier)
+			u.item_state.erase(&"ward")
+		u.item_state.erase(&"overflow")
+		if has(u, WINDSTEP) and not u.item_state.has(&"windstep_used"):
+			u.item_state[&"windstep"] = 2
+	if a.is_charged():
+		u.item_state.erase(&"wound")
+	if magic and a.get("heals") == true:
+		var helped: Array = []
+		var t: Unit = battle.unit_at(cell)
+		if t != null:
+			helped.append(t)
+		on_support(battle, u, a, helped)
+
+## Concord Thurible: `u`'s skill or item active healed, restored or cleansed `allies`.
+static func on_support(battle: Object, u: Unit, a: Ability, allies: Array) -> void:
+	if not has(u, CONCORD):
+		return
+	var real: bool = a.get("cleanses") == true or int(a.get("restores_armor")) > 0 or int(a.get("restores_barrier")) > 0 \
+			or a.damage_dice != "" and a.get("heals") == true or a.item_effect in [&"heal", &"restore_armor", &"restore_barrier", &"cleanse"]
+	if not real:
+		return
+	for ally: Unit in allies:
+		if ally == u or ally.side != u.side or Grid.distance(ally.cell, u.cell) > 3:
+			continue
+		var n := 3 if group(u) == Group.STAFF and _cond(battle, u, ally, a) else 2
+		for who: Unit in [u, ally]:
+			who.item_state[&"concord"] = n
+			who.item_state[&"concord_from"] = u
+			if group(u) == Group.LIGHT:
+				who.item_state[&"concord_weapon"] = true
+		battle.log_message.emit("%s's Concord Thurible: %s and %s deal +%d" % [u.unit_name, u.unit_name, ally.unit_name, n])
+		return
+
+## The mage items when `victim` is hurt by `attacker`. Called from on_hurt().
+static func _mage_hurt(victim: Unit, a: Ability, report: Dictionary) -> void:
+	if has(victim, SPRING) and victim.item_state.has(&"wound") and current_battle != null and current_battle.is_charging(victim):
+		victim.item_state.erase(&"wound")
+		current_battle.log_message.emit("%s's Overwound Spring slips" % victim.unit_name)
+	if has(victim, REPRISAL):
+		var magical := a != null and a.damage_type == Ability.DamageType.MAGICAL
+		var counts := magical or group(victim) == Group.LIGHT
+		if int(report.get("to_core", 0)) > 0:
+			victim.item_state.erase(&"ward")
+		elif counts and int(report.get("to_defense", 0)) > 0:
+			victim.item_state[&"ward"] = mini(_stacks(victim, &"ward") + 1, 3)
+
+## Battle._commit_cast: extra ticks Overwound Spring adds, and the bonus it winds.
+static func extra_ticks(u: Unit, a: Ability) -> int:
+	if not has(u, SPRING) or not _magic_act(u, a):
+		return 0
+	var light := group(u) == Group.LIGHT
+	u.item_state[&"wound"] = 0.25 if light else 0.3
+	if family(u) == Weapons.Type.DAGGER:
+		u.add_status(Tuning.STATUS_OBSCURED, 1)
+	return 2 if light else 3
+
+## Battle._earn_energy: a pip was lost to a full Battery.
+static func on_pip_lost(u: Unit) -> void:
+	if not has(u, OVERFLOW):
+		return
+	u.item_state[&"overflow"] = mini(_stacks(u, &"overflow") + 1, 3)
+	if group(u) == Group.LIGHT:
+		u.item_state[&"overflow_move"] = _stacks(u, &"overflow_move") + 1
+
+## Battle._rupture: Overflow Phial makes its wearer's Rupture 1 tile wider.
+static func rupture_radius_bonus(u: Unit) -> int:
+	return 1 if has(u, OVERFLOW) else 0
+
+## Battle.move_unit: tiles of this walk that cost no AP (Windstep Boots).
+static func free_walk_tiles(battle: Object, u: Unit, dest: Vector2i) -> int:
+	var free := _stacks(u, &"windstep")
+	if free <= 0:
+		return 0
+	var enemies := _enemies(battle, u)
+	if enemies.is_empty():
+		return 0
+	var near_from := 999
+	var near_to := 999
+	for e: Unit in enemies:
+		near_from = mini(near_from, Grid.distance(e.cell, u.cell))
+		near_to = mini(near_to, Grid.distance(e.cell, dest))
+	var ok := near_to == 1 if group(u) == Group.LIGHT else near_to > near_from
+	if not ok:
+		return 0
+	u.item_state.erase(&"windstep")
+	u.item_state[&"windstep_used"] = true
+	return free
+
+## Unit.ap_cost_of: Quickwhisper Locket makes Instants 1 cheaper as reactions and 1 dearer on the unit's own turn.
+static func instant_shift(u: Unit, a: Ability) -> float:
+	if not has(u, QUICK) or a.get("instant") != true:
+		return 0.0
+	var own_turn: bool = current_battle != null and current_battle.current == u and not u.reacting
+	return 1.0 if own_turn else -1.0
+
+## Battle._begin_turn for `unit` itself: Torment burns it, and the wearer's Concord bonus on allies runs out.
+static func _mage_turn_start(battle: Object, unit: Unit) -> Array:
+	var rows: Array = []
+	for w: Unit in battle.units:
+		if w.item_state.get(&"concord_from") == unit:
+			w.item_state.erase(&"concord")
+			w.item_state.erase(&"concord_weapon")
+			w.item_state.erase(&"concord_from")
+	if _stacks(unit, &"torment_turns") > 0:
+		if unit.has_status(Tuning.STATUS_WET):
+			unit.item_state.erase(&"torment")
+			unit.item_state.erase(&"torment_turns")
+			battle.log_message.emit("The water puts out %s's Torment" % unit.unit_name)
+		else:
+			var row: Dictionary = battle._apply_damage(null, unit, _stacks(unit, &"torment"), {}, Ability.DamageType.MAGICAL)
+			row["tier_word"] = "TORMENT"
+			rows.append(row)
+			var left := _stacks(unit, &"torment_turns") - 1
+			if left <= 0:
+				unit.item_state.erase(&"torment")
+				unit.item_state.erase(&"torment_turns")
+			else:
+				unit.item_state[&"torment_turns"] = left
+	return rows

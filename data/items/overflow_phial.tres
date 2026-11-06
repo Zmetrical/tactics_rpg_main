@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/warded_tome.tres" id="part_warded_tome"]
+[ext_resource type="Resource" path="res://data/items/tally_rod.tres" id="part_tally_rod"]
+[ext_resource type="Resource" path="res://data/items/mind_knot.tres" id="part_mind_knot"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"overflow_phial"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Overflow Phial"
+item_type = 1
+description = "Brimming, and it means to stay that way."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_warded_tome"), ExtResource("part_tally_rod"), ExtResource("part_mind_knot")])
+combine_gold = 125
+memory_bonus = 2
+magic_barrier = 10
+hp_bonus = 4
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

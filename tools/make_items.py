@@ -162,6 +162,18 @@ ROWS = [
     ("gatekeepers_chain", "Gatekeeper's Chain", "ARTIFACT", (["ironshod_greaves", "breaker_charm"], 160, 400), {"move_bonus": 1, "physical_armor": 6, "damage_flat": 2}, [pas("gatekeepers_chain")], None, {}, "Once it barred a gate. Now it bars a step."),
     ("lodestone_aegis", "Lodestone Aegis", "ARTIFACT", (["warded_mantle", "ward_banner"], 140, 400), {"magic_barrier": 14, "magic_resist": 0.10}, [pas("lodestone_aegis")], None, {}, "Spells bend toward it like iron to a magnet."),
     ("shieldwall_standard", "Shieldwall Standard", "ARTIFACT", (["war_standard", "rally_horn"], 130, 400), {"physical_armor": 4, "spd_bonus": 1}, [pas("shieldwall_standard")], None, {}, "Where it is planted, the line holds."),
+    ("overwound_spring", "Overwound Spring", "ARTIFACT", (["gale_rod", "warded_tome"], 120, 380), {"int_bonus": 1, "memory_bonus": 1, "magic_barrier": 10}, [pas("overwound_spring")], None, {}, "Wound past the click. It hums."),
+    ("spillway_cup", "Spillway Cup", "ARTIFACT", (["cinder_wand", "thornroot_wand"], 130, 370), {"damage_flat": 1, "hp_bonus": 3}, [pas("spillway_cup")], None, {}, "It is never quite full and never quite empty."),
+    ("smolderglass", "Smolderglass", "ARTIFACT", (["cinder_wand", "sages_lens"], 100, 360), {"int_bonus": 2, "charge_bonus": 0.15, "damage_flat": 1}, [pas("smolderglass")], None, {}, "A coal caught in glass. It never cools."),
+    ("longshot_prism", "Longshot Prism", "ARTIFACT", (["gale_rod", "scholars_band", "mind_knot"], 135, 360), {"int_bonus": 2, "memory_bonus": 1, "magic_barrier": 4, "charge_bonus": 0.05}, [pas("longshot_prism")], None, {}, "Look through it and the far hill is close."),
+    ("groundreaders_lens", "Groundreader's Lens", "ARTIFACT", (["thornroot_wand", "warded_mantle"], 120, 370), {"magic_barrier": 10, "magic_resist": 0.10, "hp_bonus": 3, "move_bonus": -1}, [pas("groundreaders_lens")], None, {}, "Held low, it shows what the soil remembers."),
+    ("reprisal_veil", "Reprisal Veil", "ARTIFACT", (["ward_banner", "vigil_band"], 160, 350), {"magic_barrier": 8, "wis_bonus": 1, "barrier_regen": 1}, [pas("reprisal_veil")], None, {}, "Each spell it stops, it keeps."),
+    ("quickwhisper_locket", "Quickwhisper Locket", "ARTIFACT", (["silver_bell", "veil_cloak"], 130, 370), {"dex_bonus": 1, "wis_bonus": 1, "magic_barrier": 8}, [pas("quickwhisper_locket")], None, {}, "It answers before the question ends."),
+    ("spectrum_prism", "Spectrum Prism", "ARTIFACT", (["gale_rod", "frostglass_wand", "scholars_band"], 100, 400), {"int_bonus": 2, "magic_barrier": 6, "charge_bonus": 0.05}, [pas("spectrum_prism")], None, {}, "No two faces throw the same colour."),
+    ("concord_thurible", "Concord Thurible", "ARTIFACT", (["menders_censer", "silver_bell"], 150, 360), {"wis_bonus": 1, "hp_bonus": 4}, [pas("concord_thurible")], None, {}, "Two can breathe its smoke. Never one."),
+    ("shatterbell", "Shatterbell", "ARTIFACT", (["hush_censer", "cinder_wand"], 100, 370), {"wis_bonus": 1, "magic_barrier": 4, "damage_flat": 1}, [pas("shatterbell")], None, {}, "Struck once, every cracked thing nearby answers."),
+    ("overflow_phial", "Overflow Phial", "ARTIFACT", (["warded_tome", "tally_rod", "mind_knot"], 125, 380), {"memory_bonus": 2, "magic_barrier": 10, "hp_bonus": 4}, [pas("overflow_phial")], None, {}, "Brimming, and it means to stay that way."),
+    ("windstep_boots", "Windstep Boots", "ARTIFACT", (["gale_rod", "veil_cloak"], 120, 370), {"int_bonus": 1, "dex_bonus": 1, "magic_barrier": 4}, [pas("windstep_boots")], None, {}, "The laces are tied with a breath."),
 ]
 
 # --- weapon lines: T2 rods from a T1 staff, and every T3 from its T2 plus War Pick Head --------------------------

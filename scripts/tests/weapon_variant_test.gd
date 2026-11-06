@@ -18,7 +18,10 @@ const FILES := {WV.FURY: "fury_engine", WV.REAPER: "reapers_meter", WV.COIL: "st
 		WV.CLEAVER: "cleaver_teeth", WV.BRAZIER: "radiant_brazier", WV.SUNDER: "sundering_chain", WV.SURGE: "spellsurge_crown",
 		WV.ANVIL: "anvil_plate", WV.CHALLENGE: "challengers_mark", WV.RAMPART: "rampart_ledger", WV.SPITE: "spite_plate",
 		WV.STANDFAST: "standfast_greaves", WV.GUARDIAN: "guardians_pledge", WV.GRUDGE: "grudgekeeper", WV.GATE: "gatekeepers_chain",
-		WV.LODESTONE: "lodestone_aegis", WV.SHIELDWALL: "shieldwall_standard"}
+		WV.LODESTONE: "lodestone_aegis", WV.SHIELDWALL: "shieldwall_standard",
+		WV.SPRING: "overwound_spring", WV.SPILL: "spillway_cup", WV.SMOLDER: "smolderglass", WV.LONGSHOT: "longshot_prism",
+		WV.GROUNDREAD: "groundreaders_lens", WV.REPRISAL: "reprisal_veil", WV.QUICK: "quickwhisper_locket", WV.SPECTRUM: "spectrum_prism",
+		WV.CONCORD: "concord_thurible", WV.SHATTER: "shatterbell", WV.OVERFLOW: "overflow_phial", WV.WINDSTEP: "windstep_boots"}
 
 var fails := 0
 
@@ -39,6 +42,7 @@ func _init() -> void:
 	_test_sunder()
 	_test_surge()
 	_test_tanks()
+	_test_mages()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -424,3 +428,135 @@ func _test_tanks() -> void:
 	b = _arena([u, ally, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
 	WV.after_action(b, u, _skill(), [], Vector2i(7, 7))
 	_check("shieldwall: an ally within 3 restores 4 Armor (light melee)", ally.physical_armor == 4)
+
+func _magic(energy := 0, dice := "") -> Ability:
+	var a := _big(energy, true)
+	a.damage_dice = dice
+	return a
+
+func _test_mages() -> void:
+	# Overwound Spring: 3 more ticks for +30%; a hit while charging removes the bonus.
+	var u := _wearer(WV.SPRING, "ember_staff")
+	var v := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var b := _arena([u, v])
+	var spell := _magic()
+	_check("spring: a staff's cast takes 3 more ticks", WV.extra_ticks(u, spell) == 3 and u.item_state.has(&"wound"))
+	WV.tag_now = "cast"
+	_check("spring: the cast deals +30%", WV.damage(b, u, v, spell, 20) == 26)
+	WV.tag_now = ""
+	u.item_state.erase(&"wound")
+	_check("spring: no wind-up, no bonus", WV.damage(b, u, v, spell, 20) == 20)
+
+	# Spillway Cup: the overkill hits the nearest other unit.
+	u = _wearer(WV.SPILL, "ember_staff")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var near := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	b = _arena([u, v, near])
+	var rows := WV.spill(b, u, v, _magic(), 7)
+	_check("spill: 7 past its HP hits the nearest unit", rows.size() == 1 and near.hp == 33)
+	_check("spill: capped at 10", WV.spill(b, u, v, _magic(), 30).size() == 1 and near.hp == 23)
+
+	# Smolderglass: a spell Torments; the burn ticks at its turn start; Wet ends it.
+	u = _wearer(WV.SMOLDER, "ember_staff")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	v.hp = 100
+	v.max_hp = 100
+	b = _arena([u, v])
+	WV.on_hit(b, u, v, _magic())
+	_check("smolder: a spell Torments for 4% of max HP", v.item_state.get(&"torment", 0) == 4 and v.item_state.get(&"torment_turns", 0) == 2)
+	WV.on_turn_start(b, v)
+	_check("smolder: it burns at the target's turn start", v.hp == 96)
+	v.add_status(Tuning.STATUS_WET, 1)
+	WV.on_turn_start(b, v)
+	_check("smolder: Wet puts it out", v.hp == 96 and not v.item_state.has(&"torment"))
+
+	# Longshot Prism: +20% at 4 or more tiles, -20% within 2.
+	u = _wearer(WV.LONGSHOT, "ember_staff")
+	var far := _bare(Unit.Side.ENEMY, Vector2i(1, 6))
+	var close := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([u, far, close])
+	_check("longshot: +20% far away", WV.damage(b, u, far, _magic(), 20) == 24)
+	_check("longshot: -20% close in", WV.damage(b, u, close, _magic(), 20) == 16)
+
+	# Groundreader's Lens: the school's ground next to the target meets magic's condition.
+	u = _wearer(WV.GROUNDREAD, "ember_staff")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 4))
+	b = _arena([u, v])
+	_check("groundreader: no ground, no condition", WV.ground_near(u, v, &"cinder") == "")
+	b.field.apply(&"oil", [Vector2i(4, 5)])
+	_check("groundreader: oil next to the target counts for Cinder", WV.ground_near(u, v, &"cinder") != "")
+
+	# Reprisal Veil: a hit Barrier fully absorbs gives a Ward; a hit to HP clears them.
+	u = _wearer(WV.REPRISAL, "ember_staff")
+	var e := _armed(Vector2i(2, 1))
+	b = _arena([u, e])
+	WV._mage_hurt(u, _magic(), {"to_defense": 5, "to_core": 0})
+	WV._mage_hurt(u, _magic(), {"to_defense": 5, "to_core": 0})
+	_check("reprisal: two absorbed spells give 2 Wards", u.item_state.get(&"ward", 0) == 2)
+	_check("reprisal: the next spell deals +4", WV.damage(b, u, e, _magic(), 10) == 14)
+	WV._mage_hurt(u, _magic(), {"to_defense": 0, "to_core": 3})
+	_check("reprisal: a hit to HP clears them", not u.item_state.has(&"ward"))
+
+	# Quickwhisper Locket: Instants cost 1 less as reactions, 1 more on the unit's own turn.
+	u = _wearer(WV.QUICK, "ember_staff")
+	e = _armed(Vector2i(5, 1))
+	b = _arena([u, e])
+	var instant := _magic()
+	instant.set("instant", true)
+	instant.ap_cost = 2.0
+	b.current = u
+	_check("quick: an Instant costs 1 more on its own turn", is_equal_approx(u.ap_cost_of(instant), 3.0))
+	b.current = e
+	_check("quick: and 1 less as a reaction", is_equal_approx(u.ap_cost_of(instant), 1.0))
+
+	# Spectrum Prism: a new school +4, a repeat -20%.
+	u = _wearer(WV.SPECTRUM, "longsword")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(5, 1))])
+	var cinder := _magic()
+	cinder.set("discipline", &"cinder")
+	cinder.set("skill_id", &"t1")
+	_check("spectrum: a school not used this turn deals +4", WV.damage(b, u, v, cinder, 20) == 24)
+	WV.after_action(b, u, cinder, [], v.cell)
+	_check("spectrum: the same school again deals 20% less", WV.damage(b, u, v, cinder, 20) == 16)
+
+	# Concord Thurible: a heal on an ally gives you both +2 on the next skill.
+	u = _wearer(WV.CONCORD, "ember_staff")
+	var ally := _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	v = _bare(Unit.Side.ENEMY, Vector2i(6, 6))
+	b = _arena([u, ally, v])
+	var mend := _magic(0, "1d8")
+	mend.set("heals", true)
+	WV.on_support(b, u, mend, [ally])
+	_check("concord: both get +2", u.item_state.get(&"concord", 0) == 2 and ally.item_state.get(&"concord", 0) == 2)
+	_check("concord: an ally with no item gets it too", WV.damage(b, ally, v, _magic(), 10) == 12)
+
+	# Shatterbell: a spell on 3 Fracture spends them and hits the enemies next to it.
+	u = _wearer(WV.SHATTER, "ember_staff")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var side := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	b = _arena([u, v, side])
+	v.fracture_stacks = 3
+	var side_before := side.hp + side.magic_barrier
+	WV.on_hit(b, u, v, _magic())
+	_check("shatter: spends 3 Fracture", v.fracture_stacks == 0)
+	_check("shatter: the enemy next to it takes damage and gains 1 Fracture", side.hp + side.magic_barrier < side_before and side.fracture_stacks >= 1)
+
+	# Overflow Phial: a lost pip becomes +3 on the next skill or spell.
+	u = _wearer(WV.OVERFLOW, "longsword")
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(5, 1))])
+	WV.on_pip_lost(u)
+	WV.on_pip_lost(u)
+	_check("overflow: two lost pips give +6", WV.damage(b, u, v, _magic(), 10) == 16)
+	_check("overflow: light melee also gets +1 Move a pip", WV.move_bonus(u) == 2)
+	_check("overflow: its Rupture is 1 tile wider", WV.rupture_radius_bonus(u) == 1)
+
+	# Windstep Boots: after a skill, 2 free tiles if the walk ends farther from the nearest enemy.
+	u = _wearer(WV.WINDSTEP, "ember_staff", Vector2i(3, 3))
+	v = _bare(Unit.Side.ENEMY, Vector2i(4, 3))
+	b = _arena([u, v])
+	WV.after_action(b, u, _magic(), [], v.cell)
+	_check("windstep: closer gives nothing", WV.free_walk_tiles(b, u, Vector2i(4, 4)) == 0)
+	_check("windstep: farther gives 2 free tiles", WV.free_walk_tiles(b, u, Vector2i(1, 3)) == 2)
+	_check("windstep: once a turn", WV.free_walk_tiles(b, u, Vector2i(1, 3)) == 0)

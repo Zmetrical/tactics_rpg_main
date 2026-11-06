@@ -121,7 +121,7 @@ static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 	if move_aim.is_valid() and Opportunities.is_move_action(ability):
 		return move_aim.call(user, ability, from, aim)
 	var d := Grid.distance(from, aim)
-	if d > range_of(user, ability):
+	if d > range_of(user, ability) + WeaponVariants.aim_range_bonus(user, ability, aim):
 		return false
 	var form := form_of(user, ability)
 	if form.is_empty():
@@ -211,7 +211,12 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 		return forced
 	var weapon := attacker.weapon_for(ability)
 	if ability.damage_type == Ability.DamageType.MAGICAL:
-		return _ground_condition(target, _school_of(ability, weapon))
+		var school := _school_of(ability, weapon)
+		var on := _ground_condition(target, school)
+		return on if on != "" else WeaponVariants.ground_near(attacker, target, school)
+	var read := WeaponVariants.ground_weapon(attacker, target)
+	if read != "":
+		return read
 	if weapon == null:
 		return ""
 	match weapon.weapon_type:

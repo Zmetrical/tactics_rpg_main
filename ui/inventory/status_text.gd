@@ -81,6 +81,11 @@ const ITEM_STATES := [
 	[&"surge_lit", "Spellsurge", "SURG", "The next weapon attack this turn deals +2."],
 	[&"sunder_ac", "Sundered", "SUND", "-1 AC per stack: everyone hits this unit more often."],
 	[&"rampart", "Rampart", "RAMP", "Rampart Ledger stacks: the first landed weapon attack this turn turns them into Armor."],
+	[&"ward", "Ward", "WARD", "Reprisal Veil: the next skill or spell deals +2 a stack. A hit to HP clears them."],
+	[&"torment", "Tormented", "TORM", "Smolderglass: takes this much magic damage at its turn start. Being Wet ends it."],
+	[&"overflow", "Overflow", "OVFL", "Overflow Phial: the next skill or spell deals +3 a stack."],
+	[&"concord", "Concord", "CONC", "Concord Thurible: the next skill or spell deals this much more."],
+	[&"windstep", "Windstep", "WIND", "Windstep Boots: tiles of walking that cost no AP this turn, if the walk ends in the right place."],
 	[&"grudge", "Grudge", "GRDG", "Grudgekeeper: extra damage this turn from the stacks enemies put on this unit."],
 ]
 

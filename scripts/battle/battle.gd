@@ -147,6 +147,7 @@ func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
 	field = Battlefield.new(p_grid)
 	grid = p_grid
 	Rules.map = p_grid
+	WeaponVariants.current_battle = self
 	Rules.move_aim = _move_aim_legal
 	units.assign(p_units)
 	for u in units:
@@ -547,7 +548,7 @@ func move_unit(unit: Unit, dest: Vector2i) -> bool:
 	var path := grid.path_to(info["prev"], unit.cell, dest)
 	_keep_undo(unit)
 	# The whole walk is paid on the click (the HUD already previewed the cost on hover), not step by step.
-	unit.pay_walk(int(dist[dest]))
+	unit.pay_walk(maxi(int(dist[dest]) - WeaponVariants.free_walk_tiles(self, unit, dest), 0))
 	await _walk(unit, path)
 	return true
 
@@ -950,7 +951,7 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 	cast.caster = user
 	cast.ability = ability
 	cast.cell = cell
-	cast.ticks_left = user.charge_ticks_for(ability)
+	cast.ticks_left = user.charge_ticks_for(ability) + WeaponVariants.extra_ticks(user, ability)
 	_cast_counter += 1
 	cast.order = _cast_counter
 	cast.target = locked_unit
@@ -1096,8 +1097,11 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			log_message.emit("%s takes %d of the blow for %s" % [cover[0].unit_name, share, v.unit_name])
 			results.append(_apply_damage(user, cover[0], share, {}, ability.damage_type))
 			results.append_array(WeaponVariants.guard_push(self, cover[0], user))
+		var hp_before := v.hp
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
+		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
+			results.append_array(WeaponVariants.spill(self, user, v, ability, int(hit_row["report"].get("to_core", 0)) - hp_before))
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
 		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
 		if v.side != user.side and dealt > 0 and not info.get("success", false):
@@ -1160,6 +1164,7 @@ func _earn_energy(user: Unit, ability: Ability, yielder: Unit, killed: bool, tie
 		log_message.emit("%s gains %s Energy" % [user.unit_name, Energy.NAMES[user.energy_type]])
 		return true
 	log_message.emit("%s's Battery is full: Energy lost" % user.unit_name)
+	WeaponVariants.on_pip_lost(user)
 	return false
 
 ## A unit that falls holding enough Energy explodes, on friends and foes alike. The rows join whichever action caused it (_take_ruptures).
@@ -1171,7 +1176,7 @@ func _rupture(victim: Unit) -> void:
 	if held < Tuning.RUPTURE_MIN_PIPS:
 		return
 	var big := held >= Tuning.RUPTURE_BIG_PIPS
-	var radius := Tuning.RUPTURE_BIG_RADIUS if big else Tuning.RUPTURE_RADIUS
+	var radius := (Tuning.RUPTURE_BIG_RADIUS if big else Tuning.RUPTURE_RADIUS) + WeaponVariants.rupture_radius_bonus(victim)
 	var dmg := Rules.roll_dice(rng, Tuning.RUPTURE_BIG_DICE if big else Tuning.RUPTURE_DICE)
 	var damage_type := Ability.DamageType.MAGICAL if type == Energy.Type.ARCANE or type == Energy.Type.DIVINE else Ability.DamageType.PHYSICAL
 	log_message.emit("%s's Battery ruptures!" % victim.unit_name)

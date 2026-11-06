@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/hush_censer.tres" id="part_hush_censer"]
+[ext_resource type="Resource" path="res://data/items/cinder_wand.tres" id="part_cinder_wand"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"shatterbell"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Shatterbell"
+item_type = 1
+description = "Struck once, every cracked thing nearby answers."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_hush_censer"), ExtResource("part_cinder_wand")])
+combine_gold = 100
+wis_bonus = 1
+magic_barrier = 4
+damage_flat = 1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

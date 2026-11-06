@@ -128,6 +128,7 @@ static func run_active(battle: Object, user: Unit, a: Ability, cell: Vector2i) -
 	battle.ability_used.emit(user, a, cell)
 	battle.log_message.emit("%s uses %s" % [user.unit_name, a.display_name])
 	var results := _apply(battle, user, a, cell, victims)
+	WeaponVariants.on_support(battle, user, a, victims)
 	_consume(user, slot)
 	results.append_array(battle._take_ruptures())
 	battle._undo = {}   # the AP is spent: a walk taken back must not refund it

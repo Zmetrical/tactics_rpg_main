@@ -321,6 +321,18 @@ Recipes appear from depth 6. Never on reward cards.
 | Gatekeeper's Chain | Ironshod Greaves + Breaker Charm + 160 | 400 | +1 Move, +6 Physical Armor, +2 damage. Tank: opportunity attacks deal more and Slow |
 | Lodestone Aegis | Warded Mantle + Ward Banner + 140 | 400 | +14 Magic Barrier, +10% magic resist. Tank: skills aimed at you restore Barrier, the first hit each round deals less |
 | Shieldwall Standard | War Standard + Rally Horn + 130 | 400 | +4 Physical Armor, +1 SPD. Tank: your skills restore allies' Armor |
+| Overwound Spring | Gale Rod + Warded Tome + 120 | 380 | +1 INT, +1 memory, +10 Magic Barrier. Mage: pays in damage for time (item_design.md "Mage items") |
+| Spillway Cup | Cinder Wand + Thornroot Wand + 130 | 370 | +1 damage, +3 HP. Mage: pays in overkill (item_design.md "Mage items") |
+| Smolderglass | Cinder Wand + Sage's Lens + 100 | 360 | +2 INT, +15% charge speed, +1 damage. Mage: pays in damage over time (item_design.md "Mage items") |
+| Longshot Prism | Gale Rod + Scholar's Band + Mind Knot + 135 | 360 | +2 INT, +1 memory, +4 Magic Barrier, +5% charge speed. Mage: pays in distance (item_design.md "Mage items") |
+| Groundreader's Lens | Thornroot Wand + Warded Mantle + 120 | 370 | +10 Magic Barrier, +10% magic resist, +3 HP, -1 Move. Mage: pays in advantage (item_design.md "Mage items") |
+| Reprisal Veil | Ward Banner + Vigil Band + 160 | 350 | +8 Magic Barrier, +1 WIS, +1 Barrier each turn. Mage: pays in turning defense into damage (item_design.md "Mage items") |
+| Quickwhisper Locket | Silver Bell + Veil Cloak + 130 | 370 | +1 DEX, +1 WIS, +8 Magic Barrier. Mage: pays in reactions (item_design.md "Mage items") |
+| Spectrum Prism | Gale Rod + Frostglass Wand + Scholar's Band + 100 | 400 | +2 INT, +6 Magic Barrier, +5% charge speed. Mage: pays in alternating schools (item_design.md "Mage items") |
+| Concord Thurible | Mender's Censer + Silver Bell + 150 | 360 | +1 WIS, +4 HP. Mage: pays in ally support (item_design.md "Mage items") |
+| Shatterbell | Hush Censer + Cinder Wand + 100 | 370 | +1 WIS, +4 Magic Barrier, +1 damage. Mage: pays in spreading fracture (item_design.md "Mage items") |
+| Overflow Phial | Warded Tome + Tally Rod + Mind Knot + 125 | 380 | +2 memory, +10 Magic Barrier, +4 HP. Mage: pays in a full battery (item_design.md "Mage items") |
+| Windstep Boots | Gale Rod + Veil Cloak + 120 | 370 | +1 INT, +1 DEX, +4 Magic Barrier. Mage: pays in free walking (item_design.md "Mage items") |
 
 ## Cursed
 

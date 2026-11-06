@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/gale_rod.tres" id="part_gale_rod"]
+[ext_resource type="Resource" path="res://data/items/veil_cloak.tres" id="part_veil_cloak"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"windstep_boots"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Windstep Boots"
+item_type = 1
+description = "The laces are tied with a breath."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_gale_rod"), ExtResource("part_veil_cloak")])
+combine_gold = 120
+int_bonus = 1
+dex_bonus = 1
+magic_barrier = 4
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

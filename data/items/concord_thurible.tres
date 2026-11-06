@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/menders_censer.tres" id="part_menders_censer"]
+[ext_resource type="Resource" path="res://data/items/silver_bell.tres" id="part_silver_bell"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"concord_thurible"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Concord Thurible"
+item_type = 1
+description = "Two can breathe its smoke. Never one."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_menders_censer"), ExtResource("part_silver_bell")])
+combine_gold = 150
+wis_bonus = 1
+hp_bonus = 4
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

@@ -5,6 +5,7 @@ extends Node3D
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const BiomeData = preload("res://scripts/battle/biome_data.gd")
 const EncounterBuilder = preload("res://scripts/run/encounter_builder.gd")
@@ -373,6 +374,7 @@ func _wire_hud() -> void:
 			hud.pause_requested.emit())
 	hud.aim_tier_up_requested.connect(_on_aim_tier_up)
 	hud.lock_mode_changed.connect(_set_lock_mode)
+	hud.wind_changed.connect(_set_wind)
 	hud.confirm_cancelled.connect(_on_confirm_cancelled)
 	reaction_prompt.answered.connect(_on_reaction_answered)
 	reaction_prompt.picked.connect(_on_reactor_picked)
@@ -708,6 +710,16 @@ func _confirming() -> bool:
 ## Tells the forecast box what the buttons should show.
 func _push_lock_mode() -> void:
 	hud.set_lock_mode(lock_on_unit, not _confirming() or _unit_at(_pending_cell) != null)
+	var cur: Unit = battle.current if battle != null else null
+	hud.set_wind_mode(WeaponVariants.can_wind(cur), WeaponVariants.wind_on(cur))
+
+## Overwound Spring's wind-up for the unit whose turn it is: the WIND button and the K key land here.
+func _set_wind(on: bool) -> void:
+	if battle == null or battle.current == null or not WeaponVariants.can_wind(battle.current):
+		return
+	WeaponVariants.set_wind(battle.current, on)
+	battle.log_message.emit("Overwound Spring: %s" % ("winds up" if on else "no wind-up"))
+	_push_lock_mode()
 
 ## One left click while aiming a spell. Commits the cast once every aim step is answered.
 func _spell_click(sess: SpellTargeting, cell: Vector2i) -> void:
@@ -1082,6 +1094,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and aiming and _player_turn():
 		if event.keycode == KEY_L:
 			_set_lock_mode(not lock_on_unit)   # same as the TILE / UNIT buttons on the forecast box
+		elif event.keycode == KEY_K and battle.current != null:
+			_set_wind(not WeaponVariants.wind_on(battle.current))   # same as the WIND button
 		elif _tier_for_key(event.keycode) > 0 and _session() != null:
 			_set_aim_tier(_tier_for_key(event.keycode))
 	elif event.is_action_pressed("ui_accept") and aiming and _player_turn() and _session() != null:

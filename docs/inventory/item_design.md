@@ -467,7 +467,7 @@ Owner's list of 2026-11-07, built the same day. Twelve tier 3 items, 350 to 400,
 | Overflow Phial | Warded Tome + Tally Rod + Mind Knot + 125 | 380 | +2 memory, +10 Magic Barrier, +4 HP | A full Battery |
 | Windstep Boots | Gale Rod + Veil Cloak + 120 | 370 | +1 INT, +1 DEX, +4 Magic Barrier | Free walking |
 
-**Overwound Spring.** Core: A charged skill or spell you start takes 3 more ticks and deals +30%. Any damage you take while it charges removes the bonus, but the ticks stay.
+**Overwound Spring.** Core: when you start a charged skill or spell, you may wind it up (the WIND button, or K): 3 more ticks for +30%. Any damage you take while it charges removes the bonus, but the ticks stay.
 
 | Group | Line |
 |---|---|
@@ -577,7 +577,7 @@ Pairs with Longshot Prism and Overwound Spring. Loses when you're cornered, or t
 
 ### How the mage items are built
 
-- **Overwound Spring is always on.** The owner's text said "you may add 3 ticks"; the game has no place to choose it yet, so every charged skill or spell winds up. A toggle on the cast is a follow-up.
+- **Overwound Spring's wind-up is a choice.** While aiming a charged skill or spell, a WIND button sits beside TILE and UNIT on the forecast box, and K toggles it. It stays as set for the battle. An enemy wearer winds up only when no hostile is within 3 tiles.
 - **Groundreader's Lens** reads the ground beside the target through `WeaponVariants.current_battle`, the battle now running, since `Rules` has no battlefield of its own.
 - **Windstep Boots** takes its free tiles off the walk's price when you click. The walkable tiles on the board still shade at the full price.
 - **Concord Thurible** gives its bonus to an ally who carries no item, so `WeaponVariants.damage` runs for any unit holding a Concord bonus.

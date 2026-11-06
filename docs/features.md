@@ -163,6 +163,7 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 | G | Regroup | |
 | H | Drink a flask | |
 | L | Level-up cards | Tile or unit lock on a charged skill |
+| K | | Overwound Spring: wind up a charged skill (also the WIND button) |
 | M | Overview map | |
 | I | Gear and skills | Gear and skills |
 | V | | Hold to show every enemy attack tile |

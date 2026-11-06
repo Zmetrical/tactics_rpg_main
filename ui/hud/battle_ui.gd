@@ -29,6 +29,8 @@ signal aim_tier_up_requested
 ## The TILE / UNIT buttons on the forecast box (charged casts only). true = follow the unit. The game decides
 ## whether it is allowed and pushes the result back through set_lock_mode().
 signal lock_mode_changed(lock_on_unit: bool)
+## The forecast box's WIND button: Overwound Spring's wind-up on or off.
+signal wind_changed(on: bool)
 ## CANCEL on the target panel: back to target selection, no AP spent, nothing sent to combat.
 signal confirm_cancelled
 ## The Esc button with nothing left to back out of: battle_view takes back the walk, or asks for the pause menu.
@@ -167,6 +169,7 @@ func _ready() -> void:
 	_target_panel.cancelled.connect(_cancel_confirm)
 	_target_panel.forecast_changed.connect(_forecast_box.show_forecast)
 	_forecast_box.lock_mode_changed.connect(lock_mode_changed.emit)
+	_forecast_box.wind_changed.connect(wind_changed.emit)
 	_apply()
 
 ## camera: the stage camera. anchor_provider: Callable(subject) -> Vector3, the world point a panel
@@ -304,6 +307,10 @@ func _fly_cost(ability: Ability, tier: int) -> void:
 ## (the picked tile has nobody on it).
 func set_lock_mode(lock_on_unit: bool, unit_available := true) -> void:
 	_forecast_box.set_lock(lock_on_unit, unit_available)
+
+## Overwound Spring's WIND button: shown for a wearer, down when it will wind up.
+func set_wind_mode(available: bool, on: bool) -> void:
+	_forecast_box.set_wind(available, on)
 
 ## The aim finished backing out (targeting cancelled): back to the plain bar.
 func aim_cancelled() -> void:

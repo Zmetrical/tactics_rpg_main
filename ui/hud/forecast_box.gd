@@ -13,6 +13,8 @@ const Palette = preload("res://ui/theme/gbc_palette.gd")
 
 ## The player pressed TILE (false) or UNIT (true).
 signal lock_mode_changed(lock_on_unit: bool)
+## The player pressed WIND: Overwound Spring's wind-up on (true) or off.
+signal wind_changed(on: bool)
 
 @onready var _title: Label = %FcTitle
 @onready var _hit: Label = %FcHit
@@ -27,6 +29,8 @@ signal lock_mode_changed(lock_on_unit: bool)
 @onready var _lock_unit: Button = %LockUnit
 
 var _lock_on_unit := false
+var _wind: Button   # Overwound Spring's wind-up, in the lock row; shown only for a wearer
+var _wind_available := false
 var _unit_available := true   # false: no unit on the picked tile, so UNIT can't be chosen
 var _last: Dictionary = {}
 var _advantage: Label
@@ -42,7 +46,21 @@ func _ready() -> void:
 	_lock_unit.button_group = group
 	_lock_tile.pressed.connect(func() -> void: lock_mode_changed.emit(false))
 	_lock_unit.pressed.connect(func() -> void: lock_mode_changed.emit(true))
+	_wind = Button.new()
+	_wind.toggle_mode = true
+	_wind.text = "WIND"
+	_wind.tooltip_text = "Overwound Spring: more ticks for more damage. A hit while it charges loses the bonus. Key: K"
+	_wind.focus_mode = Control.FOCUS_NONE
+	_wind.visible = false
+	_lock_row.add_child(_wind)
+	_wind.toggled.connect(func(on: bool) -> void: wind_changed.emit(on))
 	_refresh_lock()
+
+## Whether the WIND button shows (the caster wears Overwound Spring), and whether it is down.
+func set_wind(available: bool, on: bool) -> void:
+	_wind_available = available
+	_wind.visible = available
+	_wind.set_pressed_no_signal(on)
 
 ## What the lock buttons show. unit_available = false greys UNIT out (a unit lock needs a unit on the tile).
 func set_lock(on_unit: bool, unit_available := true) -> void:

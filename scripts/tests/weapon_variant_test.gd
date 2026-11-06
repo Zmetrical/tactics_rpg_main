@@ -440,7 +440,12 @@ func _test_mages() -> void:
 	var v := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
 	var b := _arena([u, v])
 	var spell := _magic()
-	_check("spring: a staff's cast takes 3 more ticks", WV.extra_ticks(u, spell) == 3 and u.item_state.has(&"wound"))
+	_check("spring: no wind-up unless chosen", WV.extra_ticks(u, spell) == 0 and not u.item_state.has(&"wound"))
+	WV.set_wind(u, true)
+	_check("spring: a staff's wound-up cast takes 3 more ticks", WV.extra_ticks(u, spell) == 3 and u.item_state.has(&"wound"))
+	var foe := _wearer(WV.SPRING, "ember_staff", Vector2i(2, 2))
+	foe.side = Unit.Side.ENEMY
+	_check("spring: an enemy with a hostile within 3 tiles doesn't wind up", WV.extra_ticks(foe, spell) == 0)
 	WV.tag_now = "cast"
 	_check("spring: the cast deals +30%", WV.damage(b, u, v, spell, 20) == 26)
 	WV.tag_now = ""

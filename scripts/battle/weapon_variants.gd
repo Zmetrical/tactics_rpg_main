@@ -148,7 +148,7 @@ const CARDS := {
 		Group.HEAVY: ["6 Physical Armor.", {Weapons.Type.AXE: "Allies next to you restore 3 more."}],
 		Group.RANGED: ["Radius 4.", {Weapons.Type.BOW: "2 more when your condition is met."}],
 		Group.STAFF: ["Restores Magic Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
-	SPRING: {"core": "A charged skill or spell you start takes 3 more ticks and deals +30%. Any damage you take while it charges removes the bonus, but the ticks stay.",
+	SPRING: {"core": "When you start a charged skill or spell, you may wind it up (WIND, or K): 3 more ticks for +30% damage. Any damage you take while it charges removes the bonus, but the ticks stay.",
 		Group.LIGHT: ["2 more ticks for +25% instead.", {Weapons.Type.DAGGER: "You are Obscured while it charges."}],
 		Group.STAFF: ["As the core.", {0: "+40% instead when your condition is met."}]},
 	SPILL: {"core": "When your skill or spell drops an enemy, the damage past its HP, up to 10, hits the nearest other unit within 3 tiles. That can be an ally.",
@@ -1511,9 +1511,34 @@ static func _mage_hurt(victim: Unit, a: Ability, report: Dictionary) -> void:
 		elif counts and int(report.get("to_defense", 0)) > 0:
 			victim.item_state[&"ward"] = mini(_stacks(victim, &"ward") + 1, 3)
 
-## Battle._commit_cast: extra ticks Overwound Spring adds, and the bonus it winds.
+## Overwound Spring's wind-up choice (the WIND button and the K key while aiming a charged cast). It stays as set
+## for the battle. Enemies choose for themselves in extra_ticks.
+static func can_wind(u: Unit) -> bool:
+	return u != null and has(u, SPRING)
+
+static func wind_on(u: Unit) -> bool:
+	return u != null and bool(u.item_state.get(&"wind_choice", false))
+
+static func set_wind(u: Unit, on: bool) -> void:
+	if u != null:
+		u.item_state[&"wind_choice"] = on
+
+## An enemy winds up only when no hostile stands within 3 tiles, since a hit while charging loses the bonus.
+static func _ai_winds(u: Unit) -> bool:
+	if current_battle == null:
+		return false
+	for e: Unit in _enemies(current_battle, u):
+		if Grid.distance(e.cell, u.cell) <= 3:
+			return false
+	return true
+
+## Battle._commit_cast: extra ticks Overwound Spring adds, and the bonus it winds. Only when the caster chose to wind up.
 static func extra_ticks(u: Unit, a: Ability) -> int:
 	if not has(u, SPRING) or not _magic_act(u, a):
+		return 0
+	var winds := wind_on(u) if u.side == Unit.Side.PLAYER else _ai_winds(u)
+	if not winds:
+		u.item_state.erase(&"wound")
 		return 0
 	var light := group(u) == Group.LIGHT
 	u.item_state[&"wound"] = 0.25 if light else 0.3

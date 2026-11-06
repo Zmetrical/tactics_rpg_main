@@ -199,7 +199,7 @@ Read against this guide on 2026-11-07, to fix when skills are next tuned:
 
 ## Skills in the game
 
-Every skill in `SkillCatalog._rows()` (`scripts/skills/skill_catalog.gd`), read from the code on 2026-11-07, after the Warrior line's rework (`docs/decisions/combat/2026-11-07-warrior-skills.md`). When this list and the code disagree, the code wins: fix this list. Numbers are first-pass values.
+Every skill in `SkillCatalog._rows()` (`scripts/skills/skill_catalog.gd`), read from the code on 2026-11-07, after the Fighter line's rework (`docs/decisions/combat/2026-11-07-warrior-skills.md`). When this list and the code disagree, the code wins: fix this list. Numbers are first-pass values.
 
 How to read the columns:
 - **Needs:** the discipline ranks to learn it, then a named recruit for a personal skill, then the weapons it needs wielded. MELEE is Sword, Spear, Axe or Mace. BLADES is Dagger or Sword. LIGHT is Dagger, Bow or Crossbow. SHOTS is Bow or Crossbow. Magic needs no weapon.
@@ -207,7 +207,7 @@ How to read the columns:
 - **Lands:** "now", or the ticks a charged skill waits (ceil(100 / charge speed)).
 - **Roll:** Attack is d20 against AC with the named stat. Save is the target's save with the named stat; a passed save halves the damage. Sure hit has no roll.
 - **Consumes stacks:** the skill spends Armor Shred or Fracture for a status tier (`SkillCatalog.CONSUMERS`). Every other damaging skill only builds stacks.
-- **Riders** (Warrior line, `SkillDef`): `push_tiles` pushes straight back (a blocked push bumps for 3), `pull_tiles` pulls toward the user, `spd_down` lowers SPD until the target's next turn starts, `challenges` puts on Challenged, `swaps` trades tiles with an ally in a clear line, `leaps` lands next to the target first. They land only on a hit that wasn't missed or saved.
+- **Riders** (Fighter line, `SkillDef`): `push_tiles` pushes straight back (a blocked push bumps for 3), `pull_tiles` pulls toward the user, `spd_down` lowers SPD until the target's next turn starts, `challenges` puts on Challenged, `swaps` trades tiles with an ally in a clear line, `leaps` lands next to the target first. They land only on a hit that wasn't missed or saved.
 - **Instant:** also usable as a reaction, at 1 AP more.
 
 ### Warrior / Vanguard (STR)

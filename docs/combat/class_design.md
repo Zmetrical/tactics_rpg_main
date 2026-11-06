@@ -29,6 +29,7 @@ A class does **not** set stat requirements on gear (there are none), the skills 
 ### 2. Lines and promotion
 
 - **Four lines** of three classes: a base class and two promotions (owner, 2026-11-02, Fire Emblem style).
+- **A line is named after a class, never a discipline** (owner, 2026-11-07): the Fighter line (Fighter, Knight, Champion), the Assassin line (Scout, Assassin, Marksman), the Mage line (Mage, Battlemage, Stormcaller) and the Acolyte line (Acolyte, Druid, War Priest). The Assassin line starts as a Scout. Discipline names (Warrior, Rogue, Ranger...) are only for skill trees.
 - **Promotion at level 4**, no item needed, 1 of 2. It is stored on the unit and can't be undone.
 - **Promotion only adds**: a weapon, and sometimes a better armor type or Move. It never takes a weapon away, so it always feels like a gain. Promoted classes list every weapon of their base class.
 - **The line shares its disciplines** (the Stormcaller is the one exception: it swaps Cinder for Tempest). So the skills split a line by weapon, armor and Move, not by discipline.
@@ -44,9 +45,9 @@ Inside each discipline, skills belong to an archetype (`scripts/skills/disciplin
 
 | Line | Discipline | Archetype | Its job |
 |---|---|---|---|
-| Warrior | Warrior | Vanguard | Go in first: leap or reach in, hit an area, start the Armor Shred |
+| Fighter | Warrior | Vanguard | Go in first: leap or reach in, hit an area, start the Armor Shred |
 | | | Sentinel | Hold a tile: push, Challenge, Restrain, open enemies for allies, swap in front of them |
-| Rogue / Ranger | Rogue | Assassin | Burst one target from the right spot, the weapon's condition and Exposed |
+| Assassin | Rogue | Assassin | Burst one target from the right spot, the weapon's condition and Exposed |
 | | | Skirmisher | Cheap hits that keep the unit moving |
 | | Ranger | Deadeye | Hit hard from far away, from height |
 | | | Pathfinder | Control the grid: traps, oil, Restrained |
@@ -74,10 +75,10 @@ Plate's 2 Barrier is the Knight and War Priest's built-in weakness against caste
 
 | Line | Type |
 |---|---|
-| Fighter, Knight, Champion | Combat |
-| Scout, Assassin, Marksman | Technique |
-| Mage, Battlemage, Stormcaller | Arcane |
-| Acolyte, Druid, War Priest | Divine |
+| Fighter line: Fighter, Knight, Champion | Combat |
+| Assassin line: Scout, Assassin, Marksman | Technique |
+| Mage line: Mage, Battlemage, Stormcaller | Arcane |
+| Acolyte line: Acolyte, Druid, War Priest | Divine |
 
 A skill's first pip must be its own type or the user's, so a line spends its own Energy most easily.
 
@@ -85,12 +86,12 @@ A skill's first pip must be its own type or the user's, so a line spends its own
 
 | Class | Line | Armor | Move | Weapons | Disciplines | Off-hand | Promotes to |
 |---|---|---|---|---|---|---|---|
-| **Fighter** | Warrior | Mail | 4 | Sword, Spear | Warrior | Shield | Knight, Champion |
-| Knight | Warrior | Plate | 3 | + Mace | Warrior | Shield | |
-| Champion | Warrior | Mail | 5 | + Axe | Warrior | Shield | |
-| **Scout** | Rogue / Ranger | Unarmored | 5 | Dagger, Bow | Rogue, Ranger | | Assassin, Marksman |
-| Assassin | Rogue / Ranger | Unarmored | 6 | + Sword | Rogue, Ranger | | |
-| Marksman | Rogue / Ranger | Mail | 4 | + Crossbow | Rogue, Ranger | | |
+| **Fighter** | Fighter | Mail | 4 | Sword, Spear | Warrior | Shield | Knight, Champion |
+| Knight | Fighter | Plate | 3 | + Mace | Warrior | Shield | |
+| Champion | Fighter | Mail | 5 | + Axe | Warrior | Shield | |
+| **Scout** | Assassin | Unarmored | 5 | Dagger, Bow | Rogue, Ranger | | Assassin, Marksman |
+| Assassin | Assassin | Unarmored | 6 | + Sword | Rogue, Ranger | | |
+| Marksman | Assassin | Mail | 4 | + Crossbow | Rogue, Ranger | | |
 | **Mage** | Mage | Unarmored | 4 | Staff | Cinder, Torrent | Tome | Battlemage, Stormcaller |
 | Battlemage | Mage | Mail | 4 | + Sword | Cinder, Torrent | Tome | |
 | Stormcaller | Mage | Unarmored | 4 | + Dagger | Torrent, Tempest | Tome | |
@@ -106,8 +107,8 @@ Growth odds per class are in `docs/combat/stats_design.md` section 2.
 
 | Line | Set | Status |
 |---|---|---|
-| Warrior | 15 skills, plus Counter Cut and Brace and the personal skills | Reworked 2026-11-07 (`docs/decisions/combat/2026-11-07-warrior-skills.md`) |
-| Rogue / Ranger | The original catalog skills | Not reworked yet |
+| Fighter | 15 skills, plus Counter Cut and Brace and the personal skills | Reworked 2026-11-07 (`docs/decisions/combat/2026-11-07-warrior-skills.md`) |
+| Assassin | The original catalog skills | Not reworked yet |
 | Mage | The original catalog skills | Not reworked yet |
 | Acolyte | The original catalog skills | Not reworked yet |
 
@@ -140,7 +141,7 @@ These are examples read from the table, not a closed list: a new class names its
 
 ### 3. The promotion and archetype choices are real (criteria C2)
 
-- **Promotion and archetype multiply:** two promotions times the line's archetypes is the number of ways a line plays (four in the Warrior line). Each should be worth picking somewhere.
+- **Promotion and archetype multiply:** two promotions times the line's archetypes is the number of ways a line plays (four in the Fighter line). Each should be worth picking somewhere.
 - **An archetype gets at least 3 skills** in its line's set, so a player can lean into it (the skill-set prompt asks for this).
 
 - **The two promotions pull apart:** one should play differently from the other, not better. Today each pair splits by armor and Move (heavier and slower, or lighter and faster) and by the weapon it adds.

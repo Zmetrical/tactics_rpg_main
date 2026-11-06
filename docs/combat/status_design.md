@@ -22,13 +22,15 @@ Every table below says which kind it holds.
 
 ### 1. Negative statuses come in three tiers
 
-The game already climbs in three steps, from stacks (`Unit.apply_cascading_status`). A new negative status takes the tier of what it takes away:
+The tier is **how severe the status is** (owner, 2026-11-07). The game's stack tiers already climb this way (`Unit.apply_cascading_status`):
 
-| Tier | What it takes away | Today |
-|---|---|---|
-| 1 | A number: resist, damage, a stat | Weakened: -10% resist of the hit's type, no stacks spent |
-| 2 | Part of one action: walking, AP per action | Crippled, 3 stacks: Slowed (Shred, half the tiles per AP) or Strained (Fracture, abilities cost +1 AP) |
-| 3 | A whole action, or the turn | Broken, 5 stacks: Stunned (Shred, loses the next turn) or Silenced (Fracture, no magic next turn). Both give attackers Advantage |
+| Tier | How severe | The test | Today |
+|---|---|---|---|
+| 1 | Mild | The unit still plays its turn as it planned, a little worse | Weakened: -10% resist of the hit's type |
+| 2 | Serious | The unit has to change its plan: it walks less, acts less, or hits much less | Crippled, 3 stacks: Slowed (half the tiles per AP) or Strained (abilities cost +1 AP) |
+| 3 | Severe | The unit loses its turn, a whole kind of action, or control of what it does | Broken, 5 stacks: Stunned (loses the next turn) or Silenced (no magic next turn). Both give attackers Advantage |
+
+When unsure, ask how much of the victim's next turn is gone. A little is tier 1, a lot is tier 2, all of it or a whole kind of action is tier 3.
 
 - A tier 3 status lasts **one turn** of the victim. It takes the turn or a whole kind of action, so longer is too much.
 - A tier 3 status comes only from 5 stacks or from a combination (rule 4). One cheap hit never gives it.
@@ -109,40 +111,40 @@ Item haste (`haste_walk`, double tiles per AP this turn) and Rally (+AP next tur
 
 ## Negative status ideas
 
-The owner's list, put in tiers by rule 1 and written in the game's terms. "Needs a decision" means it touches a rule only the owner can change.
+The owner's list, put in tiers by how severe each one is (rule 1) and written in the game's terms. "Needs a decision" means it touches a rule only the owner can change.
 
-### Tier 1: a number
+### Tier 1: mild
 
 | Idea | In the game's terms | Verdict |
 |---|---|---|
-| Burning | Fire damage at turn start while it lasts, and -15% magic resist | Fits. Today fire is ground only; a Burning status would follow a unit off the fire |
-| Weak | -2 STR mod and -50% weapon damage | Fits at a smaller number: -50% is a tier 2 loss |
-| Blinded | -2 range and -35% hit chance | Fits, but -35% is near a whole action: try -20% |
+| Burning | Fire damage at turn start while it lasts, -15% magic resist | Fits. Today fire is ground only; a Burning status would follow a unit off the fire |
 | Diseased | -3 CON mod, so lower max HP while it lasts | Fits. Max HP comes back when it ends |
-| Decaying | Healing deals damage instead | Fits. It answers healers, and needs the AI to know it |
 
-### Tier 2: part of an action
+### Tier 2: serious
 
 | Idea | In the game's terms | Verdict |
 |---|---|---|
 | Shocked | -1 AP at the next turn start, and -2 AC. Shocked again, or Wet while Shocked, makes Stunned | Fits rule 4: water and lightning already meet on the ground |
 | Chilled | Each AP walks a third less, and -2 AC. Chilled again, or Wet while Chilled, makes Frozen | Fits rule 4: water and cold already make ice |
+| Weak | -2 STR mod and -50% weapon damage | Fits |
+| Blinded | -2 range and -35% hit chance | Fits |
 | Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Fits. The name is taken: Crippled is the game's tier 2 step. Call it Rooted |
+| Tethered | Can't walk away from a tile or a unit; can still attack | Fits. It is Rooted with an anchor |
 | Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | In. The -1 AP part is Shocked's, so leave it out |
+| Decaying | Healing deals damage instead | Fits. It takes healing away from the unit's side, and needs the AI to know it |
 
-### Tier 3: a whole action or the turn
+### Tier 3: severe
 
 | Idea | In the game's terms | Verdict |
 |---|---|---|
-| Muted | No spells next turn | In, as Silenced. Scrolls are item actives, and those ignore Silence today |
-| Atrophy | No weapon attacks or weapon skills next turn; spells and item actives still work | Fits. It takes a whole kind of action, so it is Silenced's physical twin |
 | Frozen | From Chilled and Wet: loses its next turn, attackers have Advantage. A boss loses 2 AP | Fits: Stunned's magic twin, from the ground |
+| Muted | No spells next turn | In, as Silenced. Scrolls are item actives, and those ignore Silence today |
+| Atrophy | No weapon attacks or weapon skills next turn; spells and item actives still work | Fits: Silenced's physical twin |
 | Locked (Disable) | The last skill it used can't be used next turn | Fits |
-| Taunted | Can't use skills that heal, buff or protect, next turn | Fits. "3 turns" breaks the one-turn rule |
+| Taunted | Can't use skills that heal, buff or protect | Fits. The owner's 3 turns is longer than the one turn of other tier 3 statuses: needs a decision |
 | Encore | Must repeat its last action next turn, if it can | Needs a decision: it takes the enemy's choice away, and the AI must handle it |
-| Preserver (Muted, Atrophied, Tethered and cut off from the ground at once) | Muted, Atrophied and cut off from the ground (tier 3), plus Tethered (tier 2), in one | Out as one status: it is more than a whole turn. Each part can be its own status |
-| Tethered | Can't walk away from a tile or a unit; can still attack | Tier 2 by rule 1: it limits walking only. It is Rooted with an anchor |
 | Delayed | Its next turn comes later on the charge timeline | Fits. Turn order is the charge timeline (`ROUND_TICKS`), so "later" is a number of ticks |
+| Preserver | Muted, Atrophied, Tethered and cut off from the ground at once: no spells, no weapon actions, no walking away, no help from surfaces or height (the game has no cover), no ally buffs | The most severe status. It needs the rarest source, such as 5 stacks of both types, and a boss version |
 
 Swap and Pull are skills, not statuses: see `docs/combat/skill_design.md`.
 

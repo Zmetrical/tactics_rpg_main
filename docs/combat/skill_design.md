@@ -1,6 +1,6 @@
 # Skill design
 
-How to add a skill, what a skill may cost, and what the game already has. How skills are learned and stored is in `docs/combat/skills.md`. This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
+How to design a skill, what a skill may cost, and every skill the game has. How skills are learned and stored is in `docs/combat/skills.md`. This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
 
 - `docs/decisions/combat/2026-11-03-ap-energy-economy.md` and `docs/combat/action_points.md`: AP, Energy and cooldowns.
 - `docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md`: instants and reactions.
@@ -8,7 +8,7 @@ How to add a skill, what a skill may cost, and what the game already has. How sk
 - `docs/decisions/combat/2026-11-03-weapon-identity.md`: skills keep their own aim but read the wielded weapon.
 - `docs/direction/game_design_criteria.md`, section 5: classes and builds.
 
-The "Skill ideas" section is the owner's idea list of 2026-11-07, sorted by Claude. Its verdicts are proposals, not decisions.
+"The rules" are what the game does today. "Designing a skill" is the guide for making a good one. It is drawn from those rules, the criteria and the catalog's own patterns, written by Claude on 2026-11-07, and open to the owner's changes. The "Skill ideas" section is the owner's idea list of 2026-11-07; its verdicts are proposals, not decisions.
 
 ## The rules
 
@@ -54,6 +54,136 @@ Only what `SkillDef` already has, unless a new field is agreed (`docs/combat/ski
 - As a reaction it costs 1 AP more, plus any walking, and only in a reaction window.
 - Attacker's side: an instant dealing damage of the window's stack type. Hit unit's side: a defensive instant.
 - The current list is in the reactions decision.
+
+## Designing a skill
+
+Work through these in order. Each one is a question to answer in the skill's row before it goes in the catalog.
+
+### 1. Start from the archetype's job
+
+A skill does its archetype's job, so two skills from different archetypes play differently. The jobs come from `scripts/skills/discipline.gd`, in the game's terms:
+
+| Discipline / archetype | Its job | What it plays with | Built today |
+|---|---|---|---|
+| Warrior / Vanguard | Go in first: reach a target, hit an area, start the Armor Shred | Reach, area, Restrained | Leaping Strike, Shockwave Slam |
+| Warrior / Sentinel | Hold a tile: answer attacks, open the enemy for allies, refill an ally's Armor | CON, Exposed, Armor | Iron Rebuke, Anchor Smash, Counter Cut, Brace |
+| Rogue / Assassin | Burst one target from the right spot | The weapon's condition, Exposed | Backstab, Death Mark |
+| Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away | Skirmish Cut, Sidearm Shot, Opening Slash |
+| Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions | Aimed Shot, Headshot, Pin Shot |
+| Ranger / Pathfinder | Control the grid: where enemies can stand and walk | Traps, oil, Restrained | Snare Shot, Briar Trap, Oil Flask |
+| Tempest | Artillery: the longest range, through water | Wind, lightning, water, charge | Gale Lance, Static Field, Spark |
+| Torrent | Soak, then execute | Wet, water, cold, Barrier | Drench, Glacial Spike, Ice Shard, Water Ward |
+| Cinder | Close-range fire that also hurts allies | Fire, oil, area | Flame Arc, Pyre Burst, Flash |
+| Verdant | Protect and enchant | Healing, Cleanse, brambles, Restrained, buffs | Thorn Lash, Vine Snare, Mend, Cleanse, Thorn Flick, Battle Hymn |
+| Tremor | Disrupt: break the ground and build Fracture | Rubble, area, Fracture | Seismic Jolt, Rending Quake, Ground Snap, Stone Skin |
+
+The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's taunts and intercepts, Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. A skill for one of these needs the effect first ("The rules", rule 4).
+
+### 2. It asks the player one question
+
+Before the numbers, write the question the skill asks. If the answer is always "the nearest enemy", the skill is a weapon attack.
+
+| Question | Example |
+|---|---|
+| Where do I stand? | Backstab: behind the target, for the Dagger's condition |
+| Who do I hit? | Death Mark: which enemy the party should finish |
+| How close are my allies? | Flame Arc: it burns them too |
+| Where will they be later? | Briar Trap: it springs a few ticks after it is laid |
+| What ground is there? | Static Field: everyone in the water joined to the tile |
+| What did we set up? | Glacial Spike: was the target made Wet first? |
+
+### 3. Setup and payoff
+
+A setup skill makes the target or the ground ready; a payoff spends it. Each school should have at least one of each, and the pairs are named in the skill's notes.
+
+| Setup | Payoff | Through |
+|---|---|---|
+| Drench, Frost Dart, Steam Burst, water ground | Glacial Spike, Storm Surge (x1.5 against Wet) | Wet |
+| Water ground | Static Field (hits everyone in joined water) | The ground |
+| Oil Flask | Flame Arc, Pyre Burst, any fire | Fire races through oil |
+| Death Mark, Anchor Smash, Shield Bash | Any attack | Exposed: Advantage |
+| Snare Shot, Thorn Lash, Vine Snare, Mudslide, Shockwave Slam | Any attack | Restrained: Advantage |
+| Any damaging skill (stacks) | The skills in `SkillCatalog.CONSUMERS` | Armor Shred or Fracture: tiers 2 and 3 |
+
+- **A payoff across disciplines is good.** It makes two units of the party plan together.
+- **A payoff with no setup in reach is dead.** If only a class that can't learn the setup can learn the payoff, change one of them.
+
+### 4. The power budget
+
+A skill gets power from some levers and pays with others. Add a power lever, add a cost lever.
+
+| Power | Cost |
+|---|---|
+| Bigger dice | More AP (2, rarely 3) |
+| Area (radius 1 or 2) | Energy (0 to 3) |
+| Range | Longer cooldown (up to 4) |
+| A status, and its turns | More memory (up to 3) |
+| Leaving ground | A charge, so the target can walk out |
+| Spending stacks for a tier | A save instead of an attack, or lower accuracy |
+| No roll (sure hit) | Hitting allies too |
+| Being an instant | A weapon group it needs, or a position |
+
+The catalog's own pattern, read on 2026-11-07:
+
+| Kind | Energy | Memory | Cooldown | Dice |
+|---|---|---|---|---|
+| Rank 1 | 0, sometimes 1 | 1 | 1 or 2 | 1d4 to 2d6 |
+| Rank 2 | 1 to 3 | 2 or 3 | 2 to 4 | 1d8 to 3d8, or a status or area |
+| 3 Energy (Headshot, Pyre Burst, Rending Quake) | 3 | 3 | 4 | The biggest in their discipline |
+| Hybrid | 1 or 2 | 2 | 3 | Rank 2 size, plus a cross-school effect |
+| Instant | 0 or 1 | 1 | 2 or 3 | 1d6 to 1d8, or a refill or buff |
+| Personal | 0 | 1 | 1 or 2 | A rank 1 skill with one twist |
+| AP 1 | 0 or 1 | 1 | 1 to 3 | 1d4 to 1d6: setup, not damage |
+
+### 5. Pick the roll
+
+| Roll | Use it for | Why |
+|---|---|---|
+| Attack (d20 against AC) | One target, most physical skills | It reads AC, the weapon's condition and the forecast's hit chance. It can miss |
+| Save (the target's d20) | Areas and big magic | A passed save still takes half, so an area never misses everyone. A met condition makes the save worse |
+| Sure hit | Small setup and support: 1d4 to 1d6, statuses, heals, buffs | It is the setup's reliability. Never on a big hit |
+
+### 6. Charge is a cost the enemy can see
+
+- **Charge a skill that hits big or wide:** about 5 to 8 ticks today (Gale Lance 5, Storm Surge 5, Pyre Burst 6, Steam Burst 6, Static Field 7, Glacial Spike 8, Rending Quake 8). Briar Trap's 4 is a trap's delay.
+- **A tile lock** hits whoever stands there when it lands. **A unit lock** follows the unit and is cancelled if it dies.
+- **The lock shows on the board,** so the enemy can walk out. A charged skill is a puzzle about where they will be, not a slower attack.
+
+### 7. Allies are in the way
+
+- Areas and shapes hit everyone in them, allies too. The card says so ("Allies and the caster are caught too" on fire).
+- That is a cost, not a bug: it makes where the party stands a decision (criteria T1).
+- A status rider may land on enemies only ("Enemies hit are Restrained"). Say it on the card.
+
+### 8. Build-variety tests
+
+Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energy skill must pass all of them. A rank 1 skill may be a plain tool, but must touch one other system.
+
+| Test | What it means for a skill | Passes | Fails |
+|---|---|---|---|
+| It changes a decision | Where you stand, who you hit or when you act | Backstab wants you behind | Skirmish Cut: a cut for damage |
+| It touches another system | The ground, stacks, a status, the weapon's condition, or an ally | Static Field reads joined water | A bigger number with nothing else |
+| It plays differently per weapon | A physical skill reads the wielded weapon's condition and matchup, so two families use it differently | Leaping Strike with a Spear or an Axe | One that ignores the weapon |
+| It pairs | It is a setup or a payoff (guideline 3) | Drench and Glacial Spike | A skill that sets up nothing and spends nothing |
+| Nothing is strictly better | It beats its neighbours somewhere, by cost, range, area or roll | Aimed Shot (cheap, 8 range) against Headshot (3 Energy, 2d8) | Same cost, more damage |
+| It has a cost | Guideline 4: a power lever paid with a cost lever | Pyre Burst: 3 Energy, a charge, and allies burn | A big area for 0 Energy and cooldown 1 |
+| The enemy can see it | Its lock, its ground and its status show on the board and in the forecast | Briar Trap's tile | A hidden effect |
+| The AI can use it | `ai_brain.gd` can score it, so enemies with it play it | Every catalog skill today | An effect the brain can't score |
+
+### 9. The card
+
+- One sentence, with `{dmg}` for the damage and the game's terms: Armor Shred, Fracture, Wet, Exposed, Restrained, the surface names.
+- Name the status and its turns: "Restrained for 1 turn".
+- Say who it catches: "every unit within 1 tile", "enemies hit", "allies and the caster are caught too".
+- Put only numbers on the card that the code holds (`SkillDef`), so they can't drift.
+
+### Where the catalog falls short today
+
+Read against this guide on 2026-11-07, to fix when skills are next tuned:
+- **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Hook Cut, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). They read the weapon's condition, but nothing else asks a question.
+- **Leaping Strike doesn't leap:** it hits at range 3. Leaps are not built.
+- **Iron Rebuke says "retaliating"** but is a plain hit that scales with CON. Retaliation is not built.
+- **Sentinel has no protector skill** apart from Brace, because taunts and intercepts are not built.
 
 ## Skills in the game
 

@@ -129,18 +129,18 @@ The owner's list, put in tiers by rule 1 and written in the game's terms. "Needs
 | Chilled | Each AP walks a third less, and -2 AC. Chilled again, or Wet while Chilled, makes Frozen | Fits rule 4: water and cold already make ice |
 | Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Fits. The name is taken: Crippled is the game's tier 2 step. Call it Rooted |
 | Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | In. The -1 AP part is Shocked's, so leave it out |
-| Atrophy | No weapon attacks or weapon skills; spells and item actives still work | Tier 3 by rule 1, since it takes a whole kind of action. It is Silenced's physical twin |
-| Muted | No spells | In, as Silenced. Scrolls are item actives, and those ignore Silence today |
 
 ### Tier 3: a whole action or the turn
 
 | Idea | In the game's terms | Verdict |
 |---|---|---|
+| Muted | No spells next turn | In, as Silenced. Scrolls are item actives, and those ignore Silence today |
+| Atrophy | No weapon attacks or weapon skills next turn; spells and item actives still work | Fits. It takes a whole kind of action, so it is Silenced's physical twin |
 | Frozen | From Chilled and Wet: loses its next turn, attackers have Advantage. A boss loses 2 AP | Fits: Stunned's magic twin, from the ground |
 | Locked (Disable) | The last skill it used can't be used next turn | Fits |
 | Taunted | Can't use skills that heal, buff or protect, next turn | Fits. "3 turns" breaks the one-turn rule |
 | Encore | Must repeat its last action next turn, if it can | Needs a decision: it takes the enemy's choice away, and the AI must handle it |
-| Preserver (Muted, Atrophied, Tethered and cut off from the ground at once) | Four tier 3 statuses in one | Out as one status: it is more than a whole turn. Each part can be its own status |
+| Preserver (Muted, Atrophied, Tethered and cut off from the ground at once) | Muted, Atrophied and cut off from the ground (tier 3), plus Tethered (tier 2), in one | Out as one status: it is more than a whole turn. Each part can be its own status |
 | Tethered | Can't walk away from a tile or a unit; can still attack | Tier 2 by rule 1: it limits walking only. It is Rooted with an anchor |
 | Delayed | Its next turn comes later on the charge timeline | Fits. Turn order is the charge timeline (`ROUND_TICKS`), so "later" is a number of ticks |
 

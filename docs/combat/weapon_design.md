@@ -51,7 +51,7 @@ From itemization "Weapon lines":
 
 - Every tier keeps its family's form and weakness.
 - A die step is +2 sides (`derived_attack`). That is why odd dice exist: Kingsbane 1d14, The Widow's Edge 1d5.
-- A T3 effect either pushes the family's identity further (Gravel Maul pushes 2, Stormwatch Bow +1 range, staffs leave their school's ground) or trades a cost for power (Kingsbane +5 damage, -1 max AP; The Widow's Edge +4 damage, -6 HP).
+- Today's T3 effects do one of two things, and these are examples of each. Some push the family's identity further (Gravel Maul pushes 2, Stormwatch Bow +1 range, staffs leave their school's ground). Others trade a cost for power (Kingsbane +5 damage, -1 max AP; The Widow's Edge +4 damage, -6 HP). A new T3 may do something else, as long as it keeps the family's form and weakness.
 - Itemization prices T3 for the carry: the one unit a run builds around.
 
 ### 4. Who can use it

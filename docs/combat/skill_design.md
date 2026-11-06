@@ -57,11 +57,13 @@ Only what `SkillDef` already has, unless a new field is agreed (`docs/combat/ski
 
 ## Designing a skill
 
+**How to read the tables in this guide.** A table headed "in the game" or "today", or that says it is the full list, holds everything the game has now. Every other table of names is examples: it shows the idea, and a new design may use anything that follows the rule above it.
+
 Work through these in order. Each one is a question to answer in the skill's row before it goes in the catalog.
 
 ### 1. Start from the archetype's job
 
-A skill does its archetype's job, so two skills from different archetypes play differently. The jobs come from `scripts/skills/discipline.gd`, in the game's terms:
+A skill does its archetype's job, so two skills from different archetypes play differently. The jobs come from `scripts/skills/discipline.gd`, in the game's terms. The job is the rule. "What it plays with" is what the archetype uses today, not a limit: a new skill may bring a new tool, as long as it does the job.
 
 | Discipline / archetype | Its job | What it plays with | Built today |
 |---|---|---|---|
@@ -81,7 +83,7 @@ The blurbs also name jobs with no skill yet, because the effect isn't built: Sen
 
 ### 2. It asks the player one question
 
-Before the numbers, write the question the skill asks. If the answer is always "the nearest enemy", the skill is a weapon attack.
+Before the numbers, write the question the skill asks. If the answer is always "the nearest enemy", the skill is a weapon attack. The questions below are common ones, as examples; any real choice counts.
 
 | Question | Example |
 |---|---|
@@ -95,6 +97,8 @@ Before the numbers, write the question the skill asks. If the answer is always "
 ### 3. Setup and payoff
 
 A setup skill makes the target or the ground ready; a payoff spends it. Each school should have at least one of each, and the pairs are named in the skill's notes.
+
+The table shows the pairs in the game today, as examples, not the only ways. A setup can be any status, surface, stack, position or buff a later action reads, and a payoff is anything that reads it. A new status or surface (`docs/combat/status_design.md`) makes new pairs possible.
 
 | Setup | Payoff | Through |
 |---|---|---|
@@ -110,7 +114,7 @@ A setup skill makes the target or the ground ready; a payoff spends it. Each sch
 
 ### 4. The power budget
 
-A skill gets power from some levers and pays with others. Add a power lever, add a cost lever.
+A skill gets power from some levers and pays with others. Add a power lever, add a cost lever. The table lists the levers the game has today. A new lever is fine if it is a real gain or a real cost the player can see.
 
 | Power | Cost |
 |---|---|
@@ -123,7 +127,7 @@ A skill gets power from some levers and pays with others. Add a power lever, add
 | No roll (sure hit) | Hitting allies too |
 | Being an instant | A weapon group it needs, or a position |
 
-The catalog's own pattern, read on 2026-11-07:
+The catalog's own pattern, read on 2026-11-07. It is a starting point for a new skill's numbers, observed and not a limit: a skill may break it if its cost or condition pays for it.
 
 | Kind | Energy | Memory | Cooldown | Dice |
 |---|---|---|---|---|
@@ -145,7 +149,7 @@ The catalog's own pattern, read on 2026-11-07:
 
 ### 6. Charge is a cost the enemy can see
 
-- **Charge a skill that hits big or wide:** about 5 to 8 ticks today (Gale Lance 5, Storm Surge 5, Pyre Burst 6, Steam Burst 6, Static Field 7, Glacial Spike 8, Rending Quake 8). Briar Trap's 4 is a trap's delay.
+- **Charge a skill that hits big or wide,** or one that should give the enemy time to answer. Today's charged skills wait about 5 to 8 ticks (Gale Lance 5, Storm Surge 5, Pyre Burst 6, Steam Burst 6, Static Field 7, Glacial Spike 8, Rending Quake 8). Briar Trap's 4 is a trap's delay.
 - **A tile lock** hits whoever stands there when it lands. **A unit lock** follows the unit and is cancelled if it dies.
 - **The lock shows on the board,** so the enemy can walk out. A charged skill is a puzzle about where they will be, not a slower attack.
 
@@ -157,7 +161,7 @@ The catalog's own pattern, read on 2026-11-07:
 
 ### 8. Build-variety tests
 
-Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energy skill must pass all of them. A rank 1 skill may be a plain tool, but must touch one other system.
+Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energy skill must pass all of them. A rank 1 skill may be a plain tool, but must touch one other system. The tests are the rule; the Passes and Fails columns are one example each.
 
 | Test | What it means for a skill | Passes | Fails |
 |---|---|---|---|
@@ -172,7 +176,7 @@ Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energ
 
 ### 9. The card
 
-- One sentence, with `{dmg}` for the damage and the game's terms: Armor Shred, Fracture, Wet, Exposed, Restrained, the surface names.
+- One sentence, with `{dmg}` for the damage and the game's own terms, such as Armor Shred, Fracture, Wet, Exposed, Restrained and the surface names.
 - Name the status and its turns: "Restrained for 1 turn".
 - Say who it catches: "every unit within 1 tile", "enemies hit", "allies and the caster are caught too".
 - Put only numbers on the card that the code holds (`SkillDef`), so they can't drift.
@@ -321,6 +325,8 @@ How to read the columns:
 | Stone Skin | 1 Tremor | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 CON and WIS mods through its next turn. |
 
 ### Not in the catalog
+
+The full list of actions a unit has outside the skill catalog.
 
 | Action | Rule | Where |
 |---|---|---|

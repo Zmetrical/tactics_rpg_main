@@ -19,7 +19,7 @@ The "AI ideas" section is the owner's idea list of 2026-11-07, sorted by Claude.
 
 ### 2. One brain, different weights
 
-`scripts/battle/ai_brain.gd` scores every place to stand and every action from there, then takes the best. Each enemy type weighs the same terms differently (`scripts/battle/ai_roles.gd`):
+`scripts/battle/ai_brain.gd` scores every place to stand and every action from there, then takes the best. Each enemy type weighs the same terms differently (`scripts/battle/ai_roles.gd`). Both tables are the full list today. A new role is a new row of weights; a new term is new code in the brain.
 
 | Role | Cares most about |
 |---|---|

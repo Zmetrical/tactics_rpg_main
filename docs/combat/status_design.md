@@ -20,6 +20,8 @@ Every table below says which kind it holds.
 
 ## The rules
 
+**How to read the tables in this guide.** A table headed "in the game" or "today", or that says it is the full list, holds everything the game has now. Every other table of names is examples: it shows the idea, and a new design may use anything that follows the rule above it.
+
 ### 1. Negative statuses come in three tiers
 
 The tier is **how severe the status is** (owner, 2026-11-07). The game's stack tiers already climb this way (`Unit.apply_cascading_status`):
@@ -30,13 +32,15 @@ The tier is **how severe the status is** (owner, 2026-11-07). The game's stack t
 | 2 | Serious | The unit has to change its plan: it walks less, acts less, or hits much less | Crippled, 3 stacks: Slowed (half the tiles per AP) or Strained (abilities cost +1 AP) |
 | 3 | Severe | The unit loses its turn, a whole kind of action, or control of what it does | Broken, 5 stacks: Stunned (loses the next turn) or Silenced (no magic next turn). Both give attackers Advantage |
 
-When unsure, ask how much of the victim's next turn is gone. A little is tier 1, a lot is tier 2, all of it or a whole kind of action is tier 3.
+The "Today" column shows the game's stack tiers as examples of each tier. When unsure, ask how much of the victim's next turn is gone. A little is tier 1, a lot is tier 2, all of it or a whole kind of action is tier 3.
 
 - A tier 3 status lasts **one turn** of the victim. It takes the turn or a whole kind of action, so longer is too much.
 - A tier 3 status comes only from 5 stacks or from a combination (rule 4). One cheap hit never gives it.
 - A boss resists losing its turn: a Stun takes 2 AP instead (`STUN_RESIST_AP_LOSS`). Every new tier 3 status needs its boss version.
 
 ### 2. How a status is put on
+
+The ways the game has today. A new way (an aura, a reaction, a scene object) is fine if it follows the bullets below.
 
 | Way | Rule | Where |
 |---|---|---|
@@ -55,7 +59,7 @@ When unsure, ask how much of the victim's next turn is gone. A little is tier 1,
 - **A number the player can read.** "Each AP walks half as far", not "slowed".
 - **Cleanse removes a bad status, and Still blocks one** (`docs/combat/combat_stats.md`, "Item effects"). A new bad status follows both.
 - **Statuses scale skill damage.** A skill may deal more to a status (`vs_status`), as Glacial Spike does to Wet. A status gives Advantage only if it is Exposed, Restrained, Stunned or Silenced; a new one needs the owner's yes.
-- **It uses the game's own terms.** The game has no dodge, so "dodging" is AC or hit chance. It has two resistances, physical and magic, not one per element. "Movement speed" is tiles per AP.
+- **It uses the game's own terms.** For example, the game has no dodge, so "dodging" is AC or hit chance. It has two resistances, physical and magic, not one per element. "Movement speed" is tiles per AP.
 
 ### 4. Combinations
 
@@ -69,7 +73,7 @@ The ground already combines: water and cold make ice, fire on water makes smoke,
 
 Proposed rules, drawn from the buffs the game has (Battle Hymn, Stone Skin, Still, Spines). Not owner decisions yet.
 
-- **It gives one thing, as a number:** a stat mod, max Armor or Barrier, Move, range, hit chance, or a refill each turn.
+- **It gives one thing, as a number,** such as a stat mod, max Armor or Barrier, Move, range, hit chance, or a refill each turn.
 - **It lasts through the unit's next turn,** like Battle Hymn, unless its card says how many turns.
 - **The same buff doesn't stack:** the strongest counts, as with item effects. Two different buffs do stack.
 - **A stat buff is a mod, not a score.** Battle Hymn gives +2 to the STR, DEX and INT mods. The item limit of +3 per stat counts items only, not buffs.

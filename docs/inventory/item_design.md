@@ -92,7 +92,7 @@ Each such item has up to three layers, and the card shows only the live ones:
 
 ### 6. Build variety: an item must not be boring
 
-Owner rule of 2026-11-06. Items and weapons together are where builds differ, so a tier 3 item has to be worth building around. Dota 2, League of Legends and Hades are the models for what makes an item good, not a list to copy. Read each test as a question to answer before the item goes in the spec.
+Owner rule of 2026-11-06. Items and weapons together are where builds differ, so a tier 3 item has to be worth building around. Dota 2, League of Legends and Hades are the models for what makes an item good, not a list to copy. Read each test as a question to answer before the item goes in the spec. The tests are the rule; the Passes and Fails columns are one example each, not the only ways to pass or fail.
 
 | Test | Taken from | What it means here | Passes | Fails |
 |---|---|---|---|---|

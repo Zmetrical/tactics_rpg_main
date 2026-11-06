@@ -174,6 +174,15 @@ ROWS = [
     ("shatterbell", "Shatterbell", "ARTIFACT", (["hush_censer", "cinder_wand"], 100, 370), {"wis_bonus": 1, "magic_barrier": 4, "damage_flat": 1}, [pas("shatterbell")], None, {}, "Struck once, every cracked thing nearby answers."),
     ("overflow_phial", "Overflow Phial", "ARTIFACT", (["warded_tome", "tally_rod", "mind_knot"], 125, 380), {"memory_bonus": 2, "magic_barrier": 10, "hp_bonus": 4}, [pas("overflow_phial")], None, {}, "Brimming, and it means to stay that way."),
     ("windstep_boots", "Windstep Boots", "ARTIFACT", (["gale_rod", "veil_cloak"], 120, 370), {"int_bonus": 1, "dex_bonus": 1, "magic_barrier": 4}, [pas("windstep_boots")], None, {}, "The laces are tied with a breath."),
+    ("openers_gauntlet", "Opener's Gauntlet", "ARTIFACT", (["veil_cloak", "hunters_eye"], 130, 400), {"dex_bonus": 1, "accuracy_bonus": 5}, [pas("openers_gauntlet")], None, {}, "It never lands the last blow, only the first."),
+    ("sandglass_rivet", "Sandglass Rivet", "ARTIFACT", (["rally_horn", "breaker_charm"], 110, 400), {"dex_bonus": 1, "spd_bonus": -1}, [pas("sandglass_rivet")], None, {}, "Struck, the sand inside runs slow."),
+    ("wide_chalice", "Wide Chalice", "ARTIFACT", (["ward_banner", "sages_lens"], 130, 400), {"int_bonus": 1, "wis_bonus": 1}, [pas("wide_chalice")], None, {}, "What spills from it knows its friends."),
+    ("drovers_crook", "Drover's Crook", "ARTIFACT", (["gale_rod", "hunters_eye"], 140, 400), {"int_bonus": 1, "accuracy_bonus": 5, "move_bonus": -1}, [pas("drovers_crook")], None, {}, "Bent to bring strays home."),
+    ("watchmans_lantern", "Watchman's Lantern", "ARTIFACT", (["war_standard", "ward_banner"], 140, 400), {"wis_bonus": 1, "spd_bonus": -1}, [pas("watchmans_lantern")], None, {}, "It flares before the blow, never after."),
+    ("hunting_horn", "Hunting Horn", "ARTIFACT", (["rally_horn", "ripper_hook"], 130, 400), {"dex_bonus": 1, "damage_flat": 1}, [pas("hunting_horn")], None, {}, "One note, and every head turns the same way."),
+    ("spite_pennant", "Spite Pennant", "ARTIFACT", (["silver_bell", "spined_mail"], 160, 400), {"wis_bonus": 1, "physical_armor": 4, "magic_barrier": -2}, [pas("spite_pennant")], None, {}, "Torn, it only flies higher."),
+    ("oathbond_cord", "Oathbond Cord", "ARTIFACT", (["giants_heart", "warded_mantle"], 110, 400), {"con_bonus": 1, "magic_barrier": 4, "physical_armor": -2}, [pas("oathbond_cord")], None, {}, "Two wrists, one knot."),
+    ("couriers_satchel", "Courier's Satchel", "ARTIFACT", (["rally_horn", "memory_codex"], 80, 400), {"memory_bonus": 1, "wis_bonus": 1, "spd_bonus": -1}, [pas("couriers_satchel")], None, {}, "Whatever goes in comes out faster."),
 ]
 
 # --- weapon lines: T2 rods from a T1 staff, and every T3 from its T2 plus War Pick Head --------------------------

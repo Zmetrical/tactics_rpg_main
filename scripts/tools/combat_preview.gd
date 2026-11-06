@@ -114,6 +114,8 @@ const ITEM_ROLE := {
 	# tier 3
 	"bloodwake": "Damage", "the_hollow_thought": "Magic", "winters_crown": "Magic", "gravewarden_plate": "Tank",
 	"last_light": "Support", "deserters_boots": "Mobility",
+	"openers_gauntlet": "Support", "sandglass_rivet": "Support", "wide_chalice": "Support", "drovers_crook": "Support", "watchmans_lantern": "Support",
+	"hunting_horn": "Support", "spite_pennant": "Support", "oathbond_cord": "Support", "couriers_satchel": "Support",
 	"overwound_spring": "Magic", "spillway_cup": "Magic", "smolderglass": "Magic", "longshot_prism": "Magic", "groundreaders_lens": "Magic", "reprisal_veil": "Magic",
 	"quickwhisper_locket": "Magic", "spectrum_prism": "Magic", "concord_thurible": "Magic", "shatterbell": "Magic", "overflow_phial": "Magic", "windstep_boots": "Magic",
 	"anvil_plate": "Tank", "challengers_mark": "Tank", "rampart_ledger": "Tank", "spite_plate": "Tank", "standfast_greaves": "Tank",

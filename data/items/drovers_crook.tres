@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/gale_rod.tres" id="part_gale_rod"]
+[ext_resource type="Resource" path="res://data/items/hunters_eye.tres" id="part_hunters_eye"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"drovers_crook"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Drover's Crook"
+item_type = 1
+description = "Bent to bring strays home."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_gale_rod"), ExtResource("part_hunters_eye")])
+combine_gold = 140
+int_bonus = 1
+accuracy_bonus = 5
+move_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

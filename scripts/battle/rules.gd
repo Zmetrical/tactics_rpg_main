@@ -276,13 +276,15 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 	for id: StringName in Tuning.ADV_VS_STATUSES:
 		if target.has_status(id):
 			adv = true
+	if WeaponVariants.set_advantage(attacker, target):
+		adv = true
 	if adv and WeaponVariants.blocks_advantage(attacker, target):
 		adv = false
 	if attacker.height - target.height <= -1:
 		dis = true
 	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 		dis = true
-	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability):
+	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):
 		for u: Unit in all_units:
 			if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
 				dis = true
@@ -297,7 +299,7 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 
 ## SAVE abilities have no hit to reroll: the weapon's condition makes the target save with Disadvantage (and the damage steps up, see Battle._resolve).
 static func save_mode(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Mode:
-	return Mode.DIS if weapon_condition(attacker, target, ability, all_units) != "" else Mode.NORMAL
+	return Mode.DIS if weapon_condition(attacker, target, ability, all_units) != "" or WeaponVariants.set_save_disadvantage(attacker, target, ability) else Mode.NORMAL
 
 ## Every line the forecast shows about why this attack's numbers are what they are.
 static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Array[String]:

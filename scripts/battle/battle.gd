@@ -458,6 +458,8 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 			if u == null:
 				u = down_at(c)
 			if u != null and u != user:
+				if WeaponVariants.spares(user, ability, u):
+					continue   # Wide Chalice: the shape passes through the ally
 				out.append(u)
 				if shape == &"first":
 					break
@@ -469,7 +471,7 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 			out.append(u)
 	elif grid.has_tile(cell):
 		for u in units:
-			if u.is_alive() and Grid.distance(u.cell, cell) <= ability.area_radius:
+			if u.is_alive() and Grid.distance(u.cell, cell) <= ability.area_radius + WeaponVariants.area_bonus(user, ability) and not WeaponVariants.spares(user, ability, u):
 				out.append(u)
 	return out
 
@@ -673,6 +675,7 @@ func pass_energy(from: Unit, to: Unit, index := -1) -> bool:
 	to.borrowed = from.battery[at]
 	from.battery.remove_at(at)
 	log_message.emit("%s passes %s Energy to %s" % [from.unit_name, Energy.NAMES[to.borrowed], to.unit_name])
+	WeaponVariants.on_pass(self, from, to)
 	_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
 	return true
@@ -1111,8 +1114,17 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			if yielder == null:
 				yielder = v
 			killed = killed or not v.is_alive()
+		if main:
+			results.append_array(WeaponVariants.on_attacked(self, user, v, ability, dealt > 0 and not info.get("success", false) and info.get("hit", true), v == primary))
 		_apply_skill_status(ability, v, info)
-		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, hit_row))
+		var rider: Variant = ability.get("apply_status")
+		if rider != null and rider != &"":
+			WeaponVariants.on_status(self, user, v, rider)
+		var landed_tier := _consume_stacks(ability, v, info, hit_row)
+		best_tier = maxi(best_tier, landed_tier)
+		if landed_tier >= 2:
+			for id: StringName in [Tuning.EFFECT_TIER2[0], Tuning.EFFECT_TIER2[1], Tuning.EFFECT_TIER3[0], Tuning.EFFECT_TIER3[1]]:
+				WeaponVariants.on_status(self, user, v, id)
 		if tag != "reaction" and int(Rules.form_of(user, ability).get("push", 0)) > 0 and info.get("hit", false) and v.is_alive():
 			for _tile in int(Rules.form_of(user, ability).get("push", 0)) + ItemEffects.extra_push(user) + WeaponVariants.extra_push(user, ability):
 				var bump := _push(user, v, hit_row)

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/rally_horn.tres" id="part_rally_horn"]
+[ext_resource type="Resource" path="res://data/items/memory_codex.tres" id="part_memory_codex"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"couriers_satchel"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Courier's Satchel"
+item_type = 1
+description = "Whatever goes in comes out faster."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_rally_horn"), ExtResource("part_memory_codex")])
+combine_gold = 80
+memory_bonus = 1
+wis_bonus = 1
+spd_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

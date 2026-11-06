@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/war_standard.tres" id="part_war_standard"]
+[ext_resource type="Resource" path="res://data/items/ward_banner.tres" id="part_ward_banner"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"watchmans_lantern"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Watchman's Lantern"
+item_type = 1
+description = "It flares before the blow, never after."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_war_standard"), ExtResource("part_ward_banner")])
+combine_gold = 140
+wis_bonus = 1
+spd_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

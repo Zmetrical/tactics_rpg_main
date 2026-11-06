@@ -21,7 +21,9 @@ const FILES := {WV.FURY: "fury_engine", WV.REAPER: "reapers_meter", WV.COIL: "st
 		WV.LODESTONE: "lodestone_aegis", WV.SHIELDWALL: "shieldwall_standard",
 		WV.SPRING: "overwound_spring", WV.SPILL: "spillway_cup", WV.SMOLDER: "smolderglass", WV.LONGSHOT: "longshot_prism",
 		WV.GROUNDREAD: "groundreaders_lens", WV.REPRISAL: "reprisal_veil", WV.QUICK: "quickwhisper_locket", WV.SPECTRUM: "spectrum_prism",
-		WV.CONCORD: "concord_thurible", WV.SHATTER: "shatterbell", WV.OVERFLOW: "overflow_phial", WV.WINDSTEP: "windstep_boots"}
+		WV.CONCORD: "concord_thurible", WV.SHATTER: "shatterbell", WV.OVERFLOW: "overflow_phial", WV.WINDSTEP: "windstep_boots",
+		WV.OPENER: "openers_gauntlet", WV.SANDGLASS: "sandglass_rivet", WV.WIDE: "wide_chalice", WV.DROVER: "drovers_crook",
+		WV.LANTERN: "watchmans_lantern", WV.HORN: "hunting_horn", WV.PENNANT: "spite_pennant", WV.OATH: "oathbond_cord", WV.COURIER: "couriers_satchel"}
 
 var fails := 0
 
@@ -43,6 +45,7 @@ func _init() -> void:
 	_test_surge()
 	_test_tanks()
 	_test_mages()
+	_test_supports()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -565,3 +568,103 @@ func _test_mages() -> void:
 	_check("windstep: closer gives nothing", WV.free_walk_tiles(b, u, Vector2i(4, 4)) == 0)
 	_check("windstep: farther gives 2 free tiles", WV.free_walk_tiles(b, u, Vector2i(1, 3)) == 2)
 	_check("windstep: once a turn", WV.free_walk_tiles(b, u, Vector2i(1, 3)) == 0)
+
+func _test_supports() -> void:
+	# Opener's Gauntlet: a landed hit Sets the target; the next ally attack has Advantage, then it is spent.
+	var u := _wearer(WV.OPENER, "longsword")
+	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var ally := _bare(Unit.Side.PLAYER, Vector2i(3, 2))
+	ally.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	var b := _arena([u, v, ally, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
+	v.hp = 400
+	v.max_hp = 400
+	_attack(b, u, v.cell)
+	_check("opener: the hit Sets the target (light melee: 2 attacks)", v.item_state.get(&"set_left", 0) == 2 and WV.set_by_ally(ally, v) == u)
+	_check("opener: the wearer's own attacks don't use it", not WV.set_advantage(u, v))
+	_check("opener: an ally attack on it has Advantage", Rules.get_roll_mode(ally, v, ally.weapon_for(null).ability, b.units) == Rules.Mode.ADV)
+	_check("opener: weapon attacks deal 3 less", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 7)
+	WV.on_attacked(b, ally, v, ally.weapon_for(null).ability, true, true)
+	WV.on_attacked(b, ally, v, ally.weapon_for(null).ability, true, true)
+	_check("opener: spent after two ally attacks", not WV.set_advantage(ally, v))
+
+	# Sandglass Rivet: the target's SPD drops until its next turn starts.
+	u = _wearer(WV.SANDGLASS, "hatchet")
+	v = _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([u, v])
+	v.hp = 400
+	v.max_hp = 400
+	var spd := v.spd
+	_attack(b, u, v.cell)
+	_check("sandglass: a landed hit lowers SPD by 2", v.spd == spd - 2 and v.item_state.get(&"spd_down", 0) == 2)
+	WV.on_turn_start(b, v)
+	_check("sandglass: SPD comes back at its turn start", v.spd == spd)
+
+	# Wide Chalice: +1 radius, and allies in the area are spared.
+	u = _wearer(WV.WIDE, "ember_staff")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(4, 5))
+	v = _bare(Unit.Side.ENEMY, Vector2i(6, 4))
+	b = _arena([u, ally, v])
+	var area := _magic(0, "1d6")
+	area.area_radius = 1
+	var hit := b.victims_at(u, area, Vector2i(4, 4))
+	_check("wide: the ally in the area is spared", not hit.has(ally))
+	_check("wide: +1 radius reaches 2 tiles", hit.has(v))
+
+	# Drover's Crook: the hit pulls the target 1 tile in.
+	u = _wearer(WV.DROVER, "spear")
+	v = _bare(Unit.Side.ENEMY, Vector2i(1, 3))
+	b = _arena([u, v])
+	v.hp = 400
+	v.max_hp = 400
+	_attack(b, u, v.cell)
+	_check("drover: a landed hit pulls the target 1 tile", v.cell == Vector2i(1, 2))
+
+	# Watchman's Lantern: a skill aimed at an ally in the aura refills it first, once a round.
+	u = _wearer(WV.LANTERN, "longsword")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	ally.max_physical_armor = 20
+	ally.physical_armor = 0
+	var e := _armed(Vector2i(6, 6))
+	b = _arena([e, u, ally])
+	WV.on_committed(b, e, _skill(), ally.cell)
+	_check("lantern: a physical skill on an ally in the aura gives 4 Armor", ally.physical_armor == 4)
+	WV.on_committed(b, e, _skill(), ally.cell)
+	_check("lantern: once a round", ally.physical_armor == 4)
+
+	# Hunting Horn: the first enemy hit is Hunted; allies' hits on it deal more.
+	u = _wearer(WV.HORN, "hatchet")
+	v = _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	ally = _bare(Unit.Side.PLAYER, Vector2i(3, 2))
+	ally.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	b = _arena([u, v, ally])
+	v.hp = 400
+	v.max_hp = 400
+	_attack(b, u, v.cell)
+	_check("horn: the first enemy hit is Hunted", v.item_state.get(&"hunted_by") == u and v.item_state.get(&"hunted_hits", 0) == 1)
+	_check("horn: an ally's hit gets +1 per hit already landed", WV.damage(b, ally, v, ally.weapon_for(null).ability, 10) == 11)
+
+	# Spite Pennant: a bad status from an enemy skill gives the unit +2 on its next weapon attack.
+	u = _wearer(WV.PENNANT, "longsword")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	ally.equipment.try_equip(load("res://data/items/longsword.tres"), Equipment.Slot.PRIMARY)
+	e = _armed(Vector2i(6, 6))
+	b = _arena([e, u, ally])
+	ally.add_status(&"exposed", 1)
+	WV.on_status(b, e, ally, &"exposed")
+	_check("pennant: the ally's next weapon attack deals +2", WV.damage(b, ally, e, ally.weapon_for(null).ability, 10) == 12)
+
+	# Oathbond Cord: takes 25% of a hit on an ally next to it.
+	u = _wearer(WV.OATH, "longsword")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	e = _armed(Vector2i(3, 1))
+	b = _arena([e, u, ally])
+	_check("oath: covers an ally next to it for 25%", WV.guard(b, e, ally, e.weapon_for(null).ability) == [u, 0.25])
+
+	# Courier's Satchel: a passed pip gives the ally +1 AP next turn.
+	u = _wearer(WV.COURIER, "longsword")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	b = _arena([u, ally])
+	WV.on_pass(b, u, ally)
+	_check("courier: the ally gets +1 AP at its next turn start", ally.item_state.get(&"rally_ap", 0) == 1)
+	WV.on_turn_start(b, ally)
+	_check("courier: light melee also gives +1 Move that turn", WV.move_bonus(ally) == 1)

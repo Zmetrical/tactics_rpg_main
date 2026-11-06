@@ -52,7 +52,7 @@ An item is Resource data with a small set of typed effects, never a script per i
 | Passive | `ItemPassive` (`id`, `amount`, `radius`, `every`, `max_charges`, `surface`) in `Item.passives` | `lifesteal`, `first_hit_less`, `first_hit_no_shred`, `ignore_obscured`, `resist_down_on_hit`, `slow_every_n`, `shred_first_hit`, `tier_discount`, `no_opportunity`, `advantage_damage`, `free_opportunity`, `push_extra`, `bump_damage`, `range_bonus`, `shred_each_bolt`, `spell_leaves_surface` |
 | Aura | An `ItemPassive` with `radius` | `aura_hp_regen`, `aura_physical_resist`, `aura_magic_resist`, `aura_enemy_slow` |
 | Charges | An `ItemPassive` with `max_charges`, spent by the active `spend_charges` | `charge_on_enemy_skill` |
-| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown`. Tank items: `anvil_plate`, `challengers_mark`, `rampart_ledger`, `spite_plate`, `standfast_greaves`, `guardians_pledge`, `grudgekeeper`, `gatekeepers_chain`, `lodestone_aegis`, `shieldwall_standard`. Mage items: `overwound_spring`, `spillway_cup`, `smolderglass`, `longshot_prism`, `groundreaders_lens`, `reprisal_veil`, `quickwhisper_locket`, `spectrum_prism`, `concord_thurible`, `shatterbell`, `overflow_phial`, `windstep_boots` |
+| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown`. Tank items: `anvil_plate`, `challengers_mark`, `rampart_ledger`, `spite_plate`, `standfast_greaves`, `guardians_pledge`, `grudgekeeper`, `gatekeepers_chain`, `lodestone_aegis`, `shieldwall_standard`. Mage items: `overwound_spring`, `spillway_cup`, `smolderglass`, `longshot_prism`, `groundreaders_lens`, `reprisal_veil`, `quickwhisper_locket`, `spectrum_prism`, `concord_thurible`, `shatterbell`, `overflow_phial`, `windstep_boots`. Support items: `openers_gauntlet`, `sandglass_rivet`, `wide_chalice`, `drovers_crook`, `watchmans_lantern`, `hunting_horn`, `spite_pennant`, `oathbond_cord`, `couriers_satchel` |
 | Active | `Item.ability`: an `Ability` with `item_effect`, `effect_amount`, `effect_radius`, `surface`, `uses_per_battle`, `ap_cost`, `cooldown_turns`, `range_tiles` | On yourself: `gain_pip`, `still`, `reflect`, `haste_walk`, `spend_charges`, `lifesteal_up`. On allies: `heal`, `restore_armor`, `restore_barrier`, `rally_ap`, `cleanse`, `obscure`. Others: `rescue`, `push`, `silence_save`, `place_surface` |
 
 An effect that the ids above can't express is new code. Add it to `ItemEffects` with its card sentence in `active_text` or `passive_text`, plus its forecast line, AI scoring (`scripts/battle/ai_brain.gd` scores item actives), and a test. Prefer reusing a game system: `place_surface` uses `Battlefield` and all its reactions, and `push` uses the usual bump rule.
@@ -582,6 +582,129 @@ Pairs with Longshot Prism and Overwound Spring. Loses when you're cornered, or t
 - **Windstep Boots** takes its free tiles off the walk's price when you click. The walkable tiles on the board still shade at the full price.
 - **Concord Thurible** gives its bonus to an ally who carries no item, so `WeaponVariants.damage` runs for any unit holding a Concord bonus.
 - **Not done yet:** the AI doesn't plan around these items, and the forecast's damage number doesn't include their bonuses.
+
+## Support items
+
+Owner's list of 2026-11-07, built the same day. Nine tier 3 items, each 400 from two tier 2 parts (rows in `tools/make_items.py`). Most of their effects land on allies, so their hooks run for every unit, not only the wearer. Code: `scripts/battle/weapon_variants.gd`, "Support items". Decisions and what was assumed: `docs/decisions/party/2026-11-07-support-items.md`. Every number is a starting value until `gear_sim` has been run on them.
+
+| Item | Parts | Stats | Hooks onto |
+|---|---|---|---|
+| Opener's Gauntlet | Veil Cloak + Hunter's Eye + 130 | +1 DEX, +5% accuracy | Your landed weapon attack |
+| Sandglass Rivet | Rally Horn + Breaker Charm + 110 | +1 DEX, -1 SPD | Your landed weapon attack |
+| Wide Chalice | Ward Banner + Sage's Lens + 130 | +1 INT, +1 WIS | Your area skills and spells |
+| Drover's Crook | Gale Rod + Hunter's Eye + 140 | +1 INT, +5% accuracy, -1 Move | Your landed weapon attack, moving a unit |
+| Watchman's Lantern | War Standard + Ward Banner + 140 | +1 WIS, -1 SPD | Targeted (rule 8) |
+| Hunting Horn | Rally Horn + Ripper Hook + 130 | +1 DEX, +1 damage | Your landed weapon attack |
+| Spite Pennant | Silver Bell + Spined Mail + 160 | +1 WIS, +4 Physical Armor, -2 Magic Barrier | Defiant (rule 8) |
+| Oathbond Cord | Giant's Heart + Warded Mantle + 110 | +1 CON, +4 Magic Barrier, -2 Physical Armor | Damage received, by an ally |
+| Courier's Satchel | Rally Horn + Memory Codex + 80 | +1 memory, +1 WIS, -1 SPD | Pass Energy |
+
+**Opener's Gauntlet.** Core: Your landed weapon attack Sets the target until your next turn: the first ally attack on it has Advantage, the first two when your condition was met. Your weapon attacks deal 3 less.
+
+| Group | Line |
+|---|---|
+| L | Always the first two, condition or not |
+| H | Sets every enemy the attack hit |
+| R | That ally attack also ignores Disadvantage from an adjacent enemy |
+| S | Your spells Set instead, and the first ally spell makes the target save with Disadvantage |
+
+Pairs with Sundering Chain and Hunting Horn. Loses when allies act before you, or already meet their own condition, since Advantage doesn't stack. Cost: -3 on your weapon attacks. Seen: Set in the Status row, and a forecast line on the ally's attack.
+
+**Sandglass Rivet.** Core: Your landed weapon attack lowers the target's SPD by 2 until its next turn starts, so it acts later.
+
+| Group | Line |
+|---|---|
+| L | Your first landed hit each turn lowers it by 3; 4 when your condition is met |
+| H | Every other enemy the attack hit loses 1 too |
+| R | A target at your maximum range loses 3 |
+| S | Your spells do it instead, only when they land; 3 when your condition is met |
+
+Pairs with Opener's Gauntlet and Twinstrike Bracer. Loses when one enemy is alone, or the target already acts last. Cost: -1 SPD: you act later too. Seen: SPD down in the Status row; the turn order shows the new place.
+
+**Wide Chalice.** Core: Your area skills and spells get +1 radius, and allies inside take no damage from them. They deal 3 less. This breaks "shapes hit everyone in them, allies too", like Cleaver Teeth.
+
+| Group | Line |
+|---|---|
+| L | Your Spear line passes through allies without hurting them |
+| H | Your Axe swing spares allies |
+| R | Your Crossbow bolt passes through allies. A Bow's skills get +1 range |
+| S | As the core |
+
+Pairs with Spellsurge Crown and Radiant Brazier. Loses when you use single-target skills, or enemies stand apart. Cost: -3 on area skills. Seen: the forecast says allies are spared.
+
+**Drover's Crook.** Core: Your landed weapon attack pulls the target 1 tile toward you after the damage, if the tile is free. It sets up other weapons' conditions: an Axe wants 2 enemies next to you, a Mace a blocked back, a Staff its ground.
+
+| Group | Line |
+|---|---|
+| L | As the core |
+| H | Axe: pulls every enemy the swing hit |
+| R | Pulls 2 tiles |
+| S | Your basic spell pulls the target onto your school's ground next to it, if there is some |
+
+Pairs with Stormcoil, Radiant Brazier and Cleaver Teeth. Loses when enemies are already next to you, or the tile isn't free. Cost: -1 Move. Seen: forecast line "Drover's Crook: pulls 1".
+
+**Watchman's Lantern.** Core: Aura 2: when an enemy uses a skill or spell on you or an ally in the aura, that unit restores 4 Armor (physical) or 4 Barrier (magic) first. Once a round per unit. A charged cast restores at commit, since its lock already shows.
+
+| Group | Line |
+|---|---|
+| L | Radius 2, 4 |
+| H | Radius 1, 8 |
+| R | Radius 3, 3 |
+| S | Radius 2: 6 Barrier and 2 Armor |
+
+Pairs with Ward Banner's active and Warden's Shield. Loses when enemies only use weapon attacks, or the pools are full. Cost: -1 SPD. Seen: forecast line "Lantern: +4 Armor first" on the enemy's skill.
+
+**Hunting Horn.** Core: The first enemy you hit each turn is Hunted until your next turn. Allies' hits on it deal +1 for each hit already landed on it, up to +3. An action that hits several counts once.
+
+| Group | Line |
+|---|---|
+| L | Your own hit counts as 2 |
+| H | Up to +4 |
+| R | Allies get +1 range against the Hunted |
+| S | Allies' spells on it deal +1 more |
+
+Pairs with Opener's Gauntlet and Focus Engine. Loses when allies split targets, or only one ally attacks. Cost: -2 on your weapon attacks. Seen: Hunted in the Status row, with the count.
+
+**Spite Pennant.** Core: Aura 2: when an enemy skill puts a bad status on you or an ally in the aura, that unit's next weapon attack deals +2, until the end of its next turn. Still blocks the status, so it never fires: they work against each other.
+
+| Group | Line |
+|---|---|
+| L | That attack also costs 1 less AP |
+| H | That attack also adds 1 Armor Shred |
+| R | That attack also gets +2 range |
+| S | Instead, the unit's next spell charges 10% faster |
+
+Pairs with Silver Bell and Smelling Salts, which clean up after. Loses when enemies use no statuses, or the party blocks them. Cost: -2 Magic Barrier. Seen: Spite in the Status row.
+
+**Oathbond Cord.** Core: When an enemy's landed hit damages an ally next to you, you take 25% of it, of the same type (your pools soak first), and the ally takes the rest. Guardian's Pledge comes first when both cover the ally.
+
+| Group | Line |
+|---|---|
+| L | Allies next to you |
+| H | Allies within 2 |
+| R | Allies within 3 |
+| S | Magic damage only, but 40% |
+
+Pairs with Bastion Coat and Warded Mantle. Loses when you are low, enemies burst you, or allies stay out of reach. Cost: -2 Physical Armor. Seen: forecast line "Oathbond: Bram takes 25%".
+
+**Courier's Satchel.** Core: When you Pass Energy to an ally, it starts its next turn with +1 AP, up to its max.
+
+| Group | Line |
+|---|---|
+| L | It also gets +1 Move that turn |
+| H | It also restores 4 Armor at once |
+| R | Its next weapon attack also gets +1 range |
+| S | As the core |
+
+Pairs with Rally Horn's active. Loses when you have no pip to spare, or the ally is at max AP. Cost: -1 SPD. Seen: the ally's turn starts with the AP.
+
+### How the support items are built
+
+- **Effects on allies run for everyone.** `WeaponVariants.damage` no longer skips a unit with no items, and `WeaponVariants.on_attacked` runs for every victim of a unit's own action, hit or miss, so Set is spent and Hunted counts.
+- **Set and Hunted end when the wearer's next turn starts.** SPD comes back at the target's own turn start.
+- **Wide Chalice** changes who the area or shape picks (`Battle._base_victims`), so the forecast and the AI see the same victims.
+- **Drover's Crook** steps the target toward the attacker along the longer axis, one free tile at a time. A Braced unit can't be pulled.
+- **Not built from the owner's list:** see the decision record's "Not built" rows.
 
 ## Prices
 

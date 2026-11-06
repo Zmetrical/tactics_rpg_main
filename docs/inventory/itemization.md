@@ -333,6 +333,15 @@ Recipes appear from depth 6. Never on reward cards.
 | Shatterbell | Hush Censer + Cinder Wand + 100 | 370 | +1 WIS, +4 Magic Barrier, +1 damage. Mage: pays in spreading fracture (item_design.md "Mage items") |
 | Overflow Phial | Warded Tome + Tally Rod + Mind Knot + 125 | 380 | +2 memory, +10 Magic Barrier, +4 HP. Mage: pays in a full battery (item_design.md "Mage items") |
 | Windstep Boots | Gale Rod + Veil Cloak + 120 | 370 | +1 INT, +1 DEX, +4 Magic Barrier. Mage: pays in free walking (item_design.md "Mage items") |
+| Opener's Gauntlet | Veil Cloak + Hunter's Eye + 130 | 400 | +1 DEX, +5% accuracy. Support: hooks onto your landed weapon attack (item_design.md "Support items") |
+| Sandglass Rivet | Rally Horn + Breaker Charm + 110 | 400 | +1 DEX, -1 SPD. Support: hooks onto your landed weapon attack (item_design.md "Support items") |
+| Wide Chalice | Ward Banner + Sage's Lens + 130 | 400 | +1 INT, +1 WIS. Support: hooks onto your area skills and spells (item_design.md "Support items") |
+| Drover's Crook | Gale Rod + Hunter's Eye + 140 | 400 | +1 INT, +5% accuracy, -1 Move. Support: hooks onto your landed weapon attack, moving a unit (item_design.md "Support items") |
+| Watchman's Lantern | War Standard + Ward Banner + 140 | 400 | +1 WIS, -1 SPD. Support: hooks onto targeted (rule 8) (item_design.md "Support items") |
+| Hunting Horn | Rally Horn + Ripper Hook + 130 | 400 | +1 DEX, +1 damage. Support: hooks onto your landed weapon attack (item_design.md "Support items") |
+| Spite Pennant | Silver Bell + Spined Mail + 160 | 400 | +1 WIS, +4 Physical Armor, -2 Magic Barrier. Support: hooks onto defiant (rule 8) (item_design.md "Support items") |
+| Oathbond Cord | Giant's Heart + Warded Mantle + 110 | 400 | +1 CON, +4 Magic Barrier, -2 Physical Armor. Support: hooks onto damage received, by an ally (item_design.md "Support items") |
+| Courier's Satchel | Rally Horn + Memory Codex + 80 | 400 | +1 memory, +1 WIS, -1 SPD. Support: hooks onto pass energy (item_design.md "Support items") |
 
 ## Cursed
 

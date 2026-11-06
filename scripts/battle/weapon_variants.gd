@@ -50,6 +50,15 @@ const CONCORD := &"concord_thurible"
 const SHATTER := &"shatterbell"
 const OVERFLOW := &"overflow_phial"
 const WINDSTEP := &"windstep_boots"
+const OPENER := &"openers_gauntlet"
+const SANDGLASS := &"sandglass_rivet"
+const WIDE := &"wide_chalice"
+const DROVER := &"drovers_crook"
+const LANTERN := &"watchmans_lantern"
+const HORN := &"hunting_horn"
+const PENNANT := &"spite_pennant"
+const OATH := &"oathbond_cord"
+const COURIER := &"couriers_satchel"
 
 ## Every card: the core, then per group its line and, per family, the twist. "condition" = the family's own Advantage position.
 const CARDS := {
@@ -184,6 +193,51 @@ const CARDS := {
 	WINDSTEP: {"core": "After you use a skill or spell, your next 2 tiles of walking this turn cost no AP, if the walk ends farther from the nearest enemy than it began.",
 		Group.LIGHT: ["The walk must end next to an enemy instead.", {}],
 		Group.STAFF: ["As the core.", {}]},
+	OPENER: {"core": "Your landed weapon attack Sets the target until your next turn: the first ally attack on it has Advantage, the first two when your condition was met. Your weapon attacks deal 3 less.",
+		Group.LIGHT: ["Always the first two, condition or not.", {}],
+		Group.HEAVY: ["Sets every enemy the attack hit.", {}],
+		Group.RANGED: ["That ally attack also ignores Disadvantage from an adjacent enemy.", {}],
+		Group.STAFF: ["Your spells Set instead, and the first ally spell makes the target save with Disadvantage.", {}]},
+	SANDGLASS: {"core": "Your landed weapon attack lowers the target's SPD by 2 until its next turn starts, so it acts later.",
+		Group.LIGHT: ["Your first landed hit each turn lowers it by 3.", {0: "4 when your condition is met."}],
+		Group.HEAVY: ["Every other enemy the attack hit loses 1 too.", {}],
+		Group.RANGED: ["A target at your maximum range loses 3.", {}],
+		Group.STAFF: ["Your spells do it instead, only when they land.", {0: "3 when your condition is met."}]},
+	WIDE: {"core": "Your area skills and spells get +1 radius, and allies inside take no damage from them. They deal 3 less.",
+		Group.LIGHT: ["Your Spear line passes through allies without hurting them.", {}],
+		Group.HEAVY: ["Your Axe swing spares allies.", {}],
+		Group.RANGED: ["Your Crossbow bolt passes through allies. A Bow's skills get +1 range.", {}],
+		Group.STAFF: ["As the core.", {}]},
+	DROVER: {"core": "Your landed weapon attack pulls the target 1 tile toward you after the damage, if the tile is free.",
+		Group.LIGHT: ["As the core.", {}],
+		Group.HEAVY: ["As the core.", {Weapons.Type.AXE: "Pulls every enemy the swing hit."}],
+		Group.RANGED: ["Pulls 2 tiles.", {}],
+		Group.STAFF: ["Your basic spell pulls the target onto your school's ground next to it, if there is some.", {}]},
+	LANTERN: {"core": "Aura 2: when an enemy uses a skill or spell on you or an ally in the aura, that unit restores 4 Armor (physical) or 4 Barrier (magic) first. Once a round per unit.",
+		Group.LIGHT: ["Radius 2, 4.", {}],
+		Group.HEAVY: ["Radius 1, 8.", {}],
+		Group.RANGED: ["Radius 3, 3.", {}],
+		Group.STAFF: ["Radius 2: 6 Barrier and 2 Armor.", {}]},
+	HORN: {"core": "The first enemy you hit each turn is Hunted until your next turn. Allies' hits on it deal +1 for each hit already landed on it, up to +3. An action that hits several counts once. Your weapon attacks deal 2 less.",
+		Group.LIGHT: ["Your own hit counts as 2.", {}],
+		Group.HEAVY: ["Up to +4.", {}],
+		Group.RANGED: ["Allies get +1 range against the Hunted.", {}],
+		Group.STAFF: ["Allies' spells on it deal +1 more.", {}]},
+	PENNANT: {"core": "Aura 2: when an enemy skill puts a bad status on you or an ally in the aura, that unit's next weapon attack deals +2. Still blocks the status, so it never fires.",
+		Group.LIGHT: ["That attack also costs 1 less AP.", {}],
+		Group.HEAVY: ["That attack also adds 1 Armor Shred.", {}],
+		Group.RANGED: ["That attack also gets +2 range.", {}],
+		Group.STAFF: ["Instead, the unit's next spell charges 10% faster.", {}]},
+	OATH: {"core": "When an enemy's landed hit damages an ally next to you, you take 25% of it, of the same type, and the ally takes the rest.",
+		Group.LIGHT: ["Allies next to you.", {}],
+		Group.HEAVY: ["Allies within 2.", {}],
+		Group.RANGED: ["Allies within 3.", {}],
+		Group.STAFF: ["Magic damage only, but 40%.", {}]},
+	COURIER: {"core": "When you Pass Energy to an ally, it starts its next turn with +1 AP, up to its max.",
+		Group.LIGHT: ["It also gets +1 Move that turn.", {}],
+		Group.HEAVY: ["It also restores 4 Armor at once.", {}],
+		Group.RANGED: ["Its next weapon attack also gets +1 range.", {}],
+		Group.STAFF: ["As the core.", {}]},
 }
 
 ## The unit an echo is resolving for: its condition counts as met (Rules.weapon_condition), and a light weapon's echo can't miss (Rules.resolve_attack).
@@ -271,7 +325,7 @@ static func card_lines(id: StringName, weapon_type: int = -1) -> Array[String]:
 ## What a blow on an enemy deals after these items: stacks, a primed Ember Edge, the Crown, a Brazier on a staff. Battle._resolve calls it per victim.
 ## `amount` is already scaled for a cleave or an echo; `scale` is that fraction, so the flat bonuses shrink with it. `tier` is the cast's tier.
 static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int, scale := 1.0, tier := 1) -> int:
-	if user == null or amount <= 0 or v.side == user.side or user.item_passives.is_empty() and not user.item_state.has(&"concord"):
+	if user == null or amount <= 0 or v.side == user.side:
 		return amount
 	var g := group(user)
 	var weapon_attack := is_weapon_attack(user, a)
@@ -298,6 +352,7 @@ static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int,
 	if has(user, BRAZIER) and g == Group.STAFF and spell and Grid.distance(user.cell, v.cell) <= _brazier(battle, user, v)[0]:
 		add += 2 if _cond(battle, user, v, a) else 1
 	add += _tank_damage(battle, user, v, a)
+	add += _support_damage(user, v, a)
 	return maxi(roundi((amount + add * scale) * mult), 0)
 
 ## Spellsurge Crown: the cast's Energy cost, its tier included and before any discount, is 2 or more.
@@ -366,6 +421,7 @@ static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability, main := true
 		rows.append_array(_reap(battle, user, v, a))
 	rows.append_array(_tank_on_hit(battle, user, v, a, primary))
 	rows.append_array(_mage_on_hit(battle, user, v, a, primary))
+	rows.append_array(_support_on_hit(battle, user, v, a, primary))
 	return rows
 
 const FOCUS_MAX := 4
@@ -484,6 +540,11 @@ static func after_action(battle: Object, user: Unit, a: Ability, victims: Array,
 	if _stacks(user, &"concord") > 0 and (_magic_act(user, a) or user.item_state.has(&"concord_weapon") and is_weapon_attack(user, a)):
 		user.item_state.erase(&"concord")
 		user.item_state.erase(&"concord_weapon")
+	if user.item_state.has(&"pennant") and (is_weapon_attack(user, a) if int(user.item_state[&"pennant"]) != Group.STAFF else is_spell(a)):
+		user.item_state.erase(&"pennant")
+		user.item_state.erase(&"pennant_seen")
+	if is_weapon_attack(user, a):
+		user.item_state.erase(&"courier_range")
 	if user.item_passives.is_empty() or not user.is_alive() or battle.state == battle.State.ENDED:
 		return
 	_mage_after(battle, user, a, cell)
@@ -657,6 +718,7 @@ static func _twin(battle: Object, user: Unit, a: Ability, target: Unit, cell: Ve
 static func on_turn_start(battle: Object, unit: Unit) -> Array:
 	var rows: Array = []
 	_tank_turn_start(battle, unit)
+	_support_turn_start(battle, unit)
 	rows.append_array(_mage_turn_start(battle, unit))
 	if unit.item_state.has(&"sunder_turns"):
 		var left := _stacks(unit, &"sunder_turns") - 1
@@ -728,9 +790,17 @@ static func on_down(u: Unit) -> void:
 # --- Numbers Rules and Unit read -----------------------------------------------------------------------------
 
 static func range_bonus(u: Unit, a: Ability) -> int:
-	if u == null or a == null or u.item_passives.is_empty():
+	if u == null or a == null:
 		return 0
 	var bonus := 0
+	if is_weapon_attack(u, a):
+		if int(u.item_state.get(&"pennant", -1)) == Group.RANGED:
+			bonus += 2
+		bonus += _stacks(u, &"courier_range")
+	if has(u, WIDE) and family(u) == Weapons.Type.BOW and is_skill(a) and not is_weapon_attack(u, a):
+		bonus += 1
+	if u.item_passives.is_empty():
+		return bonus
 	var fam := family(u)
 	if is_weapon_attack(u, a):
 		if has(u, REAPER):
@@ -762,13 +832,18 @@ static func save_penalty(target: Unit) -> int:
 
 static func ap_discount(u: Unit, a: Ability) -> float:
 	var off := 1.0 if _primed(u) and group(u) == Group.LIGHT and is_weapon_attack(u, a) else 0.0
+	if int(u.item_state.get(&"pennant", -1)) == Group.LIGHT and is_weapon_attack(u, a):
+		off += 1.0
 	return off - instant_shift(u, a)
 
 static func move_bonus(u: Unit) -> int:
-	return _stacks(u, &"reap_move") + _stacks(u, &"overflow_move")
+	return _stacks(u, &"reap_move") + _stacks(u, &"overflow_move") + _stacks(u, &"courier_move_now")
 
 static func charge_bonus(u: Unit) -> float:
-	return 0.05 * _stacks(u, &"reaper") if has(u, REAPER) and group(u) == Group.STAFF else 0.0
+	var bonus := 0.05 * _stacks(u, &"reaper") if has(u, REAPER) and group(u) == Group.STAFF else 0.0
+	if int(u.item_state.get(&"pennant", -1)) == Group.STAFF:
+		bonus += 0.1
+	return bonus
 
 static func extra_push(u: Unit, a: Ability) -> int:
 	var extra := echo_push if echo_unit == u else 0
@@ -847,6 +922,8 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, units: Arra
 			var cover := guard_line(units, attacker, target, a)
 			if cover != "":
 				lines.append(cover)
+	if target != null and hostile:
+		lines.append_array(_support_lines(attacker, target, a, units))
 	if target != null and _stacks(target, &"sunder_ac") > 0:
 		lines.append("Sundered: -%d AC" % _stacks(target, &"sunder_ac"))
 	if target != null and _stacks(target, &"sunder_save") > 0:
@@ -1083,6 +1160,17 @@ static func guard(battle: Object, attacker: Unit, victim: Unit, a: Ability) -> A
 			return [w, 0.5 if g == Group.HEAVY else 0.4]
 		if g == Group.RANGED and not is_spell(a) or g == Group.STAFF and is_spell(a):
 			return [w, 0.3]
+	for w: Unit in battle.units:
+		if w == victim or w.side != victim.side or not w.is_alive() or w.is_down() or not has(w, OATH):
+			continue
+		var g := group(w)
+		if Grid.distance(w.cell, victim.cell) > (2 if g == Group.HEAVY else (3 if g == Group.RANGED else 1)):
+			continue
+		if g == Group.STAFF:
+			if a.damage_type == Ability.DamageType.MAGICAL:
+				return [w, 0.4]
+			continue
+		return [w, 0.25]
 	return []
 
 ## A blow by `attacker` hurt `victim`: Spite Plate, Grudgekeeper's count, Standfast and Guardian pushes. Rows for the fight to show.
@@ -1133,6 +1221,7 @@ static func guard_push(battle: Object, guardian: Unit, attacker: Unit) -> Array:
 static func on_committed(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> void:
 	if not (is_skill(a) or is_spell(a)) or is_weapon_attack(user, a) or a.get("heals") == true:
 		return
+	_lantern(battle, user, a, cell)
 	for w: Unit in battle.units:
 		if w.side == user.side or not w.is_alive() or w.is_down() or not has(w, LODESTONE):
 			continue
@@ -1262,6 +1351,15 @@ static func guard_line(units: Array, attacker: Unit, target: Unit, a: Ability) -
 			share = 0.3
 		if share > 0.0:
 			return "Guardian's Pledge: %s takes %d%%" % [w.unit_name, roundi(share * 100)]
+	for w: Unit in units:
+		if w == target or w.side != target.side or not w.is_alive() or w.is_down() or not has(w, OATH):
+			continue
+		var g := group(w)
+		if Grid.distance(w.cell, target.cell) <= (2 if g == Group.HEAVY else (3 if g == Group.RANGED else 1)):
+			if g != Group.STAFF:
+				return "Oathbond: %s takes 25%%" % w.unit_name
+			if a.damage_type == Ability.DamageType.MAGICAL:
+				return "Oathbond: %s takes 40%%" % w.unit_name
 	return ""
 
 # --- Mage items (2026-11-07) ---------------------------------------------------------------------------------
@@ -1343,10 +1441,18 @@ static func _longshot(battle: Object, u: Unit, v: Unit, a: Ability) -> float:
 
 ## Rules.legal_aim: Longshot Prism on a staff gives +1 skill range when the target at `aim` meets the condition.
 static func aim_range_bonus(u: Unit, a: Ability, aim: Vector2i) -> int:
-	if not has(u, LONGSHOT) or group(u) != Group.STAFF or current_battle == null or not _magic_act(u, a):
+	if current_battle == null or u == null:
 		return 0
 	var t: Unit = current_battle.unit_at(aim)
-	return 1 if t != null and t.side != u.side and _cond(current_battle, u, t, a) else 0
+	if t == null or t.side == u.side:
+		return 0
+	var bonus := 0
+	var by: Variant = t.item_state.get(HUNT_KEY)
+	if _valid(by) and (by as Unit).side == u.side and by != u and group(by) == Group.RANGED:
+		bonus += 1
+	if has(u, LONGSHOT) and group(u) == Group.STAFF and _magic_act(u, a) and _cond(current_battle, u, t, a):
+		bonus += 1
+	return bonus
 
 ## The mage items' flat and percent changes to a blow from `u` on enemy `v`: [add, mult change]. Called from damage().
 static func _mage_damage(battle: Object, u: Unit, v: Unit, a: Ability) -> Array:
@@ -1609,3 +1715,280 @@ static func _mage_turn_start(battle: Object, unit: Unit) -> Array:
 			else:
 				unit.item_state[&"torment_turns"] = left
 	return rows
+
+# --- Support items (2026-11-07) ------------------------------------------------------------------------------
+# docs/inventory/item_design.md "Support items". Most of their effects land on allies, so these hooks run for every unit.
+
+const SET_KEY := &"set_by"
+const HUNT_KEY := &"hunted_by"
+
+static func _valid(x: Variant) -> bool:
+	return x is Unit and is_instance_valid(x) and (x as Unit).is_alive() and not (x as Unit).is_down()
+
+## Opener's Gauntlet: `target` is Set by an ally of `attacker`, with attacks left on it.
+static func set_by_ally(attacker: Unit, target: Unit) -> Unit:
+	if attacker == null or target == null or int(target.item_state.get(&"set_left", 0)) <= 0:
+		return null
+	var by: Variant = target.item_state.get(SET_KEY)
+	if _valid(by) and (by as Unit).side == attacker.side and by != attacker:
+		return by
+	return null
+
+## Rules.get_roll_mode: the first ally attack on a Set target has Advantage.
+static func set_advantage(attacker: Unit, target: Unit) -> bool:
+	return set_by_ally(attacker, target) != null
+
+## Rules.get_roll_mode: on a ranged setter, that attack ignores Disadvantage from an adjacent enemy.
+static func set_clears_adjacent(attacker: Unit, target: Unit) -> bool:
+	var by := set_by_ally(attacker, target)
+	return by != null and group(by) == Group.RANGED
+
+## Rules.save_mode: on a staff setter, the first ally spell makes the Set target save with Disadvantage.
+static func set_save_disadvantage(attacker: Unit, target: Unit, a: Ability) -> bool:
+	var by := set_by_ally(attacker, target)
+	return by != null and group(by) == Group.STAFF and is_spell(a)
+
+## Hunting Horn's bonus for `u` hitting `v`, or 0.
+static func hunted_bonus(u: Unit, v: Unit, a: Ability) -> int:
+	var by: Variant = v.item_state.get(HUNT_KEY)
+	if not _valid(by) or (by as Unit).side != u.side or by == u:
+		return 0
+	var cap := 4 if group(by) == Group.HEAVY else 3
+	var bonus := mini(_stacks(v, &"hunted_hits"), cap)
+	if group(by) == Group.STAFF and is_spell(a):
+		bonus += 1
+	return bonus
+
+## The support items' change to a blow `u` deals to enemy `v`. Runs for every attacker. Called from damage().
+static func _support_damage(u: Unit, v: Unit, a: Ability) -> int:
+	var add := 0
+	var weapon_attack := is_weapon_attack(u, a)
+	if weapon_attack:
+		if has(u, OPENER):
+			add -= 3
+		if has(u, HORN):
+			add -= 2
+		if u.item_state.has(&"pennant"):
+			add += 2
+	add += hunted_bonus(u, v, a)
+	if has(u, WIDE) and a.area_radius > 0 and _magic_act(u, a):
+		add -= 3
+	return add
+
+## Battle._resolve, for every victim of a unit's own action, hit or miss: Set is spent, Hunted counts, Spite Pennant's Shred.
+static func on_attacked(battle: Object, u: Unit, v: Unit, a: Ability, landed: bool, primary: bool) -> Array:
+	var rows: Array = []
+	if v.side == u.side:
+		return rows
+	if set_by_ally(u, v) != null:
+		var left := int(v.item_state[&"set_left"]) - 1
+		if left <= 0:
+			v.item_state.erase(&"set_left")
+			v.item_state.erase(SET_KEY)
+		else:
+			v.item_state[&"set_left"] = left
+	if not landed:
+		return rows
+	var by: Variant = v.item_state.get(HUNT_KEY)
+	if primary and _valid(by) and (by as Unit).side == u.side:
+		v.item_state[&"hunted_hits"] = _stacks(v, &"hunted_hits") + (2 if by == u and group(u) == Group.LIGHT else 1)
+	if u.item_state.has(&"pennant") and is_weapon_attack(u, a) and int(u.item_state[&"pennant"]) == Group.HEAVY and v.is_alive():
+		v.add_shred(1)
+	return rows
+
+## The support items on a landed blow by a wearer. Called from on_hit().
+static func _support_on_hit(battle: Object, u: Unit, v: Unit, a: Ability, primary: bool) -> Array:
+	var rows: Array = []
+	var g := group(u)
+	var fam := family(u)
+	var alive := v.is_alive() and not v.is_down()
+	var counts := is_spell(a) if g == Group.STAFF else is_weapon_attack(u, a)
+	var c := _cond(battle, u, v, a)
+	if has(u, OPENER) and alive and counts and (primary or g == Group.HEAVY):
+		v.item_state[SET_KEY] = u
+		v.item_state[&"set_left"] = 2 if g == Group.LIGHT or c else 1
+	if has(u, HORN) and alive and primary and is_weapon_attack(u, a) and not u.item_state.has(&"horn_first"):
+		u.item_state[&"horn_first"] = true
+		for e: Unit in battle.units:
+			if e.item_state.get(HUNT_KEY) == u:
+				e.item_state.erase(HUNT_KEY)
+				e.item_state.erase(&"hunted_hits")
+		v.item_state[HUNT_KEY] = u
+		v.item_state[&"hunted_hits"] = 0
+		battle.log_message.emit("%s is Hunted" % v.unit_name)
+	if has(u, SANDGLASS) and alive and counts:
+		var n := 2
+		match g:
+			Group.LIGHT:
+				if primary and not u.item_state.has(&"sand_first"):
+					u.item_state[&"sand_first"] = true
+					n = 4 if c else 3
+			Group.HEAVY:
+				n = 2 if primary else 1
+			Group.RANGED:
+				if Grid.distance(u.cell, v.cell) >= Rules.range_of(u, a):
+					n = 3
+			Group.STAFF:
+				n = 3 if c else 2
+		if primary or g == Group.HEAVY:
+			_slow_spd(v, n)
+	if has(u, DROVER) and alive and is_weapon_attack(u, a) and (primary or fam == Weapons.Type.AXE):
+		_pull(battle, u, v, 2 if g == Group.RANGED else 1, rows)
+	return rows
+
+## Sandglass Rivet: SPD down until the unit's next turn starts. A second hit keeps the bigger cut.
+static func _slow_spd(v: Unit, n: int) -> void:
+	var had := _stacks(v, &"spd_down")
+	var want := mini(maxi(had, n), v.spd + had - 1)
+	if want > had:
+		v.spd -= want - had
+		v.item_state[&"spd_down"] = want
+
+## Drover's Crook: `v` steps toward `u`, a tile at a time, while the tile is free. A staff pulls onto its school's ground beside it if any.
+static func _pull(battle: Object, u: Unit, v: Unit, tiles: int, rows: Array) -> void:
+	if unpushable(v):
+		return
+	var from := v.cell
+	var from_h := v.height
+	if group(u) == Group.STAFF:
+		var ground: Array = Weapons.SCHOOL_GROUND.get(u.weapon_for(null).school, [])
+		var best := Vector2i(-999, -999)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var t := v.cell + d
+			if _free(battle, t, u) and ground.has(battle.field.surface_at(t)) and (best.x == -999 or Grid.distance(t, u.cell) < Grid.distance(best, u.cell)):
+				best = t
+		if best.x != -999:
+			_step(battle, v, best)
+	if v.cell == from:
+		for i in tiles:
+			var d := u.cell - v.cell
+			var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+			var to := v.cell + step
+			if step == Vector2i.ZERO or not _free(battle, to, u):
+				break
+			_step(battle, v, to)
+	if v.cell != from:
+		battle.log_message.emit("%s is pulled in" % v.unit_name)
+		rows.append({"unit": v, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": v.hp, "report": {},
+				"pushed_from": from, "pushed_height": from_h})
+
+static func _free(battle: Object, c: Vector2i, u: Unit) -> bool:
+	return c != u.cell and battle.grid.has_tile(c) and not battle.grid.walls.has(c) and battle.unit_at(c) == null and battle.down_at(c) == null
+
+static func _step(battle: Object, v: Unit, to: Vector2i) -> void:
+	v.cell = to
+	v.height = battle.grid.height_at(to)
+	battle._sync_follow_casts(v)
+	battle._enter_ground(v)
+
+## Battle: an enemy committed `a` at `cell`. Watchman's Lantern refills the unit it is aimed at, once a round per unit.
+static func _lantern(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> void:
+	var t: Unit = battle.unit_at(cell)
+	if t == null or t.side == user.side or t.item_state.has(&"lantern_used"):
+		return
+	for w: Unit in battle.units:
+		if w.side != t.side or not w.is_alive() or w.is_down() or not has(w, LANTERN):
+			continue
+		var g := group(w)
+		var radius := 1 if g == Group.HEAVY else (3 if g == Group.RANGED else 2)
+		if Grid.distance(w.cell, t.cell) > radius:
+			continue
+		var n := 8 if g == Group.HEAVY else (3 if g == Group.RANGED else 4)
+		if g == Group.STAFF:
+			_refill(t, 6, true)
+			_refill(t, 2, false)
+		else:
+			_refill(t, n, a.damage_type == Ability.DamageType.MAGICAL)
+		t.item_state[&"lantern_used"] = true
+		battle.log_message.emit("%s's Watchman's Lantern steadies %s" % [w.unit_name, t.unit_name])
+		return
+
+## Battle._apply_skill_status / _consume_stacks: an enemy skill put bad status `id` on `victim`. Spite Pennant.
+static func on_status(battle: Object, attacker: Unit, victim: Unit, id: StringName) -> void:
+	if attacker == null or attacker.side == victim.side or not Tuning.BAD_STATUSES.has(id) or not victim.has_status(id):
+		return
+	for w: Unit in battle.units:
+		if w.side == victim.side and w.is_alive() and not w.is_down() and has(w, PENNANT) and Grid.distance(w.cell, victim.cell) <= 2:
+			victim.item_state[&"pennant"] = group(w)
+			victim.item_state.erase(&"pennant_seen")
+			battle.log_message.emit("%s's Spite Pennant: %s's next attack deals +2" % [w.unit_name, victim.unit_name])
+			return
+
+## Battle.pass_energy: Courier's Satchel on the passer.
+static func on_pass(battle: Object, from: Unit, to: Unit) -> void:
+	if not has(from, COURIER):
+		return
+	to.item_state[&"rally_ap"] = _stacks(to, &"rally_ap") + 1
+	match group(from):
+		Group.LIGHT:
+			to.item_state[&"courier_move"] = 1
+		Group.HEAVY:
+			_refill(to, 4, false)
+		Group.RANGED:
+			to.item_state[&"courier_range"] = 1
+	battle.log_message.emit("%s's Courier's Satchel: %s starts its next turn with +1 AP" % [from.unit_name, to.unit_name])
+
+## Battle._begin_turn for `unit`: its Set, Hunted and SPD cut run out when their owner's or its own turn comes.
+static func _support_turn_start(battle: Object, unit: Unit) -> void:
+	for e: Unit in battle.units:
+		if e.item_state.get(SET_KEY) == unit:
+			e.item_state.erase(SET_KEY)
+			e.item_state.erase(&"set_left")
+		if e.item_state.get(HUNT_KEY) == unit:
+			e.item_state.erase(HUNT_KEY)
+			e.item_state.erase(&"hunted_hits")
+	if unit.item_state.has(&"spd_down"):
+		unit.spd += _stacks(unit, &"spd_down")
+		unit.item_state.erase(&"spd_down")
+	if unit.item_state.has(&"pennant"):
+		if unit.item_state.has(&"pennant_seen"):
+			unit.item_state.erase(&"pennant")
+			unit.item_state.erase(&"pennant_seen")
+		else:
+			unit.item_state[&"pennant_seen"] = true
+	if unit.item_state.has(&"courier_move"):
+		unit.item_state.erase(&"courier_move")
+		unit.item_state[&"courier_move_now"] = 1
+
+## Battle._base_victims: Wide Chalice's +1 radius on area skills and spells.
+static func area_bonus(u: Unit, a: Ability) -> int:
+	return 1 if has(u, WIDE) and a.area_radius > 0 and _magic_act(u, a) else 0
+
+## Battle._base_victims: Wide Chalice keeps `who` out of `u`'s area or shape.
+static func spares(u: Unit, a: Ability, who: Unit) -> bool:
+	if not has(u, WIDE) or who.side != u.side or who == u:
+		return false
+	if a.area_radius > 0 and _magic_act(u, a):
+		return true
+	if not is_weapon_attack(u, a):
+		return false
+	match family(u):
+		Weapons.Type.SPEAR:
+			return group(u) == Group.LIGHT
+		Weapons.Type.AXE:
+			return true
+		Weapons.Type.CROSSBOW:
+			return true
+	return false
+
+## Support items' forecast lines for `attacker` on `target`.
+static func _support_lines(attacker: Unit, target: Unit, a: Ability, units: Array) -> Array[String]:
+	var lines: Array[String] = []
+	if set_advantage(attacker, target):
+		lines.append("Set by %s: Advantage" % (set_by_ally(attacker, target) as Unit).unit_name)
+	var hunt := hunted_bonus(attacker, target, a)
+	if hunt > 0:
+		lines.append("Hunted: +%d" % hunt)
+	if has(attacker, DROVER) and is_weapon_attack(attacker, a):
+		lines.append("Drover's Crook: pulls %d" % (2 if group(attacker) == Group.RANGED else 1))
+	if has(attacker, WIDE) and (a.area_radius > 0 and _magic_act(attacker, a) or is_weapon_attack(attacker, a) and family(attacker) in [Weapons.Type.SPEAR, Weapons.Type.AXE, Weapons.Type.CROSSBOW]):
+		lines.append("Wide Chalice: allies are spared")
+	if (is_skill(a) or is_spell(a)) and not is_weapon_attack(attacker, a) and not target.item_state.has(&"lantern_used"):
+		for w: Unit in units:
+			if w.side == target.side and w.is_alive() and not w.is_down() and has(w, LANTERN):
+				var g := group(w)
+				if Grid.distance(w.cell, target.cell) <= (1 if g == Group.HEAVY else (3 if g == Group.RANGED else 2)):
+					lines.append("Lantern: +%d %s first" % [8 if g == Group.HEAVY else (3 if g == Group.RANGED else (6 if g == Group.STAFF else 4)),
+							"Barrier" if a.damage_type == Ability.DamageType.MAGICAL or g == Group.STAFF else "Armor"])
+					break
+	return lines

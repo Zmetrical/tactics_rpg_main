@@ -62,7 +62,8 @@ static func entries(u: Unit) -> Array[Dictionary]:
 			"tip": {"title": "Braced", "subtitle": "ITEM", "body": "Standfast Greaves: hasn't walked this turn, so it takes less damage and can't be pushed.", "footer": []},
 		})
 	for row: Array in ITEM_STATES:
-		var n := int(u.item_state.get(row[0], 0)) if not (u.item_state.get(row[0]) is bool) else (1 if u.item_state[row[0]] else 0)
+		var raw: Variant = u.item_state.get(row[0])
+		var n := 0 if raw == null else (1 if raw is Object else (int(raw) if not raw is bool else (1 if raw else 0)))
 		if n <= 0:
 			continue
 		out.append({
@@ -86,6 +87,10 @@ const ITEM_STATES := [
 	[&"overflow", "Overflow", "OVFL", "Overflow Phial: the next skill or spell deals +3 a stack."],
 	[&"concord", "Concord", "CONC", "Concord Thurible: the next skill or spell deals this much more."],
 	[&"windstep", "Windstep", "WIND", "Windstep Boots: tiles of walking that cost no AP this turn, if the walk ends in the right place."],
+	[&"set_left", "Set", "SET", "Opener's Gauntlet: the next ally attack on this unit has Advantage. The number is how many are left."],
+	[&"hunted_hits", "Hunted", "HUNT", "Hunting Horn: allies' hits on this unit deal +1 for each hit already landed on it."],
+	[&"spd_down", "SPD down", "SPD-", "Sandglass Rivet: SPD is this much lower until its next turn starts."],
+	[&"pennant", "Spite", "SPIT", "Spite Pennant: the next weapon attack deals +2."],
 	[&"grudge", "Grudge", "GRDG", "Grudgekeeper: extra damage this turn from the stacks enemies put on this unit."],
 ]
 

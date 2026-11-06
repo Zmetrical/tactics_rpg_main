@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/silver_bell.tres" id="part_silver_bell"]
+[ext_resource type="Resource" path="res://data/items/spined_mail.tres" id="part_spined_mail"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"spite_pennant"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Spite Pennant"
+item_type = 1
+description = "Torn, it only flies higher."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_silver_bell"), ExtResource("part_spined_mail")])
+combine_gold = 160
+wis_bonus = 1
+physical_armor = 4
+magic_barrier = -2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

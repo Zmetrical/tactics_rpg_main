@@ -1,0 +1,123 @@
+# Status design
+
+How to add a status effect, which tier it belongs to, and what the game already has. This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
+
+- `docs/combat/defense_system.md`: Armor Shred, Fracture and the cascading tiers.
+- `docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md`: tier names, the stack reset and reactions.
+- `docs/decisions/combat/2026-11-02-magic-reads-the-ground.md`: statuses scale skill damage; they don't give magic Advantage.
+- `docs/combat/combat_stats.md`, "Advantage": which statuses give attackers Advantage.
+
+The "Status ideas" section is the owner's idea list of 2026-11-07, sorted by Claude. Its tiers and verdicts are proposals, not decisions.
+
+## The rules
+
+### 1. Statuses come in three tiers
+
+The game already climbs in three steps, from stacks (`Unit.apply_cascading_status`). A new status takes the tier of what it takes away:
+
+| Tier | What it takes away | Today |
+|---|---|---|
+| 1 | A number: resist, damage, a stat | Weakened: -10% resist of the hit's type, no stacks spent |
+| 2 | Part of one action: walking, AP per action | Crippled, 3 stacks: Slowed (Shred, half the tiles per AP) or Strained (Fracture, abilities cost +1 AP) |
+| 3 | A whole action, or the turn | Broken, 5 stacks: Stunned (Shred, loses the next turn) or Silenced (Fracture, no magic next turn). Both give attackers Advantage |
+
+- A tier 3 status lasts **one turn** of the victim. It takes the turn or a whole kind of action, so longer is too much.
+- A tier 3 status comes only from 5 stacks or from a combination (rule 4). One cheap hit never gives it.
+- A boss resists losing its turn: a Stun takes 2 AP instead (`STUN_RESIST_AP_LOSS`). Every new tier 3 status needs its boss version.
+
+### 2. How a status is put on
+
+| Way | Rule | Where |
+|---|---|---|
+| Stacks | 3 stacks for tier 2, 5 for tier 3, spent by a skill in `SkillCatalog.CONSUMERS` that lands on a victim that survives. A landed tier 2 adds 1 to the skill's cooldown, a tier 3 adds 2 | `Battle._consume_stacks` |
+| A skill | `SkillDef.apply_status` and `apply_status_turns` put it on each victim hit | `docs/combat/skills.md` |
+| The ground | Standing in water makes a unit Wet; fire deals 1d6 on entry and at turn start | `scripts/battle/battlefield.gd` |
+| An item | An on-hit passive, such as Rusted | `docs/inventory/item_design.md` |
+
+- Never a chance. A status lands when its hit lands or its save fails.
+- A miss or a passed save puts nothing on and spends no stacks.
+
+### 3. What every status must be
+
+- **One sentence on its card,** in `ui/inventory/status_text.gd` `INFO`, with a 4-letter short name for its icon.
+- **Visible on the unit,** with turns left in the corner. The enemy's statuses show the same way.
+- **A number the player can read.** "Each AP walks half as far", not "slowed".
+- **Cleanse removes a bad status, and Still blocks one** (`docs/combat/combat_stats.md`, "Item effects"). A new bad status follows both.
+- **Statuses scale skill damage.** A skill may deal more to a status (`vs_status`), as Glacial Spike does to Wet. A status gives Advantage only if it is Exposed, Restrained, Stunned or Silenced; a new one needs the owner's yes.
+- **It uses the game's own terms.** The game has no dodge, so "dodging" is AC or hit chance. It has two resistances, physical and magic, not one per element. "Movement speed" is tiles per AP.
+
+### 4. Combinations
+
+The ground already combines: water and cold make ice, fire on water makes smoke, lightning runs through connected water (`Battlefield._land`). A status combination follows the same idea:
+
+- **Two tier 1 or 2 statuses can make a tier 3 one,** such as Wet then Shocked making Stunned. Both parts must be visible first, so the player sees it coming.
+- **The combination spends both parts,** like stacks are spent.
+- **It uses two systems the game has** (a status and the ground, or a status and stacks). That is the roadmap's fit test.
+
+## Statuses in the game
+
+From `ui/inventory/status_text.gd` and `docs/combat/defense_system.md`.
+
+| Status | Tier | Comes from | Effect |
+|---|---|---|---|
+| Armor Shred, Fracture | Stacks | Physical or magic impact, 12% of max HP a stack, cap 5 | Spent for tiers 2 and 3. Lost at the unit's turn start if none were added since its last turn |
+| Weakened | 1 | Any consuming skill below 3 stacks | -10% resist of that type, floor -50% |
+| Rusted | 1 | An item's hits | Lower physical resist, stacking to the item's limit |
+| Wet | 1 | Water | Some water and ice skills deal more |
+| Obscured | 1 | Smoke, items | Attacks against it have Disadvantage |
+| Exposed, Restrained | 1 | Skills | Attacks against it have Advantage |
+| Slowed | 2 | 3 Shred | Each AP walks half as far, next turn |
+| Strained | 2 | 3 Fracture | Abilities cost 1 more AP, next turn |
+| Stunned | 3 | 5 Shred | Loses its next turn; attackers have Advantage. A boss loses 2 AP |
+| Silenced | 3 | 5 Fracture | No magic next turn; attackers have Advantage. Item actives still work |
+| Still, Spines, Battle Hymn, Stone Skin | Buff | Item actives, instants | See their cards |
+
+## Status ideas
+
+The owner's list, put in tiers by rule 1 and written in the game's terms. "Needs a decision" means it touches a rule only the owner can change.
+
+### Tier 1: a number
+
+| Idea | In the game's terms | Verdict |
+|---|---|---|
+| Burning | Fire damage at turn start while it lasts, and -15% magic resist | Fits. Today fire is ground only; a Burning status would follow a unit off the fire |
+| Weak | -2 STR mod and -50% weapon damage | Fits at a smaller number: -50% is a tier 2 loss |
+| Blinded | -2 range and -35% hit chance | Fits, but -35% is near a whole action: try -20% |
+| Diseased | -3 CON mod, so lower max HP while it lasts | Fits. Max HP comes back when it ends |
+| Decaying | Healing deals damage instead | Fits. It answers healers, and needs the AI to know it |
+
+### Tier 2: part of an action
+
+| Idea | In the game's terms | Verdict |
+|---|---|---|
+| Shocked | -1 AP at the next turn start, and -2 AC. Shocked again, or Wet while Shocked, makes Stunned | Fits rule 4: water and lightning already meet on the ground |
+| Chilled | Each AP walks a third less, and -2 AC. Chilled again, or Wet while Chilled, makes Frozen | Fits rule 4: water and cold already make ice |
+| Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Fits. The name is taken: Crippled is the game's tier 2 step. Call it Rooted |
+| Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | In. The -1 AP part is Shocked's, so leave it out |
+| Atrophy | No weapon attacks or weapon skills; spells and item actives still work | Tier 3 by rule 1, since it takes a whole kind of action. It is Silenced's physical twin |
+| Muted | No spells | In, as Silenced. Scrolls are item actives, and those ignore Silence today |
+
+### Tier 3: a whole action or the turn
+
+| Idea | In the game's terms | Verdict |
+|---|---|---|
+| Frozen | From Chilled and Wet: loses its next turn, attackers have Advantage. A boss loses 2 AP | Fits: Stunned's magic twin, from the ground |
+| Locked (Disable) | The last skill it used can't be used next turn | Fits |
+| Taunted | Can't use skills that heal, buff or protect, next turn | Fits. "3 turns" breaks the one-turn rule |
+| Encore | Must repeat its last action next turn, if it can | Needs a decision: it takes the enemy's choice away, and the AI must handle it |
+| Preserver (Muted, Atrophied, Tethered and cut off from the ground at once) | Four tier 3 statuses in one | Out as one status: it is more than a whole turn. Each part can be its own status |
+| Tethered | Can't walk away from a tile or a unit; can still attack | Tier 2 by rule 1: it limits walking only. It is Rooted with an anchor |
+| Delayed | Its next turn comes later on the charge timeline | Fits. Turn order is the charge timeline (`ROUND_TICKS`), so "later" is a number of ticks |
+| Hastened (Action Advance) | An ally's next turn comes sooner | A buff, not a bad status. Fits as a skill or item active |
+
+Swap and Pull are skills, not statuses: see `docs/combat/skill_design.md`.
+
+## Adding a status
+
+1. **Pick its tier** by rule 1, and say how it is put on (rule 2).
+2. **Add it to `INFO`** in `ui/inventory/status_text.gd`: name, 4-letter short name, one sentence.
+3. **Store it in `Unit.statuses`** (id -> turns left) and read it where it acts: walking in `Unit.tiles_per_ap`, AP in `Unit.start_turn`, Advantage in `Rules.get_roll_mode`, actions in the Battle's action list.
+4. **Make it bad or good** for Cleanse and Still.
+5. **Teach the AI** in `scripts/battle/ai_brain.gd`: what landing it is worth (`TIER_VALUE`), and what having it stops.
+6. **Give tier 3 its boss version.**
+7. **Test it** on the real Battle.

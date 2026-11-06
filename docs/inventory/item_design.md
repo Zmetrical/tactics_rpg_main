@@ -1,6 +1,6 @@
 # Item design and balance
 
-How to add a main-slot item or consumable, and how to price and check it. Weapons have their own guide: `docs/combat/weapon_design.md`.
+How to add a main-slot item or consumable, and how to price and check it. Weapons have their own guide: `docs/combat/weapon_design.md`. The other design guides are `docs/combat/combat_design.md` (core rules), `skill_design.md`, `status_design.md` and `enemy_ai_design.md` in the same folder.
 
 This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
 
@@ -133,6 +133,67 @@ Tiers (owner, 2026-11-06):
 | NONE | - | Retired. Kept for units, events and tests that still name it; never sold, never a card |
 
 Upgrades have no recipe items. They are combined from parts plus a gold fee, at a shop or campfire, and they can't be taken apart.
+
+### 8. Triggers: what an item can hook onto
+
+Owner's idea list of 2026-11-07, sorted by what the game already has. A trigger is the moment an item's effect fires. Each one below is read against rules 1 to 7 and the game's own systems. The verdicts are Claude's reading, not owner decisions: "Needs a decision" rows wait for the owner.
+
+The names are the game's, not the source games'. "Energized" stays out as a word, because Energy is the class pips (`docs/combat/action_points.md`). Item stacks are called stacks, like Fury Engine's.
+
+**Action and spell triggers**
+
+| Trigger | What it means here | In the game today | Verdict |
+|---|---|---|---|
+| On using a skill (Cast) | Fires when the AP is paid, before the skill lands. For a charged skill, that is at commit | Ember Edge, Spellsurge Crown | In |
+| Next attack after a skill (Spellblade) | Using a skill empowers your next weapon attack this turn | Ember Edge is this | In |
+| Targeted | Fires when an enemy commits a skill or spell at you or your tile. A charged cast shows its lock, so the player sees it coming | `charge_on_enemy_skill` counts enemy skills in reach, not targeting | Fits: a new hook in `Battle.use_ability` |
+| Cast cancelled (Countered) | Fires when a charged cast is cancelled: its caster died, or its locked unit died | Charged casts cancel today; nothing hooks it | Needs a decision: close to "punish the wind-up", which the owner rejected (`docs/direction/roadmap.md`) |
+
+**Attack triggers**
+
+| Trigger | What it means here | In the game today | Verdict |
+|---|---|---|---|
+| Committing an attack (Attack Declaration) | Fires when the attack is chosen, before the roll: an accuracy or damage change the forecast shows | `WeaponVariants.accuracy`, `ItemEffects.forecast_lines` | In |
+| Block Declaration | A card-game step. This game has no blockers | None | Out. The nearest thing is the hit unit's reaction window (`docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md`) |
+| On a landed hit (On-Hit) | Only a hit that landed and dealt damage to an enemy. A miss doesn't count | `ItemEffects.on_landed_hit`, many items | In |
+| Hits in a row on one target (Sequential Hits) | Count landed hits on the same target. Switching target resets the count, and the count shows on the target | Stormcoil counts every third hit on anyone | Fits: one counter in `Unit.item_state` |
+| Splash (Echo) | A hit sets off a second, smaller hit on units near the target | Stormcoil, Cleaver Teeth, Twinstrike Bracer's staff line | In |
+
+**Damage and health triggers**
+
+| Trigger | What it means here | In the game today | Verdict |
+|---|---|---|---|
+| Hit and survived (Damage Received) | Fires when you take damage and stay up | `hit_taken` in `Unit.item_state`, Spines | Fits |
+| Damage over time (DoT) | A fixed number each turn start, like fire's 1d6 or Radiant Brazier's 3 | Fire, Radiant Brazier, Rusted | Fits, as a fixed number. A share of max HP also fits, since it is not a chance |
+| Missing-health scaling | More damage the lower your HP or the target's | None | Needs a decision: weapon conditions dropped HP conditions on 2026-11-03 because they don't change where you stand |
+| Low-HP shield (Lifeline) | Falling below a threshold restores Armor or Barrier, once per battle | `restore_armor`, `restore_barrier` actives | Needs a decision: same HP question as above. It must not count as healing on items that ban health |
+
+**Movement and position triggers**
+
+| Trigger | What it means here | In the game today | Verdict |
+|---|---|---|---|
+| Zone | An effect that depends on who stands within N tiles | Auras, Radiant Brazier | In |
+| Next to an enemy (Proximity Charge) | Each own turn that starts next to an enemy adds a stack; the next attack spends them | None | Fits: it changes where you stand, and the stacks show |
+| Stacks from walking or hits | Walking or hitting builds stacks; the cap gives a bonus | Fury Engine, Reaper's Meter, Twinstrike Bracer | In |
+
+**Status and ally triggers**
+
+| Trigger | What it means here | In the game today | Verdict |
+|---|---|---|---|
+| Only on a status (Status-Locked) | The effect works only on a target with a status, or on certain ground | Skills' `vs_status` (Glacial Spike against Wet) | Fits as a damage scale. Statuses scale skill damage and don't give Advantage (`docs/decisions/combat/2026-11-02-magic-reads-the-ground.md`) |
+| Mark and Detonate | One unit marks, an ally spends the mark | Armor Shred and Fracture are the marks; `SkillCatalog.CONSUMERS` detonate them | In. New marks should build on stacks, not add a third kind |
+| On buffing or healing an ally | Helping an ally also gives both of you something | None | Fits for support items. Not on items that ban health |
+| Chance on hit | A percent chance to fire | None | Out: rule 1, no random procs |
+
+**Item ideas from the list**
+
+| Idea | What it means here | Verdict |
+|---|---|---|
+| Defiant | When an enemy puts stacks or a bad status on you, your next attack deals +2 | Fits. Still blocks the status, so the two items work against each other: name it in the notes |
+| Opportunist | Skills with no real damage cost 1 less AP; damaging skills cost 1 more and get +1 cooldown | Partly in: those skills already cost 1 AP (`AP_BONUS_COST`), so 1 less is free. Needs a floor, such as "at least 1 AP" |
+| Hazard-proof | No damage from the ground, Ruptures, bumps, Spines or auras | Fits. The game's indirect damage is fire, Rupture, the Mace bump, Spines and Radiant Brazier. It has no bleed, poison, traps or falling |
+
+A new trigger needs a hook in code, one card sentence, one forecast line, AI scoring and a test, as rule 4 says.
 
 ## Weapon-variant items
 

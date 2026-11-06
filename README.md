@@ -107,7 +107,11 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/features.md` | Every feature of the current build. Start here |
 | `docs/combat/action_points.md` | AP and Energy |
 | `docs/combat/combat_stats.md` | Hit chance, cooldowns, gear requirements |
+| `docs/combat/combat_design.md` | The core combat rules in one place, rule ideas, and how to change a core rule |
 | `docs/combat/weapon_design.md` | Rules and checklist for adding or balancing a weapon or weapon family |
+| `docs/combat/skill_design.md` | Rules and checklist for adding a skill, plus skill ideas |
+| `docs/combat/status_design.md` | Status tiers 1 to 3, the statuses in the game, status ideas, checklist |
+| `docs/combat/enemy_ai_design.md` | How the AI chooses, its fairness rules, AI ideas, checklist |
 | `docs/combat/defense_system.md` | Armor and barrier pools, cascading status |
 | `docs/combat/skills.md` | Disciplines and learning requirements |
 | `docs/combat/spell_system.md` | Spell framework |

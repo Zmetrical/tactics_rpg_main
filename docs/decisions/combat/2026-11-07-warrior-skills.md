@@ -16,9 +16,9 @@ Owner's 15-skill set for the Warrior line (Fighter, Knight, Champion), 2026-11-0
 | Challenge | Reuses Challenger's Mark's Challenged status, at a fixed 25%, one Challenge at a time per user | The owner's card is the item's core | |
 | Take the Place | A straight row or column, up to 3 tiles, nothing between. Both units slide | "In a clear line" | |
 | Stagger | Reuses Sandglass Rivet's SPD cut, so the bigger cut counts, not the sum | The owner's row says so | |
+| Cooldowns | Owner chose to lower some: Hamstring, Haymaker, Stagger and Punish go from 3 to 2. The catalog average is back to about 2.27, under the 2.3 that `energy_economy_test` allows | The AP and Energy decision: "2 turns on average" | More skills raise the average again |
 | Who uses it | "Knight" and "Champion" in the owner's table are fit, not gates: every Warrior class can learn every skill its ranks allow | The prompt allowed fit by armor and Move | A skill should be locked to one promotion |
 
 ## Open / deferred
-- **Cooldowns:** the catalog's average cooldown is now 2.33 (the Warrior skills average 2.65). The AP and Energy decision says "2 turns on average", and `energy_economy_test` allows up to 2.3, so it fails. Lower some Warrior cooldowns, or change the rule.
 - The AI scores damage, so it won't use Challenge or Take the Place, and it doesn't value pushes, pulls or SPD cuts from skills.
 - `balance_sim` has not been run on the new set, and none of it has been tried in `scenes/run/combat_preview.tscn`.

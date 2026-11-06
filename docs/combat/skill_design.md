@@ -215,11 +215,11 @@ How to read the columns:
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Lunge | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 3 | 0 | now | Attack (STR) | 1d8 phys | Strikes an enemy up to 3 tiles away for damage. Builds Armor Shred. A Restrained target takes 25% more. |
-| Hamstring | 1 Warrior, MELEE | 1 | 0 | 3 | 1 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cuts at the legs for damage. The target is Restrained for 1 turn, so attacks against it have Advantage. |
+| Hamstring | 1 Warrior, MELEE | 1 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cuts at the legs for damage. The target is Restrained for 1 turn, so attacks against it have Advantage. |
 | Shockwave Slam | 2 Warrior, MELEE | 2 | 2 | 3 | 2 | 2 | 1 | now | Save (DEX) | 2d6 phys | Deals damage to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn. |
 | Pounce | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d8 phys | Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for damage. Builds Armor Shred. |
 | Break Open | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cracks the guard for damage. Spends Shred on a status: consume. |
-| Haymaker | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 2d6 phys | Accuracy 60. A huge swing for damage. |
+| Haymaker | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 2d6 phys | Accuracy 60. A huge swing for damage. |
 | Run Down | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 3 | 0 | now | Attack (STR) | 1d10 phys | Hunts an enemy up to 3 tiles away for damage. A Slowed target takes 40% more. |
 | Skullsplitter | 2 Warrior, MELEE | 2 | 3 | 4 | 3 | 1 | 0 | now | Attack (STR) | 2d8 phys | Accuracy 65. A devastating blow for damage. Spends Shred on a status: consume. |
 
@@ -229,9 +229,9 @@ How to read the columns:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Shove | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Shoves the target 1 tile straight back for damage. If it can't move, it takes 3 more. |
 | Anchor Smash | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | A crushing blow for damage. The target is Exposed for 1 turn. Spends Shred on a status: consume. |
-| Stagger | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d6 phys | A jarring blow for damage. The target's SPD is 3 lower until its next turn starts, so it acts later. |
+| Stagger | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d6 phys | A jarring blow for damage. The target's SPD is 3 lower until its next turn starts, so it acts later. |
 | Pin Down | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (CON) | 1d6 phys | Pins the target under your weight for damage. It is Restrained for 2 turns, so attacks against it have Advantage. Damage scales with CON. |
-| Punish | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | Punishes an opening for damage. An Exposed target takes 25% more. |
+| Punish | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | Punishes an opening for damage. An Exposed target takes 25% more. |
 | Challenge | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | An enemy within 3 tiles is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time. |
 | Take the Place | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | Swaps places with an ally within 3 tiles in a clear line. Neither draws opportunity attacks. |
 

@@ -19,6 +19,16 @@ var cleanses := false
 ## Support instants, aimed at an ally like healing. Restores Physical Armor / Magic Barrier, up to the ally's max.
 var restores_armor := 0
 var restores_barrier := 0
+## Riders on a victim that was hit and survived (Battle._skill_riders): tiles pushed straight back (a blocked push bumps for
+## PUSH_BUMP_DAMAGE), tiles pulled toward the user, SPD lost until its next turn starts, and Challenged (WeaponVariants).
+var push_tiles := 0
+var pull_tiles := 0
+var spd_down := 0
+var challenges := false
+## Swaps places with the ally aimed at, in a clear straight line, with no opportunity attacks (Battle._swap).
+var swaps := false
+## Leaps to the free tile next to the target nearest the user, up to Move - 1 tiles, over units and gaps, then strikes (Battle._leap_tile).
+var leaps := false
 ## Key into Discipline.DEFS.
 @export var discipline: StringName = &""
 ## Key into that discipline's archetypes.

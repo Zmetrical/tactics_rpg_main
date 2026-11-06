@@ -111,6 +111,8 @@ static func form_of(user: Unit, ability: Ability) -> Dictionary:
 
 ## How far `ability` reaches for this unit: a weapon's own attack can gain range from an item.
 static func range_of(user: Unit, ability: Ability) -> int:
+	if ability.get("leaps") == true:   # Pounce: land within Move - 1, then strike the tile beyond
+		return maxi(user.move_range + WeaponVariants.move_bonus(user), 2)
 	var weapon := user.weapon_for(ability)
 	if weapon != null and weapon.ability == ability:
 		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability)

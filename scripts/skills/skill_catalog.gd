@@ -29,23 +29,53 @@ const LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.BOW, Weapons.Type.C
 const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"anchor_smash", &"backstab", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
+const CONSUMERS: Array[StringName] = [&"anchor_smash", &"break_open", &"skullsplitter", &"backstab", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
 static func _rows() -> Array:
 	return [
-		# --- Warrior / Vanguard (STR) ---
-		[&"leaping_strike", "Leaping Strike", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 4, 3, 0, 0, 2, 2.0,
-			{"weapons": MELEE, "effect": "Strikes an enemy up to 3 tiles away for {dmg}. Builds Armor Shred."}],
+		# --- Warrior / Vanguard (STR). The Warrior line's set of 2026-11-07: docs/combat/skill_design.md ---
+		[&"lunge", "Lunge", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 4, 3, 0, 0, 2, 2.0,
+			{"weapons": MELEE, "effect": "Strikes an enemy up to 3 tiles away for {dmg}. Builds Armor Shred. A Restrained target takes 25% more.",
+			 "vs": &"restrained", "vs_mult": 1.25}],
+		[&"hamstring", "Hamstring", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d4", 3, 1, 0, 0, 3, 1.0,
+			{"weapons": MELEE, "effect": "Cuts at the legs for {dmg}. The target is Restrained for 1 turn, so attacks against it have Advantage.",
+			 "status": &"restrained", "turns": 1}],
 		[&"shockwave_slam", "Shockwave Slam", &"warrior", &"vanguard", 2, SAVE, STR, DEX, P, "2d6", 3, 2, 1, 0, 3, 2.0,
 			{"energy": 2, "weapons": MELEE, "mem": 2, "effect": "Deals {dmg} to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn.",
 			 "status": &"restrained", "turns": 1}],
-		# --- Warrior / Sentinel (STR, scales CON) ---
-		[&"iron_rebuke", "Iron Rebuke", &"warrior", &"sentinel", 1, ATK, CON, DEX, P, "1d6", 5, 1, 0, 0, 1, 2.0,
-			{"weapons": MELEE, "effect": "A retaliating blow for {dmg}. Damage scales with CON."}],
+		[&"pounce", "Pounce", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "1d8", 4, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "leaps": true,
+			 "effect": "Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for {dmg}. Builds Armor Shred."}],
+		[&"break_open", "Break Open", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "1d4", 3, 1, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Cracks the guard for {dmg}. Spends Shred on a status: [Consume]."}],
+		[&"haymaker", "Haymaker", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "2d6", 4, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "accuracy": 60, "effect": "A huge swing for {dmg}."}],
+		[&"run_down", "Run Down", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "1d10", 4, 3, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Hunts an enemy up to 3 tiles away for {dmg}. A Slowed target takes 40% more.",
+			 "vs": &"movement_cripple", "vs_mult": 1.4}],
+		[&"skullsplitter", "Skullsplitter", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "2d8", 5, 1, 0, 0, 4, 2.0,
+			{"energy": 3, "weapons": MELEE, "mem": 3, "accuracy": 65, "effect": "A devastating blow for {dmg}. Spends Shred on a status: [Consume]."}],
+		# --- Warrior / Sentinel (STR) ---
+		[&"shove", "Shove", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
+			{"weapons": MELEE, "push": 1, "effect": "Shoves the target 1 tile straight back for {dmg}. If it can't move, it takes 3 more."}],
 		[&"anchor_smash", "Anchor Smash", &"warrior", &"sentinel", 2, ATK, STR, DEX, P, "1d10", 4, 1, 0, 0, 2, 2.0,
-			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "A crushing blow for {dmg}. The target is Exposed for 1 turn. Spends Shred on a status: [Consume].",
+			 "status": &"exposed", "turns": 1}],
+		[&"stagger", "Stagger", &"warrior", &"sentinel", 2, ATK, STR, DEX, P, "1d6", 3, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "spd_down": 3,
+			 "effect": "A jarring blow for {dmg}. The target's SPD is 3 lower until its next turn starts, so it acts later."}],
+		[&"pin_down", "Pin Down", &"warrior", &"sentinel", 2, ATK, CON, DEX, P, "1d6", 4, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "status": &"restrained", "turns": 2,
+			 "effect": "Pins the target under your weight for {dmg}. It is Restrained for 2 turns, so attacks against it have Advantage. Damage scales with CON."}],
+		[&"punish", "Punish", &"warrior", &"sentinel", 2, ATK, STR, DEX, P, "1d10", 4, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Punishes an opening for {dmg}. An Exposed target takes 25% more.", "vs": &"exposed", "vs_mult": 1.25}],
+		[&"challenge", "Challenge", &"warrior", &"sentinel", 2, AUTO, STR, DEX, P, "", 0, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "challenges": true,
+			 "effect": "An enemy within 3 tiles is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time."}],
+		[&"take_the_place", "Take the Place", &"warrior", &"sentinel", 2, AUTO, STR, DEX, P, "", 0, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": MELEE, "mem": 2, "swaps": true, "effect": "Swaps places with an ally within 3 tiles in a clear line. Neither draws opportunity attacks."}],
 		# --- Rogue / Assassin (DEX) ---
 		[&"backstab", "Backstab", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "2d6", 4, 1, 0, 0, 2, 2.0,
 			{"energy": 1, "weapons": BLADES, "effect": "A precise strike for {dmg}. Your weapon's Advantage condition applies."}],
@@ -104,8 +134,8 @@ static func _rows() -> Array:
 		# --- Personal: one named recruit each (data/run/recruits.gd) ---
 		[&"shield_bash", "Shield Bash", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d8", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Bram", "weapons": MELEE, "effect": "Bram's bash for {dmg}. The target is Exposed for 1 turn.", "status": &"exposed", "turns": 1}],
-		[&"wide_cut", "Wide Cut", &"warrior", &"vanguard", 1, SAVE, STR, DEX, P, "1d6", 3, 1, 1, 0, 2, 2.0,
-			{"personal": "Hild", "weapons": MELEE, "effect": "Hild's sweep for {dmg} to every unit within 1 tile of the target."}],
+		[&"wide_cut", "Wide Cut", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
+			{"personal": "Hild", "weapons": MELEE, "push": 2, "effect": "Hild drives the target 2 tiles straight back for {dmg}. If it can't move the full way, it takes 3 more."}],
 		[&"quick_shot", "Quick Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 6, 0, 0, 1, 2.0,
 			{"personal": "Wren", "weapons": SHOTS, "effect": "Wren's fast shot for {dmg}."}],
 		[&"low_stab", "Low Stab", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d8", 3, 1, 0, 0, 1, 2.0,
@@ -118,8 +148,8 @@ static func _rows() -> Array:
 			{"personal": "Lume", "heals": true, "effect": "Lume restores {dmg} HP to an ally within 3 tiles."}],
 		[&"stone_fist", "Stone Fist", &"tremor", &"tremor", 1, AUTO, WIS, DEX, M, "1d8", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Garth", "ground": &"rubble", "effect": "Garth's blow for {dmg}, leaving rubble."}],
-		[&"hook_cut", "Hook Cut", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d10", 3, 1, 0, 0, 2, 2.0,
-			{"personal": "Bracken", "weapons": MELEE, "effect": "Bracken's heavy cut for {dmg}."}],
+		[&"hook_cut", "Hook Cut", &"warrior", &"vanguard", 1, ATK, STR, DEX, P, "1d8", 3, 2, 0, 0, 2, 2.0,
+			{"personal": "Bracken", "weapons": MELEE, "pull": 1, "effect": "Bracken's hooked cut for {dmg}. The enemy is pulled 1 tile toward you, if the tile is free."}],
 		[&"snap_shot", "Snap Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d4", 3, 5, 0, 0, 1, 1.0,
 			{"personal": "Ness", "weapons": SHOTS, "effect": "Ness's light shot for {dmg}."}],
 		[&"ember_lash", "Ember Lash", &"cinder", &"cinder", 1, AUTO, INT, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
@@ -174,7 +204,11 @@ static func all() -> Array[SkillDef]:
 			_cache.append(_build(r))
 	return _cache
 
+## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
+const RENAMED := {&"leaping_strike": &"lunge"}
+
 static func by_id(id: StringName) -> SkillDef:
+	id = RENAMED.get(id, id)
 	for s in all():
 		if s.skill_id == id:
 			return s
@@ -232,6 +266,12 @@ static func _build(r: Array) -> SkillDef:
 	s.instant = extras.get("instant", false)
 	s.restores_armor = int(extras.get("restore_armor", 0))
 	s.restores_barrier = int(extras.get("restore_barrier", 0))
+	s.push_tiles = int(extras.get("push", 0))
+	s.pull_tiles = int(extras.get("pull", 0))
+	s.spd_down = int(extras.get("spd_down", 0))
+	s.challenges = bool(extras.get("challenges", false))
+	s.swaps = bool(extras.get("swaps", false))
+	s.leaps = bool(extras.get("leaps", false))
 	s.memory_cost = clampi(int(extras.get("mem", 1)), 1, 3)
 	s.accuracy = int(extras.get("accuracy", 75))
 	s.effect_text = String(extras.get("effect", ""))

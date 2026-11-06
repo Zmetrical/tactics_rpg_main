@@ -14,6 +14,7 @@ const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
 const SpellResult = preload("res://scripts/spells/spell_result.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -446,6 +447,11 @@ func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 
 func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	var out: Array = []
+	if ability.get("swaps") == true:
+		var mate := unit_at(cell)
+		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
+			out.append(mate)
+		return out
 	if ability.get("heals") == true:
 		var ally := unit_at(cell)
 		if ally != null and ally.side == user.side:
@@ -922,9 +928,17 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if victims.is_empty():
 		log_message.emit("No valid target there")
 		return false
+	var landing := Vector2i(-999, -999)
+	if ability.get("leaps") == true:
+		landing = _leap_tile(user, cell)
+		if landing.x == -999:
+			log_message.emit("No free tile to land on")
+			return false
 	user.spend(ability)
 	ability_used.emit(user, ability, cell)
 	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	if landing.x != -999 and landing != user.cell:
+		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
 	_resolve(user, ability, victims, cell)
 	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
@@ -1041,6 +1055,9 @@ func _primary_target(user: Unit, victims: Array, cell: Vector2i) -> Unit:
 	return null
 
 func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String = "", scales: Dictionary = {}, tier := 1) -> void:
+	if ability.get("swaps") == true:
+		_swap(user, ability, victims, cell, tag)
+		return
 	user.face_toward(cell)
 	var results: Array = []
 	var yielder: Unit = null
@@ -1117,6 +1134,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if main:
 			results.append_array(WeaponVariants.on_attacked(self, user, v, ability, dealt > 0 and not info.get("success", false) and info.get("hit", true), v == primary))
 		_apply_skill_status(ability, v, info)
+		_skill_riders(user, ability, v, info, hit_row, results)
 		var rider: Variant = ability.get("apply_status")
 		if rider != null and rider != &"":
 			WeaponVariants.on_status(self, user, v, rider)
@@ -1241,6 +1259,92 @@ func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: D
 	log_message.emit("%s: %s" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]]] if int(landed["stacks_consumed"]) == 0
 			else "%s: %s, %d stacks spent" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]], int(landed["stacks_consumed"])])
 	return int(landed["tier"])
+
+## SkillDef riders on an enemy that survived and was not missed / did not save: push, pull, SPD cut, Challenge.
+func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_row: Dictionary, results: Array) -> void:
+	if not ability is SkillDef or v.side == user.side or not v.is_alive() or v.is_down():
+		return
+	if (info.has("hit") and not info["hit"]) or info.get("success", false):
+		return
+	var s := ability as SkillDef
+	for _tile in s.push_tiles:
+		if WeaponVariants.unpushable(v):
+			break
+		var bump := _push(user, v, hit_row)
+		if not bump.is_empty():
+			results.append(bump)
+			break
+		if not v.is_alive():
+			break
+	if s.pull_tiles > 0:
+		WeaponVariants._pull(self, user, v, s.pull_tiles, results)
+	if s.spd_down > 0:
+		WeaponVariants._slow_spd(v, s.spd_down)
+	if s.challenges:
+		WeaponVariants._challenge(self, user, [v], false)
+		v.item_state[&"challenge_cut"] = 0.25
+
+## Two tiles in one straight row or column, with nothing between them but open ground.
+func _clear_line(a: Vector2i, b: Vector2i) -> bool:
+	if a == b or (a.x != b.x and a.y != b.y):
+		return false
+	var step := (b - a).clampi(-1, 1)
+	var c := a + step
+	while c != b:
+		if not grid.has_tile(c) or grid.walls.has(c) or unit_at(c) != null or down_at(c) != null:
+			return false
+		c += step
+	return true
+
+## Take the Place: the user and the ally trade tiles. No opportunity attacks: nobody walks.
+func _swap(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String) -> void:
+	if victims.is_empty():
+		return
+	var mate: Unit = victims[0]
+	var from := user.cell
+	var from_h := user.height
+	var mate_h := mate.height
+	user.cell = mate.cell
+	user.height = grid.height_at(user.cell)
+	mate.cell = from
+	mate.height = grid.height_at(from)
+	user.moved = true
+	_sync_follow_casts(user)
+	_sync_follow_casts(mate)
+	_enter_ground(user)
+	_enter_ground(mate)
+	log_message.emit("%s takes %s's place" % [user.unit_name, mate.unit_name])
+	_undo = {}
+	var rows: Array = [
+		{"unit": user, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": user.hp, "report": {}, "pushed_from": from, "pushed_height": from_h},
+		{"unit": mate, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": mate.hp, "report": {}, "pushed_from": cell, "pushed_height": mate_h},
+	]
+	action_executed.emit(user, ability, cell, rows, tag)
+
+## Pounce: the free tile next to the enemy on `cell` that is nearest the user, within Move - 1. The user's own tile if it is already next to it.
+func _leap_tile(user: Unit, cell: Vector2i) -> Vector2i:
+	if Grid.distance(user.cell, cell) == 1:
+		return user.cell
+	var reach := maxi(user.move_range + WeaponVariants.move_bonus(user) - 1, 1)
+	var best := Vector2i(-999, -999)
+	for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+		var c := cell + d
+		if not grid.has_tile(c) or grid.walls.has(c) or unit_at(c) != null or down_at(c) != null:
+			continue
+		if Grid.distance(user.cell, c) > reach:
+			continue
+		if best.x == -999 or Grid.distance(user.cell, c) < Grid.distance(user.cell, best):
+			best = c
+	return best
+
+## Pounce: lands there at once, over units and gaps, drawing no opportunity attacks.
+func _leap(user: Unit, to: Vector2i) -> void:
+	user.cell = to
+	user.height = grid.height_at(to)
+	user.moved = true
+	_sync_follow_casts(user)
+	_enter_ground(user)
+	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> void:

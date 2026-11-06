@@ -1100,6 +1100,7 @@ static func _challenge(battle: Object, u: Unit, targets: Array, longer: bool) ->
 			(e as Unit).item_state.erase(&"challenged_by")
 			(e as Unit).statuses.erase(&"challenged")
 	for e: Unit in targets:
+		e.item_state.erase(&"challenge_cut")
 		if e.add_status(&"challenged", 3 if longer else 2):
 			e.item_state[&"challenged_by"] = u
 	u.item_state[&"challenging"] = targets
@@ -1140,7 +1141,7 @@ static func incoming(battle: Object, attacker: Unit, victim: Unit, a: Ability, a
 	var mult := 1.0
 	var by := challenger_of(attacker)
 	if by != null and by != victim:
-		var cut := _challenge_cut(battle, by)
+		var cut := float(attacker.item_state.get(&"challenge_cut", _challenge_cut(battle, by)))   # the Challenge skill stores its own 25%
 		if family(by) == Weapons.Type.BOW and _cond_vs(battle, by, attacker) or group(by) == Group.STAFF and _cond_vs(battle, by, attacker):
 			cut += 0.1 if group(by) == Group.RANGED else 0.05
 		mult -= cut

@@ -67,8 +67,8 @@ A skill does its archetype's job, so two skills from different archetypes play d
 
 | Discipline / archetype | Its job | What it plays with | Built today |
 |---|---|---|---|
-| Warrior / Vanguard | Go in first: reach a target, hit an area, start the Armor Shred | Reach, area, Restrained | Leaping Strike, Shockwave Slam |
-| Warrior / Sentinel | Hold a tile: answer attacks, open the enemy for allies, refill an ally's Armor | CON, Exposed, Armor | Iron Rebuke, Anchor Smash, Counter Cut, Brace |
+| Warrior / Vanguard | Go in first: reach a target, hit an area, start the Armor Shred | Reach, area, Restrained, leaps, Slowed | Lunge, Hamstring, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter |
+| Warrior / Sentinel | Hold a tile: answer attacks, open the enemy for allies, refill an ally's Armor | CON, Exposed, Armor, pushes, Challenged, turn order | Shove, Anchor Smash, Stagger, Pin Down, Punish, Challenge, Take the Place, Counter Cut, Brace |
 | Rogue / Assassin | Burst one target from the right spot | The weapon's condition, Exposed | Backstab, Death Mark |
 | Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away | Skirmish Cut, Sidearm Shot, Opening Slash |
 | Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions | Aimed Shot, Headshot, Pin Shot |
@@ -79,7 +79,7 @@ A skill does its archetype's job, so two skills from different archetypes play d
 | Verdant | Protect and enchant | Healing, Cleanse, brambles, Restrained, buffs | Thorn Lash, Vine Snare, Mend, Cleanse, Thorn Flick, Battle Hymn |
 | Tremor | Disrupt: break the ground and build Fracture | Rubble, area, Fracture | Seismic Jolt, Rending Quake, Ground Snap, Stone Skin |
 
-The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's taunts and intercepts, Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. A skill for one of these needs the effect first ("The rules", rule 4).
+The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's intercepts (Challenge is its taunt), Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. A skill for one of these needs the effect first ("The rules", rule 4).
 
 ### 2. It asks the player one question
 
@@ -194,14 +194,12 @@ The player is underpowered on purpose, and a skill is one of the pieces a combin
 ### Where the catalog falls short today
 
 Read against this guide on 2026-11-07, to fix when skills are next tuned:
-- **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Hook Cut, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). They read the weapon's condition, but nothing else asks a question.
-- **Leaping Strike doesn't leap:** it hits at range 3. Leaps are not built.
-- **Iron Rebuke says "retaliating"** but is a plain hit that scales with CON. Retaliation is not built.
-- **Sentinel has no protector skill** apart from Brace, because taunts and intercepts are not built.
+- **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). Haymaker is a plain big hit on purpose: its question is "do I have Advantage?" They read the weapon's condition, but nothing else asks a question.
+- **Fixed in the Warrior rework (2026-11-07):** Leaping Strike became Lunge (a Restrained payoff), Iron Rebuke was cut, Pounce really leaps, and the Sentinel got Challenge and Take the Place as protector skills.
 
 ## Skills in the game
 
-Every skill in `SkillCatalog._rows()` (`scripts/skills/skill_catalog.gd`), read from the code on 2026-11-07. When this list and the code disagree, the code wins: fix this list. Numbers are first-pass values.
+Every skill in `SkillCatalog._rows()` (`scripts/skills/skill_catalog.gd`), read from the code on 2026-11-07, after the Warrior line's rework (`docs/decisions/combat/2026-11-07-warrior-skills.md`). When this list and the code disagree, the code wins: fix this list. Numbers are first-pass values.
 
 How to read the columns:
 - **Needs:** the discipline ranks to learn it, then a named recruit for a personal skill, then the weapons it needs wielded. MELEE is Sword, Spear, Axe or Mace. BLADES is Dagger or Sword. LIGHT is Dagger, Bow or Crossbow. SHOTS is Bow or Crossbow. Magic needs no weapon.
@@ -209,21 +207,33 @@ How to read the columns:
 - **Lands:** "now", or the ticks a charged skill waits (ceil(100 / charge speed)).
 - **Roll:** Attack is d20 against AC with the named stat. Save is the target's save with the named stat; a passed save halves the damage. Sure hit has no roll.
 - **Consumes stacks:** the skill spends Armor Shred or Fracture for a status tier (`SkillCatalog.CONSUMERS`). Every other damaging skill only builds stacks.
+- **Riders** (Warrior line, `SkillDef`): `push_tiles` pushes straight back (a blocked push bumps for 3), `pull_tiles` pulls toward the user, `spd_down` lowers SPD until the target's next turn starts, `challenges` puts on Challenged, `swaps` trades tiles with an ally in a clear line, `leaps` lands next to the target first. They land only on a hit that wasn't missed or saved.
 - **Instant:** also usable as a reaction, at 1 AP more.
 
 ### Warrior / Vanguard (STR)
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Leaping Strike | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 3 | 0 | now | Attack (STR) | 1d8 phys | Strikes an enemy up to 3 tiles away for damage. Builds Armor Shred. |
+| Lunge | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 3 | 0 | now | Attack (STR) | 1d8 phys | Strikes an enemy up to 3 tiles away for damage. Builds Armor Shred. A Restrained target takes 25% more. |
+| Hamstring | 1 Warrior, MELEE | 1 | 0 | 3 | 1 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cuts at the legs for damage. The target is Restrained for 1 turn, so attacks against it have Advantage. |
 | Shockwave Slam | 2 Warrior, MELEE | 2 | 2 | 3 | 2 | 2 | 1 | now | Save (DEX) | 2d6 phys | Deals damage to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn. |
+| Pounce | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d8 phys | Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for damage. Builds Armor Shred. |
+| Break Open | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cracks the guard for damage. Spends Shred on a status: consume. |
+| Haymaker | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 2d6 phys | Accuracy 60. A huge swing for damage. |
+| Run Down | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 3 | 0 | now | Attack (STR) | 1d10 phys | Hunts an enemy up to 3 tiles away for damage. A Slowed target takes 40% more. |
+| Skullsplitter | 2 Warrior, MELEE | 2 | 3 | 4 | 3 | 1 | 0 | now | Attack (STR) | 2d8 phys | Accuracy 65. A devastating blow for damage. Spends Shred on a status: consume. |
 
-### Warrior / Sentinel (STR, scales CON)
+### Warrior / Sentinel (STR)
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Iron Rebuke | 1 Warrior, MELEE | 2 | 0 | 1 | 1 | 1 | 0 | now | Attack (CON) | 1d6 phys | A retaliating blow for damage. Damage scales with CON. |
-| Anchor Smash | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | A crushing blow for damage. The target is Exposed for 1 turn. |
+| Shove | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Shoves the target 1 tile straight back for damage. If it can't move, it takes 3 more. |
+| Anchor Smash | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | A crushing blow for damage. The target is Exposed for 1 turn. Spends Shred on a status: consume. |
+| Stagger | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d6 phys | A jarring blow for damage. The target's SPD is 3 lower until its next turn starts, so it acts later. |
+| Pin Down | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (CON) | 1d6 phys | Pins the target under your weight for damage. It is Restrained for 2 turns, so attacks against it have Advantage. Damage scales with CON. |
+| Punish | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | Punishes an opening for damage. An Exposed target takes 25% more. |
+| Challenge | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | An enemy within 3 tiles is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time. |
+| Take the Place | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | Swaps places with an ally within 3 tiles in a clear line. Neither draws opportunity attacks. |
 
 ### Rogue / Assassin (DEX)
 
@@ -296,14 +306,14 @@ How to read the columns:
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Shield Bash | 1 Warrior, Bram only, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d8 phys | Bram's bash for damage. The target is Exposed for 1 turn. |
-| Wide Cut | 1 Warrior, Hild only, MELEE | 2 | 0 | 2 | 1 | 1 | 1 | now | Save (DEX) | 1d6 phys | Hild's sweep for damage to every unit within 1 tile of the target. |
+| Wide Cut | 1 Warrior, Hild only, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Hild drives the target 2 tiles straight back for damage. If it can't move the full way, it takes 3 more. |
 | Quick Shot | 1 Ranger, Wren only, SHOTS | 2 | 0 | 1 | 1 | 6 | 0 | now | Attack (DEX) | 1d6 phys | Wren's fast shot for damage. |
 | Low Stab | 1 Ranger, Tam only, BLADES | 2 | 0 | 1 | 1 | 1 | 0 | now | Attack (DEX) | 1d8 phys | Tam's low strike for damage. |
 | Cinder Dart | 1 Cinder, Sera only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Sera's dart of fire for damage. |
 | Frost Dart | 1 Torrent, Odo only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Odo's dart of cold for damage. Wet for 1 turn. |
 | Soft Mend | 1 Verdant, Lume only | 1 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Lume restores damage HP to an ally within 3 tiles. |
 | Stone Fist | 1 Tremor, Garth only | 2 | 0 | 2 | 1 | 1 | 0 | now | Sure hit | 1d8 magic | Leaves rubble. Garth's blow for damage, leaving rubble. |
-| Hook Cut | 1 Warrior, Bracken only, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d10 phys | Bracken's heavy cut for damage. |
+| Hook Cut | 1 Warrior, Bracken only, MELEE | 2 | 0 | 2 | 1 | 2 | 0 | now | Attack (STR) | 1d8 phys | Bracken's hooked cut for damage. The enemy is pulled 1 tile toward you, if the tile is free. |
 | Snap Shot | 1 Ranger, Ness only, SHOTS | 1 | 0 | 1 | 1 | 5 | 0 | now | Attack (DEX) | 1d4 phys | Ness's light shot for damage. |
 | Ember Lash | 1 Cinder, Ivo only | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Leaves fire. Ivo's lash for damage, leaving fire. |
 | Thorn Touch | 1 Verdant, Mor only | 1 | 0 | 2 | 1 | 2 | 0 | now | Sure hit | 1d4 magic | Leaves brambles. Mor's touch for damage, leaving brambles. |

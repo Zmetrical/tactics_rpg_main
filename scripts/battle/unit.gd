@@ -189,6 +189,8 @@ func _init(p_data: UnitData, p_side: int, p_cell: Vector2i) -> void:
 ## when its requirements aren't met. Already known = true. Learning is not capped by memory slots:
 ## the new skill is memorized right away if enough slots are free, otherwise it is only learned (and can't be used).
 func learn(a: Ability) -> bool:
+	if a == null:   # a cut skill's id in old data (SkillCatalog.RENAMED)
+		return false
 	if _innate_abilities.has(a):
 		return true
 	if learn_block_reason(a) != "":

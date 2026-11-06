@@ -260,7 +260,7 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		var dmg := _expected(unit, v, ability, battle.units)
 		var challenger := WeaponVariants.challenger_of(unit)
 		if challenger != null and v.side != unit.side:
-			dmg *= CHALLENGER_FOCUS if v == challenger else 1.0 - WeaponVariants._challenge_cut(battle, challenger)
+			dmg *= CHALLENGER_FOCUS if v == challenger else 1.0 - float(unit.item_state.get(&"challenge_cut", WeaponVariants._challenge_cut(battle, challenger)))
 		if v.side == unit.side:
 			total -= ALLY_HIT_COST * dmg
 			continue

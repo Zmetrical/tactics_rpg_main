@@ -22,6 +22,12 @@ Base 1 AP and 1 Energy, +1 Energy per tier, unless a row says otherwise. Names i
 | *Shield Wall* | Allies directly behind you can't be targeted by melee attacks until your next turn | | Strong: check it against the 40% damage-cut ceiling's intent (melee can't reach them at all). Needs new code |
 | *Vigil* | Mark an ally. When it is attacked, you may step next to it as a free move | Hybrid (Mobility) | Needs new code: a move triggered by an enemy's attack |
 
+### Impairment
+
+| Skill | Effect (from the draft) | Tags | Notes |
+|---|---|---|---|
+| Hamstring | Deals 1d4, and the target is Restrained for 1 turn | | Moved here from the Vanguard. Sets up Pinned Prey and the Vanguard's Lunge. Today it is 1 AP, 0 Energy, cooldown 2, rank 1. As a control skill it would cost 1 Energy and could be tiered (for example Tier 3: Restrained for 2 turns), unless it stays a cheap rank 1 exception |
+
 ### Restore
 
 | Skill | Effect (from the draft) | Tags | Notes |
@@ -53,6 +59,12 @@ Each rolls the wielded weapon's own dice and bonus, uses its form and reads its 
 | New | Reprisal | Instant | 2 | 2 (3 as a reaction) | 0 | 3 | 2 | Weapon reach | Attack | Weapon dice | When an enemy hits an ally within your weapon's reach, strike it: {dmg} | Whom do I answer for? | Interpose, Hold the Door | You're out of reach, or have no AP for the reaction |
 | Reworked | Counter Cut | Instant | 1 | 2 (3 as a reaction) | 0 | 2 | 1 | Weapon | Attack | Weapon dice | Hit an enemy that just hit you in melee: {dmg}; +25% if you haven't moved this turn | Do I hold still or move? | Answers; pays off Challenge | The attacker is ranged, or you moved |
 
+### Hybrid (Weapon strike + Impairment)
+
+| Status | Skill | Effect (from the draft) | Notes |
+|---|---|---|---|
+| New | Taunting Blow | A weapon hit that leaves the target Challenged until the end of its next turn | A hybrid pays both ways, so 1 Energy. It overlaps Challenge: Challenge is the ranged, no-damage version (range 3), Taunting Blow the melee one that also hits |
+
 ### Hybrid (Weapon strike + Restore)
 
 | Status | Skill | Rank | AP | Energy | Cooldown | Memory | Range | Roll | Damage | Effect | Question | Pairs with | Loses when |
@@ -63,7 +75,7 @@ Each rolls the wielded weapon's own dice and bonus, uses its form and reads its 
 
 ## Missing from the paste
 
-Named in the draft but not given: **Challenge** (its tiers), **Taunting Blow**, **Seal Strike**, **Pinned Prey**, **Interpose**, **Hold the Door**, and the rest of **Hamstring** and **Pin Down**. Not mentioned at all: Anchor Smash, Stagger, Punish, Take the Place, Brace, Shove, Duelist's Arena.
+Named in the draft but not given: **Challenge** (its tiers), **Seal Strike**, **Pinned Prey**, **Interpose**, **Hold the Door**, and the rest of **Pin Down**. Not mentioned at all: Anchor Smash, Stagger, Punish, Take the Place, Brace, Shove, Duelist's Arena.
 
 ## Checks before building
 

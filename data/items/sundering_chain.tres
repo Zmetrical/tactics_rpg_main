@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/stillheart_sigil.tres" id="part_stillheart_sigil"]
+[ext_resource type="Resource" path="res://data/items/breaker_charm.tres" id="part_breaker_charm"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"sundering_chain"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Sundering Chain"
+item_type = 1
+description = "Each link was a buckle once."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_stillheart_sigil"), ExtResource("part_breaker_charm")])
+combine_gold = 70
+con_bonus = 1
+physical_armor = 4
+damage_flat = 2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

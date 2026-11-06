@@ -5,6 +5,7 @@ const UnitData = preload("res://scripts/battle/unit_data.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
@@ -68,7 +69,9 @@ var statuses: Dictionary = {}
 ## What its items remember in this fight, never on the shared Item: uses spent, charges, hit counts, an active still running (ItemEffects).
 var item_state: Dictionary = {}
 ## What item_state forgets when this unit's turn begins: this turn's or this round's "first" flags and what its actives keep going until then.
-const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult", &"hit_taken", &"shred_hit", &"free_opp", &"tier_up_used"]
+const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult", &"hit_taken", &"shred_hit", &"free_opp", &"tier_up_used",
+		# WeaponVariants: this turn's walk, firsts, a lit Ember Edge, and what a drop gave until the turn ends
+		&"walked", &"fury_first", &"fury_walk_lost", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -368,7 +371,7 @@ func set_base_move(value: int) -> void:
 
 ## Ticks a charged ability takes for this unit: its gear can shorten the wait.
 func charge_ticks_for(a: Ability) -> int:
-	return maxi(ceili(a.charge_ticks() * (1.0 - gear_charge)), 1) if a.is_charged() else 0
+	return maxi(ceili(a.charge_ticks() * (1.0 - gear_charge - WeaponVariants.charge_bonus(self))), 1) if a.is_charged() else 0
 
 ## Armor and barrier back to full: a new fight.
 func refill_defense() -> void:
@@ -625,7 +628,7 @@ func start_turn() -> void:
 
 ## Tiles one AP buys. Slowed halves it, an item's haste multiplies it, an enemy's aura takes tiles off, though never below one tile.
 func tiles_per_ap() -> float:
-	var rate := float(move_range) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
+	var rate := float(move_range + WeaponVariants.move_bonus(self)) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
 	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
 	return rate * 0.5 if has_status(Tuning.EFFECT_TIER2[StatusCategory.PHYSICAL]) else rate
 
@@ -646,6 +649,7 @@ func pay_walk(tiles: int) -> void:
 	ap = maxf(ap - buy, 0.0)
 	stride = maxf(stride + buy * tiles_per_ap() - float(tiles), 0.0)
 	moved = true
+	WeaponVariants.on_walk(self, tiles)
 
 ## How far it could walk on its next turn and still attack: what the threat tint shows.
 func threat_tiles() -> int:
@@ -793,7 +797,7 @@ func grant_role_instant() -> void:
 
 ## What `a` costs this unit at `tier`, Strained included.
 func ap_cost_of(a: Ability, tier: int = 1) -> float:
-	return a.ap_cost_for_tier(tier) + (Tuning.STRAINED_AP if has_status(Tuning.EFFECT_TIER2[StatusCategory.MAGICAL]) else 0.0)
+	return maxf(a.ap_cost_for_tier(tier) - WeaponVariants.ap_discount(self, a), 0.0) + (Tuning.STRAINED_AP if has_status(Tuning.EFFECT_TIER2[StatusCategory.MAGICAL]) else 0.0)
 
 ## Silence: no magic while it lasts.
 func silenced_from(a: Ability) -> bool:

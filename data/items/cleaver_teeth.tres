@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/spined_mail.tres" id="part_spined_mail"]
+[ext_resource type="Resource" path="res://data/items/rust_talisman.tres" id="part_rust_talisman"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"cleaver_teeth"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Cleaver Teeth"
+item_type = 1
+description = "A jaw of hooks along the haft."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_spined_mail"), ExtResource("part_rust_talisman")])
+combine_gold = 120
+physical_armor = 8
+damage_flat = 2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

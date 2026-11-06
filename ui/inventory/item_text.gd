@@ -9,8 +9,10 @@ const Item = preload("res://scripts/inventory/item.gd")
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
-static func tooltip(item: Item) -> Dictionary:
+## `wielded`: the family in the wearer's Primary (Weapons.Type), so a weapon-variant item shows only its live line. -1: no wearer, every line shows.
+static func tooltip(item: Item, wielded := -1) -> Dictionary:
 	var sections: Array[Dictionary] = []
 	var keywords: Array[String] = []
 	var subtitle := item.kind_label().to_upper()
@@ -38,7 +40,10 @@ static func tooltip(item: Item) -> Dictionary:
 		keywords.append("Magical")
 	var effects: Array[String] = []
 	for p in item.passives:
-		effects.append(ItemEffects.passive_text(p))
+		if WeaponVariants.CARDS.has(p.id):
+			effects.append_array(WeaponVariants.card_lines(p.id, wielded))
+		else:
+			effects.append(ItemEffects.passive_text(p))
 	_add(sections, "EFFECTS", Palette.ACCENT, effects)
 	if item.ability != null and item.ability.item_effect != &"":
 		_add(sections, "ACTIVE", Palette.ACCENT, [_active_line(item.ability)])

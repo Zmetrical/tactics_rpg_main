@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/skirmisher_band.tres" id="part_skirmisher_band"]
+[ext_resource type="Resource" path="res://data/items/memory_codex.tres" id="part_memory_codex"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"ember_edge"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Ember Edge"
+item_type = 1
+description = "A spell leaves a spark. The blade finds it."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_skirmisher_band"), ExtResource("part_memory_codex")])
+combine_gold = 160
+dex_bonus = 1
+int_bonus = 1
+memory_bonus = 1
+accuracy_bonus = 5
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

@@ -142,6 +142,16 @@ ROWS = [
     ("deserters_boots", "Deserter's Boots", "ARTIFACT", (["marching_boots", "dodgers_leathers"], 140, 350), {"move_bonus": 2, "dex_bonus": 1, "ac_bonus": -1}, [pas("no_opportunity")], None, {}, "They have left more battles than most men have seen."),
     ("bloodwake", "Bloodwake", "ARTIFACT", (["leech_knot", "reavers_brand"], 130, 400), {"str_bonus": 1, "damage_flat": 4}, [pas("lifesteal", 0.3)], act("lifesteal_up", 2, cd=4), {}, "The blade is clean. The hand that holds it is not."),
     ("winters_crown", "Winter's Crown", "ARTIFACT", (["frostglass_wand", "warded_mantle"], 150, 400), {"magic_barrier": 12, "int_bonus": 1, "magic_resist": 0.1}, [pas("aura_enemy_slow", 1.0, radius=2)], act("place_surface", ap=2.0, cd=4, rng=0, radius=2, surface="water"), {}, "Frost forms on it in high summer."),
+    # Weapon-variant tier 3 (item_design.md rule 5): one passive each, read by scripts/battle/weapon_variants.gd per wielded weapon
+    ("fury_engine", "Fury Engine", "ARTIFACT", (["reavers_brand", "keen_edge"], 90, 400), {"str_bonus": 1, "damage_flat": 3, "crit_range": 1}, [pas("fury_engine")], None, {}, "Every blow winds it tighter."),
+    ("reapers_meter", "Reaper's Meter", "ARTIFACT", (["hunters_eye", "ripper_hook"], 130, 400), {"dex_bonus": 1, "accuracy_bonus": 5, "damage_flat": 1}, [pas("reapers_meter")], None, {}, "A tally of notches, kept in the open."),
+    ("stormcoil", "Stormcoil", "ARTIFACT", (["rust_talisman", "cinder_wand"], 130, 400), {"dex_bonus": 1, "damage_flat": 2}, [pas("stormcoil")], None, {}, "Copper wound round a nail. It bites the hand on cold days."),
+    ("ember_edge", "Ember Edge", "ARTIFACT", (["skirmisher_band", "memory_codex"], 160, 400), {"dex_bonus": 1, "int_bonus": 1, "memory_bonus": 1, "accuracy_bonus": 5}, [pas("ember_edge")], None, {}, "A spell leaves a spark. The blade finds it."),
+    ("twinstrike_bracer", "Twinstrike Bracer", "ARTIFACT", (["marching_boots", "breaker_charm"], 160, 400), {"move_bonus": 1, "damage_flat": 2}, [pas("twinstrike")], None, {}, "The arm swings twice before the mind does."),
+    ("cleaver_teeth", "Cleaver Teeth", "ARTIFACT", (["spined_mail", "rust_talisman"], 120, 400), {"physical_armor": 8, "damage_flat": 2}, [pas("cleaver_teeth")], None, {}, "A jaw of hooks along the haft."),
+    ("radiant_brazier", "Radiant Brazier", "ARTIFACT", (["bastion_coat", "cinder_wand"], 160, 400), {"physical_armor": 14, "damage_flat": 1}, [pas("radiant_brazier")], None, {}, "It is never lit. It is never cold."),
+    ("sundering_chain", "Sundering Chain", "ARTIFACT", (["stillheart_sigil", "breaker_charm"], 70, 400), {"con_bonus": 1, "physical_armor": 4, "damage_flat": 2}, [pas("sundering_chain")], None, {}, "Each link was a buckle once."),
+    ("spellsurge_crown", "Spellsurge Crown", "ARTIFACT", (["sages_lens", "gale_rod"], 140, 400), {"int_bonus": 2, "charge_bonus": 0.15}, [pas("spellsurge_crown")], None, {}, "Wearing it, the air tastes of lightning."),
 ]
 
 # --- weapon lines: T2 rods from a T1 staff, and every T3 from its T2 plus War Pick Head --------------------------

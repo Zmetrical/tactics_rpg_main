@@ -9,6 +9,7 @@ const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
 enum Mode { NORMAL, ADV, DIS }
 
@@ -112,8 +113,8 @@ static func form_of(user: Unit, ability: Ability) -> Dictionary:
 static func range_of(user: Unit, ability: Ability) -> int:
 	var weapon := user.weapon_for(ability)
 	if weapon != null and weapon.ability == ability:
-		return ability.range_tiles + ItemEffects.range_bonus(user)
-	return ability.range_tiles
+		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability)
+	return ability.range_tiles + WeaponVariants.range_bonus(user, ability)
 
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
@@ -127,7 +128,7 @@ static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 		return true
 	if d < int(form.get("min_range", 1)):
 		return false
-	if form.get("still", false) and not ignore_moved and (from != user.cell or user.moved):
+	if form.get("still", false) and not ignore_moved and (from != user.cell or user.moved) and not WeaponVariants.may_fire_after_moving(user, ability):
 		return false
 	match form.get("shape", &""):
 		&"line", &"first":
@@ -177,7 +178,7 @@ static func _school_of(ability: Ability, weapon) -> StringName:
 
 ## Percent chance to land one strike: accuracy + DEX + position, minus the target's AC above AC_BASE. Resistances are not part of it.
 static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target)
 	raw -= maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
@@ -205,6 +206,9 @@ static func is_behind(attacker: Unit, defender: Unit) -> bool:
 ## What makes this attack's weapon earn Advantage, as text for the forecast, or "" when its condition isn't met.
 ## Physical attacks read the fight through the weapon. Magic reads the ground through the spell's school, whatever is in hand.
 static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> String:
+	var forced := WeaponVariants.forced_condition(attacker, ability)
+	if forced != "":
+		return forced
 	var weapon := attacker.weapon_for(ability)
 	if ability.damage_type == Ability.DamageType.MAGICAL:
 		return _ground_condition(target, _school_of(ability, weapon))
@@ -271,7 +275,7 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 		dis = true
-	if ability.range_tiles > 1 and not ability.reach:
+	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability):
 		for u: Unit in all_units:
 			if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:
 				dis = true
@@ -368,7 +372,7 @@ static var forced_d20 := 0
 static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit, target: Unit, ability: Ability, mode: int = Mode.NORMAL) -> Dictionary:
 	var chance := hit_chance(attacker, target, ability)
 	var need := need_for(attacker, target, ability)
-	var hit := roll >= need
+	var hit := roll >= need or roll > 1 and WeaponVariants.sure_hit(attacker)   # an echo that can't miss still misses on a 1
 	var crit := hit and roll >= 20 - attacker.gear_crit_range
 	var damage := 0
 	var parts := {}
@@ -380,7 +384,7 @@ static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit
 
 ## d20 + this meets the target's armor class to hit: accuracy, DEX and position, in points of the die (5% each). An accuracy of 55% is +0.
 static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target)
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
 	if attacker.height > target.height:
@@ -389,7 +393,7 @@ static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
 
 ## The same before any target is in mind: accuracy and DEX only, for the dice that stand beside the current unit.
 static func base_attack_bonus(attacker: Unit, ability: Ability) -> int:
-	return roundi((ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy) / 5.0) - 11
+	return roundi((ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, null)) / 5.0) - 11
 
 ## What the attack roll has to meet: the unit's AC as the fight counts it, in points of the die. Everything the player reads as AC comes from here.
 static func armor_class(target: Unit) -> int:
@@ -412,7 +416,7 @@ static func save_throw(rng: RandomNumberGenerator, caster: Unit, target: Unit, a
 ## d20 + stat mod + PROF >= DC.
 static func resolve_save(d20: int, caster: Unit, target: Unit, ability: Ability) -> Dictionary:
 	var dc := spell_dc(caster, ability)
-	var total := d20 + target.mod(ability.save_stat) + target.prof
+	var total := d20 + target.mod(ability.save_stat) + target.prof - WeaponVariants.save_penalty(target)
 	return {"d20": d20, "total": total, "dc": dc, "success": total >= dc}
 
 ## Passed save halves (rounded down), failed save is full damage.

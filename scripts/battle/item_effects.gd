@@ -10,6 +10,7 @@ const ItemPassive = preload("res://scripts/inventory/item_passive.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
 ## These act on the user, wherever it was aimed.
 const ON_SELF: Array[StringName] = [&"gain_pip", &"still", &"reflect", &"haste_walk", &"spend_charges", &"lifesteal_up"]
@@ -274,6 +275,7 @@ static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Abili
 			attacker.hp += gain
 			battle.log_message.emit("%s drinks %d HP from the blow" % [attacker.unit_name, gain])
 			rows.append({"unit": attacker, "amount": 0, "gain": gain, "healed": true, "info": {}, "died": false, "hp_after": attacker.hp, "report": {}})
+	rows.append_array(WeaponVariants.on_hit(battle, attacker, victim, a))
 	if not victim.is_alive():
 		return rows
 	if physical:
@@ -479,6 +481,8 @@ static func passive_text(p: ItemPassive) -> String:
 			return "The basic spell leaves %s on the target's tile." % String(p.surface).capitalize()
 		&"charge_on_enemy_skill":
 			return "Gains %d charge when an enemy within %d tiles uses a skill, up to %d." % [whole, p.radius, p.max_charges]
+	if WeaponVariants.CARDS.has(p.id):
+		return String(WeaponVariants.CARDS[p.id]["core"])
 	return ""
 
 ## Every line the forecast adds for what items would do on this blow, on either side.
@@ -513,4 +517,5 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, all_units: 
 			lines.append("Spines: %d%% comes back at you" % int(target.item_state.get(&"reflect", 0)))
 		if target.has_status(Tuning.STATUS_STILL):
 			lines.append("Target is Still: no stacks")
+		lines.append_array(WeaponVariants.forecast_lines(attacker, target, a))
 	return lines

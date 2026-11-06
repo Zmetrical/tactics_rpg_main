@@ -178,7 +178,7 @@ static func _gear_cell(u: Unit, slot: int, can_act: bool) -> Dictionary:
 		"short": _short(item.display_name) if item != null else SLOT_SHORT[slot],
 		"long": slot_name(item.display_name) if item != null else Equipment.slot_label(slot),
 		"icon": item.icon if item != null else null,
-		"tip": _gear_tip(slot, item),
+		"tip": _gear_tip(slot, item, _wielded(u)),
 		"action_id": u.abilities.find(active) if active != null else -1,
 		"usable": active != null and can_act and u.can_use(active),
 		"cooldown": u.cooldown_left(active) if active != null else 0,
@@ -188,7 +188,12 @@ static func _gear_cell(u: Unit, slot: int, can_act: bool) -> Dictionary:
 	}
 
 ## Secondary and the Backpack give nothing, and their cards say so.
-static func _gear_tip(slot: int, item: Item) -> Dictionary:
+## The wielded weapon's family, so a weapon-variant item's card shows only its live line.
+static func _wielded(u: Unit) -> int:
+	var primary: Item = u.equipment.get_item(Equipment.Slot.PRIMARY)
+	return primary.weapon_type if primary != null else 0
+
+static func _gear_tip(slot: int, item: Item, wielded := -1) -> Dictionary:
 	var carried := slot == Equipment.Slot.SECONDARY or Equipment.is_back_slot(slot)
 	if item == null:
 		return {
@@ -196,7 +201,7 @@ static func _gear_tip(slot: int, item: Item) -> Dictionary:
 			"subtitle": "EMPTY",
 			"body": "%sClick to open the equipment window." % ("Gives nothing until moved. " if carried else ""),
 		}
-	var tip := ItemText.tooltip(item)
+	var tip := ItemText.tooltip(item, wielded)
 	if carried:
 		var footer: Array = tip["footer"]
 		footer.append("Carried in %s: gives nothing until moved." % Equipment.slot_label(slot))

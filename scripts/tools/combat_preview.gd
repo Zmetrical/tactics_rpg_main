@@ -2,6 +2,10 @@ extends Node3D
 ## The combat test bench: no world, no run, no save. Run scenes/run/combat_preview.tscn (F6). Build new combat here first: running the game generates a world.
 ## One skill: pick a weapon or skill, set up the target, press Use, and watch it play on the real Battle, Rules and CombatDirector. Spells with an aim plan
 ## (scripts/spells/) are not listed, and a charged skill lands at once.
+## The left column has a Weapons, a Skills and an Items tab. Both columns fold into accordions: the weapons by family, the skills by school and the items by shop category, the target setup by topic. A header shows how many entries match, or how many
+## setup choices differ from the plain ones, so a closed section never hides a changed setting. A search opens every section that has a match.
+## Items: the picked item is worn in Main 1 (by the attacker, or by the target: see "Item worn by"). Use runs its active if it has one, else attacks with the last weapon picked, so its passives and auras show.
+## A weapon or item shows its recipe under the card: the item and the parts it is built from, one step down, with what each costs. Click a part to pick it.
 ## Full fight: pick a party and enemies, and play the real BattleView with its whole HUD, turn order and enemy AI. The AI can play your party, to watch.
 ## The attacker is the class that suits the ability's stat. A skill keeps the weapon picked last if it can use it, else takes the first it can.
 ## Debug: COMBAT_PREVIEW_PICK=<part of a name> opens that entry, COMBAT_PREVIEW_SHOT=<path> uses it once and saves a picture, COMBAT_PREVIEW_TEST=1 uses every entry and prints the count,
@@ -9,10 +13,10 @@ extends Node3D
 ## COMBAT_PREVIEW_HINTS=<path> stands a Fighter beside an enemy and saves what hovering a tile and aiming at it look like. COMBAT_PREVIEW_WEAPON=<item file> arms it first.
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
-const AttackForecast = preload("res://ui/hud/attack_forecast.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const UnitPanelScene = preload("res://ui/hud/unit_panel_3d.tscn")
 const UnitPanel3D = preload("res://ui/hud/unit_panel_3d.gd")
@@ -24,7 +28,6 @@ const ItemText = preload("res://ui/inventory/item_text.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
-const StatusText = preload("res://ui/inventory/status_text.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -73,15 +76,90 @@ const SETUP := [
 	["foe", "Enemy beside attacker", ["No", "Yes"]],
 	["other", "Other enemy", ["None", "Behind target", "Beside target"]],
 	["moved", "Attacker moved", ["No", "Yes"]],
+	["wearer", "Item worn by", ["Attacker", "Target"]],
 	["die", "Force the die", ["Random", "20 crit", "1 miss"]],
 ]
+
+## How the setup rows fold into accordions: title, the SETUP keys it holds. A row no group names lands in the last one, so a new row is never lost.
+const SETUP_GROUPS := [
+	["Target", ["armor", "hp", "guard", "stacks", "status", "ground"]],
+	["Positions", ["side", "height", "ally", "foe", "other"]],
+	["Attack", ["moved", "wearer", "die"]],
+]
+const BOTTOM_HEIGHT := 290.0   # the bottom panel stands about as tall as the setup panel with Target open, however long the log gets
+## The item tab sorts by tier, then by who the item is for. Weapons live in the Weapons tab.
+## Tier 1 is bought whole, tier 2 is made from tier 1 parts, tier 3 is made with at least one tier 2 part. Tier 0 is old gear outside the recipe tree.
+const TIER_NAMES := {0: "Untiered", 1: "Tier 1", 2: "Tier 2", 3: "Tier 3"}
+const ROLE_ORDER: Array[String] = ["Damage", "Magic", "Tank", "Support", "Mobility", "Consumables", "Cursed", "Other"]
+## A category that already says who the item is for. Cursed items keep their own group: the trade-off is the point.
+const CATEGORY_ROLE := {
+	Item.Category.CONSUMABLE: "Consumables", Item.Category.CURSED: "Cursed", Item.Category.SUPPORT: "Support",
+	Item.Category.MAGICAL: "Magic", Item.Category.ARMOR: "Tank", Item.Category.WEAPONS: "Damage",
+}
+## Every other item by file name (data/items/<name>.tres), read off its stats. Wins over CATEGORY_ROLE.
+const ITEM_ROLE := {
+	# tier 1
+	"bull_gauntlet": "Damage", "fox_slippers": "Damage", "steady_grip": "Damage", "war_pick_head": "Damage", "whetstone": "Damage",
+	"scribes_quill": "Magic", "mind_knot": "Magic", "focus_lens": "Magic", "field_primer": "Magic", "tally_stick": "Magic",
+	"ox_belt": "Tank", "pilgrims_token": "Tank", "chain_shirt": "Tank", "iron_plates": "Tank", "round_shield": "Tank", "hearty_belt": "Tank",
+	"silk_mantle": "Tank", "warding_thread": "Tank", "hide_patch": "Tank", "salt_charm": "Tank", "scrap_kit": "Tank", "ward_pebble": "Tank",
+	"owl_feather": "Support", "mending_moss": "Support", "breath_charm": "Support",
+	"stout_boots": "Mobility", "climbing_hooks": "Mobility", "quick_ring": "Mobility",
+	# tier 2
+	"warband_bracer": "Damage", "skirmisher_band": "Damage",
+	"scholars_band": "Magic", "tally_rod": "Magic",
+	"ox_hide_cord": "Tank", "stillheart_sigil": "Tank",
+	"vigil_band": "Support", "hush_censer": "Support",
+	"marching_boots": "Mobility", "ironshod_greaves": "Mobility",
+	# tier 3
+	"bloodwake": "Damage", "the_hollow_thought": "Magic", "winters_crown": "Magic", "gravewarden_plate": "Tank",
+	"last_light": "Support", "deserters_boots": "Mobility",
+	"fury_engine": "Damage", "reapers_meter": "Damage", "stormcoil": "Damage", "ember_edge": "Damage", "twinstrike_bracer": "Damage",
+	"cleaver_teeth": "Damage", "radiant_brazier": "Tank", "sundering_chain": "Support", "spellsurge_crown": "Magic",
+	# untiered
+	"mind_ring": "Magic", "spellbook": "Magic", "stamina_charm": "Support", "boots_of_haste": "Mobility", "quickening_ring": "Mobility",
+	"chain_coat": "Tank", "copper_ring": "Tank", "iron_cuirass": "Tank", "iron_greaves": "Tank", "iron_helm": "Tank", "jade_ring": "Tank",
+	"leather_brace": "Tank", "silver_ring": "Tank", "steel_plate": "Tank", "sun_amulet": "Tank", "tower_shield": "Tank", "warded_cloak": "Tank",
+}
+const INDENT := 12   # how far an open section's rows sit in from its header
+
+## The row of parts under an item in the recipe tree. It draws the bar that joins them to it, from the first part's middle to the last's.
+class PartRow extends HBoxContainer:
+	var ink := Color.BLACK
+
+	func _init() -> void:
+		add_theme_constant_override("separation", 8)
+		sort_children.connect(queue_redraw)
+
+	func _draw() -> void:
+		var kids: Array[Control] = []
+		for c in get_children():
+			if c is Control and (c as Control).visible:
+				kids.append(c as Control)
+		if kids.is_empty():
+			return
+		var first := kids[0].position.x + kids[0].size.x * 0.5
+		var last := kids[-1].position.x + kids[-1].size.x * 0.5
+		draw_line(Vector2(first - 1.0, 1.0), Vector2(last + 1.0, 1.0), ink, 2.0)
+		for k in kids:
+			var x := k.position.x + k.size.x * 0.5
+			draw_line(Vector2(x, 0.0), Vector2(x, 9.0), ink, 2.0)
+
 
 var entries: Array[Dictionary] = []   # {label, words, item or skill, button}
 var shown: Array[int] = []
 var current := -1
 var weapon: Item = null
+var gear: Item = null                 # the item picked on the Items tab, worn in Main 1
 var skill: Ability = null
 var choice := {}                      # SETUP key -> the picked choice's text
+var groups: Array[Dictionary] = []    # the list's accordion sections, in the order they were first needed
+var group_at := {}                    # section title -> its place in groups
+var tier_heads: Array[Dictionary] = []   # tier labels inside the item accordions: {label, entries}, shown while an entry under them is
+var setup_sections: Array[Dictionary] = []
+var tab_kind := "weapon"              # which tab of the list shows: "weapon" or "skill"
+var kind_buttons := {}                # tab kind -> its button
+var searching := false                # a search is typed: sections with a match stand open
 
 var stage: Stage3D = null
 var battle: Battle = null
@@ -96,9 +174,8 @@ var count_label: Label
 var list: VBoxContainer
 var scroll: ScrollContainer
 var card_holder: Control
-var forecast_label: Label
-var state_label: Label
 var log_label: Label
+var log_scroll: ScrollContainer
 var use_button: Button
 var bench_root: Control
 var attacker_panel: UnitPanel3D
@@ -160,32 +237,81 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _scan() -> void:
 	var weapons: Array[Item] = []
+	var gear_items: Array[Item] = []
 	for f in DirAccess.get_files_at(ITEMS):
 		var it := load(ITEMS.path_join(f.trim_suffix(".remap"))) as Item if f.trim_suffix(".remap").ends_with(".tres") else null
-		if it != null and it.is_weapon() and it.weapon_type != Weapons.Type.NONE and it.ability != null:
+		if it == null:
+			continue
+		if it.is_weapon() and it.weapon_type != Weapons.Type.NONE and it.ability != null:
 			weapons.append(it)
+		elif it.item_type == Item.ItemType.MAIN or it.item_type == Item.ItemType.CONSUMABLE:
+			gear_items.append(it)
 	weapons.sort_custom(func(a: Item, b: Item) -> bool:
 		return a.display_name < b.display_name if a.weapon_type == b.weapon_type else a.weapon_type < b.weapon_type)
 	for it in weapons:
 		var family := Weapons.type_name(it.weapon_type)
-		_add_entry({"label": "%s: %s" % [family, it.display_name], "item": it, "words": ("weapon %s %s %s" % [family, it.display_name, it.school]).to_lower()})
+		_add_entry({"label": "%s: %s" % [family, it.display_name], "short": it.display_name, "group": family, "item": it, "words": ("weapon %s %s %s" % [family, it.display_name, it.school]).to_lower()})
 	for s in SkillCatalog.all():
 		var school := String(s.discipline).capitalize()
 		var tag := " (consumes)" if s.consumes_stacks else ""
-		_add_entry({"label": "%s: %s%s" % [school, s.display_name, tag], "skill": s,
+		_add_entry({"label": "%s: %s%s" % [school, s.display_name, tag], "short": "%s%s" % [s.display_name, tag], "group": "%s skills" % school, "skill": s,
 				"words": ("skill %s %s %s" % [school, s.display_name, tag]).to_lower()})
+	gear_items.sort_custom(func(a: Item, b: Item) -> bool:
+		var ra := ROLE_ORDER.find(_role_of(a))
+		var rb := ROLE_ORDER.find(_role_of(b))
+		if ra != rb:
+			return ra < rb
+		var ta := _tier_of(a)
+		var tb := _tier_of(b)
+		if ta != tb:
+			return ta > 0 and (tb == 0 or ta < tb)   # tiers 1-3 first, old gear last
+		return a.display_name < b.display_name)
+	var last_head := ""
+	for it in gear_items:
+		var role := _role_of(it)
+		var tier := _tier_of(it)
+		var tier_name := String(TIER_NAMES.get(tier, "Tier %d" % tier))
+		if "%s %d" % [role, tier] != last_head:   # a tier label inside the role's accordion, above its items
+			last_head = "%s %d" % [role, tier]
+			var label := Label.new()
+			label.text = tier_name
+			label.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
+			(groups[_group_index(role)]["body"] as Control).add_child(label)
+			tier_heads.append({"label": label, "entries": []})
+		var tier_word := "tier %d" % tier if tier > 0 else "untiered"
+		_add_entry({"label": "%s, %s: %s" % [role, tier_name, it.display_name], "short": it.display_name, "group": role, "gear": it,
+				"words": ("item %s %s %s %s" % [tier_word, role, it.display_name, it.kind_label()]).to_lower()})
+		(tier_heads[-1]["entries"] as Array).append(entries.size() - 1)
+
+
+## Recipe tier 1-3; 0 for old gear outside the recipe tree.
+func _tier_of(it: Item) -> int:
+	return maxi(it.tier, 0)
+
+
+## Who an item is for: Damage, Magic, Tank, Support, Mobility, or Consumables / Cursed.
+func _role_of(it: Item) -> String:
+	if it.item_type == Item.ItemType.CONSUMABLE:
+		return "Consumables"
+	if it.category == Item.Category.CURSED:
+		return "Cursed"
+	var key := it.resource_path.get_file().get_basename()
+	return String(ITEM_ROLE.get(key, CATEGORY_ROLE.get(it.category, "Other")))
 
 
 func _add_entry(e: Dictionary) -> void:
 	var i := entries.size()
 	var b := Button.new()
-	b.text = String(e["label"])
+	b.text = String(e.get("short", e["label"]))
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.pressed.connect(show_entry.bind(i))
-	list.add_child(b)
+	e["kind"] = "gear" if e.has("gear") else ("weapon" if e.has("item") else "skill")
+	var g := _group_index(String(e["group"]))
+	(groups[g]["body"] as Control).add_child(b)
+	e["group"] = g
 	e["button"] = b
 	entries.append(e)
 
@@ -193,9 +319,11 @@ func _add_entry(e: Dictionary) -> void:
 ## All the words must appear ("sword", "skill cinder", "consumes").
 func _filter(text: String) -> void:
 	var words := text.to_lower().split(" ", false)
+	searching = not words.is_empty()
 	shown.clear()
+	var matches := {}   # section -> how many of its entries match
 	for i in entries.size():
-		var ok := true
+		var ok: bool = entries[i]["kind"] == tab_kind
 		for w in words:
 			if not String(entries[i]["words"]).contains(w):
 				ok = false
@@ -203,6 +331,16 @@ func _filter(text: String) -> void:
 		(entries[i]["button"] as Button).visible = ok
 		if ok:
 			shown.append(i)
+			matches[entries[i]["group"]] = int(matches.get(entries[i]["group"], 0)) + 1
+	for g in groups.size():
+		groups[g]["count"] = int(matches.get(g, 0))
+		groups[g]["note"] = "(%d)" % int(groups[g]["count"])
+		_draw_section(groups[g])
+	for head in tier_heads:
+		var any := false
+		for i in head["entries"]:
+			any = any or (entries[i]["button"] as Button).visible
+		(head["label"] as Label).visible = any
 	count_label.text = "%d found" % shown.size()
 
 
@@ -214,21 +352,109 @@ func _step(by: int) -> void:
 
 
 func show_entry(i: int) -> void:
+	if entries[i]["kind"] != tab_kind:
+		_set_tab(entries[i]["kind"])   # a pick by environment variable or a test can be on the other tab
 	if current >= 0:
 		(entries[current]["button"] as Button).set_pressed_no_signal(false)
 	current = i
 	var e := entries[i]
 	var b := e["button"] as Button
 	b.set_pressed_no_signal(true)
-	scroll.ensure_control_visible.call_deferred(b)
+	_set_open(groups[int(e["group"])], true)   # a step by key can land in a closed section
+	_reveal(b)
 	if e.has("item"):
 		weapon = e["item"]
 		skill = null
+		gear = null
+	elif e.has("gear"):
+		gear = e["gear"]
+		skill = null
+		if weapon == null:
+			weapon = entries[0].get("item")   # the weapons come first: an item is tried with the first of them
 	else:
 		skill = e["skill"]
+		gear = null
 		_fit_weapon()
 	log_lines.clear()
 	_setup_arena()
+
+
+## Shows the weapons or the skills. The picked entry stays picked until another is clicked.
+func _set_tab(kind: String) -> void:
+	tab_kind = kind
+	(kind_buttons[kind] as Button).set_pressed_no_signal(true)
+	_filter(search.text)
+
+
+## Scrolls the list to a row once the section holding it has laid out.
+func _reveal(row: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(row) and row.is_visible_in_tree():
+		scroll.ensure_control_visible(row)
+
+
+## The list's section for a title, made the first time it is asked for. Sections start closed.
+func _group_index(title: String) -> int:
+	if not group_at.has(title):
+		var sec := _section(list, title, false, INDENT)
+		sec["searchable"] = true
+		group_at[title] = groups.size()
+		groups.append(sec)
+	return int(group_at[title])
+
+
+## One accordion section: a header that shows or hides its rows. A plain button, so it never looks like a picked entry.
+## {title, open, count, note, head, wrap, body}: count is -1 when the section has no entries to count, note follows the title.
+func _section(parent: Control, title: String, open: bool, indent := 0) -> Dictionary:
+	var sec := {"title": title, "open": open, "count": -1, "note": ""}
+	var head := Button.new()
+	head.focus_mode = Control.FOCUS_NONE
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.pressed.connect(func() -> void: _set_open(sec, not sec["open"]))
+	parent.add_child(head)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var wrap: Control = body
+	if indent > 0:
+		var margin := MarginContainer.new()
+		margin.add_theme_constant_override("margin_left", indent)
+		margin.add_child(body)
+		wrap = margin
+	parent.add_child(wrap)
+	sec["head"] = head
+	sec["wrap"] = wrap
+	sec["body"] = body
+	_draw_section(sec)
+	return sec
+
+
+func _set_open(sec: Dictionary, on: bool) -> void:
+	sec["open"] = on
+	_draw_section(sec)
+
+
+## A section with no matches is hidden. While a search is typed, a section with a match stands open whatever its header says.
+func _draw_section(sec: Dictionary) -> void:
+	var live := int(sec["count"]) != 0
+	var is_open := live and (bool(sec["open"]) or (searching and bool(sec.get("searchable", false))))
+	var note := String(sec["note"])
+	var head := sec["head"] as Button
+	head.text = "%s %s%s" % ["[-]" if is_open else "[+]", sec["title"], "  " + note if note != "" else ""]
+	head.visible = live
+	(sec["wrap"] as Control).visible = is_open
+
+
+## Each setup header says how many of its choices differ from the plain ones, so a closed section can't hide a changed setting.
+func _refresh_setup_notes() -> void:
+	for sec in setup_sections:
+		var changed := 0
+		for key in sec["keys"]:
+			for row: Array in SETUP:
+				if row[0] == key and choice.get(key) != (row[2] as Array)[0]:
+					changed += 1
+		sec["note"] = "(%d changed)" % changed if changed > 0 else ""
+		_draw_section(sec)
 
 
 ## A skill keeps the weapon in hand if it can use it, else takes the first it can. Magic prefers the staff of its own school.
@@ -248,7 +474,9 @@ func _fit_weapon() -> void:
 
 
 func _action() -> Ability:
-	return skill if skill != null else weapon.ability
+	if skill != null:
+		return skill
+	return gear.ability if gear != null and gear.ability != null else weapon.ability
 
 
 # --- The arena ------------------------------------------------------------------------------------------------------------
@@ -295,6 +523,7 @@ func _setup_arena() -> void:
 	attacker.moved = choice["moved"] == "Yes"
 	target = _unit("orc", Unit.Side.ENEMY, TARGET_CELL, grid)
 	_apply_target_setup()
+	_wear_gear()
 	units = [attacker, target]
 	if choice["other"] != "None":
 		units.append(_unit("goblin", Unit.Side.ENEMY, TARGET_CELL + (Vector2i(1, 0) if choice["other"] == "Behind target" else Vector2i(0, 1)), grid))
@@ -323,9 +552,7 @@ func _setup_arena() -> void:
 	add_child(director)
 	director.setup(stage, battle)
 	director.sound_cue.connect(Sound.play)
-	director.unit_hit.connect(func(_u: Unit) -> void:
-		_show_state()
-		_show_profiles(true))
+	director.unit_hit.connect(func(_u: Unit) -> void: _show_profiles(true))
 	director.impact_felt.connect(func(user: Unit, victim: Unit, strength: int) -> void:
 		var struck := attacker_panel if victim == attacker else target_panel
 		if strength == 0:
@@ -348,8 +575,6 @@ func _setup_arena() -> void:
 	target_panel.show_panel()
 	director.finished.connect(_on_finished)
 	_show_card()
-	_show_forecast()
-	_show_state()
 	_show_log()
 	use_button.disabled = false
 
@@ -412,11 +637,24 @@ func _draw_ground() -> void:
 
 
 func _is_support(ab: Ability) -> bool:
-	return ab.get("heals") == true or ab.get("cleanses") == true
+	return ab.get("heals") == true or ab.get("cleanses") == true or ItemEffects.ON_ALLIES.has(ab.item_effect)
 
 
 func _aim_cell(ab: Ability) -> Vector2i:
+	if ItemEffects.ON_SELF.has(ab.item_effect):
+		return attacker.cell
 	return attacker.cell + Vector2i(0, 1) if _is_support(ab) else TARGET_CELL
+
+
+## The picked item goes in Main 1 as a full stack, so a consumable can be used again. An item with an active is the attacker's;
+## one without may be the target's, to see armor or a ward from the other side.
+func _wear_gear() -> void:
+	if gear == null:
+		return
+	var wearer := target if choice["wearer"] == "Target" and gear.ability == null else attacker
+	var held := gear.instance()
+	held.count = held.stack_limit()
+	wearer.equipment.try_equip(held, Equipment.Slot.MAIN_1)
 
 
 ## Uses the ability on the real rules, with full AP. Its cooldown stands until Next turn ticks it away.
@@ -429,17 +667,24 @@ func use() -> void:
 		_show_log()
 		return
 	var cell := _aim_cell(ab)
-	var victims := battle.victims_at(attacker, ab, cell)
-	if victims.is_empty():
+	var is_item := ab.item_effect != &""   # an item's active finds its own targets, and spends its AP and its stack itself
+	var victims: Array = [] if is_item else battle.victims_at(attacker, ab, cell)
+	if not is_item and victims.is_empty():
 		_log("No valid target for %s here." % ab.display_name)
 		_show_log()
 		return
 	attacker.ap = attacker.max_ap
-	attacker.spend(ab)
+	if not is_item:
+		attacker.spend(ab)
 	_log("--- %s ---" % ab.display_name)
 	use_button.disabled = true
 	director.clear_rolls()
-	if ab.get("cleanses") == true or ab.get("op") != null:
+	if is_item:
+		if not battle.use_ability(attacker, ab, cell):
+			use_button.disabled = false   # the reason is in the log
+			_show_log()
+			return
+	elif ab.get("cleanses") == true or ab.get("op") != null:
 		battle.use_ability(attacker, ab, cell)
 	else:
 		battle._resolve(attacker, ab, victims, cell)
@@ -449,10 +694,10 @@ func use() -> void:
 
 func _on_finished() -> void:
 	use_button.disabled = false
+	if gear != null and attacker.equipment.get_item(Equipment.Slot.MAIN_1) == null and target.equipment.get_item(Equipment.Slot.MAIN_1) == null:
+		_wear_gear()   # a used-up consumable comes back
 	if not target.is_alive():
 		_log("%s falls. Press Reset, or set Target HP to Tough." % target.unit_name)
-	_show_forecast()
-	_show_state()
 	_show_log()
 	_show_profiles(true)
 
@@ -468,8 +713,6 @@ func next_turn() -> void:
 			battle._stunned(target)
 	_log("--- next turn ---")
 	_show_profiles(true)
-	_show_forecast()
-	_show_state()
 	_show_log()
 
 
@@ -478,42 +721,94 @@ func next_turn() -> void:
 func _show_card() -> void:
 	for c in card_holder.get_children():
 		c.free()
-	var tip: Dictionary = ItemText.tooltip(weapon) if skill == null else AbilityText.tooltip(attacker, skill)
+	var tip: Dictionary = AbilityText.tooltip(attacker, skill) if skill != null else (ItemText.tooltip(gear, weapon.weapon_type if weapon != null else -1) if gear != null else ItemText.tooltip(weapon))
 	card_holder.add_child(TooltipCard.build(tip))
+	if skill == null:
+		card_holder.add_child(_recipe_view(gear if gear != null else weapon))
 	if attacker_panel != null:
 		attacker_panel.show_card(AbilityText.tooltip(attacker, _action()))   # as in a fight, during the attack preview and the attack
 		attacker_panel.unfold_card()
 
 
-func _show_forecast() -> void:
-	var ab := _action()
-	var lines: Array[String] = ["%s, with %s, by %s" % [ab.display_name, weapon.display_name, attacker.unit_name]]
-	if _is_support(ab):
-		forecast_label.text = "\n".join(lines)
-		return
-	var mode: int = Rules.get_roll_mode(attacker, target, ab, units) if ab.roll == Ability.Roll.ATTACK else Rules.Mode.NORMAL
-	var row := AttackForecast.build(attacker, target, ab, mode, units)
-	lines.append("%s   DMG %d-%d" % [row["chance_text"], int(row["dmg_min"]), int(row["dmg_max"])])
-	for why in row["explain"]:
-		lines.append(String(why))
-	forecast_label.text = "\n".join(lines)
+## The recipe under the card: the item and the parts it is built from, one step down. Each box shows what that item costs to build, and a part is a button for picking it.
+func _recipe_view(item: Item) -> Control:
+	var frame := PanelContainer.new()   # its own framed box, so it reads apart from the card above
+	var box := VBoxContainer.new()
+	frame.add_child(box)
+	var head := _plain("Recipe")
+	head.theme_type_variation = &"TitleLabel"
+	box.add_child(head)
+	if item.recipe.is_empty():
+		box.add_child(_plain("No recipe: a base item, %dg." % item.price))
+		return frame
+	var ink := card_holder.get_theme_color(&"font_color", &"Label")
+	var centered := CenterContainer.new()
+	centered.add_child(_recipe_node(item, ink))
+	box.add_child(centered)
+	var total := _plain("Total %dg, with %dg to combine" % [item.total_price(), item.combine_gold])
+	total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(total)
+	return frame
 
 
-func _show_state() -> void:
-	var ab := _action()
-	var states := PackedStringArray()
-	for id: StringName in target.statuses:
-		var info: Dictionary = StatusText.INFO.get(id, {"name": String(id).capitalize(), "text": ""})
-		states.append("%s (%d): %s" % [info["name"], int(target.statuses[id]), info["text"]])
-	state_label.text = "TARGET  HP %d/%d   ARMOR %d/%d   BARRIER %d/%d   SHRED %d   FRACTURE %d   %s
-MOVE %d   RESIST physical %d%%, magic %d%%
-%s
-ATTACKER  AP %s/%s   %s WAITS %d TURN(S)" % [
-		target.hp, target.max_hp, target.physical_armor, target.max_physical_armor, target.magic_barrier, target.max_magic_barrier,
-		target.armor_shred_stacks, target.fracture_stacks, Weapons.armor_name(target.armor_type).to_upper(),
-		target.move_range, roundi(target.physical_resistance * 100.0), roundi(target.magic_resistance * 100.0),
-		"\n".join(states) if not states.is_empty() else "No status",
-		AbilityText.ap_str(attacker.ap), AbilityText.ap_str(attacker.max_ap), ab.display_name.to_upper(), maxi(attacker.cooldown_left(ab) - 1, 0)]   # the tick at the start of its next turn eats one
+## The list entry that holds this item, or -1 when the bench doesn't list it.
+func _entry_of(it: Item) -> int:
+	for i in entries.size():
+		var held: Item = entries[i].get("item", entries[i].get("gear"))
+		if held != null and Item.same_base(held, it):
+			return i
+	return -1
+
+
+## One box of the recipe. depth 0 is the picked item, which also draws its parts; a part (depth 1) draws none, and picks itself when clicked.
+func _recipe_node(item: Item, ink: Color, depth := 0) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	var node := PanelContainer.new()
+	node.theme_type_variation = &"InnerPanel"   # a step in from the recipe's frame
+	node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(node)
+	if depth > 0:
+		var at := _entry_of(item)
+		if at >= 0:
+			node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			node.tooltip_text = "Pick %s" % item.display_name
+			node.gui_input.connect(func(ev: InputEvent) -> void:
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+					show_entry.call_deferred(at))   # later: the click's own box is rebuilt by the pick
+	var text := VBoxContainer.new()
+	node.add_child(text)
+	if item.icon != null:
+		var pic := TextureRect.new()
+		pic.texture = item.icon
+		pic.custom_minimum_size = Vector2(32.0, 32.0)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		text.add_child(pic)
+	var name_label := _plain(item.display_name)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.add_child(name_label)
+	var cost := _plain("%dg" % item.total_price())
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.add_child(cost)
+	if depth > 0 or item.recipe.is_empty():
+		return col
+	var stem := ColorRect.new()   # from the item down to the bar over its parts
+	stem.color = ink
+	stem.custom_minimum_size = Vector2(2.0, 8.0)
+	stem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(stem)
+	var row := PartRow.new()
+	row.ink = ink
+	for part in item.recipe:
+		if part == null:
+			continue
+		var cell := MarginContainer.new()
+		cell.add_theme_constant_override("margin_top", 9)
+		cell.add_child(_recipe_node(part, ink, 1))
+		row.add_child(cell)
+	col.add_child(row)
+	return col
 
 
 func _log(text: String) -> void:
@@ -525,6 +820,14 @@ func _log(text: String) -> void:
 
 func _show_log() -> void:
 	log_label.text = "\n".join(log_lines)
+	_log_to_end()
+
+
+## The newest line stays in view once the label has laid out.
+func _log_to_end() -> void:
+	await get_tree().process_frame
+	if is_instance_valid(log_scroll):
+		log_scroll.scroll_vertical = int(log_scroll.get_v_scroll_bar().max_value)
 
 
 # --- The layout, built here so the arena shows through ---------------------------------------------------------------------
@@ -549,9 +852,23 @@ func _build_ui() -> void:
 	var left := _panel(root, Rect2(8, 8, 340, 0), true)
 	var left_box := VBoxContainer.new()
 	left.add_child(left_box)
-	left_box.add_child(_title("Weapons and skills"))
+	left_box.add_child(_title("Weapons, skills, items"))
+	var kinds := HBoxContainer.new()
+	left_box.add_child(kinds)
+	var kind_group := ButtonGroup.new()
+	for pair: Array in [["weapon", "Weapons"], ["skill", "Skills"], ["gear", "Items"]]:
+		var tb := Button.new()
+		tb.text = String(pair[1])
+		tb.toggle_mode = true
+		tb.button_group = kind_group
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.button_pressed = pair[0] == tab_kind
+		tb.pressed.connect(_set_tab.bind(String(pair[0])))
+		kinds.add_child(tb)
+		kind_buttons[pair[0]] = tb
 	search = LineEdit.new()
-	search.placeholder_text = "Search: sword, cinder, consumes"
+	search.placeholder_text = "Search: sword, cinder, plate"
 	search.text_changed.connect(_filter)
 	search.text_submitted.connect(func(_t: String) -> void:
 		search.release_focus()
@@ -582,20 +899,28 @@ func _build_ui() -> void:
 	right.offset_bottom = -8.0
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(right)
-	var card_scroll := ScrollContainer.new()
-	card_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	card_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	right.add_child(card_scroll)
-	card_holder = VBoxContainer.new()
-	card_scroll.add_child(card_holder)
+	var gap := Control.new()   # keeps the setup at the foot of the column, where it was
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(gap)
 	var setup_panel := PanelContainer.new()
 	right.add_child(setup_panel)
 	var setup_box := VBoxContainer.new()
 	setup_box.add_theme_constant_override("separation", 2)
 	setup_panel.add_child(setup_box)
+	var by_key := {}
+	for g: Array in SETUP_GROUPS:
+		var sec := _section(setup_box, String(g[0]), setup_sections.is_empty())   # the first one starts open
+		sec["keys"] = []
+		(sec["body"] as VBoxContainer).add_theme_constant_override("separation", 2)
+		setup_sections.append(sec)
+		for key in g[1]:
+			by_key[key] = sec
 	for row: Array in SETUP:
-		_add_setup_row(setup_box, row)
+		var sec: Dictionary = by_key.get(row[0], setup_sections.back())
+		(sec["keys"] as Array).append(row[0])
+		_add_setup_row(sec["body"], row)
+	_refresh_setup_notes()
 	var buttons := HBoxContainer.new()
 	setup_box.add_child(buttons)
 	use_button = _button(buttons, "Use (F)", use)
@@ -614,18 +939,23 @@ func _build_ui() -> void:
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 16)
 	bottom.add_child(columns)
-	var numbers := VBoxContainer.new()
-	columns.add_child(numbers)
-	forecast_label = _plain("")
-	state_label = _plain("")
+	var card_scroll := ScrollContainer.new()   # the weapon or skill card, with its keyword card beside it
+	card_scroll.custom_minimum_size = Vector2(580.0, BOTTOM_HEIGHT)
+	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO   # a deep recipe can be wider than the card
+	card_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	columns.add_child(card_scroll)
+	card_holder = VBoxContainer.new()
+	card_holder.add_theme_constant_override("separation", 8)
+	card_scroll.add_child(card_holder)
+	log_scroll = ScrollContainer.new()   # a long log scrolls instead of stretching the panel
+	log_scroll.custom_minimum_size = Vector2(340.0, BOTTOM_HEIGHT)
+	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	log_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	columns.add_child(log_scroll)
 	log_label = _plain("")
-	for l: Label in [forecast_label, state_label]:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 560.0
-		numbers.add_child(l)
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	log_label.custom_minimum_size = Vector2(340.0, 230.0)
-	columns.add_child(log_label)
+	log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_scroll.add_child(log_label)
 
 
 func _add_setup_row(parent: Control, row: Array, resets_arena := true) -> void:
@@ -650,6 +980,7 @@ func _add_setup_row(parent: Control, row: Array, resets_arena := true) -> void:
 		b.pressed.connect(func() -> void:
 			choice[row[0]] = text
 			if resets_arena:
+				_refresh_setup_notes()
 				_setup_arena())
 		flow.add_child(b)
 

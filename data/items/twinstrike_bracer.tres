@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/marching_boots.tres" id="part_marching_boots"]
+[ext_resource type="Resource" path="res://data/items/breaker_charm.tres" id="part_breaker_charm"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"twinstrike"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Twinstrike Bracer"
+item_type = 1
+description = "The arm swings twice before the mind does."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_marching_boots"), ExtResource("part_breaker_charm")])
+combine_gold = 160
+move_bonus = 1
+damage_flat = 2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

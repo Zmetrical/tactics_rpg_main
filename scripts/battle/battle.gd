@@ -4,6 +4,7 @@ extends RefCounted
 const Ability = preload("res://scripts/battle/ability.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellContext = preload("res://scripts/spells/spell_context.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
@@ -254,6 +255,10 @@ func _begin_turn(unit: Unit) -> void:
 		log_message.emit("%s shakes off its Armor Shred" % unit.unit_name)
 	if unit.fracture_stacks < had_fracture:
 		log_message.emit("%s shakes off its Fracture" % unit.unit_name)
+	var burned := WeaponVariants.on_turn_start(self, unit)
+	if not burned.is_empty():
+		burned.append_array(_take_ruptures())
+		ground_hurt.emit(burned)
 	_stand_on_ground(unit)
 	_refresh_scene_action(unit)
 	if state == State.ENDED:
@@ -1059,6 +1064,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if rider_vs != null and rider_vs != &"" and v.has_status(rider_vs):
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
 		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
+		amount = WeaponVariants.damage(self, user, v, ability, amount)
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
@@ -1072,7 +1078,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		_apply_skill_status(ability, v, info)
 		best_tier = maxi(best_tier, _consume_stacks(ability, v, info, hit_row))
 		if tag != "reaction" and int(Rules.form_of(user, ability).get("push", 0)) > 0 and info.get("hit", false) and v.is_alive():
-			for _tile in int(Rules.form_of(user, ability).get("push", 0)) + ItemEffects.extra_push(user):
+			for _tile in int(Rules.form_of(user, ability).get("push", 0)) + ItemEffects.extra_push(user) + WeaponVariants.extra_push(user, ability):
 				var bump := _push(user, v, hit_row)
 				if not bump.is_empty():
 					results.append(bump)
@@ -1097,6 +1103,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		action_executed.emit(user, ability, cell, results, tag)
 	_leave_ground(user, ability, cell)
 	ItemEffects.leave_spell_surface(self, user, ability, cell)
+	if tag == "" or tag == "cast":   # a reaction, a cleave or an echo starts no more of them
+		WeaponVariants.after_action(self, user, ability, victims, cell)
 	_resolve_opened = false
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_resolve_opened = true

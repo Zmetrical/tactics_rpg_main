@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/reavers_brand.tres" id="part_reavers_brand"]
+[ext_resource type="Resource" path="res://data/items/keen_edge.tres" id="part_keen_edge"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"fury_engine"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Fury Engine"
+item_type = 1
+description = "Every blow winds it tighter."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_reavers_brand"), ExtResource("part_keen_edge")])
+combine_gold = 90
+str_bonus = 1
+damage_flat = 3
+crit_range = 1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

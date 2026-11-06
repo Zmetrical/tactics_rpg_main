@@ -685,7 +685,7 @@ func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vecto
 		var take: bool = await _ask_reaction(reactor, mover)
 		if not take:
 			continue
-		var melee := _melee_ability(reactor)
+		var melee := _opp_ability(reactor)
 		var swing_cost := ItemEffects.opportunity_cost(reactor)
 		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_afford(swing_cost):
 			break
@@ -695,7 +695,7 @@ func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vecto
 			reactor.item_state[&"free_opp"] = true
 		opportunity_attack.emit(reactor, mover)
 		log_message.emit("%s makes an opportunity attack on %s (-%s AP)" % [reactor.unit_name, mover.unit_name, ap_str(swing_cost)])
-		_resolve(reactor, melee, [mover], mover.cell, "reaction")
+		_resolve(reactor, melee, WeaponVariants.opportunity_victims(self, reactor, mover), mover.cell, "reaction")
 		var opened := _resolve_opened
 		if presenting:
 			await presentation_finished
@@ -853,12 +853,19 @@ func _ai_react(unit: Unit, plan: Dictionary) -> void:
 func _can_opportunity_attack(reactor: Unit, mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if reactor == mover or not reactor.is_alive() or reactor.side == mover.side:
 		return false
-	var melee := _melee_ability(reactor)
+	var melee := _opp_ability(reactor)
 	if melee == null or is_charging(reactor) or not reactor.can_afford(ItemEffects.opportunity_cost(reactor)):
 		return false
 	if mover.free_walk or ItemEffects.passive(mover, &"no_opportunity") != null:
 		return false
-	return Grid.distance(reactor.cell, from_cell) == 1 and Grid.distance(reactor.cell, to_cell) > 1
+	if Grid.distance(reactor.cell, from_cell) == 1 and Grid.distance(reactor.cell, to_cell) > 1:
+		return true
+	return WeaponVariants.provokes(reactor, from_cell, to_cell)
+
+## The attack an opportunity uses: the plain melee attack, else what Gatekeeper's Chain lends.
+func _opp_ability(u: Unit) -> Ability:
+	var m := _melee_ability(u)
+	return m if m != null else WeaponVariants.opportunity_ability(u)
 
 func _melee_ability(u: Unit) -> Ability:
 	for a in u.abilities:
@@ -914,6 +921,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	user.spend(ability)
 	ability_used.emit(user, ability, cell)
 	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	WeaponVariants.on_committed(self, user, ability, cell)
 	_resolve(user, ability, victims, cell)
 	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
 	if state != State.ENDED:
@@ -949,6 +957,7 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 	cast.plan = plan
 	pending_casts.append(cast)
 	cast_started.emit(cast)
+	WeaponVariants.on_committed(self, user, ability, cell)
 	var on_text := "" if locked_unit == null else " on %s" % locked_unit.unit_name
 	log_message.emit("%s begins casting %s%s (resolves in %d ticks)" % [user.unit_name, ability.display_name, on_text, cast.ticks_left])
 	_set_state(State.WAIT_INPUT)
@@ -1041,6 +1050,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	var shared_stepped := shared + Rules.step_gain(rng, ability) if ability.roll != Ability.Roll.ATTACK else 0   # for victims the weapon's condition applies to
 	var best_tier := 0
 	var main := tag != "cleave" and tag != "echo"   # the unit's own action: only it builds item stacks
+	var outer_tag := WeaponVariants.tag_now
+	WeaponVariants.tag_now = tag
 	var primary := _primary_target(user, victims, cell)   # one action counts once for item counters
 	for v: Unit in victims:
 		if v.is_down():
@@ -1077,6 +1088,14 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
 		info["stat_name"] = String(Ability.Stat.keys()[ability.stat])
 		amount = WeaponVariants.damage(self, user, v, ability, amount, scale, tier)
+		amount = WeaponVariants.incoming(self, user, v, ability, amount)
+		var cover: Array = WeaponVariants.guard(self, user, v, ability) if amount > 0 else []
+		if not cover.is_empty():
+			var share := roundi(amount * float(cover[1]))
+			amount -= share
+			log_message.emit("%s takes %d of the blow for %s" % [cover[0].unit_name, share, v.unit_name])
+			results.append(_apply_damage(user, cover[0], share, {}, ability.damage_type))
+			results.append_array(WeaponVariants.guard_push(self, cover[0], user))
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
@@ -1084,6 +1103,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if v.side != user.side and dealt > 0 and not info.get("success", false):
 			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"]), main, v == primary))
 		if v.side != user.side and dealt > 0:
+			results.append_array(WeaponVariants.on_hurt(self, user, v, ability, hit_row["report"]))
 			if yielder == null:
 				yielder = v
 			killed = killed or not v.is_alive()
@@ -1100,6 +1120,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		var spines := ItemEffects.reflect_row(self, user, v, ability, dealt)
 		if not spines.is_empty():
 			results.append(spines)
+	WeaponVariants.tag_now = outer_tag
 	if Rules.form_of(user, ability).get("slip", false):
 		user.free_walk = true
 	if ability.get("consumes_stacks") == true:
@@ -1171,6 +1192,9 @@ func _take_ruptures() -> Array:
 ## A mace's shove: one tile straight back, onto whatever ground is there. Blocked: PUSH_BUMP_DAMAGE instead, returned as its own result. The director slides the unit
 ## across after the blow, from result["pushed_from"].
 func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
+	if WeaponVariants.unpushable(victim):
+		log_message.emit("%s is Braced and holds" % victim.unit_name)
+		return {}
 	if Rules.back_blocked(user, victim, units):
 		log_message.emit("%s slams into what's behind it" % victim.unit_name)
 		return _apply_damage(user, victim, ItemEffects.bump_damage(user), {}, Ability.DamageType.PHYSICAL)
@@ -1332,6 +1356,7 @@ func _use_spell(user: Unit, spell: SpellDef, plan: SpellPlan) -> bool:
 	user.spend(spell, plan.tier)
 	var focus: Vector2i = result.hits[0]["unit"].cell
 	ability_used.emit(user, spell, focus)
+	WeaponVariants.on_committed(self, user, spell, focus)
 	log_message.emit("%s uses %s (Tier %d, -%s AP)" % [user.unit_name, spell.display_name, plan.tier, ap_str(cost)])
 	_resolve(user, spell, result.units(), focus, "", result.scales(), plan.tier)
 	if state != State.ENDED:

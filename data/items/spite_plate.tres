@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/spined_mail.tres" id="part_spined_mail"]
+[ext_resource type="Resource" path="res://data/items/ripper_hook.tres" id="part_ripper_hook"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"spite_plate"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Spite Plate"
+item_type = 1
+description = "The hooks face outward. Mostly."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_spined_mail"), ExtResource("part_ripper_hook")])
+combine_gold = 140
+physical_armor = 8
+damage_flat = 1
+move_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

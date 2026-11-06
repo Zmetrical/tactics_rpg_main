@@ -4,6 +4,7 @@ extends RefCounted
 
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
 ## id -> {name, short, text}. Unknown ids still show, with a capitalised name.
 const INFO := {
@@ -20,6 +21,7 @@ const INFO := {
 	&"cast_cripple": {"name": "Strained", "short": "STRN", "text": "Crippled from Fracture. Abilities cost 1 more AP on its next turn."},
 	&"battle_hymn": {"name": "Battle Hymn", "short": "HYMN", "text": "STR, DEX and INT mods are 2 higher."},
 	&"stone_skin": {"name": "Stone Skin", "short": "SKIN", "text": "CON and WIS mods are 2 higher."},
+	&"challenged": {"name": "Challenged", "short": "CHAL", "text": "Challenger's Mark: deals less damage to anyone but the unit that Challenged it."},
 }
 
 static func _turns(n: int) -> String:
@@ -54,6 +56,11 @@ static func entries(u: Unit) -> Array[Dictionary]:
 			"id": out.size(), "short": info["short"], "usable": true, "cooldown": turns, "accent": _color_for(id),
 			"tip": {"title": info["name"], "subtitle": "STATUS", "body": info["text"], "footer": [_turns(turns)]},
 		})
+	if WeaponVariants.braced(u):
+		out.append({
+			"id": out.size(), "short": "BRCD", "usable": true, "cooldown": 0, "accent": Palette.ACCENT,
+			"tip": {"title": "Braced", "subtitle": "ITEM", "body": "Standfast Greaves: hasn't walked this turn, so it takes less damage and can't be pushed.", "footer": []},
+		})
 	for row: Array in ITEM_STATES:
 		var n := int(u.item_state.get(row[0], 0)) if not (u.item_state.get(row[0]) is bool) else (1 if u.item_state[row[0]] else 0)
 		if n <= 0:
@@ -73,6 +80,8 @@ const ITEM_STATES := [
 	[&"ember", "Ember Edge lit", "EMBR", "The next weapon attack this turn deals +6."],
 	[&"surge_lit", "Spellsurge", "SURG", "The next weapon attack this turn deals +2."],
 	[&"sunder_ac", "Sundered", "SUND", "-1 AC per stack: everyone hits this unit more often."],
+	[&"rampart", "Rampart", "RAMP", "Rampart Ledger stacks: the first landed weapon attack this turn turns them into Armor."],
+	[&"grudge", "Grudge", "GRDG", "Grudgekeeper: extra damage this turn from the stacks enemies put on this unit."],
 ]
 
 static func _stack_row(index: int, title: String, short: String, stacks: int, color: Color, text: String) -> Dictionary:

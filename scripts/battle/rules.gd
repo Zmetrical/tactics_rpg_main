@@ -271,6 +271,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 	for id: StringName in Tuning.ADV_VS_STATUSES:
 		if target.has_status(id):
 			adv = true
+	if adv and WeaponVariants.blocks_advantage(attacker, target):
+		adv = false
 	if attacker.height - target.height <= -1:
 		dis = true
 	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:

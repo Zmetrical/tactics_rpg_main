@@ -311,6 +311,16 @@ Recipes appear from depth 6. Never on reward cards.
 | Radiant Brazier | Bastion Coat + Cinder Wand + 160 | 400 | +14 Physical Armor, +1 damage. Weapon variant: Aura 2, enemies take 3 magic damage at the start of their turn |
 | Sundering Chain | Stillheart Sigil + Breaker Charm + 70 | 400 | +1 CON, +4 Physical Armor, +2 damage. Weapon variant: landed hits give -1 AC, up to -4 |
 | Spellsurge Crown | Sage's Lens + Gale Rod + 140 | 400 | +2 INT, +15% charge speed. Weapon variant: skills and spells that cost 2 or more Energy deal +25% |
+| Anvil Plate | Bastion Coat + Rust Talisman + 130 | 400 | +14 Physical Armor, +1 damage. Tank: weapon attacks gain damage from the Armor left (item_design.md "Tank items") |
+| Challenger's Mark | Warden's Shield + Hunter's Eye + 130 | 400 | Shield, +10 Physical Armor, +1 AC, +1 DEX, +10% accuracy. Tank: a hit Challenges the enemy, which deals less to others |
+| Rampart Ledger | Ironshod Greaves + War Standard + 180 | 400 | +1 Move, +10 Physical Armor. Tank: turns started next to an enemy store Armor for the next hit |
+| Spite Plate | Spined Mail + Ripper Hook + 140 | 400 | +8 Physical Armor, +1 damage, -1 Move. Tank: melee attackers gain Armor Shred |
+| Standfast Greaves | Ironshod Greaves + Stillheart Sigil + 130 | 400 | +1 CON, +10 Physical Armor, -1 Move. Tank: Braced until you walk: less damage, no push |
+| Guardian's Pledge | Warden's Shield + Spined Mail + 140 | 400 | Shield, +12 Physical Armor, +1 AC. Tank: takes a share of melee hits on adjacent allies |
+| Grudgekeeper | Dodger's Leathers + Breaker Charm + 130 | 400 | +1 DEX, +2 AC, +2 damage. Tank: stacks taken become damage next turn |
+| Gatekeeper's Chain | Ironshod Greaves + Breaker Charm + 160 | 400 | +1 Move, +6 Physical Armor, +2 damage. Tank: opportunity attacks deal more and Slow |
+| Lodestone Aegis | Warded Mantle + Ward Banner + 140 | 400 | +14 Magic Barrier, +10% magic resist. Tank: skills aimed at you restore Barrier, the first hit each round deals less |
+| Shieldwall Standard | War Standard + Rally Horn + 130 | 400 | +4 Physical Armor, +1 SPD. Tank: your skills restore allies' Armor |
 
 ## Cursed
 

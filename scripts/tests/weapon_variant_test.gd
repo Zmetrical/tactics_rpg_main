@@ -15,7 +15,10 @@ const WV = preload("res://scripts/battle/weapon_variants.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
 const FILES := {WV.FURY: "fury_engine", WV.REAPER: "reapers_meter", WV.COIL: "stormcoil", WV.EMBER: "ember_edge", WV.TWIN: "twinstrike_bracer",
-		WV.CLEAVER: "cleaver_teeth", WV.BRAZIER: "radiant_brazier", WV.SUNDER: "sundering_chain", WV.SURGE: "spellsurge_crown"}
+		WV.CLEAVER: "cleaver_teeth", WV.BRAZIER: "radiant_brazier", WV.SUNDER: "sundering_chain", WV.SURGE: "spellsurge_crown",
+		WV.ANVIL: "anvil_plate", WV.CHALLENGE: "challengers_mark", WV.RAMPART: "rampart_ledger", WV.SPITE: "spite_plate",
+		WV.STANDFAST: "standfast_greaves", WV.GUARDIAN: "guardians_pledge", WV.GRUDGE: "grudgekeeper", WV.GATE: "gatekeepers_chain",
+		WV.LODESTONE: "lodestone_aegis", WV.SHIELDWALL: "shieldwall_standard"}
 
 var fails := 0
 
@@ -35,6 +38,7 @@ func _init() -> void:
 	_test_brazier()
 	_test_sunder()
 	_test_surge()
+	_test_tanks()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -302,3 +306,121 @@ func _test_surge() -> void:
 	b = _arena([staff, v])
 	_check("surge: a staff's 2 Energy spell deals +25%", WV.damage(b, staff, v, _big(2, true), 20) == 25)
 	_check("surge: a staff's free basic spell gets nothing", WV.damage(b, staff, v, staff.weapon_for(null).ability, 20) == 20)
+
+## An enemy holding `weapon`, so it can attack.
+func _armed(cell: Vector2i, weapon := "longsword") -> Unit:
+	var e := _bare(Unit.Side.ENEMY, cell)
+	e.equipment.try_equip(load("res://data/items/%s.tres" % weapon), Equipment.Slot.PRIMARY)
+	e.hp = 400
+	e.max_hp = 400
+	return e
+
+func _test_tanks() -> void:
+	# Anvil Plate: +1 per 6 armor left. A second enemy next to the target keeps the sword's condition off.
+	var u := _wearer(WV.ANVIL, "longsword")
+	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var b := _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	u.max_physical_armor = 30
+	u.physical_armor = 18
+	var sword := u.weapon_for(null).ability
+	_check("anvil: 18 armor left gives +3", WV.damage(b, u, v, sword, 10) == 13)
+	u.physical_armor = 5
+	_check("anvil: under 6 armor gives nothing", WV.damage(b, u, v, sword, 10) == 10)
+
+	# Challenger's Mark: the target deals less to anyone else.
+	u = _wearer(WV.CHALLENGE, "longsword")
+	v = _armed(Vector2i(2, 1))
+	var ally := _bare(Unit.Side.PLAYER, Vector2i(3, 2))
+	b = _arena([u, v, ally])
+	_attack(b, u, v.cell)
+	_check("challenger: the hit Challenges the target", v.has_status(&"challenged") and WV.challenger_of(v) == u)
+	_check("challenger: 30% less to an ally (light melee)", WV.incoming(b, v, ally, v.weapon_for(null).ability, 20) == 14)
+	_check("challenger: full damage to the wearer", WV.incoming(b, v, u, v.weapon_for(null).ability, 20) == 20)
+
+	# Rampart Ledger: stacks at turn start next to an enemy, spent for armor.
+	u = _wearer(WV.RAMPART, "longsword")
+	v = _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	v.hp = 400
+	v.max_hp = 400
+	WV.on_turn_start(b, u)
+	WV.on_turn_start(b, u)
+	_check("rampart: two turn starts next to an enemy give 2 stacks", u.item_state.get(&"rampart", 0) == 2)
+	u.max_physical_armor = 30
+	u.physical_armor = 0
+	_attack(b, u, v.cell)
+	_check("rampart: the first landed attack spends them for 6 armor", u.physical_armor == 6 and not u.item_state.has(&"rampart"))
+	var lone := _wearer(WV.RAMPART, "longsword")
+	lone.item_state[&"rampart"] = 3
+	WV.on_turn_start(_arena([lone, _bare(Unit.Side.ENEMY, Vector2i(8, 8))]), lone)
+	_check("rampart: no enemy close loses them all", not lone.item_state.has(&"rampart"))
+
+	# Spite Plate: a melee attacker gains Armor Shred.
+	u = _wearer(WV.SPITE, "longsword")
+	var e := _armed(Vector2i(2, 1))
+	b = _arena([e, u])
+	_attack(b, e, u.cell)
+	_check("spite: the melee attacker gains Armor Shred", e.armor_shred_stacks >= 1 and e.item_state.has(&"spited"))
+
+	# Standfast Greaves: Braced until it walks.
+	u = _wearer(WV.STANDFAST, "hatchet")
+	e = _armed(Vector2i(2, 1))
+	b = _arena([u, e])
+	_check("standfast: unmoved is Braced", WV.braced(u) and WV.unpushable(u))
+	_check("standfast: heavy melee takes 20% less", WV.incoming(b, e, u, e.weapon_for(null).ability, 20) == 16)
+	u.moved = true
+	_check("standfast: walking ends it", not WV.braced(u) and WV.incoming(b, e, u, e.weapon_for(null).ability, 20) == 20)
+
+	# Guardian's Pledge: takes a share of a melee hit on an ally next to it.
+	var g := _wearer(WV.GUARDIAN, "hatchet", Vector2i(4, 4))
+	ally = _bare(Unit.Side.PLAYER, Vector2i(4, 5))
+	ally.hp = 400
+	ally.max_hp = 400
+	e = _armed(Vector2i(4, 6))
+	b = _arena([e, g, ally])
+	_check("guardian: covers a melee hit on the ally next to it", WV.guard(b, e, ally, e.weapon_for(null).ability) == [g, 0.5])
+	var before := g.hp + g.physical_armor
+	_attack(b, e, ally.cell)
+	_check("guardian: its share lands on it", g.hp + g.physical_armor < before)
+
+	# Grudgekeeper: stacks taken since its last turn become damage.
+	u = _wearer(WV.GRUDGE, "longsword")
+	v = _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	u.item_state[&"grudge_pending"] = 3
+	WV.on_turn_start(b, u)
+	_check("grudge: 3 stacks give +4 for light melee (its cap)", u.item_state.get(&"grudge", 0) == 4)
+	_check("grudge: the bonus lands on its own turn", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 14)
+
+	# Gatekeeper's Chain: an opportunity attack deals +2 and Slows.
+	u = _wearer(WV.GATE, "longsword")
+	v = _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	v.hp = 400
+	v.max_hp = 400
+	WV.tag_now = "reaction"
+	_check("gate: an opportunity attack deals +2", WV.damage(b, u, v, u.weapon_for(null).ability, 10) == 12)
+	WV.on_hit(b, u, v, u.weapon_for(null).ability)
+	WV.tag_now = ""
+	_check("gate: it leaves the target Slowed", v.has_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]))
+	_check("gate: light melee draws it from an enemy stepping next to it", WV.provokes(u, Vector2i(3, 1), Vector2i(2, 1)))
+
+	# Lodestone Aegis: a skill aimed at it restores Barrier, and the first skill hit deals less.
+	u = _wearer(WV.LODESTONE, "hatchet")
+	e = _armed(Vector2i(5, 1))
+	b = _arena([e, u])
+	u.max_magic_barrier = 30
+	u.magic_barrier = 0
+	WV.on_committed(b, e, _skill(), u.cell)
+	_check("lodestone: a skill aimed at it restores 4 Barrier", u.magic_barrier == 4)
+	_check("lodestone: the first skill hit deals 30% less (heavy)", WV.incoming(b, e, u, _skill(), 20) == 14)
+	_check("lodestone: only the first each round", WV.incoming(b, e, u, _skill(), 20) == 20)
+
+	# Shieldwall Standard: a skill restores allies' Armor.
+	u = _wearer(WV.SHIELDWALL, "longsword")
+	ally = _bare(Unit.Side.PLAYER, Vector2i(1, 3))
+	ally.max_physical_armor = 20
+	ally.physical_armor = 0
+	b = _arena([u, ally, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
+	WV.after_action(b, u, _skill(), [], Vector2i(7, 7))
+	_check("shieldwall: an ally within 3 restores 4 Armor (light melee)", ally.physical_armor == 4)

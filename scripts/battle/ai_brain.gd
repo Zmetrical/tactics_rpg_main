@@ -11,6 +11,7 @@ const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
 const KEEP_AWAY_CAP := 5
 const CHARGED_VALUE := 0.6      # a charged ability lands later, and the target can walk away
@@ -30,6 +31,7 @@ const APPROACH := 2.0           # per tile from the nearest hostile, when not ac
 const ENERGY_GAIN_VALUE := 1.5  # an attack that would make a pip
 const RUPTURE_AVERAGE := 4.5    # Tuning.RUPTURE_DICE, on average
 const RUPTURE_AVERAGE_BIG := 9.0
+const CHALLENGER_FOCUS := 1.5   # Challenger's Mark: a Challenged enemy prefers the unit that Challenged it
 const STILL_PER_STACK := 6.0    # per Shred or Fracture stack a Still would keep it from being spent
 
 ## -> {cell, ability (null = none), aim, score}
@@ -256,6 +258,9 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 			total += DOWN_HIT_VALUE * Rules.hit_chance(unit, v, ability) / 100.0
 			continue
 		var dmg := _expected(unit, v, ability, battle.units)
+		var challenger := WeaponVariants.challenger_of(unit)
+		if challenger != null and v.side != unit.side:
+			dmg *= CHALLENGER_FOCUS if v == challenger else 1.0 - WeaponVariants._challenge_cut(battle, challenger)
 		if v.side == unit.side:
 			total -= ALLY_HIT_COST * dmg
 			continue

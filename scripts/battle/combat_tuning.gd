@@ -59,7 +59,7 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
-const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted"]
+const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0

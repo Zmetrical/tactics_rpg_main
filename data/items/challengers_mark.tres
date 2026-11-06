@@ -1,0 +1,27 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/wardens_shield.tres" id="part_wardens_shield"]
+[ext_resource type="Resource" path="res://data/items/hunters_eye.tres" id="part_hunters_eye"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"challengers_mark"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Challenger's Mark"
+item_type = 1
+description = "A red hand painted on the boss. They always look."
+off_hand_kind = &"shield"
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_wardens_shield"), ExtResource("part_hunters_eye")])
+combine_gold = 130
+physical_armor = 10
+ac_bonus = 1
+dex_bonus = 1
+accuracy_bonus = 10
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

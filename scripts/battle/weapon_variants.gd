@@ -28,6 +28,16 @@ const CLEAVER := &"cleaver_teeth"
 const BRAZIER := &"radiant_brazier"
 const SUNDER := &"sundering_chain"
 const SURGE := &"spellsurge_crown"
+const ANVIL := &"anvil_plate"
+const CHALLENGE := &"challengers_mark"
+const RAMPART := &"rampart_ledger"
+const SPITE := &"spite_plate"
+const STANDFAST := &"standfast_greaves"
+const GUARDIAN := &"guardians_pledge"
+const GRUDGE := &"grudgekeeper"
+const GATE := &"gatekeepers_chain"
+const LODESTONE := &"lodestone_aegis"
+const SHIELDWALL := &"shieldwall_standard"
 
 ## Every card: the core, then per group its line and, per family, the twist. "condition" = the family's own Advantage position.
 const CARDS := {
@@ -76,9 +86,61 @@ const CARDS := {
 		Group.HEAVY: ["After such a skill, your next weapon attack this turn deals +2.", {}],
 		Group.RANGED: ["Your skills get +1 range.", {}],
 		Group.STAFF: ["As the core.", {0: "+35% instead when your condition is met."}]},
+	ANVIL: {"core": "Your weapon attacks deal +1 per 6 Physical Armor you have left, up to +3. Opportunity attacks don't count.",
+		Group.LIGHT: ["Up to +4, and opportunity attacks count.", {Weapons.Type.SWORD: "+1 more when your condition is met."}],
+		Group.HEAVY: ["+1 per 5 armor, up to +4.", {Weapons.Type.AXE: "+1 more when your condition is met.", Weapons.Type.MACE: "At +3 or more, the attack pushes 1 tile."}],
+		Group.RANGED: ["Only your first attack each turn, but +1 per 4 armor, up to +4.", {Weapons.Type.BOW: "+1 more when your condition is met."}],
+		Group.STAFF: ["Your spells read Magic Barrier instead: +1 per 6, up to +3.", {0: "+1 more when your condition is met."}]},
+	CHALLENGE: {"core": "An enemy your melee weapon attack hits is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time.",
+		Group.LIGHT: ["30% less instead.", {Weapons.Type.SWORD: "It lasts a turn longer when your condition is met."}],
+		Group.HEAVY: ["A Challenged enemy can't have Advantage against you.", {Weapons.Type.AXE: "Also Challenges an enemy next to you when your condition is met.", Weapons.Type.MACE: "The attack pushes the target 1 tile."}],
+		Group.RANGED: ["Works at range, for 20% less.", {Weapons.Type.BOW: "30% less when your condition is met."}],
+		Group.STAFF: ["Your spells Challenge too.", {0: "30% less when your condition is met."}]},
+	RAMPART: {"core": "At your turn start, gain a Rampart stack if an enemy is next to you, up to 4. With no enemy that close, lose them all. Your first landed weapon attack each turn spends them for 3 Physical Armor each, up to your max.",
+		Group.LIGHT: ["Enemies within 2 tiles count.", {Weapons.Type.SWORD: "4 armor a stack when your condition is met.", Weapons.Type.SPEAR: "Enemies within 3 tiles count."}],
+		Group.HEAVY: ["2 stacks when 2 or more enemies are next to you, up to 5.", {Weapons.Type.AXE: "4 armor a stack when your condition is met.", Weapons.Type.MACE: "At 3 or more stacks, the attack pushes 1 tile."}],
+		Group.RANGED: ["Enemies within 3 tiles count, up to 3 stacks.", {Weapons.Type.BOW: "One more stack's worth when your condition is met."}],
+		Group.STAFF: ["Your spells spend them instead, for 2 Magic Barrier each.", {0: "One more stack's worth when your condition is met."}]},
+	SPITE: {"core": "An enemy that hits you with a melee attack gains 1 Armor Shred, once per enemy per turn. Opportunity attacks don't count.",
+		Group.LIGHT: ["Opportunity attacks count.", {Weapons.Type.SWORD: "2 Armor Shred when your condition is met.", Weapons.Type.SPEAR: "Enemies hitting from 2 tiles count."}],
+		Group.HEAVY: ["2 Armor Shred instead.", {Weapons.Type.AXE: "Every other enemy next to you gains 1 too.", Weapons.Type.MACE: "The attacker is pushed 1 tile."}],
+		Group.RANGED: ["Ranged hits on you count too.", {Weapons.Type.BOW: "1 more when your condition is met."}],
+		Group.STAFF: ["Enemy spells that hit you give the caster 1 Fracture.", {0: "2 Fracture when your condition is met."}]},
+	STANDFAST: {"core": "Until you walk on your turn, you are Braced: you take 15% less damage and can't be pushed. It comes back at your next turn start.",
+		Group.LIGHT: ["20% less instead.", {Weapons.Type.SWORD: "25% when your condition is met.", Weapons.Type.SPEAR: "Your opportunity attacks deal +2 while Braced."}],
+		Group.HEAVY: ["20% less instead.", {Weapons.Type.AXE: "25% when your condition is met.", Weapons.Type.MACE: "The first enemy that hits you in melee each round is pushed 1 tile."}],
+		Group.RANGED: ["+1 range while Braced.", {Weapons.Type.BOW: "20% less when your condition is met."}],
+		Group.STAFF: ["Spells you cast while Braced deal +2.", {0: "+2 more when your condition is met."}]},
+	GUARDIAN: {"core": "When an enemy's melee attack hits an ally next to you, you take 40% of the damage and the ally 60%. Your share hits your own Armor first.",
+		Group.LIGHT: ["Allies within 2 tiles.", {Weapons.Type.SPEAR: "Allies within 3 tiles."}],
+		Group.HEAVY: ["You take half.", {Weapons.Type.MACE: "The attacker is pushed 1 tile."}],
+		Group.RANGED: ["Ranged hits on the ally count too: you take 30% of them.", {}],
+		Group.STAFF: ["Enemy spells on the ally count too: you take 30% of them.", {}]},
+	GRUDGE: {"core": "At your turn start, gain +2 damage for each Armor Shred or Fracture stack enemies put on you since your last turn, up to +6, until your turn ends.",
+		Group.LIGHT: ["Up to +4.", {Weapons.Type.DAGGER: "+1 more from behind."}],
+		Group.HEAVY: ["Only your first landed hit each turn, but up to +8.", {Weapons.Type.AXE: "+2 more when your condition is met.", Weapons.Type.MACE: "At +4 or more, that hit pushes 1 tile."}],
+		Group.RANGED: ["Only your first shot each turn.", {Weapons.Type.BOW: "+2 more when your condition is met."}],
+		Group.STAFF: ["Only your first spell each turn, up to +4.", {0: "+2 more when your condition is met."}]},
+	GATE: {"core": "An opportunity attack you land deals +2 and leaves the target Slowed until its next turn starts.",
+		Group.LIGHT: ["An enemy that steps next to you also draws it.", {Weapons.Type.SPEAR: "It reaches 2 tiles."}],
+		Group.HEAVY: ["Slowed lasts through its next turn.", {Weapons.Type.AXE: "It hits every enemy next to you.", Weapons.Type.MACE: "It pushes the target 1 tile."}],
+		Group.RANGED: ["An enemy that walks to 2 tiles from you draws a shot, once a round.", {}],
+		Group.STAFF: ["Your spells deal +2 to Slowed enemies.", {0: "+2 more when your condition is met."}]},
+	LODESTONE: {"core": "When an enemy uses a skill or spell on you or your tile, restore 4 Magic Barrier. The first enemy skill or spell to hit you each round deals 20% less.",
+		Group.LIGHT: ["Also restore 3 Physical Armor.", {Weapons.Type.SWORD: "2 more of each when your condition is met."}],
+		Group.HEAVY: ["30% less instead.", {Weapons.Type.AXE: "Skills and spells on allies next to you count too."}],
+		Group.RANGED: ["Restore 6 Magic Barrier.", {Weapons.Type.BOW: "2 more when your condition is met."}],
+		Group.STAFF: ["Restore 6, and your next spell deals +2.", {0: "+2 more when your condition is met."}]},
+	SHIELDWALL: {"core": "When you use a skill or spell, allies within 2 tiles restore 4 Physical Armor and you restore 2, up to max.",
+		Group.LIGHT: ["Radius 3.", {Weapons.Type.SWORD: "2 more when your condition is met.", Weapons.Type.SPEAR: "Radius 4."}],
+		Group.HEAVY: ["6 Physical Armor.", {Weapons.Type.AXE: "Allies next to you restore 3 more."}],
+		Group.RANGED: ["Radius 4.", {Weapons.Type.BOW: "2 more when your condition is met."}],
+		Group.STAFF: ["Restores Magic Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
 }
 
 ## The unit an echo is resolving for: its condition counts as met (Rules.weapon_condition), and a light weapon's echo can't miss (Rules.resolve_attack).
+## The tag of the _resolve now running ("" own action, "cast", "reaction" for an opportunity attack, "cleave", "echo").
+static var tag_now := ""
 static var echo_unit: Object = null
 static var echo_sure := false
 static var echo_condition := false
@@ -184,6 +246,7 @@ static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int,
 			add += 2
 	if has(user, BRAZIER) and g == Group.STAFF and spell and Grid.distance(user.cell, v.cell) <= _brazier(battle, user, v)[0]:
 		add += 2 if _cond(battle, user, v, a) else 1
+	add += _tank_damage(battle, user, v, a)
 	return maxi(roundi((amount + add * scale) * mult), 0)
 
 ## Spellsurge Crown: the cast's Energy cost, its tier included and before any discount, is 2 or more.
@@ -250,6 +313,7 @@ static func on_hit(battle: Object, user: Unit, v: Unit, a: Ability, main := true
 		user.item_state[&"coil_charges"] = charges
 	if has(user, REAPER) and dropped:
 		rows.append_array(_reap(battle, user, v, a))
+	rows.append_array(_tank_on_hit(battle, user, v, a, primary))
 	return rows
 
 const FOCUS_MAX := 4
@@ -374,6 +438,14 @@ static func after_action(battle: Object, user: Unit, a: Ability, victims: Array,
 			user.item_state.erase(&"surge_lit")
 		elif is_skill(a) and _big_cast(a, tier):
 			user.item_state[&"surge_lit"] = true
+	if has(user, SHIELDWALL) and not weapon_attack and (is_skill(a) or is_spell(a)):
+		_shieldwall(battle, user, cell)
+	if weapon_attack:
+		user.item_state[&"anvil_used"] = true
+	if has(user, GRUDGE) and _stacks(user, &"grudge") > 0 and (g == Group.RANGED and weapon_attack or g == Group.STAFF and is_spell(a)):
+		user.item_state[&"grudge_used"] = true
+	if is_spell(a):
+		user.item_state.erase(&"lode_spell")
 	if has(user, EMBER):
 		if user.item_state.has(&"ember") and _ember_consumer(user, a):
 			user.item_state.erase(&"ember")
@@ -528,6 +600,7 @@ static func _twin(battle: Object, user: Unit, a: Ability, target: Unit, cell: Ve
 ## Battle._begin_turn, once the unit's turn state is reset: its sunder stacks tick down, and enemy Braziers burn it. Rows for ground_hurt.
 static func on_turn_start(battle: Object, unit: Unit) -> Array:
 	var rows: Array = []
+	_tank_turn_start(battle, unit)
 	if unit.item_state.has(&"sunder_turns"):
 		var left := _stacks(unit, &"sunder_turns") - 1
 		if left <= 0:
@@ -614,6 +687,8 @@ static func range_bonus(u: Unit, a: Ability) -> int:
 				bonus += 2
 	elif has(u, SURGE) and group(u) == Group.RANGED and is_skill(a):
 		bonus += 1
+	if braced(u) and group(u) == Group.RANGED and is_weapon_attack(u, a):
+		bonus += 1
 	return bonus
 
 ## Percent points to hit: Reaper's Meter on a Bow, Sundering Chain stacks on the target.
@@ -697,8 +772,435 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, units: Arra
 			for e: Unit in picked[0]:
 				names.append(e.unit_name)
 			lines.append("Cleaver Teeth: also %s for %d%%" % [", ".join(names), roundi(100 * float(picked[1]))])
+	if hostile:
+		var anvil := anvil_bonus(null, attacker, target, a)
+		if anvil > 0:
+			lines.append("Anvil Plate: +%d (%d %s)" % [anvil, attacker.magic_barrier if group(attacker) == Group.STAFF else attacker.physical_armor, "Barrier" if group(attacker) == Group.STAFF else "armor"])
+		if has(attacker, GRUDGE) and _stacks(attacker, &"grudge") > 0 and not attacker.item_state.has(&"grudge_used"):
+			lines.append("Grudgekeeper: +%d" % _stacks(attacker, &"grudge"))
+		var by := challenger_of(attacker)
+		if by != null and by != target:
+			lines.append("Challenged by %s: less damage" % by.unit_name)
+		if braced(target):
+			lines.append("Target is Braced: less damage, can't be pushed")
+		if has(target, LODESTONE) and (is_skill(a) or is_spell(a)) and not is_weapon_attack(attacker, a) and not target.item_state.has(&"lode_hit"):
+			lines.append("Lodestone Aegis: the first skill this round deals less")
+		if not units.is_empty():
+			var cover := guard_line(units, attacker, target, a)
+			if cover != "":
+				lines.append(cover)
 	if target != null and _stacks(target, &"sunder_ac") > 0:
 		lines.append("Sundered: -%d AC" % _stacks(target, &"sunder_ac"))
 	if target != null and _stacks(target, &"sunder_save") > 0:
 		lines.append("Sundered: -%d to saves" % _stacks(target, &"sunder_save"))
 	return lines
+
+# --- Tank items (2026-11-07) ---------------------------------------------------------------------------------
+# docs/inventory/item_design.md "Tank items". Same three layers as the items above.
+
+## The wearer's own condition against `other`, read with the wielded weapon's attack (for "when your condition is met" on items that fire when hit).
+static func _cond_vs(battle: Object, u: Unit, other: Unit) -> bool:
+	var w = u.weapon_for(null)
+	return w != null and w.ability != null and other != null and _cond(battle, u, other, w.ability)
+
+static func is_melee_blow(attacker: Unit, victim: Unit, a: Ability) -> bool:
+	return a != null and not is_spell(a) and Grid.distance(attacker.cell, victim.cell) <= 1
+
+## Anvil Plate's bonus on this blow: +1 per N of the pool left, capped. 0 when it doesn't apply.
+static func anvil_bonus(battle: Object, u: Unit, v: Unit, a: Ability) -> int:
+	if not has(u, ANVIL) or a == null:
+		return 0
+	var g := group(u)
+	var fam := family(u)
+	var staff := g == Group.STAFF
+	if staff and not is_spell(a) or not staff and not is_weapon_attack(u, a):
+		return 0
+	if tag_now == "reaction" and g != Group.LIGHT:
+		return 0
+	if g == Group.RANGED and u.item_state.has(&"anvil_used"):
+		return 0
+	var per := 6
+	var cap := 3
+	match g:
+		Group.LIGHT:
+			cap = 4
+		Group.HEAVY:
+			per = 5
+			cap = 4
+		Group.RANGED:
+			per = 4
+			cap = 4
+	var pool := u.magic_barrier if staff else u.physical_armor
+	var bonus := mini(pool / per, cap)
+	if bonus > 0 and (staff or fam in [Weapons.Type.SWORD, Weapons.Type.AXE, Weapons.Type.BOW]) and _cond(battle, u, v, a):
+		bonus += 1
+	return bonus
+
+## Grudgekeeper's bonus on this blow, while it is live this turn.
+static func grudge_bonus(battle: Object, u: Unit, v: Unit, a: Ability) -> int:
+	if not has(u, GRUDGE) or _stacks(u, &"grudge") <= 0 or u.item_state.has(&"grudge_used") or battle != null and battle.current != u:
+		return 0
+	var g := group(u)
+	match g:
+		Group.RANGED:
+			if not is_weapon_attack(u, a):
+				return 0
+		Group.STAFF:
+			if not is_spell(a):
+				return 0
+	var bonus := _stacks(u, &"grudge")
+	match family(u):
+		Weapons.Type.DAGGER:
+			if Rules.is_behind(u, v):
+				bonus += 1
+		Weapons.Type.AXE, Weapons.Type.BOW, Weapons.Type.STAFF:
+			if _cond(battle, u, v, a):
+				bonus += 2
+	return bonus
+
+static func _grudge_cap(u: Unit) -> int:
+	match group(u):
+		Group.LIGHT, Group.STAFF:
+			return 4
+		Group.HEAVY:
+			return 8
+	return 6
+
+## Standfast Greaves: no walk since the wearer's own turn began.
+static func braced(u: Unit) -> bool:
+	return u != null and has(u, STANDFAST) and not u.moved and u.is_alive() and not u.is_down()
+
+## What the tank items add to a blow `u` deals to enemy `v`, before Spellsurge's multiplier. Called from damage().
+static func _tank_damage(battle: Object, u: Unit, v: Unit, a: Ability) -> int:
+	var add := anvil_bonus(battle, u, v, a) + grudge_bonus(battle, u, v, a)
+	var spell := is_spell(a)
+	if tag_now == "reaction":
+		if has(u, GATE):
+			add += 2
+		if braced(u) and family(u) == Weapons.Type.SPEAR:
+			add += 2
+	if spell and braced(u) and group(u) == Group.STAFF:
+		add += 2 + (2 if _cond(battle, u, v, a) else 0)
+	if spell and has(u, GATE) and group(u) == Group.STAFF and v.has_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]):
+		add += 2 + (2 if _cond(battle, u, v, a) else 0)
+	if spell and has(u, LODESTONE) and u.item_state.has(&"lode_spell"):
+		add += int(u.item_state[&"lode_spell"])
+	return add
+
+## A landed blow by `u` on enemy `v`: Challenger's Mark, Rampart Ledger, Gatekeeper's Chain, the "first" bonuses. Called from on_hit().
+static func _tank_on_hit(battle: Object, u: Unit, v: Unit, a: Ability, primary: bool) -> Array:
+	var rows: Array = []
+	var g := group(u)
+	var fam := family(u)
+	var spell := is_spell(a)
+	var weapon_attack := is_weapon_attack(u, a)
+	var alive := v.is_alive() and not v.is_down()
+	if has(u, GRUDGE) and _stacks(u, &"grudge") > 0 and g == Group.HEAVY and primary:
+		if fam == Weapons.Type.MACE and grudge_bonus(battle, u, v, a) >= 4 and alive:
+			_shove(battle, u, v, rows)
+		u.item_state[&"grudge_used"] = true
+	if has(u, CHALLENGE) and primary and alive:
+		var melee := weapon_attack and Grid.distance(u.cell, v.cell) <= 1
+		if melee or weapon_attack and g == Group.RANGED or spell and g == Group.STAFF:
+			_challenge(battle, u, [v], fam == Weapons.Type.SWORD and _cond(battle, u, v, a))
+			if fam == Weapons.Type.AXE and _cond(battle, u, v, a):
+				for e: Unit in _enemies(battle, u):
+					if e != v and Grid.distance(e.cell, u.cell) == 1:
+						_challenge(battle, u, [v, e], false)
+						break
+			if fam == Weapons.Type.MACE and alive:
+				_shove(battle, u, v, rows)
+	if has(u, RAMPART) and primary and _stacks(u, &"rampart") > 0 and not u.item_state.has(&"rampart_spent"):
+		var spends := spell if g == Group.STAFF else weapon_attack
+		if spends:
+			var n := _stacks(u, &"rampart")
+			var c := _cond(battle, u, v, a)
+			var worth := n + (1 if c and (g == Group.STAFF or fam == Weapons.Type.BOW) else 0)
+			var per := 2 if g == Group.STAFF else (4 if c and fam in [Weapons.Type.SWORD, Weapons.Type.AXE] else 3)
+			if g == Group.STAFF:
+				u.magic_barrier = mini(u.magic_barrier + worth * per, u.max_magic_barrier)
+			else:
+				u.physical_armor = mini(u.physical_armor + worth * per, u.max_physical_armor)
+			battle.log_message.emit("%s's Rampart Ledger: %d %s back" % [u.unit_name, worth * per, "Barrier" if g == Group.STAFF else "Armor"])
+			if fam == Weapons.Type.MACE and n >= 3 and alive:
+				_shove(battle, u, v, rows)
+			u.item_state.erase(&"rampart")
+			u.item_state[&"rampart_spent"] = true
+	if has(u, GATE) and tag_now == "reaction" and alive:
+		var slow: StringName = Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]
+		if v.add_status(slow, 2 if g == Group.HEAVY else 1):
+			battle.log_message.emit("%s is Slowed by Gatekeeper's Chain" % v.unit_name)
+		if fam == Weapons.Type.MACE:
+			_shove(battle, u, v, rows)
+	if has(u, ANVIL) and fam == Weapons.Type.MACE and primary and alive and anvil_bonus(battle, u, v, a) >= 3:
+		_shove(battle, u, v, rows)
+	return rows
+
+static func _shove(battle: Object, u: Unit, v: Unit, rows: Array) -> void:
+	if unpushable(v):
+		return
+	var row := {"unit": v, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}}
+	var bump: Dictionary = battle._push(u, v, row)
+	rows.append(bump if not bump.is_empty() else row)
+
+## Challenger's Mark: `targets` become Challenged by `u`, replacing whoever it Challenged before.
+static func _challenge(battle: Object, u: Unit, targets: Array, longer: bool) -> void:
+	var old: Array = u.item_state.get(&"challenging", [])
+	for e in old:
+		if is_instance_valid(e) and not targets.has(e) and (e as Unit).item_state.get(&"challenged_by") == u:
+			(e as Unit).item_state.erase(&"challenged_by")
+			(e as Unit).statuses.erase(&"challenged")
+	for e: Unit in targets:
+		if e.add_status(&"challenged", 3 if longer else 2):
+			e.item_state[&"challenged_by"] = u
+	u.item_state[&"challenging"] = targets
+	battle.log_message.emit("%s Challenges %s" % [u.unit_name, ", ".join(targets.map(func(e: Unit) -> String: return e.unit_name))])
+
+## The unit that Challenged `attacker`, if the Challenge still holds.
+static func challenger_of(attacker: Unit) -> Unit:
+	if attacker == null or not attacker.has_status(&"challenged"):
+		return null
+	var by: Variant = attacker.item_state.get(&"challenged_by")
+	if by is Unit and is_instance_valid(by) and (by as Unit).is_alive() and not (by as Unit).is_down():
+		return by
+	return null
+
+static func _challenge_cut(battle: Object, by: Unit) -> float:
+	var g := group(by)
+	var cut := 0.25
+	match g:
+		Group.LIGHT:
+			cut = 0.3
+		Group.RANGED:
+			cut = 0.2
+	return cut
+
+## Rules.get_roll_mode: a heavy-melee Challenger's target can't have Advantage against it.
+static func blocks_advantage(attacker: Unit, target: Unit) -> bool:
+	var by := challenger_of(attacker)
+	return by != null and by == target and group(by) == Group.HEAVY
+
+## Battle._push: a Braced unit can't be pushed.
+static func unpushable(v: Unit) -> bool:
+	return braced(v)
+
+## What `victim`'s side takes off a blow from `attacker`, after the attacker's own items. Called from Battle._resolve.
+static func incoming(battle: Object, attacker: Unit, victim: Unit, a: Ability, amount: int) -> int:
+	if attacker == null or amount <= 0 or attacker.side == victim.side:
+		return amount
+	var mult := 1.0
+	var by := challenger_of(attacker)
+	if by != null and by != victim:
+		var cut := _challenge_cut(battle, by)
+		if family(by) == Weapons.Type.BOW and _cond_vs(battle, by, attacker) or group(by) == Group.STAFF and _cond_vs(battle, by, attacker):
+			cut += 0.1 if group(by) == Group.RANGED else 0.05
+		mult -= cut
+	if braced(victim):
+		var cut := 0.15
+		var g := group(victim)
+		var fam := family(victim)
+		if g == Group.LIGHT or g == Group.HEAVY:
+			cut = 0.2
+		if fam in [Weapons.Type.SWORD, Weapons.Type.AXE, Weapons.Type.BOW] and _cond_vs(battle, victim, attacker):
+			cut += 0.05
+		mult -= cut
+	if has(victim, LODESTONE) and (is_skill(a) or is_spell(a)) and not is_weapon_attack(attacker, a) and not victim.item_state.has(&"lode_hit"):
+		victim.item_state[&"lode_hit"] = true
+		mult -= 0.3 if group(victim) == Group.HEAVY else 0.2
+	return maxi(roundi(amount * maxf(mult, 0.0)), 0)
+
+## Guardian's Pledge: [the ally who takes a share of this blow on `victim`, that share], or [] when nobody covers it.
+static func guard(battle: Object, attacker: Unit, victim: Unit, a: Ability) -> Array:
+	if attacker == null or attacker.side == victim.side or a == null:
+		return []
+	var melee := is_melee_blow(attacker, victim, a)
+	for w: Unit in battle.units:
+		if w == victim or w.side != victim.side or not w.is_alive() or w.is_down() or not has(w, GUARDIAN):
+			continue
+		var g := group(w)
+		var reach := 3 if family(w) == Weapons.Type.SPEAR else (2 if g == Group.LIGHT else 1)
+		if Grid.distance(w.cell, victim.cell) > reach:
+			continue
+		if melee:
+			return [w, 0.5 if g == Group.HEAVY else 0.4]
+		if g == Group.RANGED and not is_spell(a) or g == Group.STAFF and is_spell(a):
+			return [w, 0.3]
+	return []
+
+## A blow by `attacker` hurt `victim`: Spite Plate, Grudgekeeper's count, Standfast and Guardian pushes. Rows for the fight to show.
+static func on_hurt(battle: Object, attacker: Unit, victim: Unit, a: Ability, report: Dictionary) -> Array:
+	var rows: Array = []
+	if attacker == null or attacker.side == victim.side or victim.item_passives.is_empty():
+		return rows
+	if has(victim, GRUDGE):
+		victim.item_state[&"grudge_pending"] = _stacks(victim, &"grudge_pending") + int(report.get("stacks_gained", 0))
+	var g := group(victim)
+	var fam := family(victim)
+	if has(victim, SPITE) and attacker.is_alive() and not attacker.item_state.has(&"spited"):
+		var reach := 2 if fam == Weapons.Type.SPEAR else 1
+		var close := not is_spell(a) and Grid.distance(attacker.cell, victim.cell) <= reach
+		var counts := close and (tag_now != "reaction" or g == Group.LIGHT)
+		if g == Group.RANGED and not is_spell(a):
+			counts = true
+		if counts:
+			var n := 2 if g == Group.HEAVY else 1
+			if (fam == Weapons.Type.SWORD or fam == Weapons.Type.BOW) and _cond_vs(battle, victim, attacker):
+				n += 1
+			attacker.add_shred(n)
+			attacker.item_state[&"spited"] = true
+			battle.log_message.emit("%s's Spite Plate: %s gains %d Armor Shred" % [victim.unit_name, attacker.unit_name, n])
+			if fam == Weapons.Type.AXE:
+				for e: Unit in _enemies(battle, victim):
+					if e != attacker and Grid.distance(e.cell, victim.cell) == 1:
+						e.add_shred(1)
+			if fam == Weapons.Type.MACE:
+				_shove(battle, victim, attacker, rows)
+		elif g == Group.STAFF and is_spell(a):
+			_add_fracture(attacker, 2 if _cond_vs(battle, victim, attacker) else 1)
+			attacker.item_state[&"spited"] = true
+	if braced(victim) and fam == Weapons.Type.MACE and is_melee_blow(attacker, victim, a) and not victim.item_state.has(&"stand_pushed") and attacker.is_alive():
+		victim.item_state[&"stand_pushed"] = true
+		_shove(battle, victim, attacker, rows)
+	return rows
+
+## Guardian's Pledge on a heavy Mace: the attacker is pushed off the guarded ally.
+static func guard_push(battle: Object, guardian: Unit, attacker: Unit) -> Array:
+	var rows: Array = []
+	if family(guardian) == Weapons.Type.MACE and attacker.is_alive() and Grid.distance(guardian.cell, attacker.cell) == 1:
+		_shove(battle, guardian, attacker, rows)
+	return rows
+
+## Battle: an enemy committed `a` aimed at `cell`. Lodestone Aegis on whoever it is aimed at.
+static func on_committed(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> void:
+	if not (is_skill(a) or is_spell(a)) or is_weapon_attack(user, a) or a.get("heals") == true:
+		return
+	for w: Unit in battle.units:
+		if w.side == user.side or not w.is_alive() or w.is_down() or not has(w, LODESTONE):
+			continue
+		var aimed: Unit = battle.unit_at(cell)
+		var hit := w.cell == cell or aimed == w
+		if not hit and family(w) == Weapons.Type.AXE and aimed != null and aimed.side == w.side and Grid.distance(aimed.cell, w.cell) == 1:
+			hit = true
+		if not hit:
+			continue
+		var g := group(w)
+		var c := _cond_vs(battle, w, user)
+		var barrier := 6 if g == Group.RANGED or g == Group.STAFF else 4
+		var armor := 3 if g == Group.LIGHT else 0
+		if c and family(w) in [Weapons.Type.SWORD, Weapons.Type.BOW]:
+			barrier += 2
+			armor += 2 if armor > 0 else 0
+		w.magic_barrier = mini(w.magic_barrier + barrier, w.max_magic_barrier)
+		w.physical_armor = mini(w.physical_armor + armor, w.max_physical_armor)
+		if g == Group.STAFF:
+			w.item_state[&"lode_spell"] = 2 + (2 if c else 0)
+		battle.log_message.emit("%s's Lodestone Aegis draws %d Barrier" % [w.unit_name, barrier])
+
+## Shieldwall Standard: a skill or spell restores the pools around the user.
+static func _shieldwall(battle: Object, u: Unit, cell: Vector2i) -> void:
+	var g := group(u)
+	var fam := family(u)
+	var target: Unit = battle.unit_at(cell)
+	var c := target != null and target.side != u.side and _cond_vs(battle, u, target)
+	var radius := 4 if fam == Weapons.Type.SPEAR or g == Group.RANGED else (3 if g == Group.LIGHT else 2)
+	var amount := 6 if g == Group.HEAVY else 4
+	if c and fam in [Weapons.Type.SWORD, Weapons.Type.BOW, Weapons.Type.STAFF]:
+		amount += 2
+	var allies: Array = []
+	for a: Unit in battle.units:
+		if a != u and a.side == u.side and a.is_alive() and not a.is_down() and Grid.distance(a.cell, u.cell) <= radius:
+			allies.append(a)
+	if g == Group.STAFF:
+		allies.sort_custom(func(x: Unit, y: Unit) -> bool: return Grid.distance(x.cell, u.cell) < Grid.distance(y.cell, u.cell))
+		allies = allies.slice(0, 2)
+	for a: Unit in allies:
+		var extra := 3 if fam == Weapons.Type.AXE and Grid.distance(a.cell, u.cell) == 1 else 0
+		_refill(a, amount + extra, g == Group.STAFF)
+	_refill(u, 2, g == Group.STAFF)
+	battle.log_message.emit("%s's Shieldwall Standard steadies %d allies" % [u.unit_name, allies.size()])
+
+static func _refill(u: Unit, n: int, barrier: bool) -> void:
+	if barrier:
+		u.magic_barrier = mini(u.magic_barrier + n, u.max_magic_barrier)
+	else:
+		u.physical_armor = mini(u.physical_armor + n, u.max_physical_armor)
+
+## Battle._begin_turn for `unit` itself: Rampart Ledger stacks and Grudgekeeper's bonus.
+static func _tank_turn_start(battle: Object, unit: Unit) -> void:
+	if has(unit, RAMPART):
+		var g := group(unit)
+		var reach := 3 if family(unit) == Weapons.Type.SPEAR or g == Group.RANGED else (2 if g == Group.LIGHT else 1)
+		var near := 0
+		var adjacent := 0
+		for e: Unit in _enemies(battle, unit):
+			var d := Grid.distance(e.cell, unit.cell)
+			if d <= reach:
+				near += 1
+			if d == 1:
+				adjacent += 1
+		if near == 0:
+			unit.item_state.erase(&"rampart")
+		else:
+			var cap := 5 if g == Group.HEAVY else (3 if g == Group.RANGED else 4)
+			var gain := 2 if g == Group.HEAVY and adjacent >= 2 else 1
+			unit.item_state[&"rampart"] = mini(_stacks(unit, &"rampart") + gain, cap)
+	if has(unit, GRUDGE):
+		unit.item_state[&"grudge"] = mini(2 * _stacks(unit, &"grudge_pending"), _grudge_cap(unit))
+		unit.item_state.erase(&"grudge_pending")
+	unit.item_state.erase(&"lode_hit")
+	unit.item_state.erase(&"stand_pushed")
+
+## Gatekeeper's Chain: the attack an opportunity uses when the unit has no plain melee attack (a Spear's reach, a ranged shot).
+static func opportunity_ability(u: Unit) -> Ability:
+	if not has(u, GATE):
+		return null
+	var w = u.weapon_for(null)
+	if w == null or w.ability == null:
+		return null
+	if family(u) == Weapons.Type.SPEAR or group(u) == Group.RANGED:
+		return w.ability
+	return null
+
+## Gatekeeper's Chain: more ways for a step to draw `reactor`'s opportunity attack. The plain one is leaving its side.
+static func provokes(reactor: Unit, from_cell: Vector2i, to_cell: Vector2i) -> bool:
+	if not has(reactor, GATE):
+		return false
+	var before := Grid.distance(reactor.cell, from_cell)
+	var after := Grid.distance(reactor.cell, to_cell)
+	match group(reactor):
+		Group.LIGHT:
+			if family(reactor) == Weapons.Type.SPEAR and before <= 2 and after > 2:
+				return true
+			return before > 1 and after == 1
+		Group.RANGED:
+			return after == 2 and before > 2 and not reactor.item_state.has(&"gate_shot")
+	return false
+
+## Gatekeeper's Chain on an Axe: who an opportunity attack hits.
+static func opportunity_victims(battle: Object, reactor: Unit, mover: Unit) -> Array:
+	var out: Array = [mover]
+	if has(reactor, GATE) and family(reactor) == Weapons.Type.AXE:
+		for e: Unit in _enemies(battle, reactor):
+			if e != mover and Grid.distance(e.cell, reactor.cell) == 1:
+				out.append(e)
+	if has(reactor, GATE) and group(reactor) == Group.RANGED:
+		reactor.item_state[&"gate_shot"] = true
+	return out
+
+## Guardian's Pledge, for the forecast: "Bram takes 40%".
+static func guard_line(units: Array, attacker: Unit, target: Unit, a: Ability) -> String:
+	for w: Unit in units:
+		if w == target or w.side != target.side or not w.is_alive() or w.is_down() or not has(w, GUARDIAN):
+			continue
+		var g := group(w)
+		var reach := 3 if family(w) == Weapons.Type.SPEAR else (2 if g == Group.LIGHT else 1)
+		if Grid.distance(w.cell, target.cell) > reach:
+			continue
+		var share := 0.0
+		if is_melee_blow(attacker, target, a):
+			share = 0.5 if g == Group.HEAVY else 0.4
+		elif g == Group.RANGED and not is_spell(a) or g == Group.STAFF and is_spell(a):
+			share = 0.3
+		if share > 0.0:
+			return "Guardian's Pledge: %s takes %d%%" % [w.unit_name, roundi(share * 100)]
+	return ""

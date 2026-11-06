@@ -114,6 +114,8 @@ const ITEM_ROLE := {
 	# tier 3
 	"bloodwake": "Damage", "the_hollow_thought": "Magic", "winters_crown": "Magic", "gravewarden_plate": "Tank",
 	"last_light": "Support", "deserters_boots": "Mobility",
+	"anvil_plate": "Tank", "challengers_mark": "Tank", "rampart_ledger": "Tank", "spite_plate": "Tank", "standfast_greaves": "Tank",
+	"guardians_pledge": "Tank", "grudgekeeper": "Tank", "gatekeepers_chain": "Tank", "lodestone_aegis": "Tank", "shieldwall_standard": "Tank",
 	"fury_engine": "Damage", "reapers_meter": "Damage", "stormcoil": "Damage", "ember_edge": "Damage", "twinstrike_bracer": "Damage",
 	"cleaver_teeth": "Damage", "radiant_brazier": "Tank", "sundering_chain": "Support", "spellsurge_crown": "Magic",
 	# untiered

@@ -52,7 +52,7 @@ An item is Resource data with a small set of typed effects, never a script per i
 | Passive | `ItemPassive` (`id`, `amount`, `radius`, `every`, `max_charges`, `surface`) in `Item.passives` | `lifesteal`, `first_hit_less`, `first_hit_no_shred`, `ignore_obscured`, `resist_down_on_hit`, `slow_every_n`, `shred_first_hit`, `tier_discount`, `no_opportunity`, `advantage_damage`, `free_opportunity`, `push_extra`, `bump_damage`, `range_bonus`, `shred_each_bolt`, `spell_leaves_surface` |
 | Aura | An `ItemPassive` with `radius` | `aura_hp_regen`, `aura_physical_resist`, `aura_magic_resist`, `aura_enemy_slow` |
 | Charges | An `ItemPassive` with `max_charges`, spent by the active `spend_charges` | `charge_on_enemy_skill` |
-| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown` |
+| Weapon variant | An `ItemPassive` with only an `id`. Its lines and numbers live together in `WeaponVariants.CARDS` and the code under it (rule 5) | `fury_engine`, `reapers_meter`, `stormcoil`, `ember_edge`, `twinstrike`, `cleaver_teeth`, `radiant_brazier`, `sundering_chain`, `spellsurge_crown`. Tank items: `anvil_plate`, `challengers_mark`, `rampart_ledger`, `spite_plate`, `standfast_greaves`, `guardians_pledge`, `grudgekeeper`, `gatekeepers_chain`, `lodestone_aegis`, `shieldwall_standard` |
 | Active | `Item.ability`: an `Ability` with `item_effect`, `effect_amount`, `effect_radius`, `surface`, `uses_per_battle`, `ap_cost`, `cooldown_turns`, `range_tiles` | On yourself: `gain_pip`, `still`, `reflect`, `haste_walk`, `spend_charges`, `lifesteal_up`. On allies: `heal`, `restore_armor`, `restore_barrier`, `rally_ap`, `cleanse`, `obscure`. Others: `rescue`, `push`, `silence_save`, `place_surface` |
 
 An effect that the ids above can't express is new code. Add it to `ItemEffects` with its card sentence in `active_text` or `passive_text`, plus its forecast line, AI scoring (`scripts/battle/ai_brain.gd` scores item actives), and a test. Prefer reusing a game system: `place_surface` uses `Battlefield` and all its reactions, and `push` uses the usual bump rule.
@@ -312,6 +312,141 @@ Remade on 2026-11-07 after the owner's review (`docs/decisions/party/2026-11-07-
 - **Repeats and cleaves build no stacks.** They are the same attack resolved again on new targets at a fraction. They build no Focus, Stormcoil, Sundering Chain or Reaper's Meter stacks, earn no second Energy pip, and start no further repeat or cleave. Their flat bonuses shrink with their fraction: a 40% cleave gets 40% of Focus's +8.
 - **Shown on the unit.** Focus, Focused, Reaper's Meter, Stormcoil charges, a lit Ember Edge, a lit Spellsurge and Sundered show in the unit's Status row (`ui/inventory/status_text.gd` `ITEM_STATES`) and in the forecast. Cleaver Teeth's extra targets show in the forecast. The game has no status markers on the board itself, for any status.
 - **Not done yet:** the AI doesn't plan around these items, and the forecast's damage number doesn't include their bonuses (the forecast lines name them).
+
+## Tank items
+
+Owner's list of 2026-11-07, built the same day. Ten tier 3 items with the three layers of rule 5, total 400, each from two tier 2 parts (rows in `tools/make_items.py`). Their code is in `scripts/battle/weapon_variants.gd`, "Tank items". Decisions and what was assumed: `docs/decisions/party/2026-11-07-tank-items.md`. Every number is a starting value until `gear_sim` has been run on them.
+
+| Item | Parts | Stats | Hooks onto |
+|---|---|---|---|
+| Anvil Plate | Bastion Coat + Rust Talisman + 130 | +14 Physical Armor, +1 damage | The weapon attack |
+| Challenger's Mark | Warden's Shield + Hunter's Eye + 130 | Shield, +10 Physical Armor, +1 AC, +1 DEX, +10% accuracy | The weapon attack |
+| Rampart Ledger | Ironshod Greaves + War Standard + 180 | +1 Move, +10 Physical Armor | Turn start, then the first attack |
+| Spite Plate | Spined Mail + Ripper Hook + 140 | +8 Physical Armor, +1 damage, -1 Move | Being hit |
+| Standfast Greaves | Ironshod Greaves + Stillheart Sigil + 130 | +1 CON, +10 Physical Armor, -1 Move | Not walking |
+| Guardian's Pledge | Warden's Shield + Spined Mail + 140 | Shield, +12 Physical Armor, +1 AC | An ally being hit |
+| Grudgekeeper | Dodger's Leathers + Breaker Charm + 130 | +1 DEX, +2 AC, +2 damage | Stacks taken, then turn start |
+| Gatekeeper's Chain | Ironshod Greaves + Breaker Charm + 160 | +1 Move, +6 Physical Armor, +2 damage | The opportunity attack |
+| Lodestone Aegis | Warded Mantle + Ward Banner + 140 | +14 Magic Barrier, +10% magic resist | Being targeted by a skill or spell |
+| Shieldwall Standard | War Standard + Rally Horn + 130 | +4 Physical Armor, +1 SPD | Using a skill or spell |
+
+**Anvil Plate.** Core: your weapon attacks deal +1 per 6 Physical Armor you have left, up to +3. It reads the pool now, not the maximum. Opportunity attacks don't count.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Up to +4, and opportunity attacks count | Sword: +1 more when your condition is met |
+| H | +1 per 5 armor, up to +4 | Axe: +1 more when your condition is met. Mace: at +3 or more, the attack pushes 1 tile |
+| R | Only your first attack each turn, but +1 per 4 armor, up to +4 | Bow: +1 more when your condition is met |
+| S | Your spells read Magic Barrier instead: +1 per 6, up to +3 | +1 more when your condition is met |
+
+Pairs with Warden's Shield and War Standard, which keep the pool up. Loses in Shred-heavy fights, where the pool is gone by round 2. Cost: the bonus shrinks as you take hits. Seen: the forecast shows "Anvil Plate: +3 (18 armor)".
+
+**Challenger's Mark.** Core: an enemy your melee weapon attack hits is Challenged until the end of its next turn. It deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time: a new one replaces the old.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | 30% less instead | Sword: it lasts a turn longer when your condition is met |
+| H | A Challenged enemy can't have Advantage against you | Axe: also Challenges an enemy next to you when your condition is met. Mace: the attack pushes the target 1 tile |
+| R | Works at range, for 20% less | Bow: 30% less when your condition is met |
+| S | Your spells Challenge too | 30% less when your condition is met |
+
+Pairs with Anvil Plate and Guardian's Pledge: the enemy hits you, and you are built to take it. Loses against a lone boss, where nobody else needs protecting. Cost: one Challenge at a time. Seen: Challenged in the Status row and the forecast.
+
+**Rampart Ledger.** Core: at your turn start, gain a Rampart stack if an enemy is next to you, up to 4. A turn that starts with nobody that close loses them all. Your first landed weapon attack each turn spends them for 3 Physical Armor each, up to your max.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Enemies within 2 tiles count | Sword: 4 armor a stack when your condition is met. Spear: within 3 tiles |
+| H | 2 stacks when 2 or more enemies are next to you, up to 5 | Axe: 4 armor a stack when your condition is met. Mace: at 3 or more stacks, the attack pushes 1 tile |
+| R | Enemies within 3 tiles count, up to 3 stacks | Bow: one more stack's worth when your condition is met |
+| S | Your spells spend them instead, for 2 Magic Barrier each | One more stack's worth when your condition is met |
+
+Pairs with Standfast Greaves (both want you planted) and Anvil Plate (armor back means damage back). Loses to kiting enemies and fights where you must walk away. Cost: the stacks go the moment you leave the fight. Seen: "Rampart n" in the Status row.
+
+**Spite Plate.** Core: an enemy that hits you with a melee attack gains 1 Armor Shred, once per enemy per turn. Opportunity attacks don't count. Your party's stack-spending skills then cash them in.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Opportunity attacks count | Sword: 2 Armor Shred when your condition is met. Spear: enemies hitting from 2 tiles count |
+| H | 2 Armor Shred instead | Axe: every other enemy next to you gains 1 too. Mace: the attacker is pushed 1 tile |
+| R | Ranged hits on you count too | Bow: 1 more when your condition is met |
+| S | Enemy spells that hit you give the caster 1 Fracture | 2 Fracture when your condition is met |
+
+Pairs with any skill in `SkillCatalog.CONSUMERS`, and Siegebreaker. Loses to enemies that wait at range, and bosses that resist Stun. Cost: -1 Move. Seen: the Shred stacks show on the attacker.
+
+**Standfast Greaves.** Core: until you walk on your turn, you are Braced: you take 15% less damage and can't be pushed. It comes back at your next turn start.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | 20% less instead | Sword: 25% when your condition is met. Spear: your opportunity attacks deal +2 while Braced |
+| H | 20% less instead | Axe: 25% when your condition is met. Mace: the first enemy that hits you in melee each round is pushed 1 tile |
+| R | +1 range while Braced | Bow: 20% less when your condition is met |
+| S | Spells you cast while Braced deal +2 | +2 more when your condition is met |
+
+Pairs with Rampart Ledger and Gatekeeper's Chain. Loses in fights where you must reposition. Cost: -1 Move, and nothing on a turn you walk. Seen: Braced in the Status row and the forecast.
+
+**Guardian's Pledge.** Core: when an enemy's melee attack hits an ally next to you, you take 40% of the damage and the ally 60%. Your share hits your own Armor first, and your first-hit shield softens it.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Allies within 2 tiles | Spear: allies within 3 tiles |
+| H | You take half | Mace: the attacker is pushed 1 tile |
+| R | Ranged hits on the ally count too: you take 30% of them | None |
+| S | Enemy spells on the ally count too: you take 30% of them | None |
+
+Pairs with Warden's Shield (its part) and Challenger's Mark. Loses to a lone carry that stays out of reach, and to magic fights. Cost: you drain your own pool for allies. Seen: the forecast shows "Guardian's Pledge: Bram takes 40%".
+
+**Grudgekeeper.** Core: at your turn start, gain +2 damage for each Armor Shred or Fracture stack enemies put on you since your last turn, up to +6, until your turn ends.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Up to +4 | Dagger: +1 more from behind |
+| H | Only your first landed hit each turn, but up to +8 | Axe: +2 more when your condition is met. Mace: at +4 or more, that hit pushes 1 tile |
+| R | Only your first shot each turn | Bow: +2 more when your condition is met |
+| S | Only your first spell each turn, up to +4 | +2 more when your condition is met |
+
+Pairs with Spite Plate. It clashes on purpose with Stillheart Sigil and Gravewarden Plate, which block the stacks. Loses when the stacks reach tier 2 or 3 before you can use them. Cost: you must carry stacks, and their tier penalties are real. Seen: "Grudge n" in the Status row and the forecast.
+
+**Gatekeeper's Chain.** Core: an opportunity attack you land deals +2 and leaves the target Slowed until its next turn starts.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | An enemy that steps next to you also draws it | Spear: it reaches 2 tiles |
+| H | Slowed lasts through its next turn | Axe: it hits every enemy next to you. Mace: it pushes the target 1 tile |
+| R | An enemy that walks to 2 tiles from you draws a shot, once a round | None |
+| S | Your spells deal +2 to Slowed enemies | +2 more when your condition is met |
+
+Pairs with Standfast Greaves. Loses to enemies that ignore opportunity attacks, and to all-ranged enemy teams. Cost: it needs enemies to walk past you. Seen: Slowed in the Status row.
+
+**Lodestone Aegis.** Core: when an enemy uses a skill or spell on you or your tile, restore 4 Magic Barrier. A charged cast does this when it is committed, so the lock shows it coming. The first enemy skill or spell to hit you each round deals 20% less.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Also restore 3 Physical Armor | Sword: 2 more of each when your condition is met |
+| H | 30% less instead | Axe: skills and spells on allies next to you also restore it |
+| R | Restore 6 Magic Barrier | Bow: 2 more when your condition is met |
+| S | Restore 6, and your next spell deals +2 | +2 more when your condition is met |
+
+Pairs with Plate tanks, whose class gives only 2 Magic Barrier. Loses in all-melee fights. Cost: nothing against physical damage. Seen: the forecast names the cut.
+
+**Shieldwall Standard.** Core: when you use a skill or spell, allies within 2 tiles restore 4 Physical Armor and you restore 2, up to max.
+
+| Group | Line | Twist |
+|---|---|---|
+| L | Radius 3 | Sword: 2 more when your condition is met. Spear: radius 4 |
+| H | 6 Physical Armor | Axe: allies next to you restore 3 more |
+| R | Radius 4 | Bow: 2 more when your condition is met |
+| S | Restores Magic Barrier instead, to the 2 nearest allies | 2 more when your condition is met |
+
+Pairs with War Standard's active (its part) and any skill-heavy tank. Loses on a wearer with no skills to use. Cost: it needs AP and Energy for skills. Seen: the log names who was steadied.
+
+### How the tank items are built
+
+- **Damage taken** goes through `WeaponVariants.incoming` (Challenged, Braced, Lodestone) and `WeaponVariants.guard` (Guardian's Pledge) in `Battle._resolve`, after the attacker's own items. Guardian's share is its own blow, so its first-hit shield and its pools apply.
+- **Being hit** calls `WeaponVariants.on_hurt` (Spite Plate, Grudgekeeper's count, the Mace pushes).
+- **Opportunity attacks** can come from Gatekeeper's Chain's extra triggers (`WeaponVariants.provokes`) and use the wielded weapon when the unit has no plain melee attack (`opportunity_ability`).
+- **Braced** units can't be pushed (`Battle._push`). **Challenged** is a negative status: Cleanse removes it and Still blocks it.
+- **The AI** scores its attacks on the unit that Challenged it at x1.5, and on anyone else at the Challenge's cut. It doesn't plan around the other tank items yet.
 
 ## Prices
 

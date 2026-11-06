@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/ironshod_greaves.tres" id="part_ironshod_greaves"]
+[ext_resource type="Resource" path="res://data/items/stillheart_sigil.tres" id="part_stillheart_sigil"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"standfast_greaves"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Standfast Greaves"
+item_type = 1
+description = "Heavy enough to plant a flag in."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_ironshod_greaves"), ExtResource("part_stillheart_sigil")])
+combine_gold = 130
+con_bonus = 1
+physical_armor = 10
+move_bonus = -1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

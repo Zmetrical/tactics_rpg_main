@@ -152,6 +152,16 @@ ROWS = [
     ("radiant_brazier", "Radiant Brazier", "ARTIFACT", (["bastion_coat", "cinder_wand"], 160, 400), {"physical_armor": 14, "damage_flat": 1}, [pas("radiant_brazier")], None, {}, "It is never lit. It is never cold."),
     ("sundering_chain", "Sundering Chain", "ARTIFACT", (["stillheart_sigil", "breaker_charm"], 70, 400), {"con_bonus": 1, "physical_armor": 4, "damage_flat": 2}, [pas("sundering_chain")], None, {}, "Each link was a buckle once."),
     ("spellsurge_crown", "Spellsurge Crown", "ARTIFACT", (["sages_lens", "gale_rod"], 140, 400), {"int_bonus": 2, "charge_bonus": 0.15}, [pas("spellsurge_crown")], None, {}, "Wearing it, the air tastes of lightning."),
+    ("anvil_plate", "Anvil Plate", "ARTIFACT", (["bastion_coat", "rust_talisman"], 130, 400), {"physical_armor": 14, "damage_flat": 1}, [pas("anvil_plate")], None, {}, "Struck so often it rings when you breathe."),
+    ("challengers_mark", "Challenger's Mark", "ARTIFACT", (["wardens_shield", "hunters_eye"], 130, 400), {"physical_armor": 10, "ac_bonus": 1, "dex_bonus": 1, "accuracy_bonus": 10}, [pas("challengers_mark")], None, {"off_hand_kind": "shield"}, "A red hand painted on the boss. They always look."),
+    ("rampart_ledger", "Rampart Ledger", "ARTIFACT", (["ironshod_greaves", "war_standard"], 180, 400), {"move_bonus": 1, "physical_armor": 10}, [pas("rampart_ledger")], None, {}, "Every enemy that stood close is written in it."),
+    ("spite_plate", "Spite Plate", "ARTIFACT", (["spined_mail", "ripper_hook"], 140, 400), {"physical_armor": 8, "damage_flat": 1, "move_bonus": -1}, [pas("spite_plate")], None, {}, "The hooks face outward. Mostly."),
+    ("standfast_greaves", "Standfast Greaves", "ARTIFACT", (["ironshod_greaves", "stillheart_sigil"], 130, 400), {"con_bonus": 1, "physical_armor": 10, "move_bonus": -1}, [pas("standfast_greaves")], None, {}, "Heavy enough to plant a flag in."),
+    ("guardians_pledge", "Guardian's Pledge", "ARTIFACT", (["wardens_shield", "spined_mail"], 140, 400), {"physical_armor": 12, "ac_bonus": 1}, [pas("guardians_pledge")], None, {"off_hand_kind": "shield"}, "Two names are cut into the rim. One is crossed out."),
+    ("grudgekeeper", "Grudgekeeper", "ARTIFACT", (["dodgers_leathers", "breaker_charm"], 130, 400), {"dex_bonus": 1, "ac_bonus": 2, "damage_flat": 2}, [pas("grudgekeeper")], None, {}, "It remembers every hand that marked it."),
+    ("gatekeepers_chain", "Gatekeeper's Chain", "ARTIFACT", (["ironshod_greaves", "breaker_charm"], 160, 400), {"move_bonus": 1, "physical_armor": 6, "damage_flat": 2}, [pas("gatekeepers_chain")], None, {}, "Once it barred a gate. Now it bars a step."),
+    ("lodestone_aegis", "Lodestone Aegis", "ARTIFACT", (["warded_mantle", "ward_banner"], 140, 400), {"magic_barrier": 14, "magic_resist": 0.10}, [pas("lodestone_aegis")], None, {}, "Spells bend toward it like iron to a magnet."),
+    ("shieldwall_standard", "Shieldwall Standard", "ARTIFACT", (["war_standard", "rally_horn"], 130, 400), {"physical_armor": 4, "spd_bonus": 1}, [pas("shieldwall_standard")], None, {}, "Where it is planted, the line holds."),
 ]
 
 # --- weapon lines: T2 rods from a T1 staff, and every T3 from its T2 plus War Pick Head --------------------------

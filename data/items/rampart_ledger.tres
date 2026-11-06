@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/ironshod_greaves.tres" id="part_ironshod_greaves"]
+[ext_resource type="Resource" path="res://data/items/war_standard.tres" id="part_war_standard"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"rampart_ledger"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Rampart Ledger"
+item_type = 1
+description = "Every enemy that stood close is written in it."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_ironshod_greaves"), ExtResource("part_war_standard")])
+combine_gold = 180
+move_bonus = 1
+physical_armor = 10
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

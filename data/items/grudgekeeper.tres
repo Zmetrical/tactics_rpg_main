@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/dodgers_leathers.tres" id="part_dodgers_leathers"]
+[ext_resource type="Resource" path="res://data/items/breaker_charm.tres" id="part_breaker_charm"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"grudgekeeper"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Grudgekeeper"
+item_type = 1
+description = "It remembers every hand that marked it."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_dodgers_leathers"), ExtResource("part_breaker_charm")])
+combine_gold = 130
+dex_bonus = 1
+ac_bonus = 2
+damage_flat = 2
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

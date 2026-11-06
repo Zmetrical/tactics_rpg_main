@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/inventory/item_passive.gd" id="2_passive"]
+[ext_resource type="Resource" path="res://data/items/bastion_coat.tres" id="part_bastion_coat"]
+[ext_resource type="Resource" path="res://data/items/rust_talisman.tres" id="part_rust_talisman"]
+
+[sub_resource type="Resource" id="passive_0"]
+script = ExtResource("2_passive")
+id = &"anvil_plate"
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Anvil Plate"
+item_type = 1
+description = "Struck so often it rings when you breathe."
+category = 10
+tier = 3
+price = 0
+recipe = Array[ExtResource("1_item")]([ExtResource("part_bastion_coat"), ExtResource("part_rust_talisman")])
+combine_gold = 130
+physical_armor = 14
+damage_flat = 1
+passives = Array[ExtResource("2_passive")]([SubResource("passive_0")])

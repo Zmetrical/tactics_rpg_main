@@ -55,6 +55,56 @@ Only what `SkillDef` already has, unless a new field is agreed (`docs/combat/ski
 - Attacker's side: an instant dealing damage of the window's stack type. Hit unit's side: a defensive instant.
 - The current list is in the reactions decision.
 
+## Skill categories
+
+Owner's criteria of 2026-11-07. Every skill has **one category**, which is its job, and any number of **tags**, which say how it is delivered. An archetype's identity is the mix of categories its skills come from.
+
+### Categories
+
+| Category | Its job | Examples | Pays with |
+|---|---|---|---|
+| **Weapon strike** | Damage through the wielded weapon: its dice, form and condition, plus a twist | Lunge, Haymaker, Kinetic Blast | AP and cooldown, 0 Energy; earns Energy |
+| **Spell** | Magic damage with its own dice, reading the ground | Flame Arc, Glacial Spike | AP and Energy |
+| **Displacement** | Moves enemies: push, pull, drag, throw, shove | Chain Drag, Explosive Breach, Hip Toss | Energy, tiers |
+| **Impairment** | Puts a bad status on: Restrained, Exposed, Slowed, Challenged, SPD down, Wet | Hamstring, Stagger, Death Mark | Energy |
+| **Stack payoff** | Spends Armor Shred or Fracture for a tier | Break Open, Skullsplitter | Cooldown, and the stacks it spends |
+| **Ground** | Makes, changes or uses a surface; traps | Oil Flask, Drench, Briar Trap | Energy |
+| **Mobility** | Moves yourself: leap, dash, step, slip away | Pounce, Overrun | Energy |
+| **Restore** | Heals, refills Armor or Barrier, cleanses | Mend, Brace, Cleanse | Energy, cooldown |
+| **Buff** | A good status or stat mods on yourself or an ally | Battle Hymn, Stone Skin | Energy |
+| **Guard** | Protects an ally: takes hits for it, draws attacks, steps in front | Challenge, Take the Place | Energy |
+| **Tempo** | Changes turns and resources: SPD, delay, AP or Energy for allies | Stagger's SPD cut, Rally | Energy |
+| **Denial** | Punishes enemies for entering, leaving or staying in an area | None yet | Energy |
+
+The examples show the idea; a skill may fit a category without matching one of them.
+
+- **Damage lives in Weapon strike and Spell.** Every other category deals no damage, or a small fixed amount (1d4).
+- **Control lives in Energy.** Displacement, Impairment, Ground, Mobility, Guard, Tempo and Denial cost Energy, and may be tiered.
+- **A weapon strike uses the weapon:** its dice and bonus, its form (the Axe's arc, the Spear's line, the Mace's push) and its condition. A die step up is +2 sides.
+
+### Tags
+
+| Tag | Meaning |
+|---|---|
+| Area | Hits a radius, a line or an arc, allies too |
+| Charged | Lands some ticks later, so the enemy sees it coming |
+| Tiered | Tier 2 and 3 for +1 Energy each. Tiers add control (tiles, duration, targets, range), never damage, and never a Stun |
+| Instant | Also usable as a reaction |
+| Hybrid | Two categories in one skill. It pays both ways: Energy, and smaller damage than a pure weapon strike |
+
+### Archetype profiles
+
+Each archetype has primary categories (most of its skills), secondary ones (a few) and rare ones (almost none). A new skill for the archetype comes from its primary or secondary categories; one from a rare category needs a reason in its notes.
+
+| Archetype | Primary | Secondary | Rare |
+|---|---|---|---|
+| Vanguard | Displacement, Weapon strike (Area) | Mobility, Stack payoff | Restore, Guard, Buff |
+| Sentinel | Guard, Impairment | Denial, Weapon strike (answering hits), Restore | Displacement, Mobility |
+
+The other archetypes get their profile when their line's skill set is redone.
+
+**Inside a profile, no two skills do the same job.** For movement, each skill moves something different. The Vanguard's control set (2026-11-07): Chain Drag pulls the enemy toward you, Run Down drags it with you, Overrun takes you through enemies, Explosive Breach pushes enemies away, Part the Sea shoves them sideways, Hip Toss throws one over you, and Anchor Toss moves an ally.
+
 ## Designing a skill
 
 **How to read the tables in this guide.** A table headed "in the game" or "today", or that says it is the full list, holds everything the game has now. Every other table of names is examples: it shows the idea, and a new design may use anything that follows the rule above it.

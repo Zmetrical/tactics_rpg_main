@@ -22,6 +22,7 @@ The skills a class line learns are in `docs/combat/skill_design.md`; the stats a
 | Growth odds per level | `progression_tuning.gd` `GROWTH` |
 | Energy type | `scripts/battle/energy.gd` `CLASS_TYPE` |
 | What it promotes to | `"promotes_to"` |
+| Its archetypes (subclasses) | Not the class: they come with its disciplines (rule 3) |
 
 A class does **not** set stat requirements on gear (there are none), the skills themselves (they belong to disciplines), or HP and stats at level 1 (those are the unit's data).
 
@@ -33,7 +34,33 @@ A class does **not** set stat requirements on gear (there are none), the skills 
 - **The line shares its disciplines** (the Stormcaller is the one exception: it swaps Cinder for Tempest). So the skills split a line by weapon, armor and Move, not by discipline.
 - **Outside discipline:** each class may put points in one discipline outside the line, up to rank 1 (`OUTSIDE_RANK_CAP`). It opens a first skill or a hybrid's second requirement, never a line's best skills.
 
-### 3. Armor baseline
+### 3. Archetypes: the subclasses
+
+Inside each discipline, skills belong to an archetype (`scripts/skills/discipline.gd`). An archetype is a way to play the class, not a second class:
+
+- **Nobody picks it on a menu.** A unit leans into an archetype by learning and memorizing its skills, and can mix two.
+- **No class is locked to one.** Every class in a line can learn every archetype of its disciplines, as its ranks allow.
+- **It shows on the skill card** as the subtitle, such as WARRIOR . VANGUARD.
+
+| Line | Discipline | Archetype | Its job |
+|---|---|---|---|
+| Warrior | Warrior | Vanguard | Go in first: leap or reach in, hit an area, start the Armor Shred |
+| | | Sentinel | Hold a tile: push, Challenge, Restrain, open enemies for allies, swap in front of them |
+| Rogue / Ranger | Rogue | Assassin | Burst one target from the right spot, the weapon's condition and Exposed |
+| | | Skirmisher | Cheap hits that keep the unit moving |
+| | Ranger | Deadeye | Hit hard from far away, from height |
+| | | Pathfinder | Control the grid: traps, oil, Restrained |
+| Mage | Cinder | Cinder | Close-range fire that also hurts allies |
+| | Torrent | Torrent | Soak, then execute: Wet and its payoffs |
+| | Tempest | Tempest | Artillery: the longest range, through water |
+| Acolyte | Verdant | Verdant | Protect and enchant: heals, Cleanse, brambles, buffs |
+| | Tremor | Tremor | Disrupt: rubble, areas, Fracture |
+
+The magic schools have one archetype each, so in the Mage and Acolyte lines the subclass choice is which school to lean into. "Assassin" is both a class (the Scout's promotion) and a Rogue archetype: say which is meant. The archetypes' skills are listed in `docs/combat/skill_design.md`, guideline 1 and "Skills in the game".
+
+How the two kinds of choice combine: a Fighter who promotes to Knight and leans Sentinel plays differently from one who promotes to Champion and leans Vanguard. Each pairing should be a real way to play (rule 3 of "Designing a class"). There is no "Bruiser" archetype: the closest are the Vanguard, and the brawler enemy AI role.
+
+### 4. Armor baseline
 
 | Armor | Physical Armor | Magic Barrier | Who |
 |---|---|---|---|
@@ -43,7 +70,7 @@ A class does **not** set stat requirements on gear (there are none), the skills 
 
 Plate's 2 Barrier is the Knight and War Priest's built-in weakness against casters.
 
-### 4. Energy type by line
+### 5. Energy type by line
 
 | Line | Type |
 |---|---|
@@ -111,7 +138,10 @@ Every class has something it can't do well, and its skills must not cover it. Th
 
 These are examples read from the table, not a closed list: a new class names its own.
 
-### 3. The promotion choice is real (criteria C2)
+### 3. The promotion and archetype choices are real (criteria C2)
+
+- **Promotion and archetype multiply:** two promotions times the line's archetypes is the number of ways a line plays (four in the Warrior line). Each should be worth picking somewhere.
+- **An archetype gets at least 3 skills** in its line's set, so a player can lean into it (the skill-set prompt asks for this).
 
 - **The two promotions pull apart:** one should play differently from the other, not better. Today each pair splits by armor and Move (heavier and slower, or lighter and faster) and by the weapon it adds.
 - **Each promotion gets skills that only it uses well,** through the weapon it alone holds or its armor and Move (the skill-set prompt asks for at least 3 each).

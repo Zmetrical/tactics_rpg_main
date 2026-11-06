@@ -38,27 +38,27 @@ const DEFS := {
 	&"tempest": {
 		"name": "Tempest", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Wind and lightning. Artillery: extreme-range bombardment, chain lightning, updrafts.",
-		"archetypes": {&"tempest": {"name": "Tempest", "blurb": "The artillery school."}},
+		"archetypes": {&"thunderer": {"name": "Thunderer", "blurb": "Lightning through water and chains of it."}, &"windwalker": {"name": "Windwalker", "blurb": "Wind and smoke: pushes, moving, the longest reach."}},
 	},
 	&"torrent": {
 		"name": "Torrent", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Water and ice. Soak a target, then shatter its Magic Barrier with one glacial spike.",
-		"archetypes": {&"torrent": {"name": "Torrent", "blurb": "The execution school."}},
+		"archetypes": {&"tidecaller": {"name": "Tidecaller", "blurb": "Water: soak targets Wet, shield allies with Barrier."}, &"frostbinder": {"name": "Frostbinder", "blurb": "Ice and cold: finish what is Wet."}},
 	},
 	&"cinder": {
 		"name": "Cinder", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Fire. Close-quarters battlemage: auras, sweeping arcs of flame, burning tiles.",
-		"archetypes": {&"cinder": {"name": "Cinder", "blurb": "The close-quarters battlemage school."}},
+		"archetypes": {&"firebrand": {"name": "Firebrand", "blurb": "Close-range fire: sweeping arcs and flame around you."}, &"pyromancer": {"name": "Pyromancer", "blurb": "Fire on the ground: through oil, spreading, burning tiles."}},
 	},
 	&"verdant": {
 		"name": "Verdant", "branch": Branch.DIVINE, "stat": Ability.Stat.WIS,
 		"blurb": "Grass and nature. Healing flora, cleansing, and vines that raise Resolve.",
-		"archetypes": {&"verdant": {"name": "Verdant", "blurb": "The enchanter and protection school."}},
+		"archetypes": {&"mender": {"name": "Mender", "blurb": "Heals, Cleanse and buffs for allies."}, &"thornweaver": {"name": "Thornweaver", "blurb": "Brambles and vines: Restrain and hold the ground."}},
 	},
 	&"tremor": {
 		"name": "Tremor", "branch": Branch.DIVINE, "stat": Ability.Stat.WIS,
 		"blurb": "Rock and earth. Pillars, mud hazards and quakes that stack Fracture on casters.",
-		"archetypes": {&"tremor": {"name": "Tremor", "blurb": "The disruptor and grid control school."}},
+		"archetypes": {&"earthshaper": {"name": "Earthshaper", "blurb": "Rubble and stone: shape the grid, harden allies."}, &"quakebreaker": {"name": "Quakebreaker", "blurb": "Quakes and Fracture: break the ground and the casters on it."}},
 	},
 }
 

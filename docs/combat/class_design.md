@@ -51,13 +51,18 @@ Inside each discipline, skills belong to an archetype (`scripts/skills/disciplin
 | | | Skirmisher | Cheap hits that keep the unit moving |
 | | Ranger | Deadeye | Hit hard from far away, from height |
 | | | Pathfinder | Control the grid: traps, oil, Restrained |
-| Mage | Cinder | Cinder | Close-range fire that also hurts allies |
-| | Torrent | Torrent | Soak, then execute: Wet and its payoffs |
-| | Tempest | Tempest | Artillery: the longest range, through water |
-| Acolyte | Verdant | Verdant | Protect and enchant: heals, Cleanse, brambles, buffs |
-| | Tremor | Tremor | Disrupt: rubble, areas, Fracture |
+| Mage | Cinder | Firebrand | Close-range fire: sweeping arcs and flame around you |
+| | | Pyromancer | Fire on the ground: through oil, spreading, burning tiles |
+| | Torrent | Tidecaller | Soak targets Wet, shield allies with Barrier |
+| | | Frostbinder | Ice and cold: finish what is Wet |
+| | Tempest | Thunderer | Lightning through water, and chains of it |
+| | | Windwalker | Wind and smoke: pushes, moving, the longest reach |
+| Acolyte | Verdant | Mender | Heals, Cleanse and buffs for allies |
+| | | Thornweaver | Brambles and vines: Restrain and hold the ground |
+| | Tremor | Earthshaper | Rubble and stone: shape the grid, harden allies |
+| | | Quakebreaker | Quakes and Fracture: break the ground and the casters on it |
 
-The magic schools have one archetype each, so in the Mage and Acolyte lines the subclass choice is which school to lean into. "Assassin" is both a class (the Scout's promotion) and a Rogue archetype: say which is meant. The archetypes' skills are listed in `docs/combat/skill_design.md`, guideline 1 and "Skills in the game".
+Every discipline has two archetypes (the magic schools got their second on 2026-11-07). "Assassin" is both a class (the Scout's promotion) and a Rogue archetype: say which is meant. The archetypes' skills are listed in `docs/combat/skill_design.md`, guideline 1 and "Skills in the game".
 
 How the two kinds of choice combine: a Fighter who promotes to Knight and leans Sentinel plays differently from one who promotes to Champion and leans Vanguard. Each pairing should be a real way to play (rule 3 of "Designing a class"). There is no "Bruiser" archetype: the closest are the Vanguard, and the brawler enemy AI role.
 

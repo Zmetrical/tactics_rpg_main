@@ -73,13 +73,18 @@ A skill does its archetype's job, so two skills from different archetypes play d
 | Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away | Skirmish Cut, Sidearm Shot, Opening Slash |
 | Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions | Aimed Shot, Headshot, Pin Shot |
 | Ranger / Pathfinder | Control the grid: where enemies can stand and walk | Traps, oil, Restrained | Snare Shot, Briar Trap, Oil Flask |
-| Tempest | Artillery: the longest range, through water | Wind, lightning, water, charge | Gale Lance, Static Field, Spark |
-| Torrent | Soak, then execute | Wet, water, cold, Barrier | Drench, Glacial Spike, Ice Shard, Water Ward |
-| Cinder | Close-range fire that also hurts allies | Fire, oil, area | Flame Arc, Pyre Burst, Flash |
-| Verdant | Protect and enchant | Healing, Cleanse, brambles, Restrained, buffs | Thorn Lash, Vine Snare, Mend, Cleanse, Thorn Flick, Battle Hymn |
-| Tremor | Disrupt: break the ground and build Fracture | Rubble, area, Fracture | Seismic Jolt, Rending Quake, Ground Snap, Stone Skin |
+| Tempest / Thunderer | Lightning through water, and chains of it | Lightning, water, charge | Static Field, Spark, Storm Surge |
+| Tempest / Windwalker | Wind and smoke: pushes, moving, the longest reach | Wind, smoke, range | Gale Lance |
+| Torrent / Tidecaller | Soak targets Wet, shield allies with Barrier | Wet, water, Barrier | Drench, Water Ward, Frost Dart |
+| Torrent / Frostbinder | Ice and cold: finish what is Wet | Cold, ice, payoffs against Wet | Glacial Spike, Ice Shard |
+| Cinder / Firebrand | Close-range fire: sweeping arcs and flame around you | Fire, area, allies in the way | Flame Arc, Flash, Ember Lash |
+| Cinder / Pyromancer | Fire on the ground: through oil, spreading, burning tiles | Fire, oil, charge | Pyre Burst, Cinder Dart, Steam Burst |
+| Verdant / Mender | Heals, Cleanse and buffs for allies | Healing, Cleanse, buffs | Mend, Cleanse, Battle Hymn, Soft Mend |
+| Verdant / Thornweaver | Brambles and vines: Restrain and hold the ground | Brambles, Restrained | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
+| Tremor / Earthshaper | Rubble and stone: shape the grid, harden allies | Rubble, buffs | Stone Skin, Stone Fist, Mudslide |
+| Tremor / Quakebreaker | Quakes and Fracture: break the ground and the casters on it | Fracture, area, charge | Seismic Jolt, Rending Quake, Ground Snap |
 
-The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's intercepts (Challenge is its taunt), Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. A skill for one of these needs the effect first ("The rules", rule 4).
+The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's intercepts (Challenge is its taunt), Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. Windwalker and Frostbinder have the fewest skills (owner's second archetypes of 2026-11-07), so they come first when the Mage line's set is redone. A skill for one of these needs the effect first ("The rules", rule 4).
 
 ### 2. It asks the player one question
 

@@ -8,7 +8,7 @@ The core rules every weapon, skill, status, item and enemy is built on, in one p
 - `docs/features.md`, "Combat" and "Ground": everything as built.
 - `docs/direction/game_design_criteria.md`: what every design is checked against.
 
-The design guides for each part: `docs/combat/weapon_design.md`, `docs/combat/skill_design.md`, `docs/combat/status_design.md`, `docs/inventory/item_design.md`, `docs/combat/enemy_ai_design.md`.
+The design guides for each part: `docs/combat/class_design.md`, `docs/combat/weapon_design.md`, `docs/combat/skill_design.md`, `docs/combat/status_design.md`, `docs/inventory/item_design.md`, `docs/combat/enemy_ai_design.md`.
 
 The "Rule ideas" section is the owner's idea list of 2026-11-07, sorted by Claude. Its verdicts are proposals, not decisions.
 

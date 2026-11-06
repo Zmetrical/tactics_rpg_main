@@ -6,7 +6,7 @@ The supervision rules for every number a player can stack: items, skills, stat g
 
 The rules marked **existing** are in the code. The ceilings in rule 2 were proposed by Claude and enforced in code on the owner's yes (2026-11-07); their numbers are starting values in `scripts/battle/combat_tuning.gd`, "Power budget ceilings". The targets in rule 7 are still proposals.
 
-The numbers each rule refers to are in `docs/combat/stats_design.md`. The design guides that must follow this file: `docs/inventory/item_design.md`, `docs/combat/skill_design.md`, `docs/combat/weapon_design.md`, `docs/combat/status_design.md`.
+The numbers each rule refers to are in `docs/combat/stats_design.md`. The design guides that must follow this file: `docs/combat/class_design.md`, `docs/inventory/item_design.md`, `docs/combat/skill_design.md`, `docs/combat/weapon_design.md`, `docs/combat/status_design.md`.
 
 ## 1. The stance: weak alone, strong together
 

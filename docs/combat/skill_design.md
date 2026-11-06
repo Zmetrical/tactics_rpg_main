@@ -181,6 +181,16 @@ Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energ
 - Say who it catches: "every unit within 1 tile", "enemies hit", "allies and the caster are caught too".
 - Put only numbers on the card that the code holds (`SkillDef`), so they can't drift.
 
+### 10. Power budget
+
+The player is underpowered on purpose, and a skill is one of the pieces a combination is built from (`docs/direction/power_budget.md`). So:
+
+- **Alone, a skill is about a weapon attack's worth for its AP.** A rank 1 skill that deals damage lands near a weapon hit for 2 AP (about 1d8+1 at T1). A rank 2 or 3-Energy skill may deal more only with the costs in guideline 4: Energy, a charge, a longer cooldown, a save, or allies in the way.
+- **Its power comes from what it sets up or pays off** (guideline 3), not from its dice. A payoff's bonus counts toward the ceilings in `power_budget.md` rule 2 together with every item that adds to the same hit.
+- **It never skips a mechanic** (`power_budget.md` rule 3): no damage straight to HP, no sure hit on big dice, no tier 3 status without 5 stacks or a combination, no Energy made without hitting.
+- **A skill with an item hook** (Ember Edge, Spellsurge Crown, Overwound Spring, Spectrum Prism...) is checked with that item in its worst case, as in `power_budget.md` rule 5.
+- **Numbers to start from:** the catalog pattern in guideline 4 and the scale table in `docs/combat/stats_design.md` section 6.
+
 ### Where the catalog falls short today
 
 Read against this guide on 2026-11-07, to fix when skills are next tuned:

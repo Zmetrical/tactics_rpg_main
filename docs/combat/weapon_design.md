@@ -214,6 +214,8 @@ Then change, in this order:
 
 ## Checking balance
 
+A weapon is one piece of a build: the ceilings it counts toward with items, skills and stats are in `docs/direction/power_budget.md`.
+
 All of these run on the real Battle code and never touch the run save. Read the shape of the results, not the absolute numbers: the AI party plays worse than a human.
 
 | Check | Command | Use |

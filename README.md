@@ -107,6 +107,8 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/features.md` | Every feature of the current build. Start here |
 | `docs/combat/action_points.md` | AP and Energy |
 | `docs/combat/combat_stats.md` | Hit chance, cooldowns, gear requirements |
+| `docs/direction/power_budget.md` | Ceilings and checklist so items, skills, stats and levels never stack into a broken build. Read before tuning any of them |
+| `docs/combat/stats_design.md` | Stats, growth, level-ups, the AP and Energy economy, and what a number is worth |
 | `docs/combat/combat_design.md` | The core combat rules in one place, rule ideas, and how to change a core rule |
 | `docs/combat/weapon_design.md` | Rules and checklist for adding or balancing a weapon or weapon family |
 | `docs/combat/skill_design.md` | Rules and checklist for adding a skill, plus skill ideas |

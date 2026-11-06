@@ -746,7 +746,7 @@ The gold target for a run is about 2,000. Shops buy anything back at 50% of its 
 
 ## Adding an item
 
-1. **Pick its category and role.** Say which unit wants it and what it competes with in that unit's 6 slots. A tier 3 item must pass the build-variety tests in rule 6.
+1. **Pick its category and role.** Say which unit wants it and what it competes with in that unit's 6 slots. A tier 3 item must pass the build-variety tests in rule 6, and the checklist in `docs/direction/power_budget.md` rule 5: weak alone, strong in its combination, under every ceiling there.
 2. **Write its row in the spec.** Add a line to the category's table in `docs/inventory/itemization.md` "Catalog", with its parts, price and effect sentence.
 3. **Add the row to `tools/make_items.py` `ROWS`:** `(file, name, category, price, stats, passives, active, extra fields, flavor)`.
    - A basic's price is a number. An upgrade's is `(["part file", ...], combine fee, stated total)`.
@@ -758,6 +758,8 @@ The gold target for a run is about 2,000. Shops buy anything back at 50% of its 
 7. **Read the card** in the shop, the equipment window and the hotbar. One sentence per effect, written from its numbers. No item has an icon: the UI shows the name.
 
 ## Checking balance
+
+The ceilings every item counts toward, and the combinations to check now, are in `docs/direction/power_budget.md`.
 
 These run on the real Battle code and never touch the run save. Read the shape of the results, not the absolute numbers.
 

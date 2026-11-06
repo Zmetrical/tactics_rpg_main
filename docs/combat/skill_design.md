@@ -65,7 +65,7 @@ Owner's criteria of 2026-11-07. Every skill has **one category**, which is its j
 |---|---|---|---|
 | **Weapon strike** | Damage through the wielded weapon: its dice, form and condition, plus a twist | Lunge, Haymaker, Kinetic Blast | AP and cooldown, 0 Energy; earns Energy |
 | **Spell** | Magic damage with its own dice, reading the ground | Flame Arc, Glacial Spike | AP and Energy |
-| **Displacement** | Moves enemies: push, pull, drag, throw, shove | Chain Drag, Explosive Breach, Hip Toss | Energy, tiers |
+| **Displacement** | Moves other units, mostly enemies: push, pull, drag, throw, shove, or an ally into place | Chain Drag, Explosive Breach, Hip Toss, Anchor Toss | Energy, tiers |
 | **Impairment** | Puts a bad status on: Restrained, Exposed, Slowed, Challenged, SPD down, Wet | Hamstring, Stagger, Death Mark | Energy |
 | **Stack payoff** | Spends Armor Shred or Fracture for a tier | Break Open, Skullsplitter | Cooldown, and the stacks it spends |
 | **Ground** | Makes, changes or uses a surface; traps | Oil Flask, Drench, Briar Trap | Energy |

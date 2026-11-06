@@ -73,6 +73,69 @@ A staff casts its own school at grade B or better (`Weapons.OWN_SCHOOL_GRADE`).
 
 ## Current weapons
 
+Read from the code on 2026-11-07 (`scripts/battle/weapons.gd`, `data/run/class_table.gd`, `tools/make_items.py`). When this file and the code disagree, the code wins: fix this file.
+
+### Families
+
+| Family | Form (its own attack) | Weakness | Advantage when | Strong against | Classes |
+|---|---|---|---|---|---|
+| Sword | One tile, no tricks: the all-rounder | None beyond its plain form | No one else is next to the target | Unarmored | Fighter, Knight, Champion, Assassin, Battlemage, War Priest |
+| Spear | Hits every tile of a straight line, allies too | Allies in the line are hit | You stand beside an ally | None | Fighter, Knight, Champion, Druid |
+| Axe | Hits 3 tiles in an arc in front, allies too | Costs 3 AP | 2 or more enemies are next to you | Plate | Champion |
+| Mace | Pushes the target back 1 tile. If it can't move, it takes 3 more | 5% less accurate than its peers | The target's back is against a wall, a rise or a unit | Mail | Knight, Acolyte, Druid, War Priest |
+| Dagger | After attacking, walking away draws no opportunity attack | The smallest dice | You stand behind the target | Mail | Scout, Assassin, Marksman, Stormcaller |
+| Bow | Arcs over units. Can't hit next to you | No point-blank shots | The target is at your maximum range | Unarmored | Scout, Assassin, Marksman |
+| Crossbow | Straight line: the first unit in it is hit. Can't fire after moving, or next to you | Can't fire after moving | You shoot from higher ground | Plate | Marksman |
+| Staff | A free basic spell of its school, range 4. Costs no Energy, and earns it | Grade C outside its own school | The target stands on the school's ground | None | Mage, Battlemage, Stormcaller, Acolyte, Druid, War Priest |
+
+### Skills each family can use
+
+A physical skill lists the weapon groups it needs (`required_weapons`). Magic skills need no weapon, so every family can cast them. The full skill table is in `docs/combat/skill_design.md`.
+
+| Group | Families | Skills |
+|---|---|---|
+| MELEE | Sword, Spear, Axe, Mace | Leaping Strike, Shockwave Slam, Iron Rebuke, Anchor Smash, Counter Cut, Brace; personal: Shield Bash, Wide Cut, Hook Cut |
+| BLADES | Dagger, Sword | Backstab, Skirmish Cut, Opening Slash; personal: Low Stab |
+| LIGHT | Dagger, Bow, Crossbow | Death Mark, Sidearm Shot, Briar Trap, Oil Flask |
+| SHOTS | Bow, Crossbow | Aimed Shot, Headshot, Snare Shot, Pin Shot, Thorn Volley; personal: Quick Shot, Snap Shot |
+
+| Family | Groups |
+|---|---|
+| Sword | MELEE, BLADES |
+| Spear, Axe, Mace | MELEE |
+| Dagger | BLADES, LIGHT |
+| Bow, Crossbow | LIGHT, SHOTS |
+| Staff | None: magic only |
+
+### T3 effects
+
+| Weapon | From | Effect |
+|---|---|---|
+| Oathblade | Bastard Sword | A hit with Advantage deals +2 |
+| Sentinel Pike | Halberd | The first opportunity attack each round costs no AP |
+| Kingsbane | Greataxe | +5 damage, -1 max AP |
+| Gravel Maul | War Hammer | Pushes 1 more tile; a bump deals 5 |
+| The Widow's Edge | Stiletto | +4 damage, -6 HP |
+| Stormwatch Bow | Longbow | +1 maximum range |
+| Siegebreaker | Arbalest | Each landed physical hit adds 1 Armor Shred |
+| Ashheart | Cinder Rod | The basic spell leaves fire on the target's tile |
+| Deepwater | Tidal Rod | The basic spell leaves water on the target's tile |
+| Stormglass | Swift Staff | +30% charge speed, -5 HP |
+| Elderroot | Briar Rod | The basic spell leaves brambles on the target's tile |
+| Mountain's Word | Quake Rod | The basic spell leaves rubble on the target's tile |
+
+### Staffs by school
+
+| School | T1 | T2 | T3 |
+|---|---|---|---|
+| Cinder | Ember Staff | Cinder Rod | Ashheart |
+| Torrent | Quarterstaff | Tidal Rod | Deepwater |
+| Tempest | Storm Staff | Swift Staff | Stormglass |
+| Verdant | Thorn Staff | Briar Rod | Elderroot |
+| Tremor | Stone Staff | Quake Rod | Mountain's Word |
+
+### Numbers
+
 Ability defaults when a `.tres` leaves a field out: `accuracy` 75, `range_tiles` 1, `ap_cost` 2 (`CombatTuning.AP_ATTACK_COST`), `stat` STR, physical damage.
 
 | Family | Weapon | Tier | Dice + bonus | Accuracy | Range | Grade | Stat | AP |

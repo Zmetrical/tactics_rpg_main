@@ -155,6 +155,18 @@ const APPLY_RESISTANCE_IN_TAKE_DAMAGE := true
 
 ## Resistance is a fraction: damage taken = amount * (1 - resistance).
 const RESISTANCE_MAX := 0.9
+
+# --- Power budget ceilings (docs/direction/power_budget.md rule 2) ------------
+## Flat damage items and item effects add to one hit, worn flat damage included. Never more than the hit itself, so it at most doubles.
+const BONUS_FLAT_MAX := 8
+## Damage percent item effects add to one hit.
+const BONUS_PERCENT_MAX := 0.5
+## How much item effects and their statuses may cut one hit a unit takes.
+const DAMAGE_CUT_MAX := 0.4
+## AP item effects may give back or save a unit in one of its turns: refunds, Rally, cheaper attacks, free walking.
+const ITEM_AP_PER_TURN := 1.0
+## A stat mod, from every source: unit data, growth, items and buffs.
+const MOD_MAX := 10
 const RESISTANCE_MIN := -0.5
 
 ## Tier 1 Weakened: how much the OTHER resistance drops (physical status -> magic_resistance).

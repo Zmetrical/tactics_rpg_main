@@ -89,7 +89,8 @@ Every source of a stat, so a new one can be checked against the total (`docs/dir
 | Level-up growth | About 4 in the best stat by level 8 | Random; levels cap at 8 |
 | Items | +1 a basic, up to +2 an upgrade | At most +3 per stat from all items (`Equipment.MAX_ITEM_STAT`) |
 | Buffs (Battle Hymn, Stone Skin) | +2 to listed mods through the next turn | A named buff doesn't stack with itself |
-| Flat damage (items, not a stat) | +1 to +5 per item | No cap today |
+| All of these together | | A stat mod is at most 10 (`MOD_MAX`) |
+| Flat damage (items, not a stat) | +1 to +5 per item | Item effects plus worn flat damage add at most +8 to one hit, and never more than the hit itself (`BONUS_FLAT_MAX`) |
 | AC from items | | At most +2 |
 
 ## 4. The AP economy
@@ -106,6 +107,8 @@ Every source of a stat, so a new one can be checked against the total (`docs/dir
 | Reaction | 1 AP plus the instant's own cost and any walking |
 | Item active | Its own cost, 1 or 2 |
 | Weapon swap, moving an item | 1 AP each |
+
+Items may give back or save at most 1 AP in a unit's turn, all together (`ITEM_AP_PER_TURN`).
 
 **A typical turn** is a 2 AP walk and an attack, or two attacks. Carrying 1 AP over is a choice: 5 AP next turn, or a threat now. Every AP an item or skill gives back (Reaper's Meter, Courier's Satchel, Rally) buys almost half an attack, so it is priced like damage.
 

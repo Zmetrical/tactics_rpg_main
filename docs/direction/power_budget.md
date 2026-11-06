@@ -4,7 +4,7 @@ The supervision rules for every number a player can stack: items, skills, stat g
 
 **Owner's direction, 2026-11-07:** the player is underpowered on purpose. A unit with plain gear should struggle. Power comes from finding a combination (items, skills, class and weapon that work together), and finding one should feel earned. A build must never get so strong that it stops caring about the game's mechanics: Armor and Barrier, Armor Shred and Fracture, AC, position and the ground.
 
-The rules marked **existing** are in the code today. The rules marked **proposed** are Claude's reading of the owner's direction, open to change; until the owner confirms them they are the guide, not code.
+The rules marked **existing** are in the code. The ceilings in rule 2 were proposed by Claude and enforced in code on the owner's yes (2026-11-07); their numbers are starting values in `scripts/battle/combat_tuning.gd`, "Power budget ceilings". The targets in rule 7 are still proposals.
 
 The numbers each rule refers to are in `docs/combat/stats_design.md`. The design guides that must follow this file: `docs/inventory/item_design.md`, `docs/combat/skill_design.md`, `docs/combat/weapon_design.md`, `docs/combat/status_design.md`.
 
@@ -32,16 +32,16 @@ Every source of the same number adds up, so each number has one ceiling over all
 | Stacks | 5 Armor Shred, 5 Fracture | **Existing** (`MAX_STACKS`) |
 | Cooldown | 4 turns | **Existing** (`COOLDOWN_MAX`) |
 | Energy earned | 1 pip per unit turn | **Existing** |
-| Flat damage added to one hit, from all items and buffs | +8, or the hit's own base average, whichever is lower | **Proposed** |
-| Damage percent added to one hit, from all items | +50% | **Proposed** |
-| Damage taken cut, from all items and statuses together | 40% on one hit | **Proposed** |
-| AP gained or saved per turn, from all items | 1 | **Proposed** |
+| Flat damage items add to one hit | +8 with worn flat damage counted, and never more than the hit itself, so it at most doubles | **Existing** (`BONUS_FLAT_MAX`, `WeaponVariants.damage`) |
+| Damage percent item effects add to one hit | +50% | **Existing** (`BONUS_PERCENT_MAX`, `WeaponVariants.damage`) |
+| Damage taken cut by item effects and their statuses (Braced, Challenged, Lodestone) | 40% on one hit | **Existing** (`DAMAGE_CUT_MAX`, `WeaponVariants.incoming`). Resistance and the first-hit shield are separate |
+| AP item effects give back or save in one of the unit's turns: Rally, refunds, cheaper attacks, free walking | 1 | **Existing** (`ITEM_AP_PER_TURN`; `Unit.start_turn` for Rally, `Unit.spend` and `WeaponVariants.ap_room` for the rest). Sentinel Pike's free opportunity attack is not counted |
 | Extra hits from one action (repeat, cleave, arc, spill) | One kind per action; none of them starts another | **Existing** for repeats and cleaves |
-| Stat mod used for damage, from every source | 10 | **Proposed** |
+| A stat mod, from every source | 10 | **Existing** (`MOD_MAX`, `Unit.mod`) |
 
 **Why these numbers:** a T1 hit is about 1d8+1 and plain enemies have 10 to 32 HP. +8 on a hit more than doubles it; +50% on top of that ends most enemies in one hit, and that is the line where position stops mattering. A 40% damage cut is already a different game for the enemy; past it, a tank stops being something enemies must work around and becomes something they can't hurt. One AP is half an attack; two is a whole extra attack every turn.
 
-**How to enforce them:** where the code adds bonuses, clamp the sum, the way `Equipment` clamps item stats. Until then, check the total by hand (rule 5) every time a new source is added.
+**How they are enforced:** each sum is clamped in one place, so a new source counts toward the ceiling without its own code. A new item effect that adds damage must go through `WeaponVariants.damage`, a damage cut through `WeaponVariants.incoming`, and an AP gift through `ap_room` and `note_ap`. The test is `scripts/tests/weapon_variant_test.gd`, "caps".
 
 ## 3. The mechanics nothing may ignore
 
@@ -83,7 +83,7 @@ Run it for every new or changed item, skill, stat source, level-up rule or class
 
 ## 6. Watch list: combinations to check now
 
-Read from the items built on 2026-11-06 and 2026-11-07, which together added 46 tier 3 items. None of these has been simulated. Each one is a worst case for rule 5 step 2, to check before the next balance pass.
+Read from the items built on 2026-11-06 and 2026-11-07, which together added 46 tier 3 items. The ceilings now clamp each of these; the "Ceiling at risk" column says which one stops it. None of them has been simulated, so whether the clamped result is still too strong is for the next balance pass.
 
 | Combination | What it reaches | Ceiling at risk |
 |---|---|---|

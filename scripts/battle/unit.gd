@@ -74,7 +74,7 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		&"walked", &"fury_first", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used",
 		&"reap_ap", &"surge_lit", &"anvil_used", &"grudge_used", &"rampart_spent", &"spited", &"gate_shot",
 		&"windstep", &"windstep_used", &"torment_first", &"overflow_move", &"schools_used",
-		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now"]
+		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -429,7 +429,7 @@ func mod(stat: int) -> int:
 	for id: StringName in Tuning.BUFF_MODS:
 		if has_status(id):
 			value += int(Tuning.BUFF_MODS[id].get(stat, 0))
-	return value
+	return mini(value, Tuning.MOD_MAX)   # power budget
 
 ## Phase 1. Order: (1) ablative mitigation, (2) threshold accumulation, (3) stack generation. Returns a report for the log/HUD.
 ## `attacker` (optional) brings its STR Shred bonus, DEX Pierce and INT Magic Pen into it.
@@ -615,9 +615,12 @@ func start_turn() -> void:
 	earned_energy = false
 	acted = false
 	ap_before_turn = ap
-	ap = minf(ap + Tuning.AP_REGEN + float(item_state.get(&"rally_ap", 0)), max_ap)
+	var rally := minf(float(item_state.get(&"rally_ap", 0)), Tuning.ITEM_AP_PER_TURN)   # power budget: ITEM_AP_PER_TURN
+	ap = minf(ap + Tuning.AP_REGEN + rally, max_ap)
 	for key: StringName in TURN_STATE:
 		item_state.erase(key)
+	if rally > 0.0:
+		item_state[&"ap_given"] = rally
 	if is_alive():
 		hp = mini(hp + roundi(equipment.total_defense(&"hp_regen") + ItemEffects.aura_amount(fight(), self, &"aura_hp_regen")), max_hp)
 		physical_armor = mini(physical_armor + roundi(equipment.total_defense(&"armor_regen")), max_physical_armor)
@@ -824,7 +827,10 @@ func max_affordable_tier(a: Ability, max_tier: int = 3) -> int:
 
 ## Pays for one use of `a` at `tier`. Callers check can_afford() first.
 func spend(a: Ability, tier: int = 1) -> void:
+	var saved := WeaponVariants.ap_discount(self, a)
 	ap = maxf(ap - ap_cost_of(a, tier), 0.0)
+	if saved > 0.0:
+		WeaponVariants.note_ap(self, saved)   # power budget: counts toward ITEM_AP_PER_TURN
 	_pay_energy(a, tier)
 	# +1: the tick at the start of this unit's next turn eats one, so cooldown 1 skips one turn.
 	var cd := a.cooldown_turns

@@ -46,6 +46,7 @@ func _init() -> void:
 	_test_tanks()
 	_test_mages()
 	_test_supports()
+	_test_caps()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -129,7 +130,7 @@ func _test_fury() -> void:
 	_attack(b, u, v.cell)
 	_attack(b, u, v.cell)
 	_check("focus: caps at 4 stacks", u.item_state.get(&"fury", 0) == 4)
-	_check("focus: +2 a stack against the focused enemy", WV.damage(b, u, v, sword, 10) == 18)
+	_check("focus: +8 against the focused enemy, capped to +5 by the item's own +3 damage", WV.damage(b, u, v, sword, 10) == 15)
 	_check("focus: nothing against another enemy", WV.damage(b, u, w, sword, 10) == 10)
 	_attack(b, u, w.cell)
 	_check("focus: another enemy starts again", u.item_state.get(&"fury", 0) == 1 and not v.item_state.has(&"focused"))
@@ -668,3 +669,45 @@ func _test_supports() -> void:
 	_check("courier: the ally gets +1 AP at its next turn start", ally.item_state.get(&"rally_ap", 0) == 1)
 	WV.on_turn_start(b, ally)
 	_check("courier: light melee also gives +1 Move that turn", WV.move_bonus(ally) == 1)
+
+func _test_caps() -> void:
+	# docs/direction/power_budget.md rule 2, enforced in code.
+	var u := _wearer(WV.FURY, "longsword")
+	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var b := _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
+	var sword := u.weapon_for(null).ability
+	u.item_state[&"fury"] = 4
+	u.item_state[&"focus_target"] = v
+	u.item_state[&"pennant"] = Weapons.Type.NONE
+	u.item_state[&"concord"] = 6
+	_check("caps: flat item damage stops at %d" % Tuning.BONUS_FLAT_MAX, WV.damage(b, u, v, sword, 20) <= 20 + Tuning.BONUS_FLAT_MAX)
+	_check("caps: flat item damage never more than doubles a hit", WV.damage(b, u, v, sword, 3) == 6)
+	var s := _wearer(WV.SPRING, "ember_staff")
+	s.equipment.try_equip(load("res://data/items/longshot_prism.tres"), Equipment.Slot.MAIN_2)
+	s.equipment.try_equip(load("res://data/items/spellsurge_crown.tres"), Equipment.Slot.MAIN_3)
+	var far := _bare(Unit.Side.ENEMY, Vector2i(1, 7))
+	b = _arena([s, far])
+	s.item_state[&"wound"] = 0.3
+	WV.tag_now = "cast"
+	_check("caps: percent stops at +%d%%" % roundi(Tuning.BONUS_PERCENT_MAX * 100), WV.damage(b, s, far, _magic(2), 20) == 30)
+	WV.tag_now = ""
+	var t := _wearer(WV.STANDFAST, "hatchet")
+	t.equipment.try_equip(load("res://data/items/lodestone_aegis.tres"), Equipment.Slot.MAIN_2)
+	var e := _armed(Vector2i(2, 1))
+	b = _arena([t, e])
+	_check("caps: damage cut stops at %d%%" % roundi(Tuning.DAMAGE_CUT_MAX * 100), WV.incoming(b, e, t, _skill(), 20) == 12)
+	var r := _wearer(WV.REAPER, "longsword")
+	r.item_state[&"ap_given"] = 1.0
+	var low := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	b = _arena([r, low, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
+	low.hp = 1
+	_attack(b, r, low.cell)
+	var cost := r.ap_cost_of(r.weapon_for(null).ability)
+	_check("caps: no AP refund once items gave 1 this turn", is_equal_approx(r.ap, 4.0 - cost))
+	var m := _bare(Unit.Side.PLAYER, Vector2i(0, 0))
+	m.mods = [14, 0, 0, 0, 0]
+	_check("caps: a stat mod stops at %d" % Tuning.MOD_MAX, m.mod(0) == Tuning.MOD_MAX)
+	m.item_state[&"rally_ap"] = 3
+	m.ap = 0.0
+	m.start_turn()
+	_check("caps: Rally gives at most 1 AP", is_equal_approx(m.ap, minf(Tuning.AP_REGEN + 1.0, m.max_ap)))

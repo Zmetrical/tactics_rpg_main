@@ -353,6 +353,11 @@ static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int,
 		add += 2 if _cond(battle, user, v, a) else 1
 	add += _tank_damage(battle, user, v, a)
 	add += _support_damage(user, v, a)
+	# Power budget: the bonus at most doubles the hit and stays under BONUS_FLAT_MAX with worn flat damage; percent under BONUS_PERCENT_MAX.
+	var room := mini(Tuning.BONUS_FLAT_MAX - maxi(user.gear_damage, 0), roundi(amount / maxf(scale, 0.01)))
+	if add > room:
+		add = maxi(room, 0)
+	mult = minf(mult, 1.0 + Tuning.BONUS_PERCENT_MAX)
 	return maxi(roundi((amount + add * scale) * mult), 0)
 
 ## Spellsurge Crown: the cast's Energy cost, its tier included and before any discount, is 2 or more.
@@ -509,9 +514,10 @@ static func _reap(battle: Object, user: Unit, v: Unit, a: Ability) -> Array:
 	var rows: Array = []
 	user.item_state[&"reaper"] = mini(_stacks(user, &"reaper") + 1, REAPER_MAX)
 	battle.log_message.emit("%s's Reaper's Meter: %d" % [user.unit_name, _stacks(user, &"reaper")])
-	if not user.item_state.has(&"reap_ap"):
+	if not user.item_state.has(&"reap_ap") and ap_room(user) >= 1.0:
 		user.item_state[&"reap_ap"] = true
 		user.ap = minf(user.ap + 1.0, user.max_ap)
+		note_ap(user, 1.0)
 	var fam := family(user)
 	match group(user):
 		Group.LIGHT:
@@ -834,7 +840,15 @@ static func ap_discount(u: Unit, a: Ability) -> float:
 	var off := 1.0 if _primed(u) and group(u) == Group.LIGHT and is_weapon_attack(u, a) else 0.0
 	if int(u.item_state.get(&"pennant", -1)) == Group.LIGHT and is_weapon_attack(u, a):
 		off += 1.0
-	return off - instant_shift(u, a)
+	off -= instant_shift(u, a)
+	return minf(off, ap_room(u)) if off > 0.0 else off
+
+## Power budget: AP item effects can still give `u` this turn (Tuning.ITEM_AP_PER_TURN, less what they already gave).
+static func ap_room(u: Unit) -> float:
+	return maxf(Tuning.ITEM_AP_PER_TURN - float(u.item_state.get(&"ap_given", 0.0)), 0.0)
+
+static func note_ap(u: Unit, n: float) -> void:
+	u.item_state[&"ap_given"] = float(u.item_state.get(&"ap_given", 0.0)) + n
 
 static func move_bonus(u: Unit) -> int:
 	return _stacks(u, &"reap_move") + _stacks(u, &"overflow_move") + _stacks(u, &"courier_move_now")
@@ -1142,7 +1156,7 @@ static func incoming(battle: Object, attacker: Unit, victim: Unit, a: Ability, a
 	if has(victim, LODESTONE) and (is_skill(a) or is_spell(a)) and not is_weapon_attack(attacker, a) and not victim.item_state.has(&"lode_hit"):
 		victim.item_state[&"lode_hit"] = true
 		mult -= 0.3 if group(victim) == Group.HEAVY else 0.2
-	return maxi(roundi(amount * maxf(mult, 0.0)), 0)
+	return maxi(roundi(amount * maxf(mult, 1.0 - Tuning.DAMAGE_CUT_MAX)), 0)   # power budget: DAMAGE_CUT_MAX
 
 ## Guardian's Pledge: [the ally who takes a share of this blow on `victim`, that share], or [] when nobody covers it.
 static func guard(battle: Object, attacker: Unit, victim: Unit, a: Ability) -> Array:
@@ -1678,8 +1692,9 @@ static func free_walk_tiles(battle: Object, u: Unit, dest: Vector2i) -> int:
 		near_from = mini(near_from, Grid.distance(e.cell, u.cell))
 		near_to = mini(near_to, Grid.distance(e.cell, dest))
 	var ok := near_to == 1 if group(u) == Group.LIGHT else near_to > near_from
-	if not ok:
+	if not ok or ap_room(u) < 1.0:
 		return 0
+	note_ap(u, 1.0)
 	u.item_state.erase(&"windstep")
 	u.item_state[&"windstep_used"] = true
 	return free

@@ -2,7 +2,7 @@ extends Node3D
 ## The combat test bench: no world, no run, no save. Run scenes/run/combat_preview.tscn (F6). Build new combat here first: running the game generates a world.
 ## One skill: pick a weapon or skill, set up the target, press Use, and watch it play on the real Battle, Rules and CombatDirector. Spells with an aim plan
 ## (scripts/spells/) are not listed, and a charged skill lands at once.
-## The left column has a Weapons, a Skills and an Items tab. Both columns fold into accordions: the weapons by family, the skills by school and the items by shop category, the target setup by topic. A header shows how many entries match, or how many
+## The left column has a Weapons, a Skills and an Items tab. Both columns fold into accordions: the weapons by family, the skills by school (an archetype label above each archetype's skills) and the items by shop category, the target setup by topic. A header shows how many entries match, or how many
 ## setup choices differ from the plain ones, so a closed section never hides a changed setting. A search opens every section that has a match.
 ## Items: the picked item is worn in Main 1 (by the attacker, or by the target: see "Item worn by"). Use runs its active if it has one, else attacks with the last weapon picked, so its passives and auras show.
 ## A weapon or item shows its recipe under the card: the item and the parts it is built from, one step down, with what each costs. Click a part to pick it.
@@ -27,6 +27,7 @@ const Item = preload("res://scripts/inventory/item.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const Discipline = preload("res://scripts/skills/discipline.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
@@ -161,7 +162,7 @@ var skill: Ability = null
 var choice := {}                      # SETUP key -> the picked choice's text
 var groups: Array[Dictionary] = []    # the list's accordion sections, in the order they were first needed
 var group_at := {}                    # section title -> its place in groups
-var tier_heads: Array[Dictionary] = []   # tier labels inside the item accordions: {label, entries}, shown while an entry under them is
+var tier_heads: Array[Dictionary] = []   # tier labels inside the item accordions and archetype labels inside the skill ones: {label, entries}, shown while an entry under them is
 var setup_sections: Array[Dictionary] = []
 var tab_kind := "weapon"              # which tab of the list shows: "weapon" or "skill"
 var kind_buttons := {}                # tab kind -> its button
@@ -257,11 +258,26 @@ func _scan() -> void:
 	for it in weapons:
 		var family := Weapons.type_name(it.weapon_type)
 		_add_entry({"label": "%s: %s" % [family, it.display_name], "short": it.display_name, "group": family, "item": it, "words": ("weapon %s %s %s" % [family, it.display_name, it.school]).to_lower()})
-	for s in SkillCatalog.all():
+	var skills: Array = []   # by discipline, then archetype, as Discipline lists them; catalog order inside each
+	for d: StringName in Discipline.ids():
+		for a: StringName in Discipline.archetype_ids(d):
+			skills.append_array(SkillCatalog.all().filter(func(s: Ability) -> bool: return s.discipline == d and s.archetype == a))
+	skills.append_array(SkillCatalog.all().filter(func(s: Ability) -> bool: return not skills.has(s)))   # any the table doesn't place
+	var last_arch := ""
+	for s: Ability in skills:
 		var school := String(s.discipline).capitalize()
+		var arch_name := Discipline.archetype_name(s.discipline, s.archetype)
+		if "%s %s" % [s.discipline, s.archetype] != last_arch:   # an archetype label inside the school's accordion, above its skills
+			last_arch = "%s %s" % [s.discipline, s.archetype]
+			var label := Label.new()
+			label.text = arch_name
+			label.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
+			(groups[_group_index("%s skills" % school)]["body"] as Control).add_child(label)
+			tier_heads.append({"label": label, "entries": []})
 		var tag := " (consumes)" if s.consumes_stacks else ""
-		_add_entry({"label": "%s: %s%s" % [school, s.display_name, tag], "short": "%s%s" % [s.display_name, tag], "group": "%s skills" % school, "skill": s,
-				"words": ("skill %s %s %s" % [school, s.display_name, tag]).to_lower()})
+		_add_entry({"label": "%s, %s: %s%s" % [school, arch_name, s.display_name, tag], "short": "%s%s" % [s.display_name, tag], "group": "%s skills" % school, "skill": s,
+				"words": ("skill %s %s %s %s" % [school, arch_name, s.display_name, tag]).to_lower()})
+		(tier_heads[-1]["entries"] as Array).append(entries.size() - 1)
 	gear_items.sort_custom(func(a: Item, b: Item) -> bool:
 		var ra := ROLE_ORDER.find(_role_of(a))
 		var rb := ROLE_ORDER.find(_role_of(b))

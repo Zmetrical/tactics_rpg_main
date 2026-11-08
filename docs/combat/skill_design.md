@@ -55,6 +55,16 @@ Only what `SkillDef` already has, unless a new field is agreed (`docs/combat/ski
 - Attacker's side: an instant dealing damage of the window's stack type. Hit unit's side: a defensive instant.
 - The current list is in the reactions decision.
 
+### 7. Statuses and tiers
+
+Owner's rules of 2026-11-08, set with the Vanguard rework. `docs/backlog/vanguard_skills.md` is the worked example: read it before designing a skill set.
+
+- **Only a stack payoff puts a negative status on,** in every archetype. Every other skill may read a status (Lunge's bonus against Restrained), but never puts one on. A payoff's statuses are set by how many stacks it spends, in a stack table on its row. The ground and items still put statuses on as before (water makes Wet, an item's hits make Rusted). A skill that wants a status without stacks lays the ground that gives it. Buffs on allies are positive statuses and are not limited.
+- **A skill does what its idea says, and no more.** Don't add a rider, a bonus or a second effect to make it worth its cost. A plain skill is fine; the player is underpowered on purpose (`docs/direction/power_budget.md`).
+- **A tier upgrades one thing.** Each tiered skill names the one number its tiers raise: its damage, or its tiles, targets, range or reach. Kinetic Blast's tiers raise the share the units behind take, not that and the area too. Tier 3 adds nothing tier 2 lacks except a bigger number of the same thing.
+- **A tier never changes the status.** The stacks spent decide it, never the tier, so a tier never buys a Stun.
+- **Tier costs:** +1 Energy a tier. A weapon strike's Base costs 0 Energy and earns Energy like a weapon attack; its tiers cost 1 and 2 and earn none.
+
 ## Skill categories
 
 Owner's criteria of 2026-11-07. Every skill has **one category**, which is its job, and any number of **tags**, which say how it is delivered. An archetype's identity is the mix of categories its skills come from.
@@ -66,8 +76,8 @@ Owner's criteria of 2026-11-07. Every skill has **one category**, which is its j
 | **Weapon strike** | Damage through the wielded weapon: its dice, form and condition, plus a twist | Lunge, Haymaker, Kinetic Blast | AP and cooldown, 0 Energy; earns Energy |
 | **Spell** | Magic damage with its own dice, reading the ground | Flame Arc, Glacial Spike | AP and Energy |
 | **Displacement** | Moves other units, mostly enemies: push, pull, drag, throw, shove, or an ally into place | Chain Drag, Explosive Breach, Hip Toss, Anchor Toss | Energy, tiers |
-| **Impairment** | Puts a bad status on: Restrained, Exposed, Slowed, Challenged, SPD down, Wet | Hamstring, Stagger, Death Mark | Energy |
-| **Stack payoff** | Spends Armor Shred or Fracture for a tier | Break Open, Skullsplitter | Cooldown, and the stacks it spends |
+| ~~Impairment~~ | **Retired 2026-11-08** (rule 7): putting a bad status on is a stack payoff's job. Its skills become stack payoffs, or lay ground that gives the status | Was: Hamstring, Stagger, Death Mark | |
+| **Stack payoff** | Spends Armor Shred or Fracture for a status, by its stack table (rule 7) | Break Open, Skullsplitter, Haymaker | Cooldown, and the stacks it spends |
 | **Ground** | Makes, changes or uses a surface; traps | Oil Flask, Drench, Briar Trap | Energy |
 | **Mobility** | Moves yourself: leap, dash, step, slip away | Pounce, Overrun | Energy |
 | **Restore** | Heals, refills Armor or Barrier, cleanses | Mend, Brace, Cleanse | Energy, cooldown |
@@ -79,7 +89,7 @@ Owner's criteria of 2026-11-07. Every skill has **one category**, which is its j
 The examples show the idea; a skill may fit a category without matching one of them.
 
 - **Damage lives in Weapon strike and Spell.** Every other category deals no damage, or a small fixed amount (1d4).
-- **Control lives in Energy.** Displacement, Impairment, Ground, Mobility, Guard, Tempo and Denial cost Energy, and may be tiered.
+- **Control lives in Energy.** Displacement, Ground, Mobility, Guard, Tempo and Denial cost Energy, and may be tiered.
 - **A weapon strike uses the weapon:** its dice and bonus, its form (the Axe's arc, the Spear's line, the Mace's push) and its condition. A die step up is +2 sides.
 
 ### Tags
@@ -88,7 +98,7 @@ The examples show the idea; a skill may fit a category without matching one of t
 |---|---|
 | Area | Hits a radius, a line or an arc, allies too |
 | Charged | Lands some ticks later, so the enemy sees it coming |
-| Tiered | Tier 2 and 3 for +1 Energy each. Tiers add control (tiles, duration, targets, range), never damage, and never a Stun |
+| Tiered | Tier 2 and 3 for +1 Energy each. Each tier raises the skill's one named number, and never changes its status (rule 7) |
 | Instant | Also usable as a reaction |
 | Hybrid | Two categories in one skill. It pays both ways: Energy, and smaller damage than a pure weapon strike |
 
@@ -98,8 +108,8 @@ Each archetype has primary categories (most of its skills), secondary ones (a fe
 
 | Archetype | Primary | Secondary | Rare |
 |---|---|---|---|
-| Vanguard | Displacement, Weapon strike (Area) | Mobility, Stack payoff | Restore, Guard, Buff |
-| Sentinel | Guard, Impairment | Denial, Weapon strike (answering hits), Restore | Displacement, Mobility |
+| Vanguard | Displacement, Stack payoff | Weapon strike (Area), Mobility | Restore, Guard, Buff |
+| Sentinel | Guard, Stack payoff (in place of Impairment, 2026-11-08; `docs/backlog/sentinel_skills.md`) | Denial, Weapon strike (answering hits), Restore | Displacement, Mobility |
 
 The other archetypes get their profile when their line's skill set is redone.
 
@@ -250,6 +260,7 @@ The player is underpowered on purpose, and a skill is one of the pieces a combin
 
 Read against this guide on 2026-11-07, to fix when skills are next tuned:
 - **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). Haymaker is a plain big hit on purpose: its question is "do I have Advantage?" They read the weapon's condition, but nothing else asks a question.
+- **Put a status on without being a stack payoff (rule 7, 2026-11-08):** Hamstring, Shockwave Slam, Pin Down, Shield Bash (Restrained or Exposed); Death Mark (Exposed); Snare Shot, Briar Trap, Thorn Volley (Restrained); Drench, Frost Dart, Steam Burst (Wet); Thorn Lash, Mudslide (Restrained). Each becomes a stack payoff, lays ground that gives the status (Drench making water, as the ground already makes Wet), or loses the status. Anchor Smash and Vine Snare already spend stacks.
 - **Fixed in the Warrior rework (2026-11-07):** Leaping Strike became Lunge (a Restrained payoff), Iron Rebuke was cut, Pounce really leaps, and the Sentinel got Challenge and Take the Place as protector skills.
 
 ## Skills in the game

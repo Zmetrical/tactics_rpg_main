@@ -34,6 +34,7 @@ The tier is **how severe the status is** (owner, 2026-11-07). The game's stack t
 
 The "Today" column shows the game's stack tiers as examples of each tier. When unsure, ask how much of the victim's next turn is gone. A little is tier 1, a lot is tier 2, all of it or a whole kind of action is tier 3.
 
+- **A status that comes in steps carries its tier in its name** (owner, 2026-11-08): Slow I, Slow II, Slow III; Vulnerable I, II, III. The numeral is the tier, so the player reads how bad it is at a glance.
 - A tier 3 status lasts **one turn** of the victim. It takes the turn or a whole kind of action, so longer is too much.
 - A tier 3 status comes only from 5 stacks or from a combination (rule 4). One cheap hit never gives it.
 - A boss resists losing its turn: a Stun takes 2 AP instead (`STUN_RESIST_AP_LOSS`). Every new tier 3 status needs its boss version.
@@ -45,12 +46,14 @@ The ways the game has today. A new way (an aura, a reaction, a scene object) is 
 | Way | Rule | Where |
 |---|---|---|
 | Stacks | 3 stacks for tier 2, 5 for tier 3, spent by a skill in `SkillCatalog.CONSUMERS` that lands on a victim that survives. A landed tier 2 adds 1 to the skill's cooldown, a tier 3 adds 2 | `Battle._consume_stacks` |
-| A skill | `SkillDef.apply_status` and `apply_status_turns` put it on each victim hit | `docs/combat/skills.md` |
+| A skill | `SkillDef.apply_status` and `apply_status_turns` put it on each victim hit. From 2026-11-08 only stack payoffs may (see below); the skills that break this are listed in `docs/combat/skill_design.md`, "Where the catalog falls short today" | `docs/combat/skills.md` |
 | The ground | Standing in water makes a unit Wet; fire deals 1d6 on entry and at turn start | `scripts/battle/battlefield.gd` |
 | An item | An on-hit passive, such as Rusted | `docs/inventory/item_design.md` |
 
 - Never a chance. A status lands when its hit lands or its save fails.
 - A miss or a passed save puts nothing on and spends no stacks.
+- **Only a stack payoff skill puts a negative status on,** in every archetype (owner, 2026-11-08; `docs/combat/skill_design.md`, rule 7). The ground and items still do. Other skills may read a status, such as Lunge's bonus against Restrained, but never put one on.
+- **A status never stacks with itself** (owner, 2026-11-08). Putting the same status on at the same or a lower tier does nothing: no second copy and no fresh turns. A higher tier replaces the lower one. Slow I on a unit that has Slow I does nothing; Slow II on it replaces it with Slow II.
 
 ### 3. What every status must be
 
@@ -146,9 +149,9 @@ The owner's list, put in tiers by how severe each one is (rule 1) and written in
 | Chilled | Each AP walks a third less, and -2 AC. Chilled again, or Wet while Chilled, makes Frozen | Fits rule 4: water and cold already make ice |
 | Weak | -2 STR mod and -50% weapon damage | Fits |
 | Blinded | -2 range and -35% hit chance | Fits |
-| Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Fits. The name is taken: Crippled is the game's tier 2 step. Call it Rooted |
+| Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Became Slow III (2026-11-08), tier 3, see "Slow and Vulnerable" |
 | Tethered | Can't walk away from a tile or a unit; can still attack | Fits. It is Rooted with an anchor |
-| Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | In. The -1 AP part is Shocked's, so leave it out |
+| Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | Became Slow II (2026-11-08). The -1 AP part is Shocked's, so it stays out |
 | Decaying | Healing deals damage instead | Fits. It takes healing away from the unit's side, and needs the AI to know it |
 
 ### Tier 3: severe
@@ -165,6 +168,24 @@ The owner's list, put in tiers by how severe each one is (rule 1) and written in
 | Preserver | Muted, Atrophied, Tethered and cut off from the ground at once: no spells, no weapon actions, no walking away, no help from surfaces or height (the game has no cover), no ally buffs | The most severe status. It needs the rarest source, such as 5 stacks of both types, and a boss version |
 
 Swap and Pull are skills, not statuses: see `docs/combat/skill_design.md`.
+
+## Slow and Vulnerable
+
+Owner's statuses of 2026-11-08, from the Vanguard rework (`docs/backlog/vanguard_skills.md`). **Not built.** The names and tiers are the owner's; the numbers are Claude's proposal. Full list of both.
+
+| Status | Tier | Effect | Boss version |
+|---|---|---|---|
+| Slow I | 1 | Each AP walks 1 tile less (at least 1), next turn | Same |
+| Slow II | 2 | Each AP walks half as far, and Mobility skills cost 1 more AP, next turn. Replaces today's Slowed | Same |
+| Slow III | 3 | Can't walk or use Mobility skills next turn. It can still attack, and others can still move it | Slow II instead |
+| Vulnerable I | 1 | Takes 10% more damage from every hit, next turn | Same |
+| Vulnerable II | 2 | Takes 20% more damage | Same |
+| Vulnerable III | 3 | Takes 30% more damage | Vulnerable II instead |
+
+- **Slow III is not Restrained.** Restrained gives attackers Advantage and is tier 1. Slow III only takes the walking away.
+- **Vulnerable's bonus counts toward the +50% damage-percent ceiling** together with the attacker's item effects (`power_budget.md` rule 2), so it can't push one hit past it.
+- **Vulnerable I overlaps Weakened** (-10% resist of the hit's type, from a consuming skill below 3 stacks). The Vanguard's payoffs use Vulnerable I in its place. Whether Weakened goes is open.
+- Both come only from stack payoffs (rule 2). Which skill gives which tier is in the payoff's own stack table.
 
 ## Positive status ideas
 

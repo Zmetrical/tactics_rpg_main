@@ -197,6 +197,17 @@ var end_button: Button
 var tabs: HBoxContainer
 var view: Node = null                 # the running full fight
 var free_button: Button               # the Sandbox's free mode: a toggle, styled like the other bar buttons
+## The Sandbox's kit is bigger than the hotbar's 12 spell slots (6 columns x 2 rows): Prev / Next page through it.
+const SANDBOX_PAGE := 12
+var page_row: HBoxContainer
+var page_label: Label
+var sandbox_kit: Array = []
+var sandbox_page := 0
+var sandbox_caster: Unit = null
+var tool_panel: PanelContainer        # the Sandbox's tools: units, HP, Armor, stacks, statuses
+var tool_target: Label
+var status_pick: OptionButton
+var sandbox_free_tick := false
 const SANDBOX_HP := 999
 ## Sandbox: the caster, the ally dummy and the enemy dummies, on the fight map.
 const SANDBOX_CASTER := Vector2i(3, 5)
@@ -281,11 +292,16 @@ func _scan() -> void:
 		var arch_name := Discipline.archetype_name(s.discipline, s.archetype)
 		if "%s %s" % [s.discipline, s.archetype] != last_arch:   # an archetype label inside the school's accordion, above its skills
 			last_arch = "%s %s" % [s.discipline, s.archetype]
+			var head := HBoxContainer.new()   # the archetype's name, and its Sandbox button on the right
 			var label := Label.new()
 			label.text = arch_name
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
-			(groups[_group_index("%s skills" % school)]["body"] as Control).add_child(label)
-			tier_heads.append({"label": label, "entries": []})
+			head.add_child(label)
+			var first := s
+			_button(head, "Sandbox", func() -> void: start_sandbox(first))
+			(groups[_group_index("%s skills" % school)]["body"] as Control).add_child(head)
+			tier_heads.append({"label": head, "entries": []})
 		var tag := " (consumes)" if s.consumes_stacks else ""
 		_add_entry({"label": "%s, %s: %s%s" % [school, arch_name, s.display_name, tag], "short": "%s%s" % [s.display_name, tag], "group": "%s skills" % school, "skill": s,
 				"words": ("skill %s %s %s %s" % [school, arch_name, s.display_name, tag]).to_lower()})
@@ -374,7 +390,7 @@ func _filter(text: String) -> void:
 		var any := false
 		for i in head["entries"]:
 			any = any or (entries[i]["button"] as Button).visible
-		(head["label"] as Label).visible = any
+		(head["label"] as Control).visible = any
 	count_label.text = "%d found" % shown.size()
 
 
@@ -537,7 +553,9 @@ func _setup_arena() -> void:
 	_clear_arena()
 	_force_die(choice["die"])
 	var ab := _action()
-	var gap := clampi(ab.range_tiles, 1, MAX_GAP)   # a weapon's shape and minimum range are read by the rules from here on
+	var gap := clampi(ab.range_tiles, 1, MAX_GAP)
+	if ab.get("tremor_kind") in [&"boulder", &"slab"]:
+		gap = 4   # they start beside the caster and roll on to the target   # a weapon's shape and minimum range are read by the rules from here on
 	var at := TARGET_CELL - Vector2i(gap, 0)
 	var grid := Grid.new()
 	for x in MAP.x:
@@ -585,6 +603,7 @@ func _setup_arena() -> void:
 	battle = Battle.new(grid, units, rng)
 	battle.log_message.connect(_log)
 	battle.ground_changed.connect(_draw_ground)
+	battle.tremor_landed.connect(func(cells: Array) -> void: director.tremor_hit(cells))
 	_put_ground()
 	director = CombatDirector.new()
 	director.name = "CombatDirector"
@@ -674,6 +693,52 @@ func _draw_ground() -> void:
 		drawn[c] = &"fire"
 	stage.set_surfaces(drawn)
 	stage.sync_heights()   # raised or sunken ground moves who stands on it
+	_draw_aim()
+
+
+## The bench shows what aiming shows in a fight (BattleView's colours): the skill's range in red, the tiles it will hit at
+## its aim in deep red, and the attacker's tile in yellow. Redrawn whenever the ground changes, so a Bound skill's range
+## follows the ground laid for it.
+const HL_RANGE := Color(0.9, 0.12, 0.12, 0.55)
+const HL_AREA := Color(0.75, 0.0, 0.05, 0.85)
+const HL_CURRENT := Color(1.0, 1.0, 0.3, 0.5)
+const HL_PENDING := Color(0.75, 0.0, 0.05, 0.85)   # a Tremor sequence's tiles still to land, with their ticks left
+## The bench plays a tick sequence at this many seconds a tick.
+const BENCH_TICK_TIME := 0.25
+
+func _draw_aim() -> void:
+	if battle == null or stage == null or attacker == null:
+		return
+	var ab := _action()
+	var grid = battle.grid
+	var colors := {}
+	for c: Vector2i in grid.heights.keys():
+		if grid.is_aim_tile(c) and Rules.legal_aim(attacker, ab, attacker.cell, c):
+			colors[c] = HL_RANGE
+	var aim := _aim_cell(ab)
+	var shaped: Array[Vector2i] = battle.aim_cells(attacker, ab, aim)
+	if shaped.is_empty():
+		for c: Vector2i in grid.heights.keys():
+			if Grid.distance(aim, c) <= maxi(ab.area_radius, ab.effect_radius):
+				shaped.append(c)
+		shaped.append_array(Rules.hit_cells(attacker, ab, attacker.cell, aim))   # a weapon's shape
+	for c: Vector2i in shaped:
+		if grid.is_aim_tile(c):
+			colors[c] = HL_AREA
+	if ab.get("aims_tile") != true and ab.item_effect == &"":
+		for u: Unit in battle.victims_at(attacker, ab, aim):   # whoever a unit-picking shape takes
+			colors[u.cell] = HL_AREA
+	var pending: Array = battle.sequence_cells()
+	if not pending.is_empty():   # while a sequence plays, show only what is still to land
+		colors.clear()
+		for c: Vector2i in pending:
+			if grid.is_aim_tile(c):
+				colors[c] = HL_PENDING
+	colors[attacker.cell] = HL_CURRENT
+	stage.set_highlights(colors)
+	if director != null:
+		director.show_tremor(battle.tremor_props())
+	stage.set_cast_labels(battle.tremor_marks())
 
 
 func _is_support(ab: Ability) -> bool:
@@ -683,8 +748,23 @@ func _is_support(ab: Ability) -> bool:
 func _aim_cell(ab: Ability) -> Vector2i:
 	if ItemEffects.ON_SELF.has(ab.item_effect):
 		return attacker.cell
+	if ab.range_tiles == 0 and ab.get("weapon_dice") != true:
+		return attacker.cell   # a guard, a buff on yourself, or a skill around you
 	if _is_support(ab):
 		return attacker.cell + Vector2i(0, 1)
+	if ab.get("board_object") in [&"ball", &"block"]:
+		return _free_near(TARGET_CELL)   # Ball Lightning, Ice Block: on a free tile
+	match ab.get("tremor_kind"):   # Tremor skills with a shape of their own
+		&"boulder", &"slab":
+			return attacker.cell + Vector2i(1, 0)   # from beside the caster, toward the target
+		&"pull_wall":
+			return attacker.cell + Vector2i(6, 0)   # the stone _prep_tremor raised behind the target
+		&"push_wall":
+			return attacker.cell + Vector2i(2, 0)   # the stone _prep_tremor raised before it
+		&"dive", &"excavation":
+			return _free_near(TARGET_CELL)
+		&"shaft":
+			return attacker.cell + Vector2i(0, 1)   # the tile _prep_tremor raised a level
 	if _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone") or _flag(ab, "aim_own_ice"):
 		return _own_ground_near(TARGET_CELL)   # Flame Burst, Thorn Burst, Shrapnel: a tile of the caster's ground
 	var moves: Variant = ab.get("moves_user")
@@ -725,6 +805,59 @@ func _needs_real_use(ab: Ability, victims: Array) -> bool:
 	var guard: Variant = ab.get("guard")
 	return (moves != null and moves != &"") or (guard != null and guard != &"") or ab.range_tiles == 0 or ab.charge_speed > 0
 
+## What other skills need before they do anything: the ground they read under the target, a status on it, a walk or a
+## spread built up this turn, a quake to echo.
+func _prep_needs(ab: Ability) -> void:
+	var under: StringName = &""
+	if ab.get("detonates") == true:
+		under = &"oil"
+	elif ab.get("flashover") == true:
+		under = &"fire"
+	elif ab.get("shatters") == true:
+		under = &"ice"
+	elif ab.get("board_object") == &"head":
+		under = &"water"
+	elif ab.get("wind") != null and ab.get("wind") != &"" and String(ab.display_name).contains("Cinder Drive"):
+		under = &"smoke"
+	if under != &"":
+		battle.field.tiles[TARGET_CELL] = {"id": under, "ticks": 20}
+		battle.field.revision += 1
+		battle._ground_changed()
+		_log("(First: %s under the target.)" % String(under).capitalize())
+	if ab.get("needs_restrained") == true:
+		target.add_status(&"restrained", 2)
+	if ab.get("needs_wet") == true:
+		target.add_status(&"wet", 2)
+	if int(ab.get("stride_needed") if ab.get("stride_needed") != null else 0) > 0:
+		attacker.item_state[&"stride"] = int(ab.get("stride_needed"))
+	if int(ab.get("spread_needed") if ab.get("spread_needed") != null else 0) > 0:
+		var spread: Array = []
+		for _i in int(ab.get("spread_needed")):
+			spread.append(target)   # as if it had hit that many enemies this turn
+		attacker.item_state[&"spread"] = spread
+	if ab.get("tremor_kind") == &"echo" and not attacker.item_state.has(&"last_quake"):
+		var cells: Array = []
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				cells.append(TARGET_CELL + Vector2i(x, y))
+		attacker.item_state[&"last_quake"] = {"cells": cells, "dice": "2d6"}   # as if a Rock Fall had just landed
+
+## What a Tremor skill needs on the board: rubble under the target (Fault Spike), stone at the right distance (Pull / Push Wall),
+## a tile of another height (Shaft).
+func _prep_tremor(ab: Ability) -> void:
+	_prep_needs(ab)
+	if ab.get("needs_on_rubble") == true:
+		battle.field.apply(&"rubble", [TARGET_CELL])
+		battle._ground_changed()
+	match ab.get("tremor_kind"):
+		&"pull_wall", &"push_wall":
+			var at := attacker.cell + Vector2i(6 if ab.get("tremor_kind") == &"pull_wall" else 2, 0)
+			if not battle.own_stone(attacker).has(at):
+				battle._start_channel(attacker, SkillCatalog.by_id(&"stone_wall"), at)
+				_log("(First: Stone Wall, so %s has its stone.)" % ab.display_name)
+		&"shaft":
+			battle.grid.set_tile(attacker.cell + Vector2i(0, 1), battle.grid.height_at(attacker.cell) + 1)
+
 ## A Bound skill (or one aimed at the caster's ground) needs that ground down: channel the archetype's first Ground skill first,
 ## around the ally for a support skill, else beside the target.
 func _prep_ground(ab: Ability) -> void:
@@ -736,7 +869,7 @@ func _prep_ground(ab: Ability) -> void:
 		return
 	var ground: SkillDef = null
 	for s: SkillDef in SkillCatalog.all():
-		if s.archetype == (ab as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"" and not s.tremor:
+		if s.archetype == (ab as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"":
 			if ab.get("rockslide") != null and int(ab.get("rockslide")) > 0 and s.ground != &"raised":
 				continue   # Rockslide wants raised ground
 			if (_flag(ab, "quake_enemies") and s.ground != &"quake") or (int(ab.get("edge_pull") if ab.get("edge_pull") != null else 0) > 0 and s.ground != &"fissure"):
@@ -770,12 +903,10 @@ func use() -> void:
 	if director == null or director.busy:
 		return
 	var ab := _action()
-	if attacker.on_cooldown(ab):
-		_log("On cooldown: %d more turn(s). Press Next turn." % attacker.cooldown_left(ab))
-		_show_log()
-		return
+	attacker.cooldowns.clear()   # the bench is for watching a skill: no cooldown between uses
 	var is_item := ab.item_effect != &""   # an item's active finds its own targets, and spends its AP and its stack itself
 	if not is_item:
+		_prep_tremor(ab)
 		_prep_ground(ab)
 	var cell := _aim_cell(ab)
 	var victims: Array = [] if is_item else battle.victims_at(attacker, ab, cell)
@@ -822,11 +953,19 @@ func _real_use(ab: Ability, cell: Vector2i) -> void:
 	if battle.is_charging(attacker):
 		battle._resolve_cast(battle.pending_cast_of(attacker))   # a charge lands at once here
 	_draw_ground()
+	for _t in 60:   # a tick sequence, boulder, slab or slide plays out tick by tick, slowly enough to watch
+		if not battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] in [&"seq", &"boulder", &"wallmove", &"seesaw", &"dive", &"slide", &"sand"]):
+			break
+		if is_inside_tree() and OS.get_environment("COMBAT_PREVIEW_TEST") == "":
+			await get_tree().create_timer(BENCH_TICK_TIME).timeout
+		battle._tick_objects()
+		_draw_ground()
 	if not director.busy:
 		_on_finished()
 
 func _on_finished() -> void:
 	use_button.disabled = false
+	attacker.cooldowns.clear()
 	if gear != null and attacker.equipment.get_item(Equipment.Slot.MAIN_1) == null and target.equipment.get_item(Equipment.Slot.MAIN_1) == null:
 		_wear_gear()   # a used-up consumable comes back
 	if not target.is_alive():
@@ -1182,7 +1321,6 @@ func _build_fight_ui() -> void:
 	tabs.offset_top = 8.0
 	bar_root.add_child(tabs)
 	_button(tabs, "One skill", show_bench)
-	_button(tabs, "Sandbox", start_sandbox)
 	_button(tabs, "Full fight", show_fight_setup)
 	end_button = Button.new()
 	end_button.text = "End test"
@@ -1200,6 +1338,17 @@ func _build_fight_ui() -> void:
 	free_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	free_button.offset_top = 44.0
 	bar_root.add_child(free_button)
+	page_row = HBoxContainer.new()   # Sandbox only: page the kit through the hotbar
+	page_row.visible = false
+	page_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	page_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	page_row.offset_top = 80.0
+	bar_root.add_child(page_row)
+	_button(page_row, "< Prev", func() -> void: _sandbox_turn_page(-1))
+	page_label = Label.new()
+	page_row.add_child(page_label)
+	_button(page_row, "Next >", func() -> void: _sandbox_turn_page(1))
+	_build_sandbox_tools(bar_root)
 	end_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)   # the top corners belong to the turn order and the charging spells
 	end_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_button.offset_top = 8.0
@@ -1379,20 +1528,20 @@ func _on_fight_ended(won: bool) -> void:
 	end_fight()
 
 
-## The Sandbox: the picked skill (and a Bound skill's Ground skill) on one caster, with the last weapon, against dummies.
-func start_sandbox() -> void:
-	if view != null or (director != null and director.busy) or skill == null:
-		if skill == null:
-			_log("Pick a skill on the One skill tab first.")
-			_show_log()
+## The Sandbox: the whole archetype of `picked` on one caster, with the last weapon, against one dummy that never acts.
+## The tools add more units and set HP, Armor, stacks and statuses on any of them, yours too.
+func start_sandbox(picked: Ability = null) -> void:
+	if picked == null:
+		picked = skill
+	if view != null or (director != null and director.busy) or picked == null:
 		return
-	var picked := skill
 	_clear_arena()
 	bench_root.visible = false
 	fight_setup.visible = false
 	tabs.visible = false
 	end_button.visible = true
 	free_button.visible = true
+	tool_panel.visible = true
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var grid := _fight_grid()
@@ -1416,48 +1565,72 @@ func start_sandbox() -> void:
 	caster.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
 	caster.facing = Vector2i(1, 0)
 	_sandbox_learn(caster, picked)
-	var ally := _unit("fighter", Unit.Side.PLAYER, SANDBOX_ALLY, grid)
-	ally.unit_name = "Ally dummy"
-	var fighters: Array[Unit] = [caster, ally]
-	for i in SANDBOX_ENEMIES.size():
-		var e := _unit("orc" if i % 2 == 0 else "goblin", Unit.Side.ENEMY, SANDBOX_ENEMIES[i], grid)
-		e.unit_name = "Dummy %d" % (i + 1)
-		e.facing = Vector2i(-1, 0)
-		fighters.append(e)
-	var dummies: Array = fighters.slice(1)
-	for d: Unit in dummies:
-		d._uncapped_hp = SANDBOX_HP
-		d.max_hp = SANDBOX_HP
-		d.hp = SANDBOX_HP
-	ally.hp = 5   # hurt worst of the party, so heals and Triage find it
-	ally.statuses[&"restrained"] = 2
+	var dummy := _sandbox_dummy(Unit.Side.ENEMY, SANDBOX_ENEMIES[0], grid)
+	var fighters: Array[Unit] = [caster, dummy]
 	for u in fighters:
 		fight_stage.add_unit(u)
 	view.external_ended.connect(_on_fight_ended, CONNECT_ONE_SHOT)
 	view.begin_external(grid, fighters, rng)
 	var b = view.battle
-	b.idle_units = dummies
+	b.idle_units = [dummy]
 	b.turn_started.connect(func(u: Unit) -> void:
 		if u == caster and free_button.button_pressed:
-			_sandbox_refill(caster, dummies))
+			_sandbox_refill(caster, b.idle_units))
+	b.ability_used.connect(func(u: Unit, _a: Ability, _c: Vector2i) -> void:   # free mode: ready again after every skill
+		if u == caster and free_button.button_pressed:
+			_sandbox_refill.call_deferred(caster, []))
 	if b.current == caster and free_button.button_pressed:
-		_sandbox_refill(caster, dummies)
+		_sandbox_refill(caster, b.idle_units)
+
+## A training dummy: high HP, never walks or acts (Battle.idle_units), turns pass at once.
+func _sandbox_dummy(side: int, cell: Vector2i, grid: Grid) -> Unit:
+	var d := _unit("orc" if side == Unit.Side.ENEMY else "fighter", side, cell, grid)
+	d.unit_name = "Dummy" if side == Unit.Side.ENEMY else "Ally dummy"
+	d.facing = Vector2i(-1, 0) if side == Unit.Side.ENEMY else Vector2i(1, 0)
+	d._uncapped_hp = SANDBOX_HP
+	d.max_hp = SANDBOX_HP
+	d.hp = SANDBOX_HP
+	return d
 
 ## The caster knows every skill of the picked skill's archetype (its Ground skills, Bound skills and payoffs together),
 ## whatever its class and ranks. A personal skill brings only itself.
 func _sandbox_learn(caster: Unit, picked: Ability) -> void:
 	var kit: Array = [picked]
-	if picked is SkillDef and (picked as SkillDef).personal_to == "":
+	if picked is SkillDef:   # the whole archetype's kit, after the picked skill (a recruit's own, like Pebble Toss, brings it too)
 		for s: SkillDef in SkillCatalog.all():
 			if s.archetype == (picked as SkillDef).archetype and s.personal_to == "" and not kit.has(s):
 				kit.append(s)
-	caster._innate_abilities.clear()   # only the picked skill (and the weapon's attack)
-	caster._memorized.clear()
+	caster._innate_abilities.clear()   # only the picked skill's archetype (and the weapon's attack)
 	for a: Ability in kit:
 		if not caster._innate_abilities.has(a):
 			caster._innate_abilities.append(a)
-			caster._memorized.append(a)
-	caster._rebuild_abilities()
+	sandbox_kit = kit
+	sandbox_caster = caster
+	sandbox_page = 0
+	_sandbox_show_page()
+
+## The page of the kit the hotbar shows: those skills are the memorized ones, the rest wait their page.
+func _sandbox_show_page() -> void:
+	if sandbox_caster == null:
+		return
+	var pages := maxi(ceili(sandbox_kit.size() / float(SANDBOX_PAGE)), 1)
+	sandbox_page = posmod(sandbox_page, pages)
+	var from := sandbox_page * SANDBOX_PAGE
+	var shown := sandbox_kit.slice(from, from + SANDBOX_PAGE)
+	sandbox_caster._memorized.clear()
+	for a: Ability in shown:
+		sandbox_caster._memorized.append(a)
+	sandbox_caster._rebuild_abilities()
+	page_label.text = "  Skills %d-%d of %d  " % [from + 1, from + shown.size(), sandbox_kit.size()]
+	page_row.visible = pages > 1
+	if view != null and view.battle != null:
+		view.battle.resources_changed.emit()   # the hotbar redraws with this page
+
+func _sandbox_turn_page(by: int) -> void:
+	if view == null or view.battle == null or view.battle.current != sandbox_caster or view.battle.state != Battle.State.WAIT_INPUT:
+		return   # only on the caster's turn, with nothing being aimed
+	sandbox_page += by
+	_sandbox_show_page()
 
 ## Free mode, at the caster's turn: full AP and Energy, no cooldowns, and every dummy back to full HP.
 func _sandbox_refill(caster: Unit, dummies: Array) -> void:
@@ -1472,10 +1645,163 @@ func _sandbox_refill(caster: Unit, dummies: Array) -> void:
 	if view != null:
 		view.battle.resources_changed.emit()
 
+## The Sandbox's tool panel, on the left: it works on the unit under the last map tile the mouse was on.
+func _build_sandbox_tools(root: Control) -> void:
+	tool_panel = PanelContainer.new()
+	tool_panel.visible = false
+	tool_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	tool_panel.offset_left = 8.0
+	root.add_child(tool_panel)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 250.0
+	tool_panel.add_child(box)
+	box.add_child(_title("Sandbox tools"))
+	box.add_child(_plain("Hover a tile, then click here."))
+	tool_target = _plain("")
+	box.add_child(tool_target)
+	var units := HFlowContainer.new()
+	box.add_child(units)
+	_button(units, "Add enemy", func() -> void: _sandbox_add(Unit.Side.ENEMY))
+	_button(units, "Add ally", func() -> void: _sandbox_add(Unit.Side.PLAYER))
+	_button(units, "Remove", _sandbox_remove)
+	var time := HBoxContainer.new()   # ticks pass only between turns; these let time pass now, to watch a sequence land
+	box.add_child(time)
+	_button(time, "Pass 1 tick", func() -> void: _sandbox_ticks(1))
+	_button(time, "Pass 5 ticks", func() -> void: _sandbox_ticks(5))
+	for row: Array in [["HP", [["-10", "hp", -10], ["+10", "hp", 10], ["1", "hp_set", 1], ["Full", "hp_full", 0]]],
+			["Armor", [["-5", "armor", -5], ["+5", "armor", 5], ["0", "armor_set", 0], ["Full", "armor_full", 0]]],
+			["Barrier", [["-5", "barrier", -5], ["+5", "barrier", 5], ["0", "barrier_set", 0], ["Full", "barrier_full", 0]]],
+			["Shred", [["-1", "shred", -1], ["+1", "shred", 1], ["0", "shred_set", 0], ["5", "shred_set", 5]]],
+			["Fracture", [["-1", "fracture", -1], ["+1", "fracture", 1], ["0", "fracture_set", 0], ["5", "fracture_set", 5]]]]:
+		var line := HBoxContainer.new()
+		box.add_child(line)
+		var name := _plain(String(row[0]))
+		name.custom_minimum_size.x = 70.0
+		line.add_child(name)
+		for b: Array in row[1]:
+			var what := String(b[1])
+			var n := int(b[2])
+			_button(line, String(b[0]), func() -> void: _sandbox_edit(what, n))
+	box.add_child(_plain("Status"))
+	status_pick = OptionButton.new()
+	status_pick.focus_mode = Control.FOCUS_NONE
+	var ids: Array = Tuning.STATUS_NAMES.keys()
+	ids.sort_custom(func(x: StringName, y: StringName) -> bool: return String(Tuning.STATUS_NAMES[x]) < String(Tuning.STATUS_NAMES[y]))
+	for id: StringName in ids:
+		status_pick.add_item(String(Tuning.STATUS_NAMES[id]))
+		status_pick.set_item_metadata(status_pick.item_count - 1, id)
+	box.add_child(status_pick)
+	var st := HBoxContainer.new()
+	box.add_child(st)
+	_button(st, "Add (2 turns)", func() -> void: _sandbox_edit("status", 2))
+	_button(st, "Clear all", func() -> void: _sandbox_edit("clear", 0))
+
+func _process(_delta: float) -> void:
+	if view == null or tool_panel == null or not tool_panel.visible:
+		return
+	var u := _sandbox_target()
+	var c: Vector2i = view.hover_cell
+	if u == null:
+		tool_target.text = "Tile %d,%d: empty" % [c.x, c.y] if view.battle != null and view.battle.grid.has_tile(c) else "Hover a map tile"
+		return
+	var marks: Array = u.statuses.keys().map(func(id: StringName) -> String: return Tuning.status_name(id))
+	tool_target.text = "%s\nHP %d/%d  Armor %d/%d  Barrier %d/%d\nShred %d  Fracture %d\n%s" % [u.unit_name, u.hp, u.max_hp,
+			u.physical_armor, u.max_physical_armor, u.magic_barrier, u.max_magic_barrier, u.armor_shred_stacks, u.fracture_stacks,
+			", ".join(marks) if not marks.is_empty() else "No statuses"]
+
+## The unit on the last map tile hovered, or null.
+func _sandbox_target() -> Unit:
+	if view == null or view.battle == null:
+		return null
+	return view.battle.unit_at(view.hover_cell)
+
+func _sandbox_add(side: int) -> void:
+	if view == null or view.battle == null:
+		return
+	var b = view.battle
+	var c: Vector2i = view.hover_cell
+	if not b._free_tile(c):
+		_log("Hover a free tile first.")
+		return
+	var d := _sandbox_dummy(side, c, b.grid)
+	d.height = b.grid.height_at(c)
+	b.units.append(d)
+	b.idle_units.append(d)
+	d.ct = 0
+	view.stage.add_unit(d)
+	d.set_fight(b)
+	b.resources_changed.emit()
+
+func _sandbox_ticks(n: int) -> void:
+	if view == null or view.battle == null or view.battle.presenting:
+		return
+	for _i in n:
+		view.battle.pass_ticks(1)
+		view._update_highlights()
+		if n > 1:
+			await get_tree().create_timer(BENCH_TICK_TIME).timeout
+
+func _sandbox_remove() -> void:
+	var u := _sandbox_target()
+	if u == null or u == sandbox_caster:
+		return
+	var b = view.battle
+	b.units.erase(u)
+	b.idle_units.erase(u)
+	view.stage.remove_unit(u)
+	b.resources_changed.emit()
+
+## A tool button: HP, Armor, Barrier, stacks, statuses on the hovered unit (any side, yours too).
+func _sandbox_edit(what: String, n: int) -> void:
+	var u := _sandbox_target()
+	if u == null:
+		return
+	match what:
+		"hp":
+			u.hp = clampi(u.hp + n, 1, u.max_hp)
+		"hp_set":
+			u.hp = clampi(n, 1, u.max_hp)
+		"hp_full":
+			u.hp = u.max_hp
+		"armor":
+			u.max_physical_armor = maxi(u.max_physical_armor, u.physical_armor + n)
+			u.physical_armor = maxi(u.physical_armor + n, 0)
+		"armor_set":
+			u.physical_armor = n
+		"armor_full":
+			u.max_physical_armor = maxi(u.max_physical_armor, 10)
+			u.physical_armor = u.max_physical_armor
+		"barrier":
+			u.max_magic_barrier = maxi(u.max_magic_barrier, u.magic_barrier + n)
+			u.magic_barrier = maxi(u.magic_barrier + n, 0)
+		"barrier_set":
+			u.magic_barrier = n
+		"barrier_full":
+			u.max_magic_barrier = maxi(u.max_magic_barrier, 10)
+			u.magic_barrier = u.max_magic_barrier
+		"shred":
+			u.armor_shred_stacks = clampi(u.armor_shred_stacks + n, 0, Tuning.MAX_STACKS)
+		"shred_set":
+			u.armor_shred_stacks = n
+		"fracture":
+			u.fracture_stacks = clampi(u.fracture_stacks + n, 0, Tuning.MAX_STACKS)
+		"fracture_set":
+			u.fracture_stacks = n
+		"status":
+			var id: StringName = status_pick.get_item_metadata(status_pick.selected)
+			u.statuses[id] = n   # set directly: a tool, not a skill, so no tier or immunity rule stops it
+		"clear":
+			u.statuses.clear()
+	view.stage.update_hp(u)
+	view.battle.resources_changed.emit()
+
 func end_fight() -> void:
 	if view == null:
 		return
+	tool_panel.visible = false
 	free_button.visible = false
+	page_row.visible = false
+	sandbox_caster = null
 	if view.external_ended.is_connected(_on_fight_ended):
 		view.external_ended.disconnect(_on_fight_ended)
 	view.free.call_deferred()
@@ -1501,6 +1827,10 @@ func _sandbox_check() -> void:
 	var turns: Array = []
 	b.turn_started.connect(func(u: Unit) -> void: turns.append(u.unit_name))
 	print("sandbox: turn of %s, skills %s, AP %s, energy %d" % [caster.unit_name, caster.abilities.map(func(a: Ability) -> String: return a.display_name), caster.ap, caster.energy_held()])
+	if page_row.visible:   # the kit pages through the hotbar
+		_sandbox_turn_page(1)
+		print("sandbox: %s, page 2: %s" % [page_label.text.strip_edges(), caster.abilities.map(func(a: Ability) -> String: return a.display_name)])
+		_sandbox_turn_page(-1)
 	var ab: Ability = caster.abilities.filter(func(a: Ability) -> bool: return a == skill)[0] if caster.abilities.has(skill) else null
 	var ground := caster.abilities.filter(func(a: Ability) -> bool: return a != skill and a.get("channel_ticks") != null and int(a.get("channel_ticks")) > 0)
 	if not ground.is_empty():
@@ -1670,7 +2000,7 @@ func _test_all() -> void:
 			show_entry(i)
 			director.enabled = false
 			use()
-			var hit_something := log_lines.size() > 1
+			var hit_something := log_lines.size() > 1 and not log_lines.any(func(l: String) -> bool: return l.begins_with("Nothing happened") or l.begins_with("No valid target"))
 			if hit_something:
 				used += 1
 			else:

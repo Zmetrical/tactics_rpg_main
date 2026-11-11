@@ -106,7 +106,7 @@ static func _tiers_to_try(unit: Unit, base: Ability) -> Array[Ability]:
 
 ## The status tier a stack payoff would land on `v` now: its own stack table, else the shared cascade.
 static func _payoff_tier(ability: Ability, v: Unit) -> int:
-	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var physical: bool = ability.damage_type == Ability.DamageType.PHYSICAL and ability.get("fracture_physical") != true   # Tremor spends Fracture
 	var table: Array = ability.get("stack_table") if ability.get("stack_table") != null else []
 	if table.is_empty():
 		return v.status_tier_for(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)

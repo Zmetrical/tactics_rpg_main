@@ -48,6 +48,8 @@ Most of what is left is real code: `scripts/` is about 2.6 MB of it. Cutting mor
 
 About 190 MB: Synty models, textures, music and sound. An AI cannot read them. The `.tscn` and `.tres` files that use them keep their paths, so references still make sense.
 
+**Kept anyway (owner, 2026-11-12):** the unit sprite sheets in `art/units/` (what attacks animate) and the attack VFX drafts in `records/vfx/`, about 170 KB of `.png` (`KEEP_IMAGE_PREFIXES` in the script). Every other image is left out.
+
 ### Godot sidecar files
 
 | Type | Why |
@@ -82,7 +84,7 @@ Kept in full: every hand-edited scene (root has `metadata/hand_edited = true`, w
 | Folder | Why |
 |---|---|
 | `addons/` | Third-party plugin TileMapLayer3D, 1.5 MB of someone else's code. `plugin.cfg` is kept so the AI knows it is installed. |
-| `records/` | Draft VFX images and an HTML contact sheet. `.gdignore`'d, not game content. |
+| `records/` | Draft VFX images and an HTML contact sheet. `.gdignore`'d, not game content. The `.png` drafts under `records/vfx/` are kept (see above); the rest is left out. |
 | `docs/archive/` images | Old reference pictures. The archived `.md` files are kept: they record superseded designs, which stops an AI re-proposing them. |
 
 ## What is always kept

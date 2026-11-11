@@ -278,14 +278,21 @@ func _cooldowns() -> void:
 	var total := 0
 	var count := 0
 	var longest := 0
+	var heavy := 0   # Tremor: heavy cooldowns on purpose, its own average (docs/decisions/combat/2026-11-12-tremor-rework.md)
+	var heavy_count := 0
 	for s in SkillCatalog.all():
-		total += s.cooldown_turns
-		count += 1
 		longest = maxi(longest, s.cooldown_turns)
+		if s.discipline == &"tremor" and s.personal_to == "":
+			heavy += s.cooldown_turns
+			heavy_count += 1
+		else:
+			total += s.cooldown_turns
+			count += 1
 		if s.ap_cost not in [1.0, 2.0]:
 			_check("%s costs 1 or 2 AP" % s.display_name, false)
 	_check("the longest cooldown is 4", longest <= Tuning.COOLDOWN_MAX)
 	_check("the average is about 2", absf(float(total) / count - 2.0) < 0.3)
+	_check("Tremor's heavy cooldowns average about 3", heavy_count > 0 and absf(float(heavy) / heavy_count - 3.0) < 0.5)
 	var u := _unit()
 	var skill := SkillCatalog.by_id(&"sunder_bolt")   # cooldown 3: a tier would push past the cap
 	u.battery = [u.energy_type, u.energy_type, u.energy_type] as Array[int]

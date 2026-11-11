@@ -225,8 +225,8 @@ const SURFACE_LOOK := {&"water": [Color(0.15, 0.45, 0.95), 0], &"fire": [Color(1
 		# The channeled grounds of the archetype skills (2026-11-11 / 12)
 		&"grove": [Color(0.45, 0.9, 0.35), 4], &"light": [Color(1.0, 0.95, 0.55), 0], &"thermal": [Color(1.0, 0.6, 0.4), 4],
 		&"wind_wall": [Color(0.85, 0.95, 1.0), 1], &"thick_smoke": [Color(0.45, 0.45, 0.5), 4], &"stone": [Color(0.58, 0.55, 0.5), 3],
-		&"raised": [Color(0.7, 0.55, 0.35), 6], &"overhang": [Color(0.38, 0.36, 0.34), 2], &"sunken": [Color(0.22, 0.17, 0.12), 6],
-		&"fissure": [Color(0.3, 0.15, 0.08), 3], &"quake": [Color(0.65, 0.45, 0.28), 1], &"tremor": [Color(0.8, 0.6, 0.35), 4]}
+		&"raised": [Color(0.7, 0.55, 0.35), 6], &"tremor": [Color(0.8, 0.6, 0.35), 4], &"worked": [Color(0.42, 0.32, 0.22), 3],
+		&"knock": [Color(0.75, 0.5, 0.25), 1], &"tunnel": [Color(0.15, 0.12, 0.1), 2], &"shove": [Color(0.6, 0.55, 0.45), 0]}
 ## Grounds that stand above the map (Tuning.SURFACE_HEIGHT > 0) get an earth column under their overlay.
 const COLUMN_COLOR := Color(0.5, 0.42, 0.32)
 const DOWN_TINT := Color(0.45, 0.45, 0.55)

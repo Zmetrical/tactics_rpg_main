@@ -22,8 +22,8 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Cinder / Pyromancer | Wildfire, Wall of Flame, Fuel Line, Flare Lash, Flame Burst, Backdraft Jet, Ember Step, Combust, Flashover, Detonate, Cinder Rain, Burnout, Contagion, Firebreak, Fireproof, Ignite, Spreading Burn, Scorch, Cinder Dart, Ember Lash, Steam Burst |
 | Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Bramble Patch, Hedge Line, Grasping Roots, Thorn Burst, Creeping Vines, Barbed Hold, Vine Lasso, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest, Lash Back, Strangling Growth, Untangle, Snare, Disarm, Vine Link, Thorn Touch |
-| Tremor / Earthshaper | Stone Pillar, Earthen Wall, Raise Ground, Overhang, Spike Up, Rockslide, Stone Step, Shield Slab, Shrapnel, Boulder, Collapse, Pebble Shot, Earthen Lift, Rift, Ironhide, Granite Guard, Earth Mantle, Stoneform, Petrify, Sink, Stone Fist, Mudslide |
-| Tremor / Quakebreaker | Fissure, Quake Zone, Fault Spike, Edge Collapse, Fault Line, Epicenter, Aftershock, Tremor Pulse, Rattle, Grind, Caster Hunter, Barrier Breaker, Disrupt, Groundbreaker, Upend, Burrow, Seismic Lag, Shared Tremor, Shatter Focus, Faultfinder |
+| Tremor / Earthshaper | Pebble Shot, Rock Fall, Stone Stomp, Fault Spike, Crag Toss, Boulder, Rock Barrage, Countdown Cairns, Millrace, Rolling Slab, Ripple Spike, Raise Ground, Stone Wall, Shove, Rockslide, Earthen Wall, Shrapnel, Pull Wall, Push Wall, Seesaw, Granite Guard, Earth Mantle, Stoneform, Ironhide, Petrify, Sink, Pebble Toss |
+| Tremor / Quakebreaker | Rattle, Dive, Heavy Tread, Slide, Bedrock Knock, Counter-Tide, Funnel Wave, Fan Quake, Wavefront, Closing Fault, Resonance Trap, Creeping Fault, Collision Waves, Tremor Pulse, Excavation, Shaft, Skew, Cut Short, Late Bell, Echo Quake, Grab, Pillar, Calcify, Settle Down, Hourglass Armor |
 
 ## Where the catalog falls short today
 
@@ -380,59 +380,74 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Disarm | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Disarmed I, II at 3+ |
 | Vine Link | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Tangled I, II at 3+ |
 
+#### Tremor (the school, owner's rework of 2026-11-12)
+
+Mid range, heavy cooldowns (3-4, exempt from the catalog's 2.0 average), friendly fire and tick sequences. WIS skills whose damage is physical but builds and spends Fracture, not Armor Shred. A tick-sequence hit is shown on the board and lands with no roll: step out of it. The full tables (ranks, costs, tiers) are in `docs/backlog/earthshaper_skills.md` and `docs/backlog/quakebreaker_skills.md`, "Rework"; the decisions in `docs/decisions/combat/2026-11-12-tremor-rework.md`.
+
 #### Tremor / Earthshaper
 
-Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/earthshaper_skills.md`, "Tiered proposal". Bound: only while channeling stone (a pillar, a wall, raised ground or an overhang), from a tile of it. Pillars and walls block walking and sight. Raised ground and a pillar stand one level higher, sunken ground one lower. Stone Skin is cut; Stone Fist (Garth) and Mudslide (a hybrid) stay.
+Small areas and the first enemy hit; it builds stone and rubble and moves them. Bound: from its Stone Wall or Raise Ground. Garth's own skill is Pebble Toss.
 
-| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
-|---|---|---|---|---|---|---|
-| Stone Pillar | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 1-tile pillar, 20 / 30 / 40 ticks |
-| Earthen Wall | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3-tile wall, 20 / 30 / 40 ticks |
-| Raise Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 2x2 one level higher, 20 / 30 / 40 ticks |
-| Overhang | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a roof over a 2x2, 20 / 30 / 40 ticks; ranged attacks at units under it have Disadvantage |
-| Spike Up | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit next to your stone: 1d8 / 1d10 / 1d12 |
-| Rockslide | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Units on your raised ground slide 1 / 2 / 3 tiles off it |
-| Stone Step | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Move to your stone or next to it, within 4 / 6 / 8 |
-| Shield Slab | Guard, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next 1 / 2 / 3 ranged attacks at allies next to your stone have Disadvantage |
-| Shrapnel | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | Break a tile of your stone: 1d8 / 1d10 / 1d12 next to it |
-| Boulder | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 4 ticks later, the first unit down a line: 2d6 / 2d8 / 2d10, pushed 1 |
-| Collapse | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10; its tile sinks a level for 20 ticks |
-| Pebble Shot | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1d4 / 1d6 / 1d8; its Base earns a pip |
-| Earthen Lift | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | An ally within 3 / 4 / 5 steps onto a tile beside it, raised a level |
-| Rift | Displacement | 2 | 2 | 1 / 2 / 3 | 3 | Units next to a 4-tile line are pushed 1 / 2 / 3 tiles away from it |
-| Ironhide | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally gets +2 AC, 1 / 2 / 3 turns |
-| Granite Guard | Restore | 1 | 1 | 1 / 2 / 3 | 2 | An ally restores 1d6 / 1d8 / 1d10 Physical Armor |
-| Earth Mantle | Buff | 2 | 1 | 1 / 2 / 3 | 2 | An ally's Armor can go 50% over max; it restores 1d4 / 1d6 / 1d8 |
-| Stoneform | Guard | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 4 / 5 / 6 takes half damage and can't walk, through its next turn |
-| Petrify | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Petrified I / II / III |
-| Sink | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Sunk I, II at 3+ |
+| Skill | Tags | Cooldown | Effect |
+|---|---|---|---|
+| Pebble Shot | Spell | 2 | 1d4 / 1d6 / 1d8; its Base earns a pip |
+| Rock Fall | Tick | 3 | +5 ticks: 2d6 / 2d8 / 2d10 within 1 of a tile, allies too |
+| Stone Stomp | Spell | 3 | 1d8 / 1d10 / 1d12 on a 1x3 line, straight or diagonal; leaves rubble |
+| Fault Spike | Spell | 3 | 1d10 / 1d12 / 2d8 to a unit on rubble |
+| Crag Toss | Spell | 3 | 1d8 within 1 of a tile; +1d4 / 1d6 / 1d8 if it hits only one |
+| Boulder | Tick | 4 | Rolls 3 tiles a Pulse up to 9; explodes on contact or when used again: dice + tiles rolled, wider the further |
+| Rock Barrage | Tick | 4 | 4 rocks 2 ticks apart, 1d6 / 1d8 / 1d10 each; Worked Ground under you for good |
+| Countdown Cairns | Tick | 4 | 3 cairns fire in order at +3 / +6 / +9: 1d8 / 1d10 / 1d12 within 1 of each |
+| Millrace | Tick | 4 | A disc rolls round a tile, 2 out, for 12 ticks; the centre is safe |
+| Rolling Slab | Tick | 3 | A slab rolls 5 tiles, 1 every 3 ticks, hitting each unit in its way |
+| Ripple Spike | Tick | 3 | +3 the tile, +6 the ring around it |
+| Raise Ground | Ground | 3 | Channel a 2x2 one level higher, 20 / 30 / 40 ticks |
+| Stone Wall | Ground | 3 | Channel a 2-tile stone wall, 20 / 30 / 40 ticks |
+| Shove | Ground | 3 | Channel a 1x2 that shoves units on it 2 tiles, 20 / 30 / 40 ticks |
+| Rockslide | Bound | 3 | A stone moves 1 / 2 / 3 tiles toward the aim, pushing a unit |
+| Earthen Wall | Bound, Tick | 3 | Your stone moves 1 tile every 3 ticks, 3 times, pushing units |
+| Shrapnel | Bound | 3 | Break a stone: 1d8 / 1d10 / 1d12 next to it, allies too |
+| Pull Wall | Bound | 3 | Stone 4-6 away flies back at the first enemy: 1d10 / 1d12 / 2d8 |
+| Push Wall | Bound | 3 | Stone 1-3 away flies on at the first enemy: 1d10 / 1d12 / 2d8 |
+| Seesaw | Bound, Tick | 4 | A second stone; the two close in 1 tile every 3 ticks |
+| Granite Guard | Restore | 3 | An ally restores 1d6 / 1d8 / 1d10 Physical Armor |
+| Earth Mantle | Buff | 3 | Armor can go 50% over max; restores 1d4 / 1d6 / 1d8 |
+| Stoneform | Guard | 4 | Half damage, no walking, through its next turn |
+| Ironhide | Buff | 3 | +2 AC, 1 / 2 / 3 turns |
+| Petrify | Stack payoff | 3 | Spends Fracture: Petrified I / II / III |
+| Sink | Stack payoff | 3 | Spends Fracture: Sunk I, II at 3+ |
 
 #### Tremor / Quakebreaker
 
-Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/quakebreaker_skills.md`, "Tiered proposal". Bound: only while channeling a Fissure or a Quake Zone, from a tile of it. A Fissure makes units on it Unsteady I; a Quake Zone makes each AP walk 1 tile less in it, both sides. Seismic Jolt, Rending Quake and Ground Snap are cut.
+Big areas that hit every unit on their tiles; waves and Instants that fire off them. Bound: from its tremor (Tremor Pulse's channel, within 2 of it, moving with it).
 
-| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
-|---|---|---|---|---|---|---|
-| Fissure | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 4-tile crack, 20 / 30 / 40 ticks |
-| Quake Zone | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3x3 of rumbling ground, 20 / 30 / 40 ticks |
-| Fault Spike | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit on or next to your quake: 1d8 / 1d10 / 1d12 |
-| Edge Collapse | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Units within 1 / 2 / 3 of your Fissure are pulled 1 tile onto it |
-| Fault Line | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 5 ticks later, a 5-tile line: 2d6 / 2d8 / 2d10, allies too |
-| Epicenter | Spell, Charged | 2 | 2 | 2 / 3 / 4 | 3 | 8 ticks later, within 2 of a tile: 3d8 / 3d10 / 3d12, allies too |
-| Aftershock | Spell, Charged | 2 | 1 | 1 / 2 / 3 | 2 | 5 ticks later, your last quake again at half / 75% / full dice |
-| Tremor Pulse | Spell, Ground | 2 | 1 | 1 / 2 / 3 | 2 | Channel 20 / 30 / 40 ticks: each Pulse 1d4 and 1 Fracture to enemies within 2 |
-| Rattle | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 / 1d6 / 1d8 and 1 Fracture to every unit in a 3x3 |
-| Grind | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 and 2 / 3 / 4 Fracture |
-| Caster Hunter | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12, a step up on a unit that cast since its last turn |
-| Barrier Breaker | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 2d6 / 2d8 / 2d10 doubled, into Magic Barrier only |
-| Disrupt | Spell, Instant | 2 | 1 | 1 / 2 / 3 | 2 | An enemy within 4 starting a channel or charge: 1d4 / 1d6 / 1d8 and 2 Fracture |
-| Groundbreaker | Spell | 2 | 2 | 1 / 2 / 3 | 3 | Channeled tiles in a 3x3 / 5x5 / 7x7 are torn up, either side's |
-| Upend | Displacement | 1 | 2 | 1 / 2 / 3 | 2 | An enemy on higher ground: 1d6 / 1d8 / 1d10, thrown 1 tile down |
-| Burrow | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | Underground to a free tile within 3 / 4 / 5 |
-| Seismic Lag | Tempo, Bound | 2 | 1 | 1 / 2 / 3 | 3 | Enemies in your Quake Zone: next turn 5 / 7 / 10 ticks later |
-| Shared Tremor | Buff | 2 | 1 | 1 / 2 / 3 | 2 | Allies' hits on a Shaken enemy are 1 / 2 / 3 die steps up |
-| Shatter Focus | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Shaken I / II / III |
-| Faultfinder | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Cracked I, II at 3+ |
+| Skill | Tags | Cooldown | Effect |
+|---|---|---|---|
+| Rattle | Spell | 3 | 1d4 / 1d6 / 1d8 and 1 Fracture in a 3x3, allies too |
+| Dive | Mobility, Tick | 3 | Underground 6 ticks, untargetable; burst out and hit those next to you |
+| Heavy Tread | Mobility | 3 | Dash 3 in a line, leaving rubble; hit the tile ahead and its sides each step |
+| Slide | Displacement, Tick | 3 | A unit slides 2 / 3 / 4 tiles away, a tile a tick |
+| Bedrock Knock | Tick | 3 | A ring 3 from you for 6 ticks; the centre is safe |
+| Counter-Tide | Wave | 3 | A wave runs 6 tiles; off a wall or stone it runs back for half |
+| Funnel Wave | Wave | 4 | A 3-wide wave; behind a wall is hit 2 ticks later, not safe |
+| Fan Quake | Wave | 4 | A cone grows 1 / 2 / 3 out at +2 / +4 / +6 |
+| Wavefront | Wave | 3 | A ring spreads 1 / 2 / 3 out at +2 / +4 / +6 |
+| Closing Fault | Wave | 4 | A ring 4 out closes in; the centre is hit hardest at +6 |
+| Resonance Trap | Wave | 3 | Three 1x3 columns at +3 / +6 / +9 |
+| Creeping Fault | Wave | 3 | A crack grows 3 / 4 / 5 tiles, bending toward the nearest unit |
+| Collision Waves | Wave | 4 | +2 ticks: 3d8 / 3d10 / 3d12 within 1 of a tile |
+| Tremor Pulse | Ground | 3 | Channel your tremor; each Pulse 1d4 and 1 Fracture to enemies on it |
+| Excavation | Utility | 4 | A tunnel to a tile within 6 / 8 / 10, past walls; your side goes through |
+| Shaft | Utility | 3 | A short tunnel to a tile of another height within 2 |
+| Skew | Bound | 3 | Charges and waves landing on your tremor shift 1 / 2 / 3 tiles |
+| Cut Short | Bound | 4 | Charges and waves landing on your tremor land now, at half / 60% / 75% |
+| Late Bell | Bound | 3 | Charges and waves in a 3x3 of your tremor land 3 / 4 / 5 ticks later |
+| Echo Quake | Tick | 4 | Your last sequence's tiles again at +6, at half / 75% / full |
+| Grab | Instant, Wave | 3 | Your wave hits an enemy: pull it 1 / 2 / 3 toward you |
+| Pillar | Instant, Wave | 3 | Your wave hits an enemy: a stone behind it |
+| Calcify | Instant, Wave | 3 | Your wave hits an enemy with Fracture: spend 1, Rooted |
+| Settle Down | Restore | 3 | An ally loses 2 / 3 / all Fracture |
+| Hourglass Armor | Guard | 4 | An ally's next big physical hit lands over 6 ticks |
 
 ### Personal (one named recruit each, `data/run/recruits.gd`)
 
@@ -445,7 +460,7 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Cinder Dart | 1 Cinder, Sera only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Sera's dart of fire for damage. |
 | Frost Dart | 1 Torrent, Odo only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Odo's dart of cold for damage. Wet for 1 turn. |
 | Soft Mend | 1 Verdant, Lume only | 1 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Lume restores damage HP to an ally within 3 tiles. |
-| Stone Fist | 1 Tremor, Garth only | 2 | 0 | 2 | 1 | 1 | 0 | now | Sure hit | 1d8 magic | Leaves rubble. Garth's blow for damage, leaving rubble. |
+| Pebble Toss | 1 Tremor, Garth only | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 phys | Garth tosses rubble for damage, leaving rubble. |
 | Hook Cut | 1 Warrior, Bracken only, MELEE | 2 | 0 | 2 | 1 | 2 | 0 | now | Attack (STR) | 1d8 phys | Bracken's hooked cut for damage. The enemy is pulled 1 tile toward you, if the tile is free. |
 | Snap Shot | 1 Ranger, Ness only, SHOTS | 1 | 0 | 1 | 1 | 5 | 0 | now | Attack (DEX) | 1d4 phys | Ness's light shot for damage. |
 | Ember Lash | 1 Cinder, Ivo only | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Leaves fire. Ivo's lash for damage, leaving fire. |

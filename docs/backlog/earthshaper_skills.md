@@ -31,7 +31,45 @@ The Earthshaper: terrain and disengage. It raises stone to block paths and give 
 | Petrify | Stack payoff | Spends Fracture: 1-2 stacks Petrified I, 3-4 Petrified II, 5 Petrified III |
 | Sink | Stack payoff | Spends Fracture: 1-2 stacks Sunk I, 3 or more Sunk II |
 
-## Tiered proposal (Claude, 2026-11-12, for the owner's check)
+**The Tremor school (owner, 2026-11-12):** mid range, heavy cooldowns, friendly fire and tick sequences. A magic class (WIS) whose damage is physical: Physical Armor takes it, but its hits build Fracture, not Armor Shred. A tick-sequence hit is telegraphed and lands with no roll: step out of it to dodge. Tremor cooldowns sit at 3 to 4 and are exempt from the catalog's 2.0 average (they keep their own, about 3).
+
+## Rework (owner, 2026-11-12): the skills that replace the list above
+
+**The Earthshaper:** mid range, small areas, the first enemy hit. It builds stone and rubble and moves them. The owner's list is the full list; the numbers are Claude's proposal, for the owner's check. A tier raises one number (+1 Energy a tier).
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pebble Shot | Spell | 1 | 2 | 0 / 1 / 2 | 2 | 5 | 1d4 to one unit; its Base earns a pip of Energy | 1d6 | 1d8 | Damage |
+| Rock Fall | Spell, Tick | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 5 ticks later, a rock hits every unit within 1 of a tile (3x3), allies too: 2d6 | 2d8 | 2d10 | Damage |
+| Stone Stomp | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 4 | 1d8 to a 1x3 line from the tile, straight or diagonal; leaves rubble | 1d10 | 1d12 | Damage |
+| Fault Spike | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 1d10 to a unit standing on rubble | 1d12 | 2d8 | Damage |
+| Crag Toss | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 1d8 to every unit within 1 of a tile; if it hits only one, +1d4 | +1d6 | +1d8 | Bonus |
+| Boulder | Spell, Tick | 2 | 2 | 2 / 3 / 4 | 4 | Beside you | A boulder rolls 3 tiles each Pulse in a line, up to 9. It explodes on hitting a unit, a wall or stone, or when you use Boulder again: 1d6 + 1 per tile rolled, radius 0 under 3 tiles, 1 under 6, 2 from 6. Its cooldown starts when it explodes | 2d6 + 1 per tile | 3d6 + 1 per tile | Damage |
+| Rock Barrage | Spell, Tick | 2 | 2 | 2 / 3 / 4 | 4 | 5 | 4 rocks, 2 ticks apart, each 1d6 within 1 of a tile. The 2x2 under you becomes Worked Ground for good; you can't cast it standing on Worked Ground | 1d8 | 1d10 | Damage |
+| Countdown Cairns | Spell, Tick | 2 | 2 | 2 / 3 / 4 | 4 | 5 | 3 cairns in a line, 2 tiles apart, from the tile in the direction you pick. They fire in that order at +3, +6 and +9 ticks: 1d8 within 1 of each | 1d10 | 1d12 | Damage |
+| Millrace | Spell, Tick | 2 | 2 | 2 / 3 / 4 | 4 | 5 | A disc rolls round the 8 tiles 2 from a tile, one tile every 2 ticks for 12 ticks: 1d8 to the unit on its tile. The centre is safe | 1d10 | 1d12 | Damage |
+| Rolling Slab | Spell, Tick | 1 | 2 | 1 / 2 / 3 | 3 | Beside you | A slab moves 1 tile every 3 ticks for 5 tiles in a line: 1d8 to each unit in its way | 1d10 | 1d12 | Damage |
+| Ripple Spike | Spell, Tick | 1 | 2 | 1 / 2 / 3 | 3 | 5 | +3 ticks: 2d6 on the tile. +6 ticks: 1d8 on the ring around it | 2d8 / 1d10 | 2d10 / 1d12 | Damage |
+| Raise Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 2x2 one height level higher, 20 ticks | 30 ticks | 40 ticks | Duration |
+| Stone Wall | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 2-tile wall: nothing walks or sees through it, 20 ticks | 30 ticks | 40 ticks | Duration |
+| Shove | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 1x2 that shoves 2 tiles the way you pick every unit on it now, entering it, or starting its turn on it, 20 ticks | 30 ticks | 40 ticks | Duration |
+| Rockslide | Bound | 1 | 1 | 1 / 2 / 3 | 3 | Your stone | A tile of your stone moves 1 tile toward the side you aim at, pushing a unit there 1 tile | 2 tiles | 3 tiles | Tiles |
+| Earthen Wall | Bound, Tick | 2 | 1 | 1 / 2 / 3 | 3 | Your stone | Your wall moves 1 tile every 3 ticks the way you pick, up to 3 times, pushing units it meets 1 tile | 1d4 to each pushed | 1d6 to each | Damage |
+| Shrapnel | Bound | 2 | 2 | 1 / 2 / 3 | 3 | Your stone | Break a tile of your stone: 1d8 to every unit next to it, allies too | 1d10 | 1d12 | Damage |
+| Pull Wall | Bound | 2 | 2 | 1 / 2 / 3 | 3 | Stone 4-6 from you | Break that stone: it flies toward you and hits the first enemy on the line for 1d10 | 1d12 | 2d8 | Damage |
+| Push Wall | Bound | 1 | 2 | 1 / 2 / 3 | 3 | Stone 1-3 from you | Break that stone: it flies away from you and hits the first enemy on the line for 1d10 | 1d12 | 2d8 | Damage |
+| Seesaw | Bound, Tick | 2 | 1 | 1 / 2 / 3 | 4 | 5 | A second stone rises on the tile; it and your stone move 1 tile toward each other every 3 ticks until they meet: 1d8 to a unit caught between | 1d10 | 1d12 | Damage |
+| Granite Guard | Restore | 1 | 1 | 1 / 2 / 3 | 3 | 4 | An ally restores 1d6 Physical Armor | 1d8 | 1d10 | Armor |
+| Earth Mantle | Buff | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Through its next turn, an ally's Physical Armor can go 50% over its max, and it restores 1d4 now | 1d6 | 1d8 | Armor |
+| Stoneform | Guard | 2 | 1 | 1 / 2 / 3 | 4 | 4 | An ally takes half damage until its next turn, but can't walk on that turn | Within 5 | Within 6 | Range |
+| Ironhide | Buff | 1 | 1 | 1 / 2 / 3 | 3 | 4 | An ally gets +2 AC through its next turn | 2 turns | 3 turns | Turns |
+| Petrify | Stack payoff | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 1d6. Spends every Fracture: Petrified I at 1-2, II at 3-4, III at 5 | 1d8 | 1d10 | Damage |
+| Sink | Stack payoff | 2 | 2 | 1 / 2 / 3 | 3 | 5 | 1d6. Spends every Fracture: Sunk I at 1-2, Sunk II at 3 or more | 1d8 | 1d10 | Damage |
+
+- **Stone:** Stone Wall's tiles are the Earthshaper's stone (a "pillar" in Rockslide's words). Bound skills start from its stone or raised ground.
+- **Cut:** every Earthshaper skill not on this list (Stone Pillar, Overhang, Spike Up, Stone Step, Shield Slab, the old Boulder, Collapse, Earthen Lift, Rift). Stone Fist (Garth's own) and Mudslide (a hybrid) are not Earthshaper kit skills and stay unless the owner says otherwise.
+
+## Tiered proposal (Claude, 2026-11-12): superseded by the rework above
 
 Ranks, costs, cooldowns and tiers for the 20 ideas, to `docs/combat/skill_design.md` rules 7 and 8: only stack payoffs put a bad status on, a tier raises one number (+1 Energy a tier), Ground skills channel (the tier raises the duration). Bound skills work from the Earthshaper's own stone (pillar, wall, raised ground, overhang), at normal AP. Magic: WIS. Cooldowns sit at 2 where they can, so the catalog's 2.3 average holds.
 

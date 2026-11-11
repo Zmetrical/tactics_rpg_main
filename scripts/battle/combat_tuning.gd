@@ -24,7 +24,6 @@ const AI_BUFF_VALUE := 6.0
 ## Timed stat buffs: status id -> {Ability.Stat: bonus to the mod}. Read by Unit.mod. Turns come from the skill.
 const BUFF_MODS := {
 	&"battle_hymn": {0: 2, 1: 2, 3: 2},   # STR, DEX, INT
-	&"stone_skin": {2: 2, 4: 2},          # CON, WIS
 }
 
 ## While the defender still has Physical Armor (physical hits) or Magic Barrier (magic hits) when the
@@ -70,7 +69,7 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2",
 	&"wilted_1", &"wilted_2", &"snared_1", &"snared_2", &"snared_3", &"disarmed_1", &"disarmed_2", &"tangled_1", &"tangled_2",
 	&"petrified_1", &"petrified_2", &"petrified_3", &"sunk_1", &"sunk_2",
-	&"unsteady_1", &"shaken_1", &"shaken_2", &"shaken_3", &"cracked_1", &"cracked_2"]
+	&"rooted"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -212,8 +211,7 @@ const STATUS_NAMES := {
 	&"snared_1": "Snared I", &"snared_2": "Snared II", &"snared_3": "Snared III", &"disarmed_1": "Disarmed I", &"disarmed_2": "Disarmed II",
 	&"tangled_1": "Tangled I", &"tangled_2": "Tangled II",
 	&"petrified_1": "Petrified I", &"petrified_2": "Petrified II", &"petrified_3": "Petrified III", &"sunk_1": "Sunk I", &"sunk_2": "Sunk II",
-	&"unsteady_1": "Unsteady I", &"shaken_1": "Shaken I", &"shaken_2": "Shaken II", &"shaken_3": "Shaken III",
-	&"cracked_1": "Cracked I", &"cracked_2": "Cracked II",
+	&"rooted": "Rooted",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -246,13 +244,11 @@ const STATUS_FAMILY := {
 	&"disarmed_1": [&"disarmed", 1], &"disarmed_2": [&"disarmed", 2], &"tangled_1": [&"tangled", 1], &"tangled_2": [&"tangled", 2],
 	&"petrified_1": [&"petrified", 1], &"petrified_2": [&"petrified", 2], &"petrified_3": [&"petrified", 3],
 	&"sunk_1": [&"sunk", 1], &"sunk_2": [&"sunk", 2],
-	&"unsteady_1": [&"unsteady", 1], &"shaken_1": [&"shaken", 1], &"shaken_2": [&"shaken", 2], &"shaken_3": [&"shaken", 3],
-	&"cracked_1": [&"cracked", 1], &"cracked_2": [&"cracked", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
 		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2",
-		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2", &"snared_3": &"snared_2", &"petrified_3": &"petrified_2", &"shaken_3": &"shaken_2"}
+		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2", &"snared_3": &"snared_2", &"petrified_3": &"petrified_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -343,17 +339,22 @@ const IRONHIDE_AC := 2
 const STATUS_EARTH_MANTLE := &"earth_mantle"
 const EARTH_MANTLE_CAP := 1.5
 const STATUS_STONEFORM := &"stoneform"
-## Stone ground: pillars and walls block walking and sight; raised ground and a pillar stand one level higher; sunken ground one lower.
-const STONE_GROUND: Array[StringName] = [&"stone", &"raised", &"overhang"]
-const SURFACE_HEIGHT := {&"thermal": 1, &"raised": 1, &"stone": 1, &"sunken": -1}
-## The Quakebreaker's (docs/backlog/statuses.md). Unsteady I (on a Fissure): its charges land 2 ticks later. Shaken I: 3 ticks
-## later. II: its channel ends, and it can't start one. III: no spells and no channels. Cracked I / II: each hit on it builds
-## 1 / 2 more Fracture. A Quake zone: each AP walks 1 tile less in it.
-const QUAKE_GROUND: Array[StringName] = [&"fissure", &"quake"]
-const CHARGE_DELAY := {&"unsteady_1": 2, &"shaken_1": 3}
-const CRACKED_STACKS := {&"cracked_1": 1, &"cracked_2": 2}
+## Stone ground: stone (walls) blocks walking and sight; raised ground and stone stand one level higher.
+const STONE_GROUND: Array[StringName] = [&"stone", &"raised"]
+const SURFACE_HEIGHT := {&"thermal": 1, &"raised": 1, &"stone": 1}
+## The Tremor rework (docs/decisions/combat/2026-11-12-tremor-rework.md). Tremor Pulse's tremor is the Quakebreaker's ground: the
+## tiles within TREMOR_RADIUS of the caster, moving with it. Rooted (Calcify): it can't walk through its next turn. Burrowed (Dive):
+## underground, it can't be targeted and its turns pass. Hourglass (Hourglass Armor): its next big physical hit lands over 6 ticks.
 const TREMOR_DICE := "1d4"
 const TREMOR_RADIUS := 2
+const STATUS_ROOTED := &"rooted"
+const STATUS_BURROWED := &"burrowed"
+const STATUS_HOURGLASS := &"hourglass"
+## Boulder: tiles a Pulse, most tiles, and the blast radius by tiles rolled.
+const BOULDER_STEP := 3
+const BOULDER_MAX := 9
+## Bedrock Knock's ring damage on a unit stepping onto it.
+const KNOCK_DICE := "1d4"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

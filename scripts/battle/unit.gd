@@ -739,14 +739,14 @@ func tiles_per_ap() -> float:
 	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
 	if item_state.has(&"no_walk"):   # Hold Fast, Shore Up: it can't walk this turn
 		return 0.0
+	if fight() != null and (fight().get("idle_units") as Array).has(self):   # a Sandbox dummy stands still
+		return 0.0
 	if status_tier_in(&"snared") >= 2 or guards.has(&"grapple") or grappled_by() != null:   # Snared II, Grapple: no walking
 		return 0.0
-	if status_tier_in(&"petrified") >= 2 or has_status(Tuning.STATUS_STONEFORM):   # Petrified II, Stoneform: no walking
+	if status_tier_in(&"petrified") >= 2 or has_status(Tuning.STATUS_STONEFORM) or has_status(Tuning.STATUS_ROOTED):   # Petrified II, Stoneform, Rooted
 		return 0.0
 	if status_in(&"petrified") == &"petrified_1":
 		rate = maxf(rate - 1.0, minf(rate, 1.0))   # Petrified I: each AP walks 1 tile less
-	if fight() != null and fight().field != null and fight().field.surface_at(cell) == &"quake":
-		rate = maxf(rate - 1.0, minf(rate, 1.0))   # a Quake zone: each AP walks 1 tile less
 	match status_tier_in(&"slow"):
 		1:
 			return maxf(rate - Tuning.SLOW1_TILES, minf(rate, 1.0))
@@ -876,12 +876,6 @@ func can_use(a: Ability) -> bool:
 	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(root_of(a), 0)) >= a.uses_per_battle:
 		return false
 	if status_in(&"disarmed") == &"disarmed_2" and uses_weapon(a):   # Disarmed II: no weapon attacks or skills
-		return false
-	var shaken := status_tier_in(&"shaken")
-	var channeling: bool = int(a.get("channel_ticks") if a.get("channel_ticks") != null else 0) > 0
-	if shaken >= 2 and channeling:   # Shaken II / III: no channels
-		return false
-	if shaken >= 3 and a.damage_type == Ability.DamageType.MAGICAL and not uses_weapon(a):   # Shaken III: no spells
 		return false
 	if reacting and not instant_fits(a, react_defending, react_physical):
 		return false

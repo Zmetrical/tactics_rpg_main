@@ -1,7 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/quakebreaker_skills_test.gd  Expect FAILS 0.
-## The Quakebreaker's skills of 2026-11-12 (docs/backlog/quakebreaker_skills.md): the channeled Fissure and Quake Zone and Bound
-## skills from them, charged quakes and Aftershock, Tremor Pulse, caster-breaking, Groundbreaker, and Unsteady, Shaken and Cracked.
+## The Quakebreaker after the owner's Tremor rework of 2026-11-12 (docs/backlog/quakebreaker_skills.md, "Rework"): waves and tick
+## sequences, Dive and tunnels, the tremor and its charge modifiers, the wave Instants, Settle Down and Hourglass Armor.
 ## Never touches the run save.
 const Ability = preload("res://scripts/battle/ability.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
@@ -21,11 +21,11 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_catalog()
-	_test_ground()
-	_test_quakes()
-	_test_casters()
-	_test_tools()
-	_test_payoffs()
+	_test_moves()
+	_test_waves()
+	_test_tremor()
+	_test_instants()
+	_test_support()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -44,8 +44,8 @@ func _bare(side: int, cell: Vector2i) -> Unit:
 
 func _arena(units: Array) -> Battle:
 	var g := Grid.new()
-	for x in 12:
-		for y in 9:
+	for x in 14:
+		for y in 10:
 			g.set_tile(Vector2i(x, y), 0)
 	var b := Battle.new(g, units, RandomNumberGenerator.new())
 	b.current = units[0]
@@ -55,7 +55,7 @@ func _arena(units: Array) -> Battle:
 func _breaker(ids: Array, cell := Vector2i(1, 1)) -> Unit:
 	var u := _bare(Unit.Side.PLAYER, cell)
 	u.discipline_ranks = {&"tremor": 2}
-	u.skill_slots = 20
+	u.skill_slots = 30
 	for id in ids:
 		u.learn(SkillCatalog.by_id(id))
 	return u
@@ -66,7 +66,12 @@ func _use(b: Battle, u: Unit, id: StringName, cell: Vector2i, tier := 1) -> bool
 	u.ap = 4.0
 	u.battery = [u.energy_type, u.energy_type, u.energy_type] as Array[int]
 	u.cooldowns.clear()
+	u.reacted = false
 	return b.use_ability(u, SkillCatalog.by_id(id).at_tier(tier), cell)
+
+func _ticks(b: Battle, n: int) -> void:
+	for i in n:
+		b._tick_objects()
 
 func _test_catalog() -> void:
 	var count := 0
@@ -74,143 +79,175 @@ func _test_catalog() -> void:
 		if s.archetype == &"quakebreaker" and s.personal_to == "" and not s.is_hybrid():
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
-	_check("the Quakebreaker has its 20", count == 20)
-	for id: StringName in [&"seismic_jolt", &"rending_quake", &"ground_snap"]:
+	_check("the Quakebreaker has its 25", count == 25)
+	for id: StringName in [&"fissure", &"quake_zone", &"fault_line", &"epicenter", &"aftershock", &"grind", &"disrupt", &"groundbreaker", &"shatter_focus", &"faultfinder"]:
 		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
+	for id: StringName in [&"unsteady_1", &"shaken_2", &"cracked_1"]:
+		_check("%s is gone from the statuses" % id, not Tuning.STATUS_FAMILY.has(id))
 
-func _test_ground() -> void:
-	var u := _breaker([&"fissure", &"fault_spike", &"edge_collapse", &"fault_line"])
-	var foe := _bare(Unit.Side.ENEMY, Vector2i(11, 8))
-	var b := _arena([u, foe])
-	_check("bound: nothing without your quake", not _use(b, u, &"fault_spike", Vector2i(4, 2)))
-	_check("fissure: a 4-tile crack", _use(b, u, &"fissure", Vector2i(3, 1)) and b.own_quake(u).size() == 4 and b.field.surface_at(Vector2i(6, 1)) == &"fissure")
-	var near := _bare(Unit.Side.ENEMY, Vector2i(4, 2))
-	b.units.append(near)
-	var hp := near.hp
-	_check("fault spike: a unit next to your crack", _use(b, u, &"fault_spike", near.cell) and near.hp < hp)
-	_check("edge collapse: pulled onto the crack", _use(b, u, &"edge_collapse", near.cell) and b.field.surface_at(near.cell) == &"fissure")
-	_check("fissure: a unit on it is Unsteady I", near.has_status(&"unsteady_1"))
-	var plain := near.charge_ticks_for(SkillCatalog.by_id(&"fault_line"))
-	near.discipline_ranks = {&"tremor": 2}
-	near.skill_slots = 20
-	near.learn(SkillCatalog.by_id(&"fault_line"))
-	_use(b, near, &"fault_line", Vector2i(1, 1))
-	var cast = b.pending_cast_of(near)
-	_check("unsteady I: its charge lands 2 ticks later", cast != null and cast.ticks_left == plain + 2)
-	var z := _breaker([&"quake_zone", &"seismic_lag"], Vector2i(1, 6))
-	var walker := _bare(Unit.Side.ENEMY, Vector2i(4, 6))
-	var b2 := _arena([z, walker])
-	var free_walk := walker.walk_budget()
-	_check("quake zone: a 3x3", _use(b2, z, &"quake_zone", Vector2i(4, 6)) and b2.own_quake(z).size() == 9)
-	_check("quake zone: it walks less in it", walker.walk_budget() < free_walk)
-	var ct := walker.ct
-	_check("seismic lag: enemies in your zone come later", _use(b2, z, &"seismic_lag", walker.cell) and walker.ct < ct)
+func _test_moves() -> void:
+	var u := _breaker([&"rattle", &"dive", &"heavy_tread", &"slide"])
+	var e := _bare(Unit.Side.ENEMY, Vector2i(3, 2))
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(2, 2))
+	var b := _arena([u, e, mate])
+	_check("rattle: a 3x3, allies too", _use(b, u, &"rattle", Vector2i(3, 3)) and e.hp < 400 and mate.hp < 400)
+	_check("rattle: physical, but its stacks are Fracture", e.fracture_stacks >= 1 and e.armor_shred_stacks == 0)
+	var d := _breaker([&"dive"], Vector2i(1, 6))
+	var near := _bare(Unit.Side.ENEMY, Vector2i(4, 7))
+	var b2 := _arena([d, near])
+	_check("dive: underground", _use(b2, d, &"dive", Vector2i(4, 6)) and d.has_status(Tuning.STATUS_BURROWED))
+	_check("dive: no one can target you", b2.victims_at(near, SkillCatalog.by_id(&"rattle"), d.cell).is_empty())
+	_ticks(b2, 6)
+	_check("dive: out on the tile 6 ticks later, hitting those next to it", d.cell == Vector2i(4, 6) and not d.has_status(Tuning.STATUS_BURROWED) and near.hp < 400)
+	var t := _breaker([&"heavy_tread"], Vector2i(1, 4))
+	var ahead := _bare(Unit.Side.ENEMY, Vector2i(5, 5))
+	var b3 := _arena([t, ahead])
+	_check("heavy tread: dash 3 tiles in a line", _use(b3, t, &"heavy_tread", Vector2i(4, 4)) and t.cell == Vector2i(4, 4))
+	_check("heavy tread: rubble behind, and the tile ahead's sides are hit", b3.field.surface_at(Vector2i(2, 4)) == &"rubble" and ahead.hp < 400)
+	var s := _breaker([&"slide"], Vector2i(1, 8))
+	var pushed := _bare(Unit.Side.ENEMY, Vector2i(3, 8))
+	var b4 := _arena([s, pushed])
+	_check("slide: it doesn't move at once", _use(b4, s, &"slide", pushed.cell) and pushed.cell == Vector2i(3, 8))
+	_ticks(b4, 2)
+	_check("slide: 2 tiles over 2 ticks", pushed.cell == Vector2i(5, 8))
 
-func _test_quakes() -> void:
-	var u := _breaker([&"fault_line", &"epicenter", &"aftershock", &"rattle", &"tremor_pulse"])
-	var a := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
-	var mate := _bare(Unit.Side.PLAYER, Vector2i(5, 1))
-	var off := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
-	var b := _arena([u, a, mate, off])
-	_check("fault line: it charges", _use(b, u, &"fault_line", Vector2i(6, 1)) and b.is_charging(u))
-	var ha := a.hp
-	var hm := mate.hp
-	var ho := off.hp
-	b._resolve_cast(b.pending_cast_of(u))
-	_check("fault line: every unit on the line, allies too", a.hp < ha and mate.hp < hm and off.hp == ho)
-	_check("aftershock: it charges", _use(b, u, &"aftershock", u.cell) and b.is_charging(u))
-	ha = a.hp
-	b._resolve_cast(b.pending_cast_of(u))
-	_check("aftershock: the last quake's tiles again", a.hp < ha)
-	ho = off.hp
-	_check("epicenter: it charges", _use(b, u, &"epicenter", Vector2i(3, 3)) and b.is_charging(u))
-	b._resolve_cast(b.pending_cast_of(u))
-	_check("epicenter: within 2 of the tile", off.hp < ho)
-	var r := _breaker([&"rattle"])
-	var e1 := _bare(Unit.Side.ENEMY, Vector2i(4, 4))
-	var e2 := _bare(Unit.Side.PLAYER, Vector2i(2, 3))
-	var b2 := _arena([r, e1, e2])
-	_check("rattle: a 3x3, allies too, 1 Fracture each", _use(b2, r, &"rattle", Vector2i(3, 3)) and e1.fracture_stacks >= 1 and e2.hp < 400)
-	var t := _breaker([&"tremor_pulse"], Vector2i(6, 6))
-	var close := _bare(Unit.Side.ENEMY, Vector2i(7, 7))
-	var b3 := _arena([t, close])
-	_check("tremor pulse: a channel", _use(b3, t, &"tremor_pulse", t.cell) and b3.channels.has(t))
-	for i in Tuning.PULSE_TICKS:
-		b3._tick_objects()
-	_check("tremor pulse: each Pulse hurts and Fractures enemies near you", close.hp < 400 and close.fracture_stacks >= 1)
+func _test_waves() -> void:
+	var u := _breaker([&"wavefront", &"closing_fault", &"fan_quake", &"resonance_trap", &"creeping_fault", &"collision_waves", &"bedrock_knock", &"counter_tide", &"funnel_wave", &"echo_quake"], Vector2i(1, 4))
+	var ring := _bare(Unit.Side.ENEMY, Vector2i(6, 4))
+	var b := _arena([u, ring])
+	_use(b, u, &"wavefront", Vector2i(4, 4))
+	_ticks(b, 2)
+	_check("wavefront: radius 1 first, 2 tiles out is not hit yet", ring.hp == 400)
+	_ticks(b, 2)
+	_check("wavefront: radius 2 at +4", ring.hp < 400)
+	var front := b.aim_cells(u, SkillCatalog.by_id(&"wavefront"), Vector2i(6, 5))
+	_check("aim: wavefront shows its 3 rings, not the centre", front.size() >= 20 and not front.has(Vector2i(6, 5)))
+	_check("aim: fan quake shows its cone", b.aim_cells(u, SkillCatalog.by_id(&"fan_quake"), u.cell + Vector2i(1, 0)).size() == 15)
+	ring.hp = 400
+	_check("echo quake: the last tiles again 6 ticks later", _use(b, u, &"echo_quake", u.cell))
+	_ticks(b, 6)
+	_check("echo quake: it hits", ring.hp < 400)
+	ring.hp = 400
+	_use(b, u, &"closing_fault", Vector2i(6, 4))
+	_ticks(b, 5)
+	_check("closing fault: the centre waits", ring.hp == 400)
+	_ticks(b, 1)
+	_check("closing fault: the centre at +6", ring.hp < 400)
+	ring.hp = 400
+	_use(b, u, &"collision_waves", Vector2i(5, 4))
+	_ticks(b, 2)
+	_check("collision waves: the eruption at +2", ring.hp < 400)
+	var f := _breaker([&"fan_quake", &"resonance_trap", &"creeping_fault", &"bedrock_knock", &"counter_tide", &"funnel_wave"], Vector2i(2, 2))
+	var cone := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
+	var b2 := _arena([f, cone])
+	_use(b2, f, &"fan_quake", Vector2i(3, 2))
+	_ticks(b2, 6)
+	_check("fan quake: the cone reaches 3 out", cone.hp < 400)
+	cone.hp = 400
+	cone.cell = Vector2i(4, 1)   # 3 from the caster
+	_check("bedrock knock: a ring 3 from you", _use(b2, f, &"bedrock_knock", f.cell) and b2.field.surface_at(Vector2i(5, 2)) == &"knock")
+	_ticks(b2, 1)
+	_check("bedrock knock: a unit on the ring is hit", cone.hp < 400)
+	var c := _breaker([&"counter_tide", &"funnel_wave", &"creeping_fault", &"resonance_trap"], Vector2i(1, 7))
+	var first := _bare(Unit.Side.ENEMY, Vector2i(3, 7))
+	var b3 := _arena([c, first])
+	b3.grid.walls[Vector2i(5, 7)] = true
+	_use(b3, c, &"counter_tide", Vector2i(6, 7))
+	_ticks(b3, 2)
+	var once := first.hp
+	_ticks(b3, 6)
+	_check("counter-tide: it runs back off the wall and hits again", once < 400 and first.hp < once)
+	var hiding := _bare(Unit.Side.ENEMY, Vector2i(6, 7))
+	b3.units.append(hiding)
+	first.hp = 400
+	_use(b3, c, &"funnel_wave", Vector2i(4, 7))
+	_ticks(b3, 2)
+	_check("funnel wave: the open lane at +2, the one behind the wall waits", first.hp < 400 and hiding.hp == 400)
+	_ticks(b3, 2)
+	_check("funnel wave: behind the wall at +4", hiding.hp < 400)
+	var lone := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
+	var b4 := _arena([_breaker([&"creeping_fault", &"resonance_trap"], Vector2i(1, 3)), lone])
+	var cu: Unit = b4.units[0]
+	_use(b4, cu, &"creeping_fault", Vector2i(3, 3), 3)
+	_ticks(b4, 10)
+	_check("creeping fault: it bends to the nearest unit and reaches it", lone.hp < 400)
+	lone.hp = 400
+	lone.cell = Vector2i(7, 3)
+	_use(b4, cu, &"resonance_trap", Vector2i(3, 3))
+	_ticks(b4, 6)
+	_check("resonance trap: the third column waits for +9", lone.hp == 400)
+	_ticks(b4, 3)
+	_check("resonance trap: +9", lone.hp < 400)
 
-func _test_casters() -> void:
-	var u := _breaker([&"grind", &"caster_hunter", &"barrier_breaker", &"disrupt"])
-	var e := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+func _test_tremor() -> void:
+	var u := _breaker([&"tremor_pulse", &"skew", &"cut_short", &"late_bell", &"excavation", &"shaft"], Vector2i(4, 4))
+	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 5))
+	var caster := _breaker([&"wavefront"], Vector2i(8, 6))
+	caster.side = Unit.Side.ENEMY
+	var b := _arena([u, e, caster])
+	_check("bound: nothing without your tremor", not _use(b, u, &"late_bell", u.cell))
+	_check("tremor pulse: your tremor within 2 of you", _use(b, u, &"tremor_pulse", u.cell) and b.own_tremor(u).size() == 13)
+	_ticks(b, Tuning.PULSE_TICKS)
+	_check("tremor pulse: each Pulse hits and Fractures enemies on it", e.hp < 400 and e.fracture_stacks >= 1)
+	u.cell = Vector2i(4, 5)
+	b._move_spring(u)
+	_check("tremor pulse: it moves with you", b.own_tremor(u).has(Vector2i(4, 7)))
+	e.hp = 400
+	_check("an enemy wave starts on your tremor", _use(b, caster, &"wavefront", Vector2i(4, 6)))
+	_check("late bell: an enemy wave on your tremor comes later", _use(b, u, &"late_bell", Vector2i(4, 5), 1))
+	_ticks(b, 4)
+	_check("late bell: not yet at +4", e.hp == 400)
+	_check("cut short: it lands now, weaker", _use(b, u, &"cut_short", u.cell) and e.hp < 400)
+	var x := _breaker([&"excavation", &"shaft"], Vector2i(1, 1))
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	var b2 := _arena([x, mate])
+	b2.grid.walls[Vector2i(3, 1)] = true
+	_check("excavation: a tunnel past a wall", _use(b2, x, &"excavation", Vector2i(5, 1)) and b2.field.surface_at(Vector2i(5, 1)) == &"tunnel")
+	x.cell = Vector2i(1, 2)
+	mate.cell = Vector2i(1, 1)
+	_check("excavation: an ally on one end comes out at the other", b2._through_tunnel(mate) and mate.cell == Vector2i(5, 1))
+	_check("shaft: only to another height", not _use(b2, x, &"shaft", Vector2i(1, 3)))
+	b2.grid.set_tile(Vector2i(2, 3), 1)
+	_check("shaft: to a higher tile", _use(b2, x, &"shaft", Vector2i(2, 3)))
+
+func _test_instants() -> void:
+	var u := _breaker([&"wavefront", &"grab", &"pillar", &"calcify"], Vector2i(1, 4))
+	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 4))
 	var b := _arena([u, e])
-	_check("grind: 2 Fracture", _use(b, u, &"grind", e.cell) and e.fracture_stacks >= 2)
-	e.item_state[&"cast_spell"] = true
-	var hunt := SkillCatalog.by_id(&"caster_hunter")
-	var up := false
-	for i in 20:
-		up = up or b._quake_mods(u, e, hunt, 4) > 4
-	_check("caster hunter: a step up on a caster", up)
-	e.magic_barrier = 5
-	e.max_magic_barrier = 5
-	var hb := e.hp
-	_check("barrier breaker: the Barrier breaks, nothing past it", _use(b, u, &"barrier_breaker", e.cell) and e.magic_barrier < 5 and e.hp == hb)
-	u.reacted = false
-	u.ap = 4.0
+	u.ap = 6.0
 	u.battery = [u.energy_type, u.energy_type] as Array[int]
+	b._wave_hit(u, e)
+	_check("grab: a wave hit pulls the enemy toward you", e.cell == Vector2i(4, 4) and u.reacted)
+	u.reacted = false
 	u.cooldowns.clear()
-	var hp := e.hp
-	var fr := e.fracture_stacks
-	b._disrupt(e)
-	_check("disrupt: an enemy starting a channel or charge nearby takes it", e.hp < hp and e.fracture_stacks > fr and u.reacted)
+	u.ap = 6.0
+	var p := _breaker([&"pillar"], Vector2i(1, 7))
+	var pe := _bare(Unit.Side.ENEMY, Vector2i(4, 7))
+	var b2 := _arena([p, pe])
+	p.ap = 6.0
+	p.battery = [p.energy_type, p.energy_type] as Array[int]
+	b2._wave_hit(p, pe)
+	_check("pillar: a stone behind the enemy", b2.field.surface_at(Vector2i(5, 7)) == &"stone")
+	var k := _breaker([&"calcify"], Vector2i(1, 1))
+	var ke := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var b3 := _arena([k, ke])
+	k.ap = 6.0
+	k.battery = [k.energy_type, k.energy_type] as Array[int]
+	b3._wave_hit(k, ke)
+	_check("calcify: nothing without Fracture", not ke.has_status(Tuning.STATUS_ROOTED))
+	ke.fracture_stacks = 2
+	b3._wave_hit(k, ke)
+	_check("calcify: 1 Fracture spent, Rooted", ke.has_status(Tuning.STATUS_ROOTED) and ke.fracture_stacks == 1 and ke.walk_budget() == 0)
 
-func _test_tools() -> void:
-	var u := _breaker([&"groundbreaker", &"upend", &"burrow", &"shared_tremor"])
-	var foe := _breaker([&"fissure"], Vector2i(8, 1))
-	foe.side = Unit.Side.ENEMY
-	var b := _arena([u, foe])
-	_use(b, foe, &"fissure", Vector2i(7, 1))
-	var tiles := b.own_quake(foe).size()
-	_check("groundbreaker: the channeled tiles in it are torn up", _use(b, u, &"groundbreaker", Vector2i(5, 1)) and b.own_quake(foe).size() < tiles)
-	var high := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
-	b.units.append(high)
-	b.field.tiles[high.cell] = {"id": &"raised", "ticks": 20}
-	b._ground_changed()
-	_check("upend: not at an enemy level with you", not _use(b, u, &"upend", foe.cell))
-	var hp := high.hp
-	_check("upend: an enemy up high is hit and thrown down", _use(b, u, &"upend", high.cell) and high.hp < hp and high.cell != Vector2i(3, 3))
-	b.grid.walls[Vector2i(2, 1)] = true
-	_check("burrow: under a wall to a free tile", _use(b, u, &"burrow", Vector2i(3, 1)) and u.cell == Vector2i(3, 1))
-	_check("shared tremor: a guard", _use(b, u, &"shared_tremor", u.cell) and u.guards.has(&"tremor_share"))
-	high.add_status(&"shaken_1", 2)
-	var mate := _bare(Unit.Side.PLAYER, Vector2i(9, 8))
-	var up := false
-	for i in 20:
-		up = up or b._quake_mods(mate, high, SkillCatalog.by_id(&"grind"), 4) > 4
-	_check("shared tremor: allies' hits on a Shaken enemy are steps up", up)
-
-func _test_payoffs() -> void:
-	var u := _breaker([&"shatter_focus", &"faultfinder", &"grind"])
-	var e := _breaker([&"fissure", &"fault_line"], Vector2i(4, 1))
-	e.side = Unit.Side.ENEMY
-	var b := _arena([u, e])
-	_use(b, e, &"fissure", Vector2i(6, 1))
-	e.fracture_stacks = 3
-	b._consume_stacks(SkillCatalog.by_id(&"shatter_focus"), e, {"success": false}, {}, u)
-	_check("shaken II: its channel ends, and it can't start one", e.status_in(&"shaken") == &"shaken_2" and not b.channels.has(e) and not e.can_use(SkillCatalog.by_id(&"fissure")))
-	e.statuses.clear()
-	e.fracture_stacks = 5
-	b._consume_stacks(SkillCatalog.by_id(&"shatter_focus"), e, {"success": false}, {}, u)
-	_check("shaken III: no spells", e.status_in(&"shaken") == &"shaken_3" and not e.can_use(SkillCatalog.by_id(&"fault_line")))
-	var boss := _bare(Unit.Side.ENEMY, Vector2i(9, 8))
-	boss.stun_resist = true
-	boss.fracture_stacks = 5
-	b.units.append(boss)
-	b._consume_stacks(SkillCatalog.by_id(&"shatter_focus"), boss, {"success": false}, {}, u)
-	_check("a boss gets Shaken II for III", boss.status_in(&"shaken") == &"shaken_2")
-	e.statuses.clear()
-	e.fracture_stacks = 3
-	b._consume_stacks(SkillCatalog.by_id(&"faultfinder"), e, {"success": false}, {}, u)
-	_check("faultfinder: Cracked II", e.status_in(&"cracked") == &"cracked_2")
-	e.fracture_stacks = 0
-	_use(b, u, &"grind", e.cell)
-	_check("cracked II: a hit builds 2 more Fracture", e.fracture_stacks == 4)
+func _test_support() -> void:
+	var u := _breaker([&"settle_down", &"hourglass_armor"])
+	var a := _bare(Unit.Side.PLAYER, Vector2i(3, 1))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(9, 9))
+	var b := _arena([u, a, foe])
+	a.fracture_stacks = 4
+	_check("settle down: 2 Fracture off an ally", _use(b, u, &"settle_down", a.cell) and a.fracture_stacks == 2)
+	_check("hourglass armor: on an ally", _use(b, u, &"hourglass_armor", a.cell) and a.has_status(Tuning.STATUS_HOURGLASS))
+	b._apply_damage(foe, a, 30, {}, Ability.DamageType.PHYSICAL)
+	_check("hourglass armor: the big hit doesn't land at once", a.hp == 400)
+	_ticks(b, 6)
+	_check("hourglass armor: it lands over 6 ticks", a.hp == 370)

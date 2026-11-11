@@ -97,6 +97,8 @@ signal ground_hurt(results: Array)
 signal unit_joined(unit: Unit)
 signal log_message(text: String)
 signal battle_ended(player_won: bool)
+## A Tremor tick-sequence hit or a boulder's blast landed on these tiles (the view flashes them).
+signal tremor_landed(cells: Array)
 
 var grid: Grid
 var units: Array[Unit] = []
@@ -256,7 +258,6 @@ func _begin_turn(unit: Unit) -> void:
 	current = unit
 	_turn_unit = unit
 	_warm_glow(unit)   # before its guards are cleared
-	unit.item_state.erase(&"cast_spell")   # Caster Hunter: a fresh turn
 	if not unit.has_status(Tuning.STATUS_EARTH_MANTLE) and unit.physical_armor > unit.max_physical_armor:
 		unit.physical_armor = unit.max_physical_armor   # Earth Mantle ran out
 	if unit.has_status(Tuning.STATUS_HEALING):   # Regrowth, before the tick
@@ -307,8 +308,8 @@ func _begin_turn(unit: Unit) -> void:
 	_set_state(State.WAIT_INPUT)
 	turn_started.emit(unit)
 	resources_changed.emit()
-	if idle_units.has(unit):   # a test dummy (the combat preview's Sandbox): its turn passes
-		end_turn.call_deferred()
+	if idle_units.has(unit) or unit.has_status(Tuning.STATUS_BURROWED):   # a Sandbox dummy, or underground (Dive): its turn passes
+		_pass_idle(unit)
 		return
 	if unit.side == Unit.Side.ENEMY:
 		_run_ai(unit)
@@ -324,8 +325,21 @@ func _stunned(unit: Unit) -> bool:
 	log_message.emit("%s is stunned and loses the turn" % unit.unit_name)
 	return true
 
-## Units whose turns pass at once, both sides: the combat preview's Sandbox dummies.
+## Units whose turns pass at once, both sides: the combat preview's Sandbox dummies. They never walk or act.
 var idle_units: Array = []
+
+## A dummy's (or a Burrowed unit's) turn passes as soon as the board lets it: never mid-animation, never mid-reaction.
+func _pass_idle(unit: Unit) -> void:
+	if tree == null:
+		end_turn.call_deferred()
+		return
+	for _i in 900:
+		await tree.process_frame
+		if state == State.ENDED or current != unit:
+			return
+		if not presenting and not input_locked() and state == State.WAIT_INPUT:
+			end_turn()
+			return
 
 func end_turn() -> void:
 	if state == State.ENDED or state == State.MOVING or current == null or presenting or input_locked():
@@ -519,7 +533,7 @@ static func has_needed_stacks(ability: Ability, target: Unit) -> bool:
 		return true
 	if target == null:
 		return false
-	var have := target.armor_shred_stacks if ability.damage_type == Ability.DamageType.PHYSICAL else target.fracture_stacks
+	var have := target.armor_shred_stacks if uses_shred(ability) else target.fracture_stacks
 	return have >= need
 
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
@@ -527,7 +541,7 @@ func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		return ItemEffects.targets(self, user, ability, cell)
 	if ability.get("aims_tile") == true:
 		return []   # a tile skill (Smokescreen) hits nobody
-	var out: Array = _base_victims(user, ability, cell)
+	var out: Array = _base_victims(user, ability, cell).filter(func(u: Unit) -> bool: return not u.has_status(Tuning.STATUS_BURROWED))   # Dive
 	if int(ability.get("needs_stacks") if ability.get("needs_stacks") != null else 0) > 0:
 		# A skill that needs stacks can't be aimed at a target without them; an area takes only those that have them.
 		out = out.filter(func(u: Unit) -> bool: return u.side != user.side and has_needed_stacks(ability, u))
@@ -557,10 +571,7 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
-	var quaked: Variant = _quake_shape(user, ability, cell)
-	if quaked != null:
-		return quaked
-	var stony: Variant = _earth_shape(user, ability, cell)
+	var stony: Variant = _tremor_shape(user, ability, cell)
 	if stony != null:
 		return stony
 	var thorny: Variant = _thorn_shape(user, ability, cell)
@@ -666,6 +677,9 @@ func pending_cast_of(u: Unit) -> PendingCast:
 func cast_cells(cast: PendingCast) -> Array[Vector2i]:
 	if cast.plan != null:
 		return spell_result(cast.caster, cast.ability, cast.plan).cell_list()
+	var shaped := aim_cells(cast.caster, cast.ability, cast.cell)
+	if not shaped.is_empty():
+		return shaped
 	var out: Array[Vector2i] = []
 	for c: Vector2i in grid.heights.keys():
 		if Grid.distance(c, cast.cell) <= cast.ability.area_radius:
@@ -747,6 +761,8 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		await _offer_ambush(unit, step)
 		if _in_hedge(unit):
 			log_message.emit("%s is caught in the hedge" % unit.unit_name)
+			break
+		if _through_tunnel(unit):   # Excavation, Shaft: out at the other end, and the walk ends
 			break
 		if state == State.ENDED or not unit.is_alive():
 			break
@@ -1185,8 +1201,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		ability = (ability as SkillDef).at_tier(skill_t + 1)
 		user.statuses.erase(Tuning.STATUS_EMPOWERED)
 		log_message.emit("%s's %s is empowered to Tier %d" % [user.unit_name, ability.display_name, skill_t + 1])
-	if ability.get("upends") == true and (unit_at(cell) == null or unit_at(cell).height <= user.height):
-		log_message.emit("Upend needs an enemy on higher ground")
+	if ability.get("needs_on_rubble") == true and (unit_at(cell) == null or field.surface_at(cell) != &"rubble"):
+		log_message.emit("The target must stand on rubble")
 		return false
 	if ability.get("aim_own_stone") == true and not own_stone(user).has(cell):
 		log_message.emit("Aim at a tile of your stone")
@@ -1218,6 +1234,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		user.item_state[&"lightning_cast"] = true   # no Charge this turn
 	if ability is SkillDef and ability.get("board_object") != &"":
 		return _use_board_skill(user, ability, cell, skill_t)
+	if ability is SkillDef and not (ability.get("tremor_kind") in [&"", &"stomp", &"crag", &"settle"]):
+		return _use_tremor(user, ability, cell, skill_t)
 	if ability is SkillDef and ability.get("wind") != &"":
 		return _use_wind_skill(user, ability, cell, dir, skill_t)
 	if ability is SkillDef and (ability.get("moves_user") != &"" or ability.get("tempo") != &""):
@@ -1312,17 +1330,12 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 	cast.ability = ability
 	cast.cell = cell
 	cast.ticks_left = user.charge_ticks_for(ability) + WeaponVariants.extra_ticks(user, ability)
-	for id: StringName in Tuning.CHARGE_DELAY.keys():   # Unsteady I, Shaken I
-		if user.has_status(id):
-			cast.ticks_left += int(Tuning.CHARGE_DELAY[id])
 	_cast_counter += 1
 	cast.order = _cast_counter
 	cast.target = locked_unit
 	cast.plan = plan
 	pending_casts.append(cast)
-	user.item_state[&"cast_spell"] = true   # Caster Hunter
 	cast_started.emit(cast)
-	_disrupt(user)
 	WeaponVariants.on_committed(self, user, ability, cell)
 	var on_text := "" if locked_unit == null else " on %s" % locked_unit.unit_name
 	log_message.emit("%s begins casting %s%s (resolves in %d ticks)" % [user.unit_name, ability.display_name, on_text, cast.ticks_left])
@@ -1371,8 +1384,7 @@ func _resolve_cast(cast: PendingCast) -> void:
 		_after_fire(cast.caster, cast.ability, victims)
 		_after_mend(cast.caster, cast.ability, victims)
 		_after_thorn(cast.caster, cast.ability, victims)
-		_after_earth(cast.caster, cast.ability, victims)   # Boulder's push
-		_after_quake(cast.caster, cast.ability, victims)
+		_after_tremor(cast.caster, cast.ability, victims)
 	resources_changed.emit()
 	check_end()
 
@@ -1412,6 +1424,7 @@ func _primary_target(user: Unit, victims: Array, cell: Vector2i) -> Unit:
 	return null
 
 func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: String = "", scales: Dictionary = {}, tier := 1) -> void:
+	_victim_count = victims.size()
 	if ability.get("swaps") == true:
 		_swap(user, ability, victims, cell, tag)
 		return
@@ -1481,8 +1494,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		amount = _radiant_mods(user, v, ability, amount)
 		amount = _fire_mods(user, v, ability, amount)
 		amount = _thorn_mods(user, v, ability, amount)
-		amount = _quake_mods(user, v, ability, amount)
-		_spend_slab(user, v)
+		amount = _tremor_mods(user, v, ability, amount)
 		var pollen := int(user.item_state.get(&"pollen", 0))
 		if pollen > 0 and user.has_status(Tuning.STATUS_POLLEN) and amount > 0 and v.side != user.side:
 			user.statuses.erase(Tuning.STATUS_POLLEN)   # Pollen Lift: this hit is steps up
@@ -1523,6 +1535,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			amount = mini(amount, v.physical_armor)   # Sunder Bolt: never past the Armor
 		amount = _intercept(user, v, amount)
 		var hp_before := v.hp
+		if ability.get("fracture_physical") == true:
+			info["fracture_physical"] = true   # Tremor: physical, but it builds Fracture
 		results.append(_apply_damage(user, v, amount, info, Ability.DamageType.PHYSICAL if ability.get("hits_armor") == true else ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
@@ -1541,7 +1555,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				cast.ticks_left += delay
 				log_message.emit("%s's charge is thrown off: %d ticks later" % [v.unit_name, delay])
 			var more := int(ability.get("adds_shred") if ability.get("adds_shred") != null else 0)
-			if more > 0 and ability.damage_type == Ability.DamageType.MAGICAL and ability.get("shreds_armor") != true:
+			if more > 0 and (ability.damage_type == Ability.DamageType.MAGICAL or ability.get("fracture_physical") == true) and ability.get("shreds_armor") != true:
 				v.fracture_stacks = mini(v.fracture_stacks + more, Tuning.MAX_STACKS)   # Sheet Lightning
 			elif more > 0:
 				v.add_shred(more)   # Nick, Needle Rain
@@ -1556,8 +1570,6 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			_arc_through_water(user, v, dealt)   # Borrowed Lightning
 		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_SIPHON) and v.has_status(Tuning.STATUS_WET):
 			_siphon(user, dealt)
-		if dealt > 0 and v.is_alive() and v.status_in(&"cracked") != &"":   # Cracked: more Fracture
-			v.fracture_stacks = mini(v.fracture_stacks + int(Tuning.CRACKED_STACKS[v.status_in(&"cracked")]), Tuning.MAX_STACKS)
 		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_LIFEBOND):
 			_heal_hp(user, int(user.item_state.get(&"lifebond", 1)))   # Lifebond
 		if ability.get("contagion") == true and v.is_alive() and v.side != user.side:
@@ -1571,7 +1583,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				log_message.emit("%s restores %d Armor" % [user.unit_name, back])
 		if main and tag != "reaction" and not user.reacting and v.side != user.side and dealt > 0 and v.is_alive() and not info.get("success", false):
 			_note_hit(user, v, ability)
-		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
+		_note_crossing(user, v, hit_row, uses_shred(ability))
 		if v.side != user.side and dealt > 0 and not info.get("success", false):
 			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"]), main, v == primary))
 		if v.side != user.side and dealt > 0:
@@ -1710,7 +1722,7 @@ func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: D
 	var table: Array = ability.get("stack_table") if ability.get("stack_table") != null else []
 	if not table.is_empty():
 		return _pay_stack_table(ability, table, victim, result, user)
-	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var physical := uses_shred(ability)
 	var landed := victim.apply_cascading_status(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)
 	result["tier_word"] = String(Tuning.EFFECT_NAMES[landed["effect"]]).to_upper()
 	log_message.emit("%s: %s" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]]] if int(landed["stacks_consumed"]) == 0
@@ -1722,7 +1734,7 @@ func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: D
 func _pay_stack_table(ability: Ability, table: Array, victim: Unit, result: Dictionary, user: Unit) -> int:
 	if user != null and victim.side == user.side:
 		return 0
-	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var physical := uses_shred(ability)
 	var stacks := victim.armor_shred_stacks if physical else victim.fracture_stacks
 	var id: StringName = &""
 	var turns := Tuning.PAYOFF_STATUS_TURNS
@@ -1741,9 +1753,13 @@ func _pay_stack_table(ability: Ability, table: Array, victim: Unit, result: Dict
 	log_message.emit("%s: %s, %d stacks spent" % [victim.unit_name, Tuning.status_name(landed), stacks])
 	return Tuning.status_tier_any(landed)
 
-## Takes `count` Armor Shred (physical skill) or Fracture (magical) off `victim`, never below 0.
+## True when `ability`'s stacks are Armor Shred: a physical skill, except Tremor's, which builds and spends Fracture.
+static func uses_shred(ability: Ability) -> bool:
+	return ability.damage_type == Ability.DamageType.PHYSICAL and ability.get("fracture_physical") != true
+
+## Takes `count` Armor Shred (physical skill) or Fracture (magical, and Tremor) off `victim`, never below 0.
 func _spend_stacks(ability: Ability, victim: Unit, count: int) -> void:
-	if ability.damage_type == Ability.DamageType.PHYSICAL:
+	if uses_shred(ability):
 		victim.armor_shred_stacks = maxi(victim.armor_shred_stacks - count, 0)
 	else:
 		victim.fracture_stacks = maxi(victim.fracture_stacks - count, 0)
@@ -1850,195 +1866,16 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
-# --- Quakebreaker (docs/decisions/combat/2026-11-12-quakebreaker-skills.md) ---------------------
+# --- Tremor: Earthshaper and Quakebreaker (docs/decisions/combat/2026-11-12-tremor-rework.md) ---------------
 
-## Aftershock's memory: the tiles a quake skill of `user` covers as it starts.
-func _save_quake(user: Unit, ability: Ability, cell: Vector2i) -> void:
-	if ability.get("quake_mark") != true:
-		return
-	var cells: Array = _fault_line(user, cell) if ability.get("quake_line") == true else []
-	if cells.is_empty():
-		var r: int = ability.area_radius
-		for x in range(-r, r + 1):
-			for y in range(-r, r + 1):
-				if (ability.get("square") == true or Grid.distance(Vector2i.ZERO, Vector2i(x, y)) <= r):
-					cells.append(cell + Vector2i(x, y))
-	user.item_state[&"last_quake"] = {"cells": cells, "dice": ability.damage_dice}
+var _victim_count := 0   # how many the skill under way hits (Crag Toss)
+## Bedrock Knock: ring tile -> [owner, dice], while the ring stands.
+var knock_tiles := {}
 
-func _fault_line(user: Unit, cell: Vector2i) -> Array:
-	var dir := _axis_dir(user.cell, cell)
-	var out: Array = []
-	for k in range(1, 6):
-		out.append(user.cell + dir * k)
-	return out
-
-## The victims of a Quakebreaker shape, or null.
-func _quake_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
-	var out: Array = []
-	if ability.get("quake_line") == true:   # Fault Line: everyone on the line
-		var line := _fault_line(user, cell)
-		for u: Unit in units:
-			if u.is_alive() and line.has(u.cell):
-				out.append(u)
-		return out
-	if float(ability.get("aftershock") if ability.get("aftershock") != null else 0.0) > 0.0:   # the last quake's tiles
-		var last: Variant = user.item_state.get(&"last_quake")
-		if last == null:
-			return out
-		for u: Unit in units:
-			if u.is_alive() and (last["cells"] as Array).has(u.cell):
-				out.append(u)
-		return out
-	var reach := int(ability.get("edge_pull") if ability.get("edge_pull") != null else 0)
-	if reach > 0:   # units near your Fissure, off it
-		var crack := own_quake(user).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"fissure")
-		for u: Unit in units:
-			if u.is_alive() and u != user and not crack.has(u.cell) and crack.any(func(c: Vector2i) -> bool: return Grid.distance(c, u.cell) <= reach):
-				out.append(u)
-		return out
-	if ability.get("quake_enemies") == true:   # enemies in your Quake zone
-		for u: Unit in units:
-			if u.is_alive() and u.side != user.side and field.surface_at(u.cell) == &"quake" and own_quake(user).has(u.cell):
-				out.append(u)
-		return out
-	return null
-
-## Caster Hunter, Barrier Breaker, Aftershock's dice, Shared Tremor.
-func _quake_mods(user: Unit, v: Unit, ability: Ability, amount: int) -> int:
-	var share := float(ability.get("aftershock") if ability.get("aftershock") != null else 0.0)
-	if share > 0.0:
-		var last: Variant = user.item_state.get(&"last_quake")
-		amount = roundi(Rules.roll_dice(rng, String(last["dice"])) * share) if last != null else 0
-	if amount <= 0 or v.side == user.side:
-		return amount
-	var steps := 0
-	if v.item_state.get(&"cast_spell", false):
-		steps += int(ability.get("hunts_casters") if ability.get("hunts_casters") != null else 0)
-	if v.status_in(&"shaken") != &"":
-		for g: Unit in units:
-			var n := int(g.guards.get(&"tremor_share", 0))
-			if n > 0 and g.side == user.side and g.is_alive():
-				steps += n
-				break
-	for _s in steps:
-		amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
-	if ability.get("barrier_breaker") == true:   # doubled, straight into the Barrier; nothing past it (no pierce either)
-		var broke := mini(amount * 2, v.magic_barrier)
-		v.magic_barrier -= broke
-		log_message.emit("%s's Barrier cracks: -%d" % [v.unit_name, broke])
-		return 0
-	return amount
-
-## After a Quakebreaker skill: Edge Collapse's pull, Upend's throw, Groundbreaker's torn ground.
-func _after_quake(user: Unit, ability: Ability, victims: Array) -> void:
-	if not ability is SkillDef:
-		return
-	var s := ability as SkillDef
-	if s.quake_mark:
-		_save_quake(user, ability, _aim_cell)   # Aftershock's memory, as the quake lands
-	if s.edge_pull > 0:
-		var crack := own_quake(user).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"fissure")
-		for v: Unit in victims:
-			var best := Vector2i(-999, -999)
-			for c: Vector2i in crack:
-				if _free_tile(c) and (best.x == -999 or Grid.distance(c, v.cell) < Grid.distance(best, v.cell)):
-					best = c
-			if best.x != -999:
-				_step_toward(v, best)
-		log_message.emit("The edge of the Fissure gives way")
-	if s.upends:
-		for v: Unit in victims:
-			if v.is_alive() and v.side != user.side:
-				var dir := _axis_dir(user.cell, v.cell)
-				var best := Vector2i(-999, -999)
-				for d: Vector2i in [dir, Vector2i(dir.y, dir.x), -Vector2i(dir.y, dir.x)]:
-					var t := v.cell + d
-					if d != Vector2i.ZERO and _free_tile(t) and grid.height_at(t) < grid.height_at(v.cell) + int(Tuning.SURFACE_HEIGHT.get(field.surface_at(v.cell), 0)):
-						best = t
-						break
-				if best.x != -999:
-					_slide(v, best - v.cell, 1, user)
-					log_message.emit("%s is thrown down" % v.unit_name)
-	if s.breaks_ground > 0:   # Groundbreaker: every channel loses its tiles here
-		var r := s.breaks_ground
-		var aim := _aim_cell
-		var torn := 0
-		for owner: Unit in channels.keys():
-			var keep: Array = []
-			for c: Vector2i in channels[owner]:
-				if maxi(absi(c.x - aim.x), absi(c.y - aim.y)) <= r:
-					field.tiles.erase(c)
-					torn += 1
-				else:
-					keep.append(c)
-			if keep.is_empty():
-				_end_channel(owner, "loses its channel")
-			else:
-				channels[owner] = keep
-		field.revision += 1
-		_ground_changed()
-		log_message.emit("The ground is torn up: %d tiles gone" % torn)
-
-## Tremor Pulse: each Pulse, small damage and 1 Fracture to every enemy near the channeler.
-func _tremor_pulse(o: Dictionary) -> void:
-	var owner: Unit = o["owner"]
-	if not channels.has(owner) or not owner.is_alive():
-		board_objects.erase(o)
-		return
-	var rows: Array = []
-	for u: Unit in units:
-		if u.is_alive() and u.side != owner.side and Grid.distance(u.cell, owner.cell) <= Tuning.TREMOR_RADIUS:
-			rows.append(_apply_damage(owner, u, Rules.roll_dice(rng, String(o["dice"])), {}, Ability.DamageType.MAGICAL))
-			u.fracture_stacks = mini(u.fracture_stacks + 1, Tuning.MAX_STACKS)
-	rows.append_array(_take_ruptures())
-	if not rows.is_empty():
-		ground_hurt.emit(rows)
-		log_message.emit("%s's tremor rattles the ground" % owner.unit_name)
-
-## Disrupt: an enemy that starts a channel or a charge within reach of a Quakebreaker holding a ready Disrupt takes it at once.
-func _disrupt(starter: Unit) -> void:
-	for u: Unit in units:
-		if u.side == starter.side or not u.is_alive() or u.is_down() or u.reacted:
-			continue
-		for a: Ability in u.abilities:
-			if a.get("retaliates") == &"disrupt" and a.instant and Grid.distance(u.cell, starter.cell) <= a.range_tiles \
-					and u.is_available(a) and not u.on_cooldown(a) and u.can_pay_energy(a) and u.ap >= Tuning.REACTION_AP + u.ap_cost_of(a):
-				u.ap -= Tuning.REACTION_AP
-				u.reacted = true
-				u.spend(a)
-				log_message.emit("%s's %s shakes %s" % [u.unit_name, a.display_name, starter.unit_name])
-				_resolve(u, a, [starter], starter.cell, "reaction")
-				return
-
-# --- Earthshaper (docs/decisions/combat/2026-11-12-earthshaper-skills.md) -----------------------
-
-## `u`'s height: the map's, its surface's (thermal, raised, a pillar up; sunken down), and Sunk.
+## `u`'s height: the map's, its surface's (thermal, raised, stone up), and Sunk.
 func _height_of(u: Unit) -> int:
 	var h := grid.height_at(u.cell) + int(Tuning.SURFACE_HEIGHT.get(field.surface_at(u.cell), 0))
 	return h - int(Tuning.SUNK_LEVELS.get(u.status_in(&"sunk"), 0))
-
-## Shield Slab: a guarding Earthshaper's ally next to its stone. -> a ranged attack at it has Disadvantage.
-func _slab_covers(v: Unit) -> bool:
-	if v == null:
-		return false
-	for g: Unit in units:
-		if int(g.guards.get(&"slab", 0)) > 0 and g.side == v.side and g.is_alive() and own_stone(g).any(func(c: Vector2i) -> bool: return Grid.distance(c, v.cell) <= 1):
-			return true
-	return false
-
-## Shield Slab: a ranged attack on a covered ally uses one of its slabs.
-func _spend_slab(user: Unit, v: Unit) -> void:
-	if user.side == v.side or Grid.distance(user.cell, v.cell) <= 1:
-		return
-	for g: Unit in units:
-		var left := int(g.guards.get(&"slab", 0))
-		if left > 0 and g.side == v.side and own_stone(g).any(func(c: Vector2i) -> bool: return Grid.distance(c, v.cell) <= 1):
-			if left <= 1:
-				g.guards.erase(&"slab")
-			else:
-				g.guards[&"slab"] = left - 1
-			log_message.emit("A stone slab rises before %s" % v.unit_name)
-			return
 
 ## The straight step from `from` toward `to` along its longer axis.
 func _axis_dir(from: Vector2i, to: Vector2i) -> Vector2i:
@@ -2047,91 +1884,874 @@ func _axis_dir(from: Vector2i, to: Vector2i) -> Vector2i:
 		return Vector2i.ZERO
 	return Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
 
-## The victims of an Earthshaper shape, or null.
-func _earth_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+## The step from `from` toward `to`, diagonals allowed (Stone Stomp).
+func _dir8(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d := to - from
+	return Vector2i(signi(d.x), signi(d.y))
+
+## The stone tiles `user` holds by channeling: Stone Wall's stone and Raise Ground's raised ground.
+func own_stone(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return Tuning.STONE_GROUND.has(field.surface_at(c)))
+
+## The Quakebreaker's tremor (Tremor Pulse's channel), the ground its Bound skills work from.
+func own_tremor(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"tremor")
+
+func _square(c: Vector2i, r: int) -> Array:
 	var out: Array = []
-	if int(ability.get("rockslide") if ability.get("rockslide") != null else 0) > 0:   # units on your raised ground
-		for u: Unit in units:
-			if u.is_alive() and own_stone(user).has(u.cell) and field.surface_at(u.cell) == &"raised":
-				out.append(u)
-		return out
-	if ability.get("boulder") == true:   # the first unit down the line
-		var dir := _axis_dir(user.cell, cell)
-		var c := user.cell
-		for _k in maxi(ability.range_tiles, 1):
-			c += dir
-			if not grid.has_tile(c) or grid.walls.has(c) or field.surface_at(c) == &"stone":
-				break
-			if unit_at(c) != null:
-				return [unit_at(c)]
-		return out
-	if int(ability.get("rift") if ability.get("rift") != null else 0) > 0:   # within 1 of the line, off it
-		var line := _rift_line(user, cell)
-		for u: Unit in units:
-			if u.is_alive() and u != user and not line.has(u.cell) and line.any(func(c: Vector2i) -> bool: return Grid.distance(c, u.cell) == 1):
-				out.append(u)
-		return out
+	for x in range(-r, r + 1):
+		for y in range(-r, r + 1):
+			out.append(c + Vector2i(x, y))
+	return out
+
+## The tiles exactly `r` steps (Manhattan) from `c`.
+func _ring(c: Vector2i, r: int) -> Array:
+	if r <= 0:
+		return [c]
+	var out: Array = []
+	for x in range(-r, r + 1):
+		for y in range(-r, r + 1):
+			if absi(x) + absi(y) == r:
+				out.append(c + Vector2i(x, y))
+	return out
+
+func _open(c: Vector2i) -> bool:
+	return grid.has_tile(c) and not grid.walls.has(c) and field.surface_at(c) != &"stone"
+
+## The victims of a Tremor shape, or null.
+func _tremor_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	if ability.get("tremor_kind") == &"stomp":   # Stone Stomp: a 1x3 line from the tile, straight or diagonal
+		var d := _dir8(user.cell, cell)
+		if d == Vector2i.ZERO:
+			d = Vector2i(1, 0)
+		var line := [cell, cell + d, cell + d * 2]
+		return units.filter(func(u: Unit) -> bool: return u.is_alive() and line.has(u.cell) and not u.has_status(Tuning.STATUS_BURROWED))
 	return null
 
-func _rift_line(user: Unit, cell: Vector2i) -> Array:
-	var dir := _axis_dir(user.cell, cell)
-	var line: Array = []
-	for k in range(1, 5):
-		line.append(user.cell + dir * k)
-	return line
+## Crag Toss's lone-target bonus.
+func _tremor_mods(user: Unit, v: Unit, ability: Ability, amount: int) -> int:
+	if amount <= 0:
+		return amount
+	var bonus := String(ability.get("tremor_dice2") if ability.get("tremor_dice2") != null else "")
+	if bonus != "" and ability.get("tremor_kind") == &"crag" and _victim_count == 1:
+		amount += Rules.roll_dice(rng, bonus)   # it hit only one unit
+	return amount
 
-## After an Earthshaper skill: slides, pushes, the shards' broken stone, sinking and lifting tiles.
-func _after_earth(user: Unit, ability: Ability, victims: Array) -> void:
+## After a plain Tremor skill: Stone Stomp's rubble, Shrapnel's broken stone, Settle Down, Hourglass Armor.
+func _after_tremor(user: Unit, ability: Ability, victims: Array) -> void:
 	if not ability is SkillDef:
 		return
 	var s := ability as SkillDef
-	var aim: Vector2i = _aim_cell if _aim_cell != Vector2i(-999, -999) else user.cell
-	if s.rockslide > 0:
-		var dir := _axis_dir(user.cell, aim)
+	if s.tremor_kind == &"stomp":
+		var d := _dir8(user.cell, _aim_cell)
+		if d == Vector2i.ZERO:
+			d = Vector2i(1, 0)
+		field.apply(&"rubble", [_aim_cell, _aim_cell + d, _aim_cell + d * 2])
+		_ground_changed()
+	if s.aim_own_stone and s.tremor_kind == &"" and channels.has(user):   # Shrapnel: that tile breaks
+		_break_stone(user, _aim_cell)
+	if s.tremor_kind == &"settle":
 		for v: Unit in victims:
-			if dir != Vector2i.ZERO:
-				_slide(v, dir, s.rockslide, user)
-		log_message.emit("The raised ground sheds its units")
-	if s.boulder and not victims.is_empty():
-		var v: Unit = victims[0]
-		_slide(v, _axis_dir(user.cell, v.cell), 1, user)
-	if s.rift > 0:
-		var along := _axis_dir(user.cell, aim)
+			v.fracture_stacks = maxi(v.fracture_stacks - s.tremor_n, 0)
+			log_message.emit("%s's footing settles" % v.unit_name)
+	if s.apply_status == Tuning.STATUS_HOURGLASS:
 		for v: Unit in victims:
-			var away := Vector2i(0, signi(v.cell.y - user.cell.y)) if along.x != 0 else Vector2i(signi(v.cell.x - user.cell.x), 0)
-			if away == Vector2i.ZERO:
-				away = along   # past the line's end: on along it
-			_slide(v, away, s.rift, user)
-		log_message.emit("The ground splits")
-	if s.aim_own_stone and channels.has(user):   # Shrapnel: that tile breaks
-		field.tiles.erase(aim)
-		channels[user] = (channels[user] as Array).filter(func(c: Vector2i) -> bool: return c != aim)
+			v.item_state[&"hourglass"] = s.tremor_n
+
+func _break_stone(user: Unit, c: Vector2i) -> void:
+	field.tiles.erase(c)
+	if channels.has(user):
+		channels[user] = (channels[user] as Array).filter(func(x: Vector2i) -> bool: return x != c)
 		if (channels[user] as Array).is_empty():
 			channels.erase(user)
-		field.revision += 1
-		_ground_changed()
-	if s.sinks_tile > 0 and not victims.is_empty():   # Collapse
-		var v: Unit = victims[0]
-		if v.is_alive():
-			field.tiles[v.cell] = {"id": &"sunken", "ticks": s.sinks_tile}
+	field.revision += 1
+	_ground_changed()
+
+## Tremor damage: physical, but it builds Fracture (Battle._apply_damage reads the flag).
+func _tremor_hit(owner: Unit, v: Unit, amount: int) -> Dictionary:
+	return _apply_damage(owner, v, amount, {"fracture_physical": true}, Ability.DamageType.PHYSICAL)
+
+# Tick sequences: hits that land on their tiles at set ticks, shown on the board, with no roll. Step out to dodge.
+
+func _stage(at: int, cells: Array, dice: String, mult := 1.0) -> Dictionary:
+	return {"at": at, "cells": cells, "dice": dice, "mult": mult, "done": false}
+
+## A stage with something to see on the board before it lands: a falling rock, a cairn, a rolling disc or slab. `moving`:
+## only the next of these stages shows it (the one object travelling), else every one does.
+func _prop(st: Dictionary, kind: StringName, cell: Vector2i, moving := false) -> Dictionary:
+	st["prop"] = kind
+	st["prop_cell"] = cell
+	st["moving"] = moving
+	return st
+
+## What the board shows of Tremor's pending objects: [{kind, cell}] (CombatDirector.show_tremor draws a rune circle on each).
+func tremor_props() -> Array:
+	var out: Array = []
+	for o: Dictionary in board_objects:
+		match o["kind"]:
+			&"seq":
+				var shown_moving := false
+				for st: Dictionary in o["stages"]:
+					if st["done"] or not st.has("prop"):
+						continue
+					if st["moving"]:
+						if shown_moving:
+							continue
+						shown_moving = true
+					out.append({"kind": st["prop"], "cell": st["prop_cell"]})
+			&"boulder":
+				out.append({"kind": &"boulder", "cell": o["cell"]})
+			&"dive":
+				out.append({"kind": &"mound", "cell": o["cell"]})
+	return out
+
+## Countdowns over the tiles a Tremor sequence will hit: [{cell, text}] with the ticks left (Stage3D.set_cast_labels).
+## A boulder shows the tiles it has rolled.
+func tremor_marks() -> Array:
+	var left := {}
+	for o: Dictionary in board_objects:
+		if o["kind"] == &"seq":
+			for st: Dictionary in o["stages"]:
+				if st["done"]:
+					continue
+				var t := int(st["at"]) - int(o["t"])
+				for c: Vector2i in st["cells"]:
+					if not left.has(c) or t < int(left[c]):
+						left[c] = t
+	var out: Array = []
+	for c: Vector2i in left.keys():
+		out.append({"cell": c, "text": str(maxi(int(left[c]), 0))})
+	for o: Dictionary in board_objects:
+		if o["kind"] == &"boulder":
+			out.append({"cell": o["cell"], "text": "+%d" % int(o["rolled"])})
+	return out
+
+## Starts a sequence. A wave's hits fire the owner's wave Instants. Its tiles are remembered for Echo Quake.
+func _start_sequence(owner: Unit, ability: Ability, stages: Array, wave: bool, remember := true) -> Dictionary:
+	var o := {"kind": &"seq", "owner": owner, "ability": ability, "t": 0, "stages": stages, "wave": wave}
+	board_objects.append(o)
+	if remember:
+		var cells: Array = []
+		for st: Dictionary in stages:
+			for c: Vector2i in st["cells"]:
+				if not cells.has(c):
+					cells.append(c)
+		owner.item_state[&"last_quake"] = {"cells": cells, "dice": ability.damage_dice}
+	return o
+
+func _tick_sequence(o: Dictionary) -> void:
+	o["t"] = int(o["t"]) + 1
+	var left := false
+	for st: Dictionary in o["stages"]:
+		if st["done"]:
+			continue
+		if int(st["at"]) <= int(o["t"]):
+			st["done"] = true
+			_sequence_hit(o, st)
+		else:
+			left = true
+	if not left:
+		board_objects.erase(o)
+
+func _sequence_hit(o: Dictionary, st: Dictionary) -> void:
+	if st.get("creep", false):   # Creeping Fault: the crack grows toward the nearest unit
+		var tip: Vector2i = o.get("tip", st["cells"][0])
+		var aim := tip
+		var best := 9999
+		for u: Unit in units:
+			if u.is_alive() and u != o["owner"] and Grid.distance(u.cell, tip) < best:
+				best = Grid.distance(u.cell, tip)
+				aim = u.cell
+		var next := tip if not o.has("tip") else tip + _axis_dir(tip, aim)
+		o["tip"] = next
+		st["cells"] = [next]
+	var owner: Unit = o["owner"]
+	tremor_landed.emit(st["cells"])
+	var rows: Array = []
+	var hit: Array = []
+	for u: Unit in units.duplicate():
+		if u.is_alive() and not u.has_status(Tuning.STATUS_BURROWED) and (st["cells"] as Array).has(u.cell):
+			var amount := roundi(Rules.roll_dice(rng, String(st["dice"])) * float(st["mult"]))
+			rows.append(_tremor_hit(owner, u, amount))
+			hit.append(u)
+	rows.append_array(_take_ruptures())
+	if not rows.is_empty():
+		ground_hurt.emit(rows)
+		log_message.emit("%s's %s lands" % [owner.unit_name, (o["ability"] as Ability).display_name])
+	if o["wave"]:
+		for u: Unit in hit:
+			_wave_hit(owner, u)
+
+## The tiles a sequence or a rolling boulder is about to hit, for the board.
+func sequence_cells() -> Array:
+	var out: Array = []
+	for o: Dictionary in board_objects:
+		if o["kind"] == &"seq":
+			for st: Dictionary in o["stages"]:
+				if not st["done"]:
+					out.append_array(st["cells"])
+		elif o["kind"] == &"boulder":   # where it is, and the tiles it will roll next
+			var c: Vector2i = o["cell"]
+			for _k in Tuning.BOULDER_STEP + 1:
+				if not _open(c):
+					break
+				out.append(c)
+				c += o["dir"]
+		elif o["kind"] == &"dive":
+			out.append_array(_square(o["cell"], 1))
+	return out
+
+## Time passes with nobody's turn: casts, Tremor sequences and the ground tick `n` times (the combat preview's Sandbox and bench).
+func pass_ticks(n: int) -> void:
+	for _i in n:
+		_tick_casts()
+		_tick_objects()
+		_tick_ground()
+		if state == State.ENDED:
+			return
+	resources_changed.emit()
+	ground_changed.emit()
+
+## The Quakebreaker's wave Instants: Grab, Pillar, Calcify fire as a reaction when its own wave hits an enemy.
+func _wave_hit(owner: Unit, v: Unit) -> void:
+	if not owner.is_alive() or owner.reacted or not v.is_alive() or v.side == owner.side:
+		return
+	for a: Ability in owner.abilities:
+		var kind: Variant = a.get("retaliates")
+		if not a.instant or not kind in [&"wave_grab", &"wave_pillar", &"wave_calcify"]:
+			continue
+		if kind == &"wave_calcify" and v.fracture_stacks < 1:
+			continue
+		if not (owner.is_available(a) and not owner.on_cooldown(a) and owner.can_pay_energy(a) and owner.ap >= Tuning.REACTION_AP + owner.ap_cost_of(a)):
+			continue
+		owner.ap -= Tuning.REACTION_AP
+		owner.reacted = true
+		owner.spend(a)
+		var n := int(a.get("tremor_n"))
+		match kind:
+			&"wave_grab":
+				for _i in maxi(n, 1):
+					if Grid.distance(v.cell, owner.cell) <= 1 or not _step_toward(v, owner.cell):
+						break
+				log_message.emit("%s's Grab drags %s in" % [owner.unit_name, v.unit_name])
+			&"wave_pillar":
+				var behind := v.cell + _axis_dir(owner.cell, v.cell)
+				if _free_tile(behind):
+					field.tiles[behind] = {"id": &"stone", "ticks": n}
+					field.revision += 1
+					_ground_changed()
+					log_message.emit("A pillar rises behind %s" % v.unit_name)
+			&"wave_calcify":
+				v.fracture_stacks -= 1
+				v.add_status(Tuning.STATUS_ROOTED, 2)
+				if a.damage_dice != "":
+					_tremor_hit(owner, v, Rules.roll_dice(rng, a.damage_dice))
+				log_message.emit("%s's feet turn to stone: Rooted" % v.unit_name)
+		resources_changed.emit()
+		return
+
+## A Tremor skill with its own behaviour. Checks, pays and starts it. -> it was used.
+func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> bool:
+	var s := ability as SkillDef
+	var kind := s.tremor_kind
+	var dice := s.damage_dice
+	var dir := _axis_dir(user.cell, cell)
+	if kind == &"boulder":
+		for o: Dictionary in board_objects:
+			if o["kind"] == &"boulder" and o["owner"] == user:   # Boulder again: it explodes now, at no cost
+				_boulder_blast(o)
+				resources_changed.emit()
+				return true
+	if not Rules.legal_aim(user, ability, user.cell, cell):
+		log_message.emit("Out of range")
+		return false
+	match kind:
+		&"barrage":
+			if field.surface_at(user.cell) == &"worked":
+				log_message.emit("You can't cast Rock Barrage standing on Worked Ground")
+				return false
+		&"boulder", &"slab":
+			if Grid.distance(user.cell, cell) != 1 or dir == Vector2i.ZERO or not _free_tile(cell):
+				log_message.emit("Aim at a free tile beside you")
+				return false
+		&"rockslide", &"earthen_wall", &"seesaw":
+			if own_stone(user).is_empty():
+				log_message.emit("%s needs your stone" % ability.display_name)
+				return false
+		&"pull_wall", &"push_wall":
+			var far := Grid.distance(user.cell, cell)
+			if not own_stone(user).has(cell) or far < s.stone_min or far > s.stone_max:
+				log_message.emit("Aim at a tile of your stone %d-%d tiles from you" % [s.stone_min, s.stone_max])
+				return false
+		&"dive", &"excavation", &"shaft":
+			if not _free_tile(cell):
+				log_message.emit("Aim at a free tile")
+				return false
+			if kind == &"shaft" and grid.height_at(cell) == grid.height_at(user.cell):
+				log_message.emit("A shaft needs a tile of another height")
+				return false
+		&"slide":
+			if unit_at(cell) == null or unit_at(cell) == user:
+				log_message.emit("Aim at a unit")
+				return false
+		&"echo":
+			if not user.item_state.has(&"last_quake"):
+				log_message.emit("No quake of yours to echo yet")
+				return false
+	user.spend(ability, tier)
+	ability_used.emit(user, ability, cell)
+	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	if TICK_KINDS.has(kind):
+		_start_sequence(user, ability, _tremor_stages(user, s, cell), WAVE_KINDS.has(kind), kind != &"echo")
+	match kind:
+		&"barrage":
+			for c: Vector2i in [user.cell, user.cell + Vector2i(1, 0), user.cell + Vector2i(0, 1), user.cell + Vector2i(1, 1)]:
+				if grid.has_tile(c) and not grid.walls.has(c):
+					field.tiles[c] = {"id": &"worked", "ticks": field.FOREVER}   # the recoil works the ground for good
 			field.revision += 1
 			_ground_changed()
-			log_message.emit("The ground gives way under %s" % v.unit_name)
-	if s.lifts > 0 and not victims.is_empty():   # Earthen Lift
-		var v: Unit = victims[0]
-		var best := Vector2i(-999, -999)
-		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var t := v.cell + d
-			if _free_tile(t) and (best.x == -999 or grid.height_at(t) > grid.height_at(best)):
-				best = t
-		if best.x != -999:
-			v.cell = best
-			field.tiles[best] = {"id": &"raised", "ticks": s.lifts}
+		&"knock":
+			for c: Vector2i in _ring(user.cell, 3):
+				if _open(c):
+					field.tiles[c] = {"id": &"knock", "ticks": 6}
+					knock_tiles[c] = [user, dice]
 			field.revision += 1
-			_sync_follow_casts(v)
 			_ground_changed()
-			_enter_ground(v)
-			log_message.emit("The ground lifts %s" % v.unit_name)
+		&"boulder":
+			board_objects.append({"kind": &"boulder", "owner": user, "ability": ability, "cell": cell, "dir": dir, "rolled": 0,
+					"next": Tuning.PULSE_TICKS, "dice": dice})
+			user.cooldowns.erase(Unit.root_of(ability))   # its cooldown starts when it explodes
+		&"rockslide":
+			var from: Vector2i = own_stone(user)[0]
+			for c: Vector2i in own_stone(user):
+				if Grid.distance(c, cell) < Grid.distance(from, cell):
+					from = c
+			_move_stone(user, from, _axis_dir(from, cell), s.tremor_n, "")
+		&"earthen_wall":
+			board_objects.append({"kind": &"wallmove", "owner": user, "dir": dir if dir != Vector2i.ZERO else Vector2i(1, 0),
+					"left": 3, "next": 3, "dice": dice})
+		&"pull_wall", &"push_wall":
+			var step := _axis_dir(cell, user.cell) if kind == &"pull_wall" else _axis_dir(user.cell, cell)
+			_break_stone(user, cell)
+			var c := cell
+			for _k in 8:
+				c += step
+				if not _open(c) or c == user.cell:
+					break
+				var u := unit_at(c)
+				if u != null and u.side != user.side:
+					var rows: Array = [_tremor_hit(user, u, Rules.roll_dice(rng, dice))]
+					rows.append_array(_take_ruptures())
+					ground_hurt.emit(rows)
+					log_message.emit("The stone strikes %s" % u.unit_name)
+					break
+		&"seesaw":
+			if not _free_tile(cell):
+				log_message.emit("No room for the second stone")
+			else:
+				field.tiles[cell] = {"id": &"stone", "ticks": _channel_ticks_left(user)}
+				(channels[user] as Array).append(cell)
+				field.revision += 1
+				_ground_changed()
+				board_objects.append({"kind": &"seesaw", "owner": user, "a": cell, "left": 6, "next": 3, "dice": dice})
+		&"dive":
+			user.add_status(Tuning.STATUS_BURROWED, 3)
+			board_objects.append({"kind": &"dive", "owner": user, "cell": cell, "next": 6, "dice": dice})
+			log_message.emit("%s goes underground" % user.unit_name)
+		&"tread":
+			var c := user.cell
+			var dt := dir if dir != Vector2i.ZERO else Vector2i(1, 0)
+			var side := Vector2i(dt.y, dt.x)
+			for _k in mini(Grid.distance(user.cell, cell), 3):
+				if not _free_tile(c + dt):
+					break
+				field.apply(&"rubble", [c])
+				c += dt
+				user.cell = c
+				user.height = grid.height_at(c)
+				var rows: Array = []
+				for t: Vector2i in [c + dt, c + dt + side, c + dt - side]:
+					var u := unit_at(t)
+					if u != null and u.is_alive():
+						rows.append(_tremor_hit(user, u, Rules.roll_dice(rng, dice)))
+				rows.append_array(_take_ruptures())
+				if not rows.is_empty():
+					ground_hurt.emit(rows)
+			user.facing = dt
+			_sync_follow_casts(user)
+			_ground_changed()
+			_enter_ground(user)
+		&"slide":
+			board_objects.append({"kind": &"slide", "unit": unit_at(cell), "dir": _axis_dir(user.cell, cell), "left": s.tremor_n, "next": 1})
+		&"excavation", &"shaft":
+			var ticks := s.channel_ticks if s.channel_ticks > 0 else 20
+			for c: Vector2i in [user.cell, cell]:
+				field.tiles[c] = {"id": &"tunnel", "ticks": ticks}
+			board_objects.append({"kind": &"tunnel", "owner": user, "a": user.cell, "b": cell, "ticks": ticks})
+			field.revision += 1
+			_ground_changed()
+		&"skew", &"cut_short", &"late_bell":
+			_modify_charges(user, s, cell)
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
+	resources_changed.emit()
+	check_end()
+	return true
+
+func _channel_ticks_left(user: Unit) -> int:
+	var ticks := 0
+	for c: Vector2i in channels.get(user, []):
+		if field.tiles.has(c):
+			ticks = maxi(ticks, int(field.tiles[c]["ticks"]))
+	return maxi(ticks, 1)
+
+## Moves one tile of `user`'s stone `tiles` along `dir`; a unit in the way is pushed 1 tile (and hurt by `dice`). -> where it ended.
+func _move_stone(user: Unit, from: Vector2i, dir: Vector2i, tiles: int, dice: String) -> Vector2i:
+	var at := from
+	if dir == Vector2i.ZERO:
+		return at
+	for _k in tiles:
+		var to := at + dir
+		if not grid.has_tile(to) or grid.walls.has(to) or field.surface_at(to) == &"stone":
+			break
+		var u := unit_at(to)
+		if u != null:
+			if dice != "":
+				var rows: Array = [_tremor_hit(user, u, Rules.roll_dice(rng, dice))]
+				rows.append_array(_take_ruptures())
+				ground_hurt.emit(rows)
+			_slide(u, dir, 1, user)
+			if unit_at(to) != null:
+				break   # it couldn't be pushed
+		var tile: Dictionary = field.tiles[at]
+		field.tiles.erase(at)
+		field.tiles[to] = tile
+		var cells: Array = channels.get(user, [])
+		cells.erase(at)
+		cells.append(to)
+		at = to
+	field.revision += 1
+	_ground_changed()
+	return at
+
+## Skew, Cut Short, Late Bell: every charge and wave landing on the caster's tremor (Late Bell: a 3x3 of it) is moved, landed or delayed.
+func _modify_charges(user: Unit, s: SkillDef, cell: Vector2i) -> void:
+	var area: Array = own_tremor(user)
+	if s.tremor_kind == &"late_bell":
+		area = _square(cell, 1).filter(func(c: Vector2i) -> bool: return own_tremor(user).has(c))
+	var shift := _axis_dir(user.cell, cell) * maxi(s.tremor_n, 1)
+	var touched := 0
+	for cast: PendingCast in pending_casts.duplicate():
+		if not cast_cells(cast).any(func(c: Vector2i) -> bool: return area.has(c)):
+			continue
+		touched += 1
+		match s.tremor_kind:
+			&"skew":
+				cast.cell += shift
+				cast.target = null
+			&"late_bell":
+				cast.ticks_left += s.tremor_n
+			&"cut_short":
+				cast.set_meta(&"scale", s.tremor_share)
+				_resolve_cast(cast)
+	for o: Dictionary in board_objects.duplicate():
+		if o["kind"] != &"seq" or not board_objects.has(o):
+			continue
+		for st: Dictionary in o["stages"]:
+			if st["done"] or not (st["cells"] as Array).any(func(c: Vector2i) -> bool: return area.has(c)):
+				continue
+			touched += 1
+			match s.tremor_kind:
+				&"skew":
+					st["cells"] = (st["cells"] as Array).map(func(c: Vector2i) -> Vector2i: return c + shift)
+				&"late_bell":
+					st["at"] = int(st["at"]) + s.tremor_n
+				&"cut_short":
+					st["mult"] = float(st["mult"]) * s.tremor_share
+					st["done"] = true
+					_sequence_hit(o, st)
+	log_message.emit("%s's %s moves %d charge(s)" % [user.unit_name, s.display_name, touched])
+
+## Boulder: it rolls BOULDER_STEP tiles a Pulse; anything in the way, or the end of its path, sets it off.
+func _boulder_roll(o: Dictionary) -> void:
+	for _k in Tuning.BOULDER_STEP:
+		var to: Vector2i = o["cell"] + o["dir"]
+		if int(o["rolled"]) >= Tuning.BOULDER_MAX or not _open(to):
+			_boulder_blast(o)
+			return
+		if unit_at(to) != null:
+			o["hit"] = to
+			_boulder_blast(o)
+			return
+		o["cell"] = to
+		o["rolled"] = int(o["rolled"]) + 1
+	if int(o["rolled"]) >= Tuning.BOULDER_MAX:
+		_boulder_blast(o)
+
+func _boulder_blast(o: Dictionary) -> void:
+	board_objects.erase(o)
+	var owner: Unit = o["owner"]
+	var rolled := int(o["rolled"])
+	var r := 0 if rolled < 3 else (1 if rolled < 6 else 2)
+	var center: Vector2i = o.get("hit", o["cell"])
+	tremor_landed.emit(_square(center, r).filter(func(c: Vector2i) -> bool: return Grid.distance(c, center) <= r))
+	var rows: Array = []
+	for u: Unit in units.duplicate():
+		if u.is_alive() and not u.has_status(Tuning.STATUS_BURROWED) and Grid.distance(u.cell, center) <= r:
+			rows.append(_tremor_hit(owner, u, Rules.roll_dice(rng, String(o["dice"])) + rolled))
+	rows.append_array(_take_ruptures())
+	if not rows.is_empty():
+		ground_hurt.emit(rows)
+	log_message.emit("The boulder bursts after %d tiles" % rolled)
+	var ab: Ability = o["ability"]
+	if ab.cooldown_turns > 0:
+		owner.cooldowns[Unit.root_of(ab)] = ab.cooldown_turns + 1   # its cooldown starts now
+
+## Earthen Wall: every 3 ticks the caster's stone moves 1 tile, pushing units it meets.
+func _wall_move(o: Dictionary) -> void:
+	var owner: Unit = o["owner"]
+	var stones := own_stone(owner)
+	if stones.is_empty() or int(o["left"]) <= 0:
+		board_objects.erase(o)
+		return
+	var dir: Vector2i = o["dir"]
+	stones.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a.x * dir.x + a.y * dir.y) > (b.x * dir.x + b.y * dir.y))   # the leading tile first
+	for c: Vector2i in stones:
+		_move_stone(owner, c, dir, 1, String(o["dice"]))
+	o["left"] = int(o["left"]) - 1
+
+## Seesaw: the new stone and the caster's nearest other stone move 1 tile toward each other every 3 ticks until they meet.
+func _seesaw(o: Dictionary) -> void:
+	var owner: Unit = o["owner"]
+	var a: Vector2i = o["a"]
+	var others := own_stone(owner).filter(func(c: Vector2i) -> bool: return c != a)
+	if others.is_empty() or not own_stone(owner).has(a) or int(o["left"]) <= 0:
+		board_objects.erase(o)
+		return
+	var b: Vector2i = others[0]
+	for c: Vector2i in others:
+		if Grid.distance(c, a) < Grid.distance(b, a):
+			b = c
+	if Grid.distance(a, b) <= 1:
+		board_objects.erase(o)
+		return
+	o["a"] = _move_stone(owner, a, _axis_dir(a, b), 1, String(o["dice"]))
+	if Grid.distance(o["a"], b) > 1:
+		_move_stone(owner, b, _axis_dir(b, o["a"]), 1, String(o["dice"]))
+	o["left"] = int(o["left"]) - 1
+
+## Dive: the caster bursts out on its tile (or the nearest free one) and hits every unit next to it.
+func _dive_out(o: Dictionary) -> void:
+	board_objects.erase(o)
+	var owner: Unit = o["owner"]
+	owner.statuses.erase(Tuning.STATUS_BURROWED)
+	var to: Vector2i = o["cell"]
+	if not _free_tile(to):
+		for c: Vector2i in _square(to, 1):
+			if _free_tile(c):
+				to = c
+				break
+	owner.cell = to
+	owner.height = grid.height_at(to)
+	_sync_follow_casts(owner)
+	_ground_changed()
+	var rows: Array = []
+	for u: Unit in units.duplicate():
+		if u != owner and u.is_alive() and maxi(absi(u.cell.x - to.x), absi(u.cell.y - to.y)) == 1:
+			rows.append(_tremor_hit(owner, u, Rules.roll_dice(rng, String(o["dice"]))))
+	rows.append_array(_take_ruptures())
+	if not rows.is_empty():
+		ground_hurt.emit(rows)
+	log_message.emit("%s bursts out of the ground" % owner.unit_name)
+
+## Tunnels (Excavation, Shaft): a unit of the digger's side stepping on one end comes out at the other. -> it went through.
+func _through_tunnel(unit: Unit) -> bool:
+	for o: Dictionary in board_objects:
+		if o["kind"] != &"tunnel" or (o["owner"] as Unit).side != unit.side:
+			continue
+		var out := Vector2i(-999, -999)
+		if unit.cell == o["a"]:
+			out = o["b"]
+		elif unit.cell == o["b"]:
+			out = o["a"]
+		if out.x != -999 and _free_tile(out):
+			unit.cell = out
+			unit.height = grid.height_at(out)
+			_sync_follow_casts(unit)
+			log_message.emit("%s comes out of the tunnel" % unit.unit_name)
+			return true
+	return false
+
+## Hourglass Armor: a big physical hit is split in three and lands over 6 ticks. -> the part that lands now (0).
+func _hourglass(attacker: Unit, victim: Unit, amount: int) -> int:
+	var at_least := int(victim.item_state.get(&"hourglass", 10))
+	if amount < at_least:
+		return amount
+	victim.statuses.erase(Tuning.STATUS_HOURGLASS)
+	var part := ceili(amount / 3.0)
+	board_objects.append({"kind": &"sand", "owner": attacker, "unit": victim, "parts": [part, part, amount - 2 * part], "next": 2})
+	log_message.emit("%s's Hourglass Armor holds the blow in shifting sand" % victim.unit_name)
+	return 0
+
+## Tremor sequence skills: the kinds that are a tick sequence, and those that are waves (they fire the wave Instants).
+const TICK_KINDS: Array[StringName] = [&"rock_fall", &"barrage", &"cairns", &"millrace", &"slab", &"ripple", &"knock", &"counter_tide",
+		&"funnel", &"fan", &"wavefront", &"closing", &"resonance", &"creep", &"collision", &"echo"]
+const WAVE_KINDS: Array[StringName] = [&"knock", &"counter_tide", &"funnel", &"fan", &"wavefront", &"closing", &"resonance", &"creep",
+		&"collision", &"echo"]
+
+## The stages of a Tremor tick sequence aimed at `cell`: what it hits, where and when. The aim highlight draws the same tiles.
+func _tremor_stages(user: Unit, s: SkillDef, cell: Vector2i) -> Array:
+	var dice := s.damage_dice
+	var dir := _axis_dir(user.cell, cell)
+	var dfw := dir if dir != Vector2i.ZERO else Vector2i(1, 0)
+	var side := Vector2i(dfw.y, dfw.x)
+	var st: Array = []
+	match s.tremor_kind:
+		&"rock_fall":
+			st.append(_prop(_stage(5, _square(cell, 1), dice), &"rock", cell))
+		&"barrage":
+			for k in 4:
+				st.append(_prop(_stage(2 + 2 * k, _square(cell, 1), dice), &"rock", cell))
+		&"cairns":
+			for i in 3:
+				st.append(_prop(_stage(3 * (i + 1), _square(cell + dfw * 2 * i, 1), dice), &"cairn", cell + dfw * 2 * i))
+		&"millrace":
+			var path: Array[Vector2i] = [Vector2i(0, -2), Vector2i(1, -1), Vector2i(2, 0), Vector2i(1, 1), Vector2i(0, 2), Vector2i(-1, 1)]
+			for k in path.size():
+				st.append(_prop(_stage(2 + 2 * k, [cell + path[k]], dice), &"disc", cell + path[k], true))
+		&"slab":
+			var c := cell
+			for k in 5:
+				if not _open(c):
+					break
+				st.append(_prop(_stage(3 * (k + 1), [c], dice), &"slab", c, true))
+				c += dir
+		&"ripple":
+			st.append(_prop(_stage(3, [cell], dice), &"spike", cell))
+			st.append(_stage(6, _square(cell, 1).filter(func(x: Vector2i) -> bool: return x != cell), s.tremor_dice2))
+		&"knock":
+			st.append(_stage(1, _ring(user.cell, 3), dice))
+		&"counter_tide":
+			var c := user.cell
+			var back: Array = []
+			for k in 6:
+				var nx := c + dfw
+				if not _open(nx):
+					for j in back.size():   # it bounces back for half
+						st.append(_stage(k + 1 + j, [back[back.size() - 1 - j]], dice, 0.5))
+					break
+				c = nx
+				back.append(c)
+				st.append(_stage(k + 1, [c], dice))
+		&"funnel":
+			var open: Array = []
+			var hidden: Array = []
+			for l: int in [-1, 0, 1]:
+				var blocked := false
+				for k in range(1, 6):
+					var c: Vector2i = user.cell + dfw * k + side * l
+					if not grid.has_tile(c):
+						break
+					if grid.walls.has(c) or field.surface_at(c) == &"stone":
+						blocked = true   # behind it, the wave wraps round and comes 2 ticks later
+						continue
+					(hidden if blocked else open).append(c)
+			st.append(_stage(2, open, dice))
+			st.append(_stage(4, hidden, dice))
+		&"fan":
+			var df := _axis_dir(user.cell, cell) if cell != user.cell else user.facing
+			if df == Vector2i.ZERO:
+				df = Vector2i(1, 0)
+			var across := Vector2i(df.y, df.x)
+			for r in range(1, 4):
+				var row: Array = []
+				for l in range(-r, r + 1):
+					row.append(user.cell + df * r + across * l)
+				st.append(_stage(2 * r, row, dice))
+		&"wavefront":
+			for r in range(1, 4):
+				st.append(_stage(2 * r, _ring(cell, r), dice))
+		&"closing":
+			for r in range(4, 0, -1):
+				st.append(_stage(2 + (4 - r), _ring(cell, r), dice))
+			st.append(_stage(6, [cell], s.tremor_dice2))
+		&"resonance":
+			for i in 3:
+				var col := cell + dfw * 2 * i
+				st.append(_stage(3 * (i + 1), [col - side, col, col + side], dice))
+		&"creep":
+			for k in s.tremor_n:
+				var one := _stage(2 * (k + 1), [cell], dice)
+				one["creep"] = true
+				st.append(one)
+		&"collision":
+			st.append(_stage(2, _square(cell, 1), dice))
+		&"echo":
+			var last: Variant = user.item_state.get(&"last_quake")
+			if last != null:
+				st.append(_stage(6, last["cells"], String(last["dice"]), s.tremor_share))
+	return st
+
+## The tiles a skill aimed at `cell` will cover, by its real shape: a channel's ground, a square, a Tremor sequence or move.
+## [] means the plain diamond of area_radius (and the weapon's hit cells), which the caller draws as before.
+func aim_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not ability is SkillDef:
+		return out
+	var s := ability as SkillDef
+	var raw: Array = []
+	if s.tremor_kind != &"" and s.tremor_kind != &"settle":
+		raw = _tremor_footprint(user, s, cell)
+	elif s.channel_ticks > 0 and s.ground != &"":
+		if s.channel_shape == &"beam":
+			raw = _beam_cells(user, _axis_dir(user.cell, cell))
+		else:
+			raw = _channel_cells(user, s, cell)
+	elif s.get("square") == true and s.area_radius > 0:
+		raw = _square(cell, s.area_radius)
+	for c: Vector2i in raw:
+		if grid.has_tile(c) and not out.has(c):
+			out.append(c)
+	return out
+
+## Where a Tremor skill reaches: its sequence's tiles, or the path of its stone, boulder, dash, slide or tunnel.
+func _tremor_footprint(user: Unit, s: SkillDef, cell: Vector2i) -> Array:
+	if TICK_KINDS.has(s.tremor_kind):
+		var cells: Array = []
+		for st: Dictionary in _tremor_stages(user, s, cell):
+			cells.append_array(st["cells"])
+		return cells
+	var dir := _axis_dir(user.cell, cell)
+	var out: Array = []
+	match s.tremor_kind:
+		&"stomp":
+			var d := _dir8(user.cell, cell)
+			if d == Vector2i.ZERO:
+				d = Vector2i(1, 0)
+			out = [cell, cell + d, cell + d * 2]
+		&"crag":
+			out = _square(cell, 1)
+		&"boulder":
+			var c := cell
+			for _k in Tuning.BOULDER_MAX:
+				if not _open(c):
+					break
+				out.append(c)
+				c += dir
+		&"rockslide":
+			var stones := own_stone(user)
+			if not stones.is_empty():
+				var from: Vector2i = stones[0]
+				for x: Vector2i in stones:
+					if Grid.distance(x, cell) < Grid.distance(from, cell):
+						from = x
+				var d := _axis_dir(from, cell)
+				for k in range(0, s.tremor_n + 1):
+					out.append(from + d * k)
+		&"earthen_wall":
+			for x: Vector2i in own_stone(user):
+				for k in range(0, 4):
+					out.append(x + dir * k)
+		&"pull_wall", &"push_wall":
+			var step := _axis_dir(cell, user.cell) if s.tremor_kind == &"pull_wall" else _axis_dir(user.cell, cell)
+			var c := cell
+			out.append(c)
+			for _k in 8:
+				c += step
+				if not _open(c) or c == user.cell:
+					break
+				out.append(c)
+		&"seesaw":
+			out = own_stone(user) + [cell]
+		&"dive":
+			out = _square(cell, 1)
+		&"tread":
+			var dt := dir if dir != Vector2i.ZERO else Vector2i(1, 0)
+			var across := Vector2i(dt.y, dt.x)
+			var c := user.cell
+			for _k in mini(Grid.distance(user.cell, cell), 3):
+				c += dt
+				out.append_array([c, c + dt, c + dt + across, c + dt - across])
+		&"slide":
+			var c := cell
+			out.append(c)
+			for _k in s.tremor_n:
+				c += dir
+				out.append(c)
+		&"excavation", &"shaft":
+			out = [user.cell, cell]
+		&"skew", &"cut_short":
+			out = own_tremor(user)
+		&"late_bell":
+			out = _square(cell, 1).filter(func(x: Vector2i) -> bool: return own_tremor(user).has(x))
+	return out
+
+## Tremor's board objects, ticked each tick by _tick_objects.
+func _tick_tremor_object(o: Dictionary) -> void:
+	match o["kind"]:
+		&"seq":
+			_tick_sequence(o)
+		&"boulder":
+			o["next"] = int(o["next"]) - 1
+			if int(o["next"]) <= 0:
+				o["next"] = Tuning.PULSE_TICKS
+				_boulder_roll(o)
+		&"wallmove", &"seesaw":
+			o["next"] = int(o["next"]) - 1
+			if int(o["next"]) <= 0:
+				o["next"] = 3
+				if o["kind"] == &"wallmove":
+					_wall_move(o)
+				else:
+					_seesaw(o)
+		&"dive":
+			o["next"] = int(o["next"]) - 1
+			if int(o["next"]) <= 0:
+				_dive_out(o)
+		&"slide":
+			var u: Unit = o["unit"]
+			if u == null or not u.is_alive() or int(o["left"]) <= 0:
+				board_objects.erase(o)
+				return
+			_slide(u, o["dir"], 1, null)
+			o["left"] = int(o["left"]) - 1
+		&"tunnel":
+			o["ticks"] = int(o["ticks"]) - 1
+			if int(o["ticks"]) <= 0:
+				board_objects.erase(o)
+		&"sand":
+			o["next"] = int(o["next"]) - 1
+			if int(o["next"]) <= 0:
+				var u: Unit = o["unit"]
+				var parts: Array = o["parts"]
+				if u.is_alive() and not parts.is_empty():
+					var rows: Array = [_apply_damage(o["owner"], u, int(parts.pop_front()), {"sand": true}, Ability.DamageType.PHYSICAL)]
+					rows.append_array(_take_ruptures())
+					ground_hurt.emit(rows)
+				o["next"] = 2
+				if parts.is_empty() or not u.is_alive():
+					board_objects.erase(o)
+
+## Tremor Pulse: each Pulse, small damage and 1 Fracture to every enemy on the channeler's tremor.
+func _tremor_pulse(o: Dictionary) -> void:
+	var owner: Unit = o["owner"]
+	if not channels.has(owner) or not owner.is_alive():
+		board_objects.erase(o)
+		return
+	var rows: Array = []
+	var shaking := own_tremor(owner)
+	for u: Unit in units.duplicate():
+		if u.is_alive() and u.side != owner.side and shaking.has(u.cell):
+			rows.append(_tremor_hit(owner, u, Rules.roll_dice(rng, String(o["dice"]))))
+			u.fracture_stacks = mini(u.fracture_stacks + 1, Tuning.MAX_STACKS)
+	rows.append_array(_take_ruptures())
+	if not rows.is_empty():
+		ground_hurt.emit(rows)
+		log_message.emit("%s's tremor rattles the ground" % owner.unit_name)
 
 # --- Thornweaver (docs/decisions/combat/2026-11-12-thornweaver-skills.md) -----------------------
 
@@ -2816,19 +3436,7 @@ func own_ice(user: Unit) -> Array:
 
 ## What a Bound skill starts from: the caster's channeled water or ice.
 func own_ground(user: Unit) -> Array:
-	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user) + own_brambles(user) + own_stone(user) + own_quake(user)
-
-## The Fissure and Quake zone tiles `user` holds by channeling.
-func own_quake(user: Unit) -> Array:
-	if not channels.has(user):
-		return []
-	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return Tuning.QUAKE_GROUND.has(field.surface_at(c)))
-
-## The stone tiles `user` holds by channeling: pillar and wall, raised ground, overhang.
-func own_stone(user: Unit) -> Array:
-	if not channels.has(user):
-		return []
-	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return Tuning.STONE_GROUND.has(field.surface_at(c)))
+	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user) + own_brambles(user) + own_stone(user) + own_tremor(user)
 
 ## The bramble tiles `user` holds by channeling (Bramble Patch, Hedge Line).
 func own_brambles(user: Unit) -> Array:
@@ -2887,7 +3495,8 @@ func _move_spring(unit: Unit) -> void:
 			ticks = maxi(ticks, int(field.tiles[c]["ticks"]))
 			field.tiles.erase(c)
 	var cells: Array = []
-	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	var r := int(unit.item_state.get(&"spring_r", 1))
+	for d: Vector2i in _square(Vector2i.ZERO, r).filter(func(o: Vector2i) -> bool: return absi(o.x) + absi(o.y) <= r):
 		var c := unit.cell + d
 		if grid.has_tile(c) and not grid.walls.has(c) and ticks > 0:
 			field.tiles[c] = {"id": unit.item_state[&"spring"], "ticks": ticks}
@@ -2928,12 +3537,14 @@ var wind_heading := Vector2i(1, 0)
 ## The tiles a channel holds: a crosswise wall (Fogbank, Wind Wall), else the skill's area.
 func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	match ability.get("channel_shape"):
-		&"square3":   # Quake Zone
-			var sq: Array = []
-			for x in range(-1, 2):
-				for y in range(-1, 2):
-					sq.append(cell + Vector2i(x, y))
-			return sq
+		&"wall2":   # Stone Wall: 2 tiles across the line from the caster
+			var dw := _axis_dir(user.cell, cell)
+			return [cell, cell + (Vector2i(dw.y, dw.x) if dw != Vector2i.ZERO else Vector2i(0, 1))]
+		&"shove2":   # Shove: the tile and the next one the way it points
+			var ds := _axis_dir(user.cell, cell)
+			return [cell, cell + (ds if ds != Vector2i.ZERO else Vector2i(1, 0))]
+		&"tremor2":   # Tremor Pulse: within 2 of the caster, moving with it
+			return _square(user.cell, 2).filter(func(c: Vector2i) -> bool: return Grid.distance(c, user.cell) <= 2)
 		&"square2":   # Tide Pool
 			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
 		&"line4_at":   # Hedge Line: 4 tiles from the aimed tile, on away from the caster
@@ -2984,7 +3595,7 @@ func _fog_between(from: Vector2i, to: Vector2i) -> bool:
 
 ## Wind Wall: its wall strictly between two tiles.
 func _wind_wall_between(from: Vector2i, to: Vector2i) -> bool:
-	return _surface_between(from, to, &"wind_wall") or (field != null and field.surface_at(to) == &"overhang") or _slab_covers(unit_at(to))   # Overhang, Shield Slab
+	return _surface_between(from, to, &"wind_wall")
 
 func _surface_between(from: Vector2i, to: Vector2i, id: StringName) -> bool:
 	if field == null or from == to:
@@ -3391,8 +4002,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	_after_fire(user, ability, victims)
 	_after_mend(user, ability, victims)
 	_after_thorn(user, ability, victims)
-	_after_earth(user, ability, victims)
-	_after_quake(user, ability, victims)
+	_after_tremor(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -3536,6 +4146,8 @@ func _tick_objects() -> void:
 				o["ticks"] -= 1
 				if o["ticks"] <= 0:
 					board_objects.erase(o)
+			&"seq", &"boulder", &"wallmove", &"seesaw", &"dive", &"slide", &"tunnel", &"sand":
+				_tick_tremor_object(o)
 			&"drift", &"front", &"wildfire", &"tremor":
 				o["next"] -= 1
 				if o["next"] <= 0:
@@ -3790,16 +4402,20 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 			cells.append(c)
 	field.revision += 1
 	channels[user] = cells
-	user.item_state[&"cast_spell"] = true   # Caster Hunter
 	if ability.get("tremor") == true:   # Tremor Pulse
 		board_objects.append({"kind": &"tremor", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": Tuning.TREMOR_DICE})
-	_disrupt(user)
+	if ability.get("channel_shape") == &"shove2":   # Shove: the units on it now go, the way it points
+		user.item_state[&"shove_dir"] = _axis_dir(user.cell, cell) if cell != user.cell else Vector2i(1, 0)
+		for c: Vector2i in cells:
+			if unit_at(c) != null:
+				_enter_ground(unit_at(c))
 	if ability.get("channel_shape") == &"freeze":
 		user.item_state[&"thaw"] = cells.duplicate()   # turns back to water when the channel ends
 	else:
 		user.item_state.erase(&"thaw")
-	if ability.get("channel_shape") == &"spring":
-		user.item_state[&"spring"] = element   # the water or light follows its walk
+	if ability.get("channel_shape") in [&"spring", &"tremor2"]:
+		user.item_state[&"spring"] = element   # the water, light or tremor follows its walk
+		user.item_state[&"spring_r"] = 2 if ability.get("channel_shape") == &"tremor2" else 1
 	else:
 		user.item_state.erase(&"spring")
 	if ability.get("hedge") == true:
@@ -3850,18 +4466,6 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
-		&"burrow":   # Burrow: underground to a free tile, past anything between
-			if not _free_tile(cell):
-				log_message.emit("Burrow needs a free tile")
-				return false
-			dest = cell
-		&"to_own_stone":   # Stone Step: a free tile of your stone (up on a pillar) or next to it
-			var near := own_stone(user).any(func(c: Vector2i) -> bool: return Grid.distance(c, cell) <= 1)
-			if not near or unit_at(cell) != null or down_at(cell) != null or not grid.has_tile(cell) or grid.walls.has(cell) \
-					or (field.surface_at(cell) == &"stone" and not own_stone(user).has(cell)):
-				log_message.emit("Stone Step needs a free tile of your stone or next to it")
-				return false
-			dest = cell
 		&"to_own_fire":   # Ember Step
 			if not own_fire(user).has(cell) or not _free_tile(cell):
 				log_message.emit("Ember Step needs a free tile of your fire")
@@ -4095,7 +4699,7 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf", &"hold", &"barbed", &"slab", &"tremor_share":
+		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf", &"hold", &"barbed":
 			user.guards[kind] = n
 		&"grapple":   # Grapple: the enemy next to it, held
 			if ally != null and ally != user and ally.side != user.side:
@@ -4182,8 +4786,6 @@ func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
 			if u != victim and u.is_alive() and u.side == victim.side and (tie == null or Grid.distance(u.cell, victim.cell) < Grid.distance(tie.cell, victim.cell)):
 				tie = u
 		victim.item_state[&"linked_to"] = tie
-	if Tuning.status_family(id) == &"shaken" and Tuning.status_tier(id) >= 2:
-		_end_channel(victim, "loses its channel")   # Shaken II / III
 	if Tuning.status_family(id) == &"sunk":
 		victim.height = _height_of(victim)
 	if Tuning.status_family(id) == &"tangled":   # tied to the nearest other unit of its side
@@ -4220,9 +4822,15 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		_apply_damage(attacker, burden[0], int(burden[1]), {"burden": true}, damage_type)
 	if amount > 0 and (victim.has_status(Tuning.STATUS_STONEFORM) or victim.has_status(&"petrified_3")):
 		amount = ceili(amount / 2.0)   # Stoneform, Petrified III: half damage
+	if amount > 0 and damage_type == Ability.DamageType.PHYSICAL and victim.has_status(Tuning.STATUS_HOURGLASS) and not info.get("sand", false):
+		amount = _hourglass(attacker, victim, amount)
 	var taken := ItemEffects.before_hit(attacker, victim, amount, damage_type)
 	amount = taken["amount"]
 	var report := victim.take_damage(amount, damage_type, attacker, taken["no_stacks"])
+	if info.get("fracture_physical", false) and int(report.get("stacks_gained", 0)) > 0:   # Tremor: the stacks are Fracture
+		var gained := int(report["stacks_gained"])
+		victim.armor_shred_stacks = maxi(victim.armor_shred_stacks - gained, 0)
+		victim.fracture_stacks = mini(victim.fracture_stacks + gained, Tuning.MAX_STACKS)
 	damage_dealt.emit(attacker, victim, amount, info)
 	# Two short lines instead of one long one: what was rolled, then what it did.
 	var who := victim.unit_name
@@ -4612,6 +5220,8 @@ func _tick_ground() -> void:
 	if field.revision != before:
 		_ground_changed()
 
+var _shoving := false   # Shove: no shove from inside a shove
+
 ## Fire hurts; the rest set a status. `standing` = a turn starting here rather than a step onto it.
 func _enter_ground(unit: Unit, standing := false) -> void:
 	if field.surface_at(unit.cell) == &"light":   # nobody in light is Obscured or Concealed
@@ -4631,8 +5241,21 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 			unit.add_status(Tuning.STATUS_WET, Tuning.GROUND_STATUS_TURNS)
 		&"smoke", &"thick_smoke":
 			unit.add_status(Tuning.STATUS_OBSCURED, Tuning.GROUND_STATUS_TURNS)
-		&"fissure":
-			unit.add_status(&"unsteady_1", 1)   # a Fissure: Unsteady I
+		&"knock":   # Bedrock Knock's ring
+			var k: Variant = knock_tiles.get(unit.cell)
+			if k != null and not standing:
+				var rows: Array = [_tremor_hit(k[0], unit, Rules.roll_dice(rng, String(k[1])))]
+				rows.append_array(_take_ruptures())
+				ground_hurt.emit(rows)
+		&"shove":   # Shove: 2 tiles the way its channel points
+			if not _shoving:
+				for g: Unit in channels.keys():
+					if (channels[g] as Array).has(unit.cell) and g.item_state.has(&"shove_dir"):
+						_shoving = true
+						_slide(unit, g.item_state[&"shove_dir"], 2, g)
+						_shoving = false
+						log_message.emit("%s is shoved" % unit.unit_name)
+						break
 		&"brambles":
 			if not unit.has_status(Tuning.STATUS_BRIAR_WARD):   # standing in them, or stepping in
 				unit.add_status(Tuning.STATUS_RESTRAINED, 1)
@@ -4648,6 +5271,8 @@ func _stand_on_ground(unit: Unit) -> void:
 
 ## Carries out what AiBrain scores best: move, act, and again if it can pay. Every way out ends the turn.
 func _run_ai(unit: Unit) -> void:
+	if idle_units.has(unit):
+		return   # a Sandbox dummy never acts
 	await _pace(AI_DELAY)
 	if state == State.ENDED or current != unit:
 		return

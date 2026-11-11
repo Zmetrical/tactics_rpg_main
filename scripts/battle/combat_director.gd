@@ -1320,6 +1320,42 @@ func _make_float_text() -> Node3D:
 	l.outline_render_priority = 9
 	return l
 
+## Tremor, in the same look as every other spell (Battle.tremor_props, Battle.tremor_landed): a pending object (a boulder, a
+## cairn, a rolling disc or slab, a rock about to fall, a diver's exit) is a rune circle on its tile in earth colour, as a
+## charging spell's caster gets one; a hit lands as the tiles flashing, debris and a shockwave ring, like a spell's impact.
+const TREMOR_COLOR := Color(0.85, 0.55, 0.25)
+var _tremor_circles: Array[MeshInstance3D] = []
+var _tremor_shown: Array = []
+
+func show_tremor(props: Array) -> void:
+	if stage == null or props == _tremor_shown:
+		return
+	_tremor_shown = props.duplicate(true)
+	for mi: MeshInstance3D in _tremor_circles:
+		_fade_out_free(mi, 0.15, &"circle")
+	_tremor_circles.clear()
+	for p: Dictionary in props:
+		_tremor_circles.append(_magic_circle(stage.cell_top(p["cell"]), TREMOR_COLOR, 0.5))
+
+func tremor_hit(cells: Array) -> void:
+	if stage == null or battle == null or cells.is_empty():
+		return
+	var sum := Vector2.ZERO
+	var far := 0.0
+	for c: Vector2i in cells:
+		sum += Vector2(c)
+		_flash_tile(c, TREMOR_COLOR, 0.5, 0.7)
+	var mid := sum / cells.size()
+	for c: Vector2i in cells:
+		far = maxf(far, Vector2(c).distance_to(mid))
+	var center := Vector2i(roundi(mid.x), roundi(mid.y))
+	if battle.grid.has_tile(center):
+		_ring(stage.cell_top(center), TREMOR_COLOR, 0.3, maxf(far + 0.5, 0.8), 0.4)
+	for i in mini(cells.size(), 8):   # debris from a few of the tiles
+		var c: Vector2i = cells[i * cells.size() / mini(cells.size(), 8)]
+		if battle.grid.has_tile(c):
+			_burst(stage.cell_top(c) + Vector3(0.0, 0.15, 0.0), TREMOR_COLOR, cells.size() <= 2)
+
 ## Fades `node` out, then returns it to the pool under `kind` (&"circle" or &"quad").
 func _fade_out_free(node: MeshInstance3D, time: float, kind: StringName) -> void:
 	if not is_instance_valid(node):

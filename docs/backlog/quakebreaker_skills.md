@@ -31,7 +31,46 @@ The Quakebreaker: the caster-breaker. Quakes that tear the ground and build Frac
 | Shatter Focus | Stack payoff | Spends Fracture: 1-2 stacks Shaken I, 3-4 Shaken II, 5 Shaken III |
 | Faultfinder | Stack payoff | Spends Fracture: 1-2 stacks Cracked I, 3 or more Cracked II |
 
-## Tiered proposal (Claude, 2026-11-12, for the owner's check)
+**The Tremor school (owner, 2026-11-12):** mid range, heavy cooldowns, friendly fire and tick sequences. A magic class (WIS) whose damage is physical: Physical Armor takes it, but its hits build Fracture, not Armor Shred. A tick-sequence hit is telegraphed and lands with no roll: step out of it to dodge. Tremor cooldowns sit at 3 to 4 and are exempt from the catalog's 2.0 average (they keep their own, about 3).
+
+## Rework (owner, 2026-11-12): the skills that replace the list above
+
+**The Quakebreaker:** mid range, big areas that hit every unit on their tiles, heavy cooldowns, waves and tick sequences, and Instants that fire off its own waves. Ground and sand-time. The owner's list is the full list; the numbers are Claude's proposal, for the owner's check. A tier raises one number (+1 Energy a tier). A **wave** is any of the Quakebreaker's tick-sequence hits.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rattle | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 4 | 1d4 and 1 Fracture to every unit in a 3x3, allies too | 1d6 | 1d8 | Damage |
+| Dive | Mobility, Tick | 1 | 2 | 1 / 2 / 3 | 3 | 4 | Go underground (no one can target you, you can't act) and burst out on the tile 6 ticks later: 1d6 to every unit next to it | 1d8 | 1d10 | Damage |
+| Heavy Tread | Mobility | 1 | 2 | 1 / 2 / 3 | 3 | 3 | Dash up to 3 tiles in a line, leaving rubble; at each step, 1d4 to the units on the tile ahead and the two beside it | 1d6 | 1d8 | Damage |
+| Slide | Displacement, Tick | 1 | 1 | 1 / 2 / 3 | 3 | 4 | A unit slides 2 tiles away from you, one tile a tick | 3 tiles | 4 tiles | Tiles |
+| Bedrock Knock | Spell, Tick | 2 | 2 | 1 / 2 / 3 | 3 | Self | A ring 3 from you rises for 6 ticks: 1d4 to a unit on it now or stepping on it. The centre is safe | 1d6 | 1d8 | Damage |
+| Counter-Tide | Spell, Wave | 2 | 2 | 1 / 2 / 3 | 3 | A line of 6 | A wave runs down the line, a tile a tick: 1d8 to each unit it passes. If it reaches a wall or stone, it runs back for half | 1d10 | 1d12 | Damage |
+| Funnel Wave | Spell, Wave | 2 | 2 | 1 / 2 / 3 | 4 | A 3-wide band of 5 | A wave 3 wide runs out from you: 1d8 to each unit in it at +2 ticks. A unit behind a wall or stone is hit at +4 instead of being safe | 1d10 | 1d12 | Damage |
+| Fan Quake | Spell, Wave | 2 | 2 | 2 / 3 / 4 | 4 | Self | A cone grows the way you face: radius 1 at +2, 2 at +4, 3 at +6 ticks, 1d8 to each unit as it reaches them | 1d10 | 1d12 | Damage |
+| Wavefront | Spell, Wave | 1 | 2 | 1 / 2 / 3 | 3 | 5 | A ring spreads from a tile: radius 1 at +2, 2 at +4, 3 at +6 ticks, 1d8 to each unit it passes over | 1d10 | 1d12 | Damage |
+| Closing Fault | Spell, Wave | 2 | 2 | 2 / 3 / 4 | 4 | 5 | A ring 4 from a tile closes in, one radius every tick from +2: 1d6 on each ring, 3d6 on the centre at +6 | 1d8 / 3d8 | 1d10 / 3d10 | Damage |
+| Resonance Trap | Spell, Wave | 2 | 2 | 1 / 2 / 3 | 3 | 5 | Three 1x3 columns 2 tiles apart, from the tile the way you pick, at +3, +6 and +9 ticks: 1d8 each | 1d10 | 1d12 | Damage |
+| Creeping Fault | Spell, Wave | 1 | 2 | 1 / 2 / 3 | 3 | 5 | A crack grows from a tile 1 tile every 2 ticks, 3 tiles long, bending toward the nearest unit: 1d8 to the unit on each new tile | 4 tiles | 5 tiles | Length |
+| Collision Waves | Spell, Wave | 2 | 2 | 2 / 3 / 4 | 4 | 5 | Two waves meet on a tile at +2 ticks and erupt: 3d8 to every unit within 1 | 3d10 | 3d12 | Damage |
+| Tremor Pulse | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Self | Channel your tremor on the tiles within 2 of you, moving with you, 20 ticks: each Pulse, 1d4 and 1 Fracture to each enemy on it. It is the Quakebreaker's ground | 30 ticks | 40 ticks | Duration |
+| Excavation | Utility | 1 | 2 | 1 / 2 / 3 | 4 | 6 | A tunnel from your tile to a tile within 6, past walls and cliffs, 20 ticks. An ally stepping on one end comes out at the other | 8 | 10 | Range |
+| Shaft | Utility | 1 | 1 | 1 / 2 / 3 | 3 | 2 | A short tunnel from your tile to a tile of another height within 2, 20 ticks | 30 ticks | 40 ticks | Duration |
+| Skew | Bound | 2 | 1 | 1 / 2 / 3 | 3 | Your tremor | A charge or wave landing on your tremor shifts 1 tile the way you pick | 2 tiles | 3 tiles | Tiles |
+| Cut Short | Bound | 2 | 1 | 1 / 2 / 3 | 4 | Your tremor | Every charge and wave landing on your tremor lands now, at half damage | 60% | 75% | Share |
+| Late Bell | Bound | 1 | 1 | 1 / 2 / 3 | 3 | Your tremor | Every charge and wave landing in a 3x3 of your tremor lands 3 ticks later | 4 ticks | 5 ticks | Ticks |
+| Echo Quake | Spell, Tick | 2 | 1 | 1 / 2 / 3 | 4 | Your last quake | Your last tick sequence's tiles are hit again 6 ticks later, at half its damage, allies too | 75% | Full | Share |
+| Grab | Instant, Wave | 1 | 1 | 1 / 2 / 3 | 3 | Your waves | When your wave hits an enemy, pull it 1 tile toward you | 2 tiles | 3 tiles | Tiles |
+| Pillar | Instant, Wave | 2 | 1 | 1 / 2 / 3 | 3 | Your waves | When your wave hits an enemy, a stone rises on the tile behind it for 20 ticks | 30 ticks | 40 ticks | Duration |
+| Calcify | Instant, Wave | 2 | 1 | 1 / 2 / 3 | 3 | Your waves | When your wave hits a unit with Fracture, spend 1: it is Rooted (can't walk) through its next turn | 1d4 too | 1d6 too | Damage |
+| Settle Down | Restore | 1 | 1 | 1 / 2 / 3 | 3 | 4 | An ally loses 2 Fracture | 3 | All | Stacks |
+| Hourglass Armor | Guard | 2 | 1 | 1 / 2 / 3 | 4 | 4 | Until its next turn, an ally's next physical hit of 10 or more is split in three and lands over 6 ticks | 8 or more | 6 or more | Threshold |
+
+- **Instants from waves** need no channel: they fire, as a reaction, when one of the Quakebreaker's own waves hits. Like Disrupt, they fire on their own when the Quakebreaker can pay the reaction.
+- **Charge modifiers** (Skew, Cut Short, Late Bell) act on enemy charged spells and on waves, either side's.
+- **Cut:** every Quakebreaker skill not on this list (Fissure, Quake Zone, Fault Spike, Edge Collapse, Fault Line, Epicenter, Aftershock, Grind, Caster Hunter, Barrier Breaker, Disrupt, Groundbreaker, Upend, Burrow, Seismic Lag, Shared Tremor, Shatter Focus, Faultfinder). Fault Spike moves to the Earthshaper.
+- **Statuses:** Rooted is new. Unsteady, Shaken, Cracked and the Fissure, Quake zone, Overhang and sunken grounds go if no skill uses them.
+
+## Tiered proposal (Claude, 2026-11-12): superseded by the rework above
 
 Ranks, costs, cooldowns and tiers for the 20 ideas, to `docs/combat/skill_design.md` rules 7 and 8: only stack payoffs put a bad status on, a tier raises one number (+1 Energy a tier), Ground skills channel (the tier raises the duration). Bound skills work from the Quakebreaker's own Fissure or Quake Zone, at normal AP. Magic: WIS. Cooldowns sit at 2 where they can, so the catalog's 2.3 average holds.
 

@@ -342,39 +342,24 @@ var restrained_steps := 0
 ## Barbs: a magic skill whose stacks are Armor Shred, not Fracture.
 var shreds_armor := false
 
-## --- Earthshaper batch (docs/decisions/combat/2026-11-12-earthshaper-skills.md) ---
-## Shrapnel: aimed at a tile of the caster's stone, which breaks.
+## --- Tremor rework (docs/decisions/combat/2026-11-12-tremor-rework.md) ---
+## Tremor's damage is physical but builds Fracture (set for every Tremor skill by the catalog).
+var fracture_physical := false
+## Shrapnel, Pull Wall, Push Wall: aimed at a tile of the caster's stone; stone_min / stone_max: how far that stone may be from it.
 var aim_own_stone := false
-## Rockslide: units on the caster's raised ground slide this many tiles, toward the aimed tile's side.
-var rockslide := 0
-## Boulder: the first unit on the line toward the aim is hit and pushed 1 tile.
-var boulder := false
-## Collapse: the target's tile sinks one level for this many ticks.
-var sinks_tile := 0
-## Earthen Lift: the ally steps to a free tile beside it, which rises one level for this many ticks.
-var lifts := 0
-## Rift: units within 1 of a 4-tile line from the caster are pushed this many tiles away from it.
-var rift := 0
-
-## --- Quakebreaker batch (docs/decisions/combat/2026-11-12-quakebreaker-skills.md) ---
-## Fault Line: every unit on a 5-tile line from the caster toward the aim. quake_mark: the caster remembers the tiles for Aftershock.
-var quake_line := false
-var quake_mark := false
-## Aftershock: the caster's last quake again, at this share of its dice.
-var aftershock := 0.0
-## Edge Collapse: units within this many tiles of the caster's Fissure are pulled 1 tile onto it.
-var edge_pull := 0
-## Seismic Lag: every enemy in the caster's Quake zone.
-var quake_enemies := false
-## Tremor Pulse: a channel that hits enemies near the caster each Pulse.
+var stone_min := 0
+var stone_max := 0
+## Tremor Pulse: a channel that hits enemies on the caster's tremor each Pulse.
 var tremor := false
-## Caster Hunter: die steps up on a unit that cast a spell since its last turn. Barrier Breaker: doubled on Magic Barrier, no further.
-var hunts_casters := 0
-var barrier_breaker := false
-## Groundbreaker: channeled tiles within this square radius of the aim are torn up.
-var breaks_ground := 0
-## Upend: only at an enemy on higher ground; it is thrown 1 tile down.
-var upends := false
+## A Tremor skill with its own behaviour (Battle._use_tremor): a tick sequence, a moving stone, a tunnel, a charge modifier.
+var tremor_kind: StringName = &""
+## Its tiered number (tiles, ticks, stacks, threshold), its tiered share, and a second dice (Ripple Spike's ring, Closing Fault's
+## centre, Crag Toss's lone-target bonus).
+var tremor_n := 0
+var tremor_share := 0.0
+var tremor_dice2 := ""
+## Fault Spike: only at a unit standing on rubble.
+var needs_on_rubble := false
 
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:

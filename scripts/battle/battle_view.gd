@@ -283,6 +283,7 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	battle.ground_changed.connect(_on_ground_changed)
 	battle.prop_destroyed.connect(func(cells: Array) -> void: stage.hide_props_at(cells))
 	battle.ground_hurt.connect(director.apply_results)
+	battle.tremor_landed.connect(director.tremor_hit)
 	battle.unit_downed.connect(func(u: Unit) -> void:
 		stage.set_unit_down(u, true)
 		hud.unit_stats_changed.emit(u))
@@ -1280,18 +1281,30 @@ func _rebuild_highlights() -> void:
 						if grid.is_aim_tile(c) and Rules.legal_aim(cur, a, cur.cell, c):
 							colors[c] = range_color
 					if grid.can_aim_at(hover_cell) and Rules.legal_aim(cur, a, cur.cell, hover_cell):
-						for c: Vector2i in grid.heights.keys():
-							if grid.is_aim_tile(c) and Grid.distance(hover_cell, c) <= maxi(a.area_radius, a.effect_radius):
-								colors[c] = aim_color
-						for c: Vector2i in Rules.hit_cells(cur, a, cur.cell, hover_cell):   # a weapon's shape
-							if grid.is_aim_tile(c):
-								colors[c] = aim_color
+						var shaped := battle.aim_cells(cur, a, hover_cell)   # the skill's real shape: a line, wall, square, sequence
+						if not shaped.is_empty():
+							for c: Vector2i in shaped:
+								if grid.is_aim_tile(c):
+									colors[c] = aim_color
+						else:
+							for c: Vector2i in grid.heights.keys():
+								if grid.is_aim_tile(c) and Grid.distance(hover_cell, c) <= maxi(a.area_radius, a.effect_radius):
+									colors[c] = aim_color
+							for c: Vector2i in Rules.hit_cells(cur, a, cur.cell, hover_cell):   # a weapon's shape
+								if grid.is_aim_tile(c):
+									colors[c] = aim_color
+						if a.get("aims_tile") != true:
+							for u: Unit in battle.victims_at(cur, a, hover_cell):   # whoever a unit-picking shape takes (Triage, Mend Chain, a cone)
+								colors[u.cell] = aim_color
 		colors[cur.cell] = HL_CURRENT
 	if battle != null:
 		_charge_highlights(colors)
 	for u: Unit in _react_pick:
 		colors[u.cell] = HL_OPPORTUNITY
 	stage.set_highlights(colors)
+	if battle != null:
+		director.show_tremor(battle.tremor_props())
+		stage.set_cast_labels(battle.tremor_marks())   # ticks left over each tile a Tremor sequence will hit
 
 ## Charging spells paint over walk and range tiles, so a tile about to be hit never reads as safe. Only the aim under the cursor stays on top.
 func _charge_highlights(colors: Dictionary) -> void:
@@ -1301,6 +1314,9 @@ func _charge_highlights(colors: Dictionary) -> void:
 				colors[c] = HL_PENDING
 	for cast: Battle.PendingCast in battle.pending_casts:
 		colors[cast.caster.cell] = HL_CHARGER
+	for c: Vector2i in battle.sequence_cells():   # Tremor's tick sequences, boulders and dives: about to be hit
+		if not colors.get(c) in [HL_AREA, HL_MOVE_TARGET, HL_SPELL_ECHO, HL_SPELL_PATH]:
+			colors[c] = HL_PENDING
 
 ## The walk's AP shows on the ground: the further it costs, the fainter the blue.
 func _reach_color(ap_cost: float) -> Color:

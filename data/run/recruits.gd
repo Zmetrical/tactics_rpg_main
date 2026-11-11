@@ -12,7 +12,7 @@ const TABLE := [
 	{"name": "Sera", "unit": "res://data/units/mage.tres", "skill": &"cinder_dart"},
 	{"name": "Odo", "unit": "res://data/units/mage.tres", "skill": &"frost_dart"},
 	{"name": "Lume", "unit": "res://data/units/acolyte.tres", "skill": &"soft_mend"},
-	{"name": "Garth", "unit": "res://data/units/acolyte.tres", "skill": &"stone_fist"},
+	{"name": "Garth", "unit": "res://data/units/acolyte.tres", "skill": &"pebble_toss"},
 ]
 ## More people, once the first ending has been seen (Profile).
 const EXTRA := [

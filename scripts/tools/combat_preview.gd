@@ -32,6 +32,7 @@ const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
 const ITEMS := "res://data/items"
@@ -550,7 +551,12 @@ func _setup_arena() -> void:
 	if choice["other"] != "None":
 		units.append(_unit("goblin", Unit.Side.ENEMY, TARGET_CELL + (Vector2i(1, 0) if choice["other"] == "Behind target" else Vector2i(0, 1)), grid))
 	if choice["ally"] == "Yes" or _is_support(ab):
-		units.append(_unit("fighter", Unit.Side.PLAYER, at + Vector2i(0, 1), grid))
+		var ally := _unit("fighter", Unit.Side.PLAYER, at + Vector2i(0, 1), grid)
+		ally.hp = maxi(ally.max_hp / 2, 1)   # something for a heal, a cleanse or a buff to show
+		ally.physical_armor = 0
+		ally.statuses[&"restrained"] = 2
+		ally.statuses[&"guarded"] = 2
+		units.append(ally)
 	if choice["foe"] == "Yes":
 		units.append(_unit("goblin", Unit.Side.ENEMY, at + Vector2i(0, -1), grid))
 	stage = Stage3D.new()
@@ -665,7 +671,75 @@ func _is_support(ab: Ability) -> bool:
 func _aim_cell(ab: Ability) -> Vector2i:
 	if ItemEffects.ON_SELF.has(ab.item_effect):
 		return attacker.cell
-	return attacker.cell + Vector2i(0, 1) if _is_support(ab) else TARGET_CELL
+	if _is_support(ab):
+		return attacker.cell + Vector2i(0, 1)
+	if _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone") or _flag(ab, "aim_own_ice"):
+		return _own_ground_near(TARGET_CELL)   # Flame Burst, Thorn Burst, Shrapnel: a tile of the caster's ground
+	var moves: Variant = ab.get("moves_user")
+	if moves != null and moves != &"":
+		var own := _own_ground_near(TARGET_CELL)
+		return own if moves in [&"to_own_fire", &"to_own_stone", &"glide"] and own.x != -999 else _free_near(TARGET_CELL)
+	if ab.get("guard") != null and ab.get("guard") != &"" or (ab.range_tiles == 0 and ab.get("weapon_dice") != true):
+		return attacker.cell   # a guard, or a skill around the caster
+	if ab.get("aims_tile") == true and ab.get("ground") == &"stone":
+		return _free_near(TARGET_CELL)   # a pillar or wall doesn't rise under a unit
+	return TARGET_CELL
+
+func _flag(ab: Ability, key: String) -> bool:
+	return ab.get(key) == true
+
+## A free tile beside `c`, the attacker's side first.
+func _free_near(c: Vector2i) -> Vector2i:
+	for d: Vector2i in [Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0)]:
+		if battle._free_tile(c + d):
+			return c + d
+	return c
+
+## The tile of the attacker's channeled ground nearest `c`, or (-999, -999).
+func _own_ground_near(c: Vector2i) -> Vector2i:
+	var best := Vector2i(-999, -999)
+	for g: Vector2i in battle.own_ground(attacker):
+		if best.x == -999 or Grid.distance(g, c) < Grid.distance(best, c):
+			best = g
+	return best
+
+## Skills the plain resolve can't show: tiles, the caster's own tile, channels, moves, guards and Bound skills go through the real use.
+func _needs_real_use(ab: Ability, victims: Array) -> bool:
+	if ab is SkillDef:
+		return true   # a skill's riders (cleanses, pulls, lifts, ground) run only on the real path
+	if victims.is_empty() or ab.get("aims_tile") == true or ab.get("bound") == true or int(ab.get("channel_ticks") if ab.get("channel_ticks") != null else 0) > 0:
+		return true
+	var moves: Variant = ab.get("moves_user")
+	var guard: Variant = ab.get("guard")
+	return (moves != null and moves != &"") or (guard != null and guard != &"") or ab.range_tiles == 0 or ab.charge_speed > 0
+
+## A Bound skill (or one aimed at the caster's ground) needs that ground down: channel the archetype's first Ground skill first,
+## around the ally for a support skill, else beside the target.
+func _prep_ground(ab: Ability) -> void:
+	var needs := _flag(ab, "bound") or _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone") 			or _flag(ab, "needs_in_grove") or _flag(ab, "grove_allies") or int(ab.get("rockslide") if ab.get("rockslide") != null else 0) > 0 			or int(ab.get("edge_pull") if ab.get("edge_pull") != null else 0) > 0 or _flag(ab, "quake_enemies") or _flag(ab, "harvest")
+	var moves: Variant = ab.get("moves_user")
+	if moves in [&"to_own_fire", &"to_own_stone", &"glide"]:
+		needs = true
+	if not needs or not battle.own_ground(attacker).is_empty() or not ab is SkillDef:
+		return
+	var ground: SkillDef = null
+	for s: SkillDef in SkillCatalog.all():
+		if s.archetype == (ab as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"" and not s.tremor:
+			if ab.get("rockslide") != null and int(ab.get("rockslide")) > 0 and s.ground != &"raised":
+				continue   # Rockslide wants raised ground
+			if (_flag(ab, "quake_enemies") and s.ground != &"quake") or (int(ab.get("edge_pull") if ab.get("edge_pull") != null else 0) > 0 and s.ground != &"fissure"):
+				continue
+			ground = s
+			break
+	if ground == null:
+		return
+	var center := attacker.cell + Vector2i(0, 1) if _is_support(ab) else TARGET_CELL
+	if ground.ground == &"stone":
+		center = _free_near(TARGET_CELL)
+	elif ground.ground == &"raised" or ground.ground == &"quake":
+		center = TARGET_CELL   # the target stands on it
+	battle._start_channel(attacker, ground, center)
+	_log("(First: %s, so %s has its ground.)" % [ground.display_name, ab.display_name])
 
 
 ## The picked item goes in Main 1 as a full stack, so a consumable can be used again. An item with an active is the attacker's;
@@ -688,12 +762,13 @@ func use() -> void:
 		_log("On cooldown: %d more turn(s). Press Next turn." % attacker.cooldown_left(ab))
 		_show_log()
 		return
-	var cell := _aim_cell(ab)
 	var is_item := ab.item_effect != &""   # an item's active finds its own targets, and spends its AP and its stack itself
+	if not is_item:
+		_prep_ground(ab)
+	var cell := _aim_cell(ab)
 	var victims: Array = [] if is_item else battle.victims_at(attacker, ab, cell)
-	if not is_item and victims.is_empty():
-		_log("No valid target for %s here." % ab.display_name)
-		_show_log()
+	if not is_item and _needs_real_use(ab, victims):
+		_real_use(ab, cell)
 		return
 	attacker.ap = attacker.max_ap
 	if not is_item:
@@ -713,6 +788,30 @@ func use() -> void:
 	if not director.busy:
 		_on_finished()
 
+
+## A tile, self, channel, move, guard, Bound or charged skill: the real Battle.use_ability, with full AP and Energy. A charge lands at once.
+func _real_use(ab: Ability, cell: Vector2i) -> void:
+	attacker.ap = attacker.max_ap
+	attacker.battery.clear()
+	for i in Tuning.BATTERY_SLOTS:
+		attacker.add_energy()
+	battle.current = attacker
+	battle.state = Battle.State.WAIT_INPUT
+	_log("--- %s ---" % ab.display_name)
+	use_button.disabled = true
+	director.clear_rolls()
+	var d := cell - attacker.cell
+	var dir := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+	if not battle.use_ability(attacker, ab, cell, false, null, dir if dir != Vector2i.ZERO else Vector2i(1, 0)):
+		_log("Nothing happened: the reason is above.")
+		use_button.disabled = false
+		_show_log()
+		return
+	if battle.is_charging(attacker):
+		battle._resolve_cast(battle.pending_cast_of(attacker))   # a charge lands at once here
+	_draw_ground()
+	if not director.busy:
+		_on_finished()
 
 func _on_finished() -> void:
 	use_button.disabled = false

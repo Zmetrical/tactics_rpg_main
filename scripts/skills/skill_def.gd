@@ -26,6 +26,11 @@ var push_tiles := 0
 var pull_tiles := 0
 var spd_down := 0
 var challenges := false
+## A push that something blocks stops the unit early. True: it takes the bump (PUSH_BUMP_DAMAGE) too. False: no bump,
+## for skills that don't say so (docs/backlog/vanguard_skills.md, "Rules for all control skills").
+var push_bumps := true
+## The area is centred on the user, who is not in it: aimed at its own tile (Explosive Breach).
+var around_self := false
 ## Swaps places with the ally aimed at, in a clear straight line, with no opportunity attacks (Battle._swap).
 var swaps := false
 ## Leaps to the free tile next to the target nearest the user, up to Move - 1 tiles, over units and gaps, then strikes (Battle._leap_tile).
@@ -71,6 +76,31 @@ var stack_table: Array = []
 ## The target needs at least this many stacks for the skill to be aimed at it. Kept unless `spends_needed_stacks`.
 var needs_stacks := 0
 var spends_needed_stacks := false
+
+## --- Sentinel batch (docs/decisions/combat/2026-11-11-sentinel-skills.md) ---
+## Rolls the wielded weapon's dice and bonus in place of `damage_dice`, `die_steps` steps up (+2 sides each) or down (Rules.dice_of).
+var weapon_dice := false
+var die_steps := 0
+## Leaps (`leaps`) this many tiles farther than Move - 1.
+var leap_bonus := 0
+## The user restores Armor equal to half the damage it dealt, at most this much (Bastion Blow). 0 = none.
+var armor_from_damage := 0
+## Each unit hit restores this much Armor, up to its max (Hold Fast). "" = none.
+var restore_armor_dice := ""
+## around_self: the user is in its own area too (Hold Fast).
+var includes_self := false
+## The user can't walk for the rest of this turn (Hold Fast, Shore Up).
+var roots_user := false
+## A guard the user keeps until its next turn (Battle._set_guard): &"burden", &"wall", &"vigil" or &"watch", and its number.
+var guard: StringName = &""
+var guard_amount := 0
+## An Instant that answers a hit (Battle hit windows): &"self" when the user was hit in melee (Counter Cut), &"ally" when an
+## ally within its weapon's reach was (Reprisal). It can only be aimed at the attacker.
+var retaliates: StringName = &""
+## The +% a retaliation deals when the user hasn't moved this turn (Counter Cut).
+var still_bonus := 0.0
+## A support skill aimed at an ally also reaches this many more allies within its range, the most worn first (Shore Up).
+var extra_allies := 0
 
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:

@@ -16,10 +16,11 @@ const NOT_APPLICABLE := -1
 static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, all_units: Array = []) -> Dictionary:
 	# Advantage on an attack, or the weapon's condition on a save or auto ability, raises the damage one step.
 	var stepped := mode == Rules.Mode.ADV if ability.roll == Ability.Roll.ATTACK else Rules.weapon_condition(attacker, defender, ability, all_units) != ""
-	var dice := _parse_dice(Rules.step_dice(ability.damage_dice) if stepped else ability.damage_dice)
-	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability)
+	var own := Rules.dice_of(attacker, ability)
+	var dice := _parse_dice(Rules.step_dice(own) if stepped else own)
+	var bonus := Rules.bonus_of(attacker, ability) + Rules.scaling_bonus(attacker, ability)
 	if stepped:
-		bonus += Rules.step_bonus(ability.damage_dice)
+		bonus += Rules.step_bonus(own)
 	if mode == Rules.Mode.ADV and ability.roll == Ability.Roll.ATTACK:
 		bonus += ItemEffects.advantage_bonus(attacker)
 	var matchup := Rules.matchup_mult(attacker, defender, ability)

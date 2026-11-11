@@ -84,7 +84,7 @@ func _test_cooldown() -> void:
 		target.max_hp = 500
 		target.hp = 500
 		var b := _battle([user, target])
-		var skill := SkillCatalog.by_id(&"anchor_smash")
+		var skill := SkillCatalog.by_id(&"opening_slash")
 		var landed := false
 		for _i in 40:
 			target.armor_shred_stacks = row[0]
@@ -135,4 +135,4 @@ func _test_stun() -> void:
 	b2._begin_turn(boss)
 	_check("A boss keeps its turn", boss_turn[0])
 	_check("A boss loses AP instead", boss.ap < 8.0)
-	_check("Consumers are tagged", SkillCatalog.by_id(&"anchor_smash").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)
+	_check("Consumers are tagged", SkillCatalog.by_id(&"opening_slash").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)

@@ -29,6 +29,9 @@ func _init() -> void:
 	_test_stack_tables()
 	_test_needs_stacks()
 	_test_ai_tiers()
+	_test_chain_drag()
+	_test_explosive_breach()
+	_test_shockwave_slam()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -172,7 +175,7 @@ func _test_stack_tables() -> void:
 	t.add_status(&"vulnerable_2", 2)
 	b2._consume_stacks(skull, t, {"hit": true}, {}, u)
 	_check("a lower tier than it has does nothing, but the stacks are spent", t.has_status(&"vulnerable_2") and t.armor_shred_stacks == 0)
-	_check("the shared cascade still serves other consumers", SkillCatalog.by_id(&"anchor_smash").stack_table.is_empty() and SkillCatalog.by_id(&"anchor_smash").consumes_stacks)
+	_check("the shared cascade still serves other consumers", SkillCatalog.by_id(&"opening_slash").stack_table.is_empty() and SkillCatalog.by_id(&"opening_slash").consumes_stacks)
 
 
 func _test_needs_stacks() -> void:
@@ -211,3 +214,67 @@ func _test_ai_tiers() -> void:
 	_check("the AI reads a stack table's tier", AiBrain._payoff_tier(SkillCatalog.by_id(&"skullsplitter"), target) == 3)
 	target.armor_shred_stacks = 0
 	_check("and nothing with no stacks", AiBrain._payoff_tier(SkillCatalog.by_id(&"skullsplitter"), target) == 0)
+
+
+func _test_chain_drag() -> void:
+	var drag := SkillCatalog.by_id(&"chain_drag")
+	_check("Chain Drag is tiered by range", drag.max_tier == 3 and drag.range_tiles == 3 and (drag.at_tier(3) as Ability).range_tiles == 5)
+	var landed := false
+	for i in 40:
+		var user := _unit("fighter", Unit.Side.PLAYER, Vector2i(0, 0))
+		var target := _unit("orc", Unit.Side.ENEMY, Vector2i(4, 0))
+		var b := _battle([user, target])
+		b.rng.seed = i
+		target.armor_shred_stacks = 2
+		var t2 = drag.at_tier(2)
+		_check("2 stacks: Chain Drag can't be aimed", b.victims_at(user, t2, target.cell).is_empty()) if i == 0 else null
+		target.armor_shred_stacks = 4
+		var hp := target.hp
+		b._resolve(user, t2, b.victims_at(user, t2, target.cell), target.cell, "", {}, 2)
+		if target.cell != Vector2i(4, 0):
+			landed = true
+			_check("a hit pulls it to the tile next to you", target.cell == Vector2i(1, 0))
+			_check("spends 3 stacks", target.armor_shred_stacks == 1)
+			_check("deals no damage", target.hp == hp)
+			break
+		_check("a miss keeps the stacks", target.armor_shred_stacks == 4)
+	_check("Chain Drag landed once in 40", landed)
+
+
+func _test_explosive_breach() -> void:
+	var breach := SkillCatalog.by_id(&"explosive_breach")
+	var t3 = breach.at_tier(3)
+	_check("Explosive Breach is tiered by push", breach.push_tiles == 1 and t3.push_tiles == 3)
+	var pushed := false
+	for i in 60:
+		var user := _unit("fighter", Unit.Side.PLAYER, Vector2i(2, 2))
+		var east := _unit("goblin", Unit.Side.ENEMY, Vector2i(3, 2))
+		var ally := _unit("fighter", Unit.Side.PLAYER, Vector2i(2, 1))
+		var far := _unit("orc", Unit.Side.ENEMY, Vector2i(5, 5))
+		var b := _battle([user, east, ally, far])
+		b.rng.seed = i
+		var victims := b.victims_at(user, t3, user.cell)
+		if i == 0:
+			_check("hits the units next to you, not you or the far one", victims.has(east) and victims.has(ally) and not victims.has(user) and not victims.has(far))
+		var hp := east.hp
+		b._resolve(user, t3, victims, user.cell, "", {}, 3)
+		_check("the ally stays put", ally.cell == Vector2i(2, 1))
+		if east.cell != Vector2i(3, 2):
+			pushed = true
+			_check("a failed save pushes it away, stopping at the edge with no bump", east.cell == Vector2i(5, 2) and east.hp == hp)
+			break
+	_check("a save failed once in 60", pushed)
+
+
+func _test_shockwave_slam() -> void:
+	var slam := SkillCatalog.by_id(&"shockwave_slam")
+	_check("Shockwave Slam's dice rise by tier", slam.damage_dice == "2d6" and (slam.at_tier(2) as Ability).damage_dice == "2d8" and (slam.at_tier(3) as Ability).damage_dice == "2d10")
+	_check("it no longer puts Restrained on by itself", slam.apply_status == &"")
+	var user := _unit("fighter", Unit.Side.PLAYER)
+	var cases := [[2, &"restrained"], [4, &"movement_cripple"], [5, &"movement_cripple"]]
+	for c: Array in cases:
+		var target := _unit("orc", Unit.Side.ENEMY, Vector2i(1, 0))
+		var b := _battle([user, target])
+		target.armor_shred_stacks = c[0]
+		b._consume_stacks(slam, target, {"success": false}, {}, user)
+		_check("%d stacks: %s, never tier 3" % [c[0], Tuning.status_name(c[1])], target.has_status(c[1]) and target.armor_shred_stacks == 0)

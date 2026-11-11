@@ -197,14 +197,15 @@ static func description_lines(a: Ability) -> Array[String]:
 		var filled := Keywords.fill(line, extra)
 		if filled != PLAIN_EFFECT:
 			lines.append(filled)
-	if a.get("consumes_stacks") == true:
+	var own_table: Variant = a.get("stack_table")
+	if a.get("consumes_stacks") == true and (own_table == null or (own_table as Array).is_empty()):   # a skill with its own stack table says what it buys
 		lines.append("[Consume]s %s." % ("Fracture" if a.damage_type == Ability.DamageType.MAGICAL else "Shred"))
 	return lines
 
 ## "2d6" with a bonus of 3 -> "5-15". The number the player meets in the forecast, not dice notation.
 static func damage_range(u: Unit, a: Ability) -> String:
-	var parts := a.damage_dice.to_lower().split("d")
-	var bonus := a.damage_bonus + Rules.scaling_bonus(u, a)
+	var parts := Rules.dice_of(u, a).to_lower().split("d")   # a weapon-dice skill reads the wielded weapon
+	var bonus := Rules.bonus_of(u, a) + Rules.scaling_bonus(u, a)
 	var count := parts[0].to_int()
 	return "%d-%d" % [count + bonus, count * parts[1].to_int() + bonus]
 

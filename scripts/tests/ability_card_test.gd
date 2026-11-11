@@ -30,6 +30,9 @@ func _run() -> void:
 	abilities.append_array(ElectricSpells.all())
 	abilities.append_array(fighter.abilities)
 	abilities.append_array(mage.abilities)
+	for skill in SkillCatalog.all():   # every catalog skill, not only the two units' own
+		if not abilities.has(skill):
+			abilities.append(skill)
 	_check("found abilities (%d)" % abilities.size(), abilities.size() > 10)
 
 	var tallest := 0.0

@@ -1099,7 +1099,9 @@ static func _challenge(battle: Object, u: Unit, targets: Array, longer: bool) ->
 	for e in old:
 		if is_instance_valid(e) and not targets.has(e) and (e as Unit).item_state.get(&"challenged_by") == u:
 			(e as Unit).item_state.erase(&"challenged_by")
-			(e as Unit).statuses.erase(&"challenged")
+			var held := (e as Unit).status_in(&"challenged")
+			if held != &"":
+				(e as Unit).statuses.erase(held)
 	for e: Unit in targets:
 		e.item_state.erase(&"challenge_cut")
 		if e.add_status(&"challenged", 3 if longer else 2):
@@ -1107,9 +1109,21 @@ static func _challenge(battle: Object, u: Unit, targets: Array, longer: bool) ->
 	u.item_state[&"challenging"] = targets
 	battle.log_message.emit("%s Challenges %s" % [u.unit_name, ", ".join(targets.map(func(e: Unit) -> String: return e.unit_name))])
 
+## A stack payoff's Challenged I to III from `u` on `e` (docs/backlog/statuses.md). It replaces another challenger's
+## Challenged only at a higher tier, the challenger with it. -> whether it landed.
+static func challenge_tier(u: Unit, e: Unit, id: StringName, turns: int) -> bool:
+	if not e.add_status(id, turns):
+		return false
+	e.item_state.erase(&"challenge_cut")
+	e.item_state[&"challenged_by"] = u
+	var list: Array = u.item_state.get_or_add(&"challenging", [])
+	if not list.has(e):
+		list.append(e)
+	return true
+
 ## The unit that Challenged `attacker`, if the Challenge still holds.
 static func challenger_of(attacker: Unit) -> Unit:
-	if attacker == null or not attacker.has_status(&"challenged"):
+	if attacker == null or attacker.status_in(&"challenged") == &"":
 		return null
 	var by: Variant = attacker.item_state.get(&"challenged_by")
 	if by is Unit and is_instance_valid(by) and (by as Unit).is_alive() and not (by as Unit).is_down():
@@ -1143,6 +1157,7 @@ static func incoming(battle: Object, attacker: Unit, victim: Unit, a: Ability, a
 	var by := challenger_of(attacker)
 	if by != null and by != victim:
 		var cut := float(attacker.item_state.get(&"challenge_cut", _challenge_cut(battle, by)))   # the Challenge skill stores its own 25%
+		cut = maxf(cut, float(Tuning.CHALLENGED_CUT.get(attacker.status_in(&"challenged"), 0.0)))   # Challenged II and III
 		if family(by) == Weapons.Type.BOW and _cond_vs(battle, by, attacker) or group(by) == Group.STAFF and _cond_vs(battle, by, attacker):
 			cut += 0.1 if group(by) == Group.RANGED else 0.05
 		mult -= cut

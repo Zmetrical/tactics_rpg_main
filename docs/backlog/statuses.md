@@ -1,6 +1,6 @@
 # Backlog: new statuses
 
-The statuses the Vanguard and Sentinel reworks need (`docs/backlog/vanguard_skills.md`, `docs/backlog/sentinel_skills.md`), and the Rogue ideas below. **Not built.** The names and tiers are the owner's, from 2026-11-08; the numbers are Claude's proposal. The rules they follow are in `docs/combat/status_design.md`. This is the full list of new statuses.
+The statuses the Vanguard and Sentinel reworks need (`docs/backlog/vanguard_skills.md`, `docs/backlog/sentinel_skills.md`), and the Rogue ideas below. **Built 2026-11-11:** Slow I to III, Vulnerable I to III, Challenged I to III, Guarded and Mending. The ideas sections are not built. The names and tiers are the owner's, from 2026-11-08; the numbers are Claude's proposal. The rules they follow are in `docs/combat/status_design.md`. This is the full list of new statuses.
 
 The rules that matter most here:
 

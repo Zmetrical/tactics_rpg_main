@@ -10,6 +10,7 @@ const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Discipline = preload("res://scripts/skills/discipline.gd")
 const Energy = preload("res://scripts/battle/energy.gd")
+const Grid = preload("res://scripts/battle/grid.gd")
 
 enum Side { PLAYER, ENEMY }
 ## Which kind of status an attacker is applying. Values match Ability.DamageType.
@@ -60,6 +61,12 @@ var reacting := false
 ## What the reaction under way may cast (instant_fits).
 var react_defending := false
 var react_physical := false
+## The Sentinel's guards, set on its turn and kept until its next turn starts: &"burden" -> range (Shared Burden),
+## &"wall" -> swaps left (Shield Wall), &"vigil" -> [ally, reach] (Vigil), &"watch" -> free opportunity attacks left (Watchful Guard).
+var guards: Dictionary = {}
+## The window a reaction under way answers: &"" for a stack window, &"hit" for a hit (Counter Cut, Reprisal). Its attacker.
+var react_kind: StringName = &""
+var react_attacker: Object = null   # a Unit; this script can not name its own class
 ## Earned its one pip this turn.
 var earned_energy := false
 ## The AI took an action this turn: a further one must leave the AP for a reaction.
@@ -74,7 +81,7 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		&"walked", &"fury_first", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used",
 		&"reap_ap", &"surge_lit", &"anvil_used", &"grudge_used", &"rampart_spent", &"spited", &"gate_shot",
 		&"windstep", &"windstep_used", &"torment_first", &"overflow_move", &"schools_used",
-		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given"]
+		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -542,6 +549,8 @@ func resistance(physical: bool) -> float:
 	value += ItemEffects.aura_amount(fight(), self, &"aura_physical_resist" if physical else &"aura_magic_resist")
 	if physical and has_status(Tuning.STATUS_RUSTED):
 		value -= float(item_state.get(&"rust", 0.0))
+	if has_status(Tuning.STATUS_GUARDED):
+		value += Tuning.GUARDED_RESIST
 	return clampf(value, Tuning.RESISTANCE_MIN, Tuning.RESISTANCE_MAX)
 
 ## An item adds Armor Shred directly. Still turns it away.
@@ -636,6 +645,7 @@ func start_turn() -> void:
 	# into the unit's own turn. Earned stacks stay only if that type gained one since the last turn.
 	physical_impact_pool = 0.0
 	magic_impact_pool = 0.0
+	guards.clear()   # the Sentinel's guards last until its next turn
 	if not shred_fed:
 		armor_shred_stacks = 0
 	if not fracture_fed:
@@ -669,6 +679,8 @@ func start_turn() -> void:
 func tiles_per_ap() -> float:
 	var rate := float(move_range + WeaponVariants.move_bonus(self)) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
 	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
+	if item_state.has(&"no_walk"):   # Hold Fast, Shore Up: it can't walk this turn
+		return 0.0
 	match status_tier_in(&"slow"):
 		1:
 			return maxf(rate - Tuning.SLOW1_TILES, minf(rate, 1.0))
@@ -803,6 +815,11 @@ func can_use(a: Ability) -> bool:
 func instant_fits(a: Ability, defending: bool, physical: bool) -> bool:
 	if not a.instant:
 		return false
+	var answers_hits: bool = a.get("retaliates") != null and a.get("retaliates") != &""
+	if reacting and react_kind == &"hit":
+		return answers_hits   # a hit window takes only a retaliation
+	if answers_hits:
+		return false   # a retaliation answers hits only, never a stack window
 	var defensive: bool = a.get("heals") == true
 	if defending:
 		return defensive
@@ -814,6 +831,30 @@ func ready_instant(defending: bool, physical: bool) -> Ability:
 		if instant_fits(a, defending, physical) and is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_pay_energy(a) and ap >= Tuning.REACTION_AP + ap_cost_of(a):
 			return a
 	return null
+
+## A retaliation (SkillDef.retaliates) that answers this hit window right now, activation cost included, or null.
+## Counter Cut: this unit was hit in melee. Reprisal: an ally was, by an attacker within this unit's reach.
+func ready_retaliation(window: Dictionary) -> Ability:
+	var attacker = window["attacker"]   # Units; this script can't name its own class
+	var victim = window["victim"]
+	for a: Ability in abilities:
+		var kind: Variant = a.get("retaliates")
+		if kind == null or kind == &"" or not a.instant:
+			continue
+		if kind == &"self" and (victim != self or not window.get("melee", false)):
+			continue
+		if kind == &"ally" and (victim == self or victim.side != side or Grid.distance(cell, attacker.cell) > reach_of(a)):
+			continue
+		if is_available(a) and has_weapon_for(a) and not silenced_from(a) and not on_cooldown(a) and can_pay_energy(a) and ap >= Tuning.REACTION_AP + ap_cost_of(a):
+			return a
+	return null
+
+## How far `a` reaches with no walking: a range of 0 on a weapon-dice skill means the wielded weapon's (Rules.range_of).
+func reach_of(a: Ability) -> int:
+	if a.get("weapon_dice") == true and a.range_tiles == 0:
+		var weapon := weapon_for(a)
+		return weapon.ability.range_tiles if weapon != null and weapon.ability != null else 1
+	return a.range_tiles
 
 ## AP that keeps a reaction possible: what its cheapest instant that is off cooldown and payable needs. 0 = no such instant.
 func reaction_reserve() -> float:

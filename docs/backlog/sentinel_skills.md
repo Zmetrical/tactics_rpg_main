@@ -1,6 +1,6 @@
 # Backlog: Sentinel skills
 
-Drafted with the owner on 2026-11-07, redone to the rules in `docs/combat/skill_design.md` rule 7, and updated with the owner's Sentinel list of 2026-11-08. **Not built.** The game's Sentinel skills today are in `docs/combat/skill_list.md`. The skills and their effects are the owner's; the numbers the owner left open (ranks, costs, cooldowns, some tiers) are Claude's proposal, to be checked before building. The new statuses are in `docs/backlog/statuses.md`.
+Drafted with the owner on 2026-11-07, redone to the rules in `docs/combat/skill_design.md` rule 7, and updated with the owner's Sentinel list of 2026-11-08. **Built 2026-11-11, except Killing Ground and Checkpoint** (`docs/decisions/combat/2026-11-11-sentinel-skills.md`). The game's Sentinel skills today are in `docs/combat/skill_list.md`. The skills and their effects are the owner's; the numbers the owner left open (ranks, costs, cooldowns, some tiers) are Claude's proposal, to be checked before building. The new statuses are in `docs/backlog/statuses.md`.
 
 The rules this set follows:
 

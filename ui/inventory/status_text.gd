@@ -27,6 +27,10 @@ const INFO := {
 	&"battle_hymn": {"name": "Battle Hymn", "short": "HYMN", "text": "STR, DEX and INT mods are 2 higher."},
 	&"stone_skin": {"name": "Stone Skin", "short": "SKIN", "text": "CON and WIS mods are 2 higher."},
 	&"challenged": {"name": "Challenged I", "short": "CHAL", "text": "Challenger's Mark: deals less damage to anyone but the unit that Challenged it."},
+	&"challenged_2": {"name": "Challenged II", "short": "CHL2", "text": "Deals 40% less to anyone but the unit that Challenged it."},
+	&"challenged_3": {"name": "Challenged III", "short": "CHL3", "text": "Can attack only the unit that Challenged it on its next turn. A boss gets Challenged II instead."},
+	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
+	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }
 
 static func _turns(n: int) -> String:

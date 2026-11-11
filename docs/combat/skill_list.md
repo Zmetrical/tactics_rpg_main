@@ -8,8 +8,8 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 
 | Discipline / archetype | Skills |
 |---|---|
-| Warrior / Vanguard | Lunge, Hamstring, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter |
-| Warrior / Sentinel | Shove, Anchor Smash, Stagger, Pin Down, Punish, Challenge, Take the Place, Counter Cut, Brace |
+| Warrior / Vanguard | Lunge, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter, Chain Drag, Explosive Breach |
+| Warrior / Sentinel | Challenge, Shared Burden, Shield Wall, Vigil, Guardian Leap, Hold Fast, Shore Up, Watchful Guard, Reprisal, Counter Cut, Bastion Blow, Hamstring, Pin Down, Taunting Blow, Brace |
 | Rogue / Assassin | Backstab, Death Mark |
 | Rogue / Skirmisher | Skirmish Cut, Sidearm Shot, Opening Slash |
 | Ranger / Deadeye | Aimed Shot, Headshot, Pin Shot |
@@ -51,25 +51,36 @@ How to read the columns:
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Lunge | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 3 | 0 | now | Attack (STR) | 1d8 phys | Strikes an enemy up to 3 tiles away for damage. Builds Armor Shred. A Restrained target takes 25% more. |
-| Hamstring | 1 Warrior, MELEE | 1 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cuts at the legs for damage. The target is Restrained for 1 turn, so attacks against it have Advantage. |
-| Shockwave Slam | 2 Warrior, MELEE | 2 | 2 | 3 | 2 | 2 | 1 | now | Save (DEX) | 2d6 phys | Deals damage to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn. |
+| Shockwave Slam | 2 Warrior, MELEE | 2 | 2 / 3 / 4 | 3 | 2 | 2 | 1 | now | Save (DEX) | 2d6 / 2d8 / 2d10 phys | Deals damage to every unit within 1 tile of the target, allies too. Spends every Armor Shred on each enemy that fails: 1-2 for Restrained I, 3 or more for Slow II. |
 | Pounce | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d8 phys | Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for damage. Builds Armor Shred. |
-| Break Open | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cracks the guard for damage. Spends Shred on a status: consume. |
+| Break Open | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cracks the guard for damage. Spends every Armor Shred on the target: 1-2 for Vulnerable I, 3-4 for Slow II, 5 for Stunned III. |
 | Haymaker | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 2d6 phys | Accuracy 60. A huge swing for damage. |
 | Run Down | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 3 | 0 | now | Attack (STR) | 1d10 phys | Hunts an enemy up to 3 tiles away for damage. A Slowed target takes 40% more. |
-| Skullsplitter | 2 Warrior, MELEE | 2 | 3 | 4 | 3 | 1 | 0 | now | Attack (STR) | 2d8 phys | Accuracy 65. A devastating blow for damage. Spends Shred on a status: consume. |
+| Skullsplitter | 2 Warrior, MELEE | 2 | 3 | 4 | 3 | 1 | 0 | now | Attack (STR) | 2d8 phys | Accuracy 65. A devastating blow for damage. Spends every Armor Shred on the target: 1-2 for Vulnerable I, 3-4 for Vulnerable II, 5 for Vulnerable III. |
+| Chain Drag | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | 3 / 4 / 5 | 0 | now | Attack (STR) | None | Needs 3 Armor Shred on the target and spends 3. Pulls the enemy to the tile next to you. |
+| Explosive Breach | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | Self | 1 | now | Save (STR) | None | Every enemy next to you makes a STR save or is pushed 1 / 2 / 3 tiles straight away. Stops early at a wall or unit, with no bump. |
 
 ### Warrior / Sentinel (STR)
 
+Built 2026-11-11 from `docs/backlog/sentinel_skills.md`. "Weapon" dice and range are the wielded weapon's. Tiers are Base / Tier 2 / Tier 3.
+
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Shove | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Shoves the target 1 tile straight back for damage. If it can't move, it takes 3 more. |
-| Anchor Smash | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | A crushing blow for damage. The target is Exposed for 1 turn. Spends Shred on a status: consume. |
-| Stagger | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d6 phys | A jarring blow for damage. The target's SPD is 3 lower until its next turn starts, so it acts later. |
-| Pin Down | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (CON) | 1d6 phys | Pins the target under your weight for damage. It is Restrained for 2 turns, so attacks against it have Advantage. Damage scales with CON. |
-| Punish | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | Punishes an opening for damage. An Exposed target takes 25% more. |
-| Challenge | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | An enemy within 3 tiles is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time. |
-| Take the Place | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | Swaps places with an ally within 3 tiles in a clear line. Neither draws opportunity attacks. |
+| Challenge | 2 Warrior, MELEE | 1 | 1 / 2 / 3 | 3 | 2 | Self | 1 / 2 / 3 | now | Sure hit | None | Each enemy near you with 3 or more Armor Shred spends 3 and is Challenged II until your next turn. |
+| Shared Burden | 2 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 2 | 2 / 3 / 4 | 0 | now | Sure hit | None | Until your next turn, you take half of any damage dealt to the ally. |
+| Shield Wall | 2 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 2 | Self | 0 | now | Sure hit | None | Until your next turn, 1 / 2 / 3 times: a physical attack aimed at an ally next to you, you swap in and take it. |
+| Vigil | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | 4 | 0 | now | Sure hit | None | Until your next turn, when the ally is attacked you step next to it, up to 2 / 3 / 4 tiles, free. |
+| Guardian Leap | 2 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 2 | Move - 1 / Move / Move + 1 | 0 | now | Sure hit | None | Leaps beside an ally with no opportunity attacks. The ally is Guarded through its next turn. |
+| Hold Fast | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | Self | 1 | now | Sure hit | None | You and each ally next to you restore 1d6 / 1d8 / 1d10 Armor. You can't walk this turn. |
+| Shore Up | 2 Warrior, MELEE | 1 | 1 / 2 / 3 | 3 | 2 | 4 | 0 | now | Sure hit | None | An ally is Mending for 2 turns; tiers add the 1 / 2 most worn allies in range. You can't walk this turn. |
+| Watchful Guard | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | Self | 0 | now | Sure hit | None | Until your next turn, your first 1 / 2 / 3 opportunity attacks cost nothing and trigger up to 2 tiles away. |
+| Reprisal | 2 Warrior, MELEE | 2 | 0 / 1 / 2 | 3 | 2 | Weapon | 0 | now | Attack (STR) | Weapon, +0 / 1 / 2 steps | Instant. When an enemy hits an ally within your reach, strike it. |
+| Counter Cut | 1 Warrior, MELEE | 2 | 0 / 1 / 2 | 2 | 1 | Weapon | 0 | now | Attack (STR) | Weapon | Instant. Hit an enemy that just hit you in melee; +25 / 35 / 50% if you haven't moved. |
+| Bastion Blow | 2 Warrior, MELEE | 2 | 0 / 1 / 2 | 2 | 2 | Weapon | 0 | now | Attack (STR) | Weapon | You restore Armor equal to half the damage dealt, at most 6 / 8 / 10. |
+| Hamstring | 1 Warrior, MELEE | 1 | 1 / 2 / 3 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d4 / 1d6 / 1d8 phys | Spends every Armor Shred: 1-2 for Slow I, 3-4 for Slow II, 5 for Slow III. |
+| Pin Down | 2 Warrior, MELEE | 2 | 1 / 2 / 3 | 2 | 2 | 1 | 0 | now | Attack (CON) | Weapon, -1 / 0 / +1 step | Spends every Armor Shred: Restrained I, for 2 turns at 3-4, Stunned III at 5. |
+| Taunting Blow | 2 Warrior, MELEE | 2 | 1 / 2 / 3 | 2 | 2 | Weapon | 0 | now | Attack (STR) | Weapon, -1 / 0 / +1 step | Spends every Armor Shred: Challenged I at 1-2, II at 3-4, III at 5. |
+| Brace | 1 Warrior, MELEE | 2 | 1 | 3 | 1 | 2 | 0 | now | Sure hit | None | Instant. An ally within 2 tiles restores 6 Armor, up to its max. |
 
 ### Rogue / Assassin (DEX)
 
@@ -165,17 +176,17 @@ How to read the columns:
 
 ### Instants (also reactions)
 
+The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table above. Reprisal and Counter Cut answer hits, not stack windows.
+
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Opening Slash | 1 Rogue, BLADES | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A cut into an opening for damage. Spends Shred on a status: consume. |
 | Pin Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 5 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A fast shot up to 5 tiles for damage. |
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
-| Counter Cut | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Instant. A quick answering blow for damage. |
 | Ice Shard | 1 Torrent | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | Instant. A shard of ice up to 4 tiles for damage. |
 | Thorn Flick | 1 Verdant | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. A flick of thorns up to 3 tiles for damage. |
 | Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
-| Brace | 1 Warrior, MELEE | 2 | 1 | 3 | 1 | 2 | 0 | now | Sure hit |  | Instant. An ally within 2 tiles restores 6 Armor, up to its max. |
 | Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |
 | Battle Hymn | 1 Verdant | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn. |
 | Stone Skin | 1 Tremor | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 CON and WIS mods through its next turn. |

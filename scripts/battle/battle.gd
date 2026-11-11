@@ -252,6 +252,11 @@ func _begin_turn(unit: Unit) -> void:
 	_turn_unit = unit
 	var had_shred := unit.armor_shred_stacks
 	var had_fracture := unit.fracture_stacks
+	if unit.has_status(Tuning.STATUS_MENDING):   # before the tick, so Mending for 2 turns pays twice
+		var mend := mini(Rules.roll_dice(rng, Tuning.MENDING_DICE), unit.max_physical_armor - unit.physical_armor)
+		if mend > 0:
+			unit.physical_armor += mend
+			log_message.emit("%s mends %d Armor" % [unit.unit_name, mend])
 	unit.start_turn()
 	if unit.armor_shred_stacks < had_shred:
 		log_message.emit("%s shakes off its Armor Shred" % unit.unit_name)
@@ -431,6 +436,14 @@ func reachable_cells(unit: Unit) -> Dictionary:
 
 ## Single target: the hostile unit on the cell. Area: every living unit within the radius
 ## of the cell, friendly fire (and the caster) included. Lightning also finds everyone in water joined to the area.
+## Shore Up's tiers: up to `count` more allies within the skill's range of `user`, not already in `taken`, the most worn Armor first.
+func _most_worn_allies(user: Unit, ability: Ability, taken: Array, count: int) -> Array:
+	var pool: Array = units.filter(func(u: Unit) -> bool:
+		return u.is_alive() and not u.is_down() and u.side == user.side and not taken.has(u) and Grid.distance(u.cell, user.cell) <= ability.range_tiles)
+	pool.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return float(a.physical_armor) / maxf(a.max_physical_armor, 1.0) < float(b.physical_armor) / maxf(b.max_physical_armor, 1.0))
+	return pool.slice(0, count)
+
 ## The tier a skill is used at: a copy from SkillDef.at_tier() carries it. 1 for everything else (a spell's tier is its plan's).
 static func skill_tier(ability: Ability) -> int:
 	var t: Variant = ability.get("tier")
@@ -449,9 +462,13 @@ static func has_needed_stacks(ability: Ability, target: Unit) -> bool:
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if ability.item_effect != &"":
 		return ItemEffects.targets(self, user, ability, cell)
-	if not has_needed_stacks(ability, unit_at(cell)):
-		return []   # a skill that needs stacks can't be aimed at a target without them
 	var out: Array = _base_victims(user, ability, cell)
+	if int(ability.get("needs_stacks") if ability.get("needs_stacks") != null else 0) > 0:
+		# A skill that needs stacks can't be aimed at a target without them; an area takes only those that have them.
+		out = out.filter(func(u: Unit) -> bool: return u.side != user.side and has_needed_stacks(ability, u))
+	var more := int(ability.get("extra_allies")) if ability.get("extra_allies") != null else 0
+	if more > 0 and not out.is_empty():
+		out.append_array(_most_worn_allies(user, ability, out, more))
 	if ability.get("ground") == &"lightning":
 		var wet := {}
 		for c: Vector2i in _ground_cells(ability, cell):
@@ -468,6 +485,12 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		var mate := unit_at(cell)
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
+		return out
+	if ability.get("around_self") == true:
+		for u in units:
+			if u.is_alive() and Grid.distance(u.cell, user.cell) <= ability.area_radius and (u != user or ability.get("includes_self") == true):
+				if ability.get("heals") != true or u.side == user.side:   # a restore around you reaches only your side
+					out.append(u)
 		return out
 	if ability.get("heals") == true:
 		var ally := unit_at(cell)
@@ -714,6 +737,9 @@ func _offer_opportunity_attacks(mover: Unit, from_cell: Vector2i, to_cell: Vecto
 			continue
 		var melee := _opp_ability(reactor)
 		var swing_cost := ItemEffects.opportunity_cost(reactor)
+		if int(reactor.guards.get(&"watch", 0)) > 0:   # Watchful Guard: this one costs nothing
+			swing_cost = 0.0
+			reactor.guards[&"watch"] = int(reactor.guards[&"watch"]) - 1
 		if state == State.ENDED or not mover.is_alive() or melee == null or not reactor.can_afford(swing_cost):
 			break
 		_undo = {}   # they got their swing at it: no taking that back
@@ -743,6 +769,16 @@ func _note_crossing(attacker: Unit, victim: Unit, row: Dictionary, physical: boo
 	if mark > 0 and victim.is_alive():
 		_windows.append({"attacker": attacker, "victim": victim, "stacks": mark, "physical": physical})
 
+## An enemy's hit landed on `victim`: a hit window opens once the action is over, if a unit on its side could answer it
+## with a retaliation (SkillDef.retaliates: Counter Cut, Reprisal).
+func _note_hit(attacker: Unit, victim: Unit, ability: Ability) -> void:
+	var window := {"kind": &"hit", "attacker": attacker, "victim": victim, "stacks": 0,
+			"physical": ability.damage_type == Ability.DamageType.PHYSICAL, "melee": Grid.distance(attacker.cell, victim.cell) == 1}
+	for u: Unit in units:
+		if u.side == victim.side and _can_react(u, window, true):
+			_windows.append(window)
+			return
+
 ## Sets the windows going. It runs alongside whatever called it, which waits on input_locked() or reactions_done.
 func _run_windows() -> void:
 	windows_active = true
@@ -760,8 +796,10 @@ func _drain_windows() -> void:
 	while not _windows.is_empty() and state != State.ENDED:
 		var window: Dictionary = _windows.pop_back()
 		await _settle()
-		reaction_window.emit(window["victim"], int(window["stacks"]))
-		for defending: bool in [true, false]:
+		var hit: bool = window.get("kind", &"") == &"hit"   # a hit window: only the hit unit's side answers, with a retaliation
+		if not hit:
+			reaction_window.emit(window["victim"], int(window["stacks"]))
+		for defending: bool in ([true] if hit else [true, false]):
 			if state == State.ENDED:
 				return
 			await _offer_side(window, defending)
@@ -794,7 +832,11 @@ func _settle() -> void:
 func _can_react(u: Unit, window: Dictionary, defending: bool) -> bool:
 	if u == window["attacker"] or u == _turn_unit or u.reacted or not u.is_alive() or u.is_down() or is_charging(u):
 		return false
-	return not u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) and u.ready_instant(defending, window["physical"]) != null
+	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]):
+		return false
+	if window.get("kind", &"") == &"hit":
+		return u.ready_retaliation(window) != null
+	return u.ready_instant(defending, window["physical"]) != null
 
 ## -> {unit, plan}, or {} for nobody. A player picks from the map or the prompt, with `plan` left empty. The AI takes the best it can pay for in full.
 func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool) -> Dictionary:
@@ -809,10 +851,18 @@ func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool)
 	for u: Unit in candidates:
 		if side != Unit.Side.ENEMY and not bool(reaction_decider.call(u, window["victim"])):
 			continue
-		var plan: Dictionary = AiBrain.plan_reaction(self, u, defending, window["physical"])
+		var plan: Dictionary = _retaliation_plan(u, window) if window.get("kind", &"") == &"hit" else AiBrain.plan_reaction(self, u, defending, window["physical"])
 		if not plan.is_empty() and (best.is_empty() or float(plan["score"]) > float(best["plan"]["score"])):
 			best = {"unit": u, "plan": plan}
 	return best
+
+## The AI's answer to a hit window: its retaliation at the attacker, from where it stands. {} when it can't reach.
+func _retaliation_plan(u: Unit, window: Dictionary) -> Dictionary:
+	var a := u.ready_retaliation(window)
+	var attacker: Unit = window["attacker"]
+	if a == null or not attacker.is_alive() or not Rules.legal_aim(u, a, u.cell, attacker.cell):
+		return {}
+	return {"cell": u.cell, "ability": a, "aim": attacker.cell, "score": 1.0}
 
 func pick_reactor(u: Unit) -> void:
 	reaction_picked.emit(u)
@@ -827,6 +877,8 @@ func _run_reaction(reactor: Unit, plan: Dictionary, window: Dictionary, defendin
 	reactor.reacting = true
 	reactor.react_defending = defending
 	reactor.react_physical = window["physical"]
+	reactor.react_kind = window.get("kind", &"")
+	reactor.react_attacker = window["attacker"]
 	reactor.moved = false
 	reactor.stride = 0.0
 	reacting = reactor
@@ -847,6 +899,8 @@ func _run_reaction(reactor: Unit, plan: Dictionary, window: Dictionary, defendin
 		reactor.ap += Tuning.REACTION_AP
 		reactor.reacted = false
 	reactor.reacting = false
+	reactor.react_kind = &""
+	reactor.react_attacker = null
 	reacting = outer_reactor
 	current = back_to
 	_undo = {}
@@ -881,12 +935,14 @@ func _can_opportunity_attack(reactor: Unit, mover: Unit, from_cell: Vector2i, to
 	if reactor == mover or not reactor.is_alive() or reactor.side == mover.side:
 		return false
 	var melee := _opp_ability(reactor)
-	if melee == null or is_charging(reactor) or not reactor.can_afford(ItemEffects.opportunity_cost(reactor)):
+	if melee == null or is_charging(reactor) or not (reactor.can_afford(ItemEffects.opportunity_cost(reactor)) or int(reactor.guards.get(&"watch", 0)) > 0):
 		return false
 	if mover.free_walk or ItemEffects.passive(mover, &"no_opportunity") != null:
 		return false
 	if Grid.distance(reactor.cell, from_cell) == 1 and Grid.distance(reactor.cell, to_cell) > 1:
 		return true
+	if int(reactor.guards.get(&"watch", 0)) > 0 and Grid.distance(reactor.cell, from_cell) <= 2 and Grid.distance(reactor.cell, to_cell) > 2:
+		return true   # Watchful Guard: up to 2 tiles away
 	return WeaponVariants.provokes(reactor, from_cell, to_cell)
 
 ## The attack an opportunity uses: the plain melee attack, else what Gatekeeper's Chain lends.
@@ -930,6 +986,13 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
+	if user.reacting and user.react_kind == &"hit" and unit_at(cell) != user.react_attacker:
+		log_message.emit("%s can only answer %s" % [user.unit_name, user.react_attacker.unit_name if user.react_attacker != null else "the attacker"])
+		return false
+	var forced := _challenged_only(user)
+	if forced != null and ability.damage_dice != "" and ability.get("heals") != true and not victims_at(user, ability, cell).has(forced):
+		log_message.emit("%s is Challenged III: it can attack only %s" % [user.unit_name, forced.unit_name])
+		return false
 	var skill_t := skill_tier(ability)
 	if skill_t > 1 and not (user.can_afford(user.ap_cost_of(ability, skill_t)) and user.can_pay_energy(ability, skill_t)):
 		log_message.emit("Not enough Energy for %s at Tier %d: needs %d, %s has %d" % [ability.display_name, skill_t, user.energy_cost_of(ability, skill_t), user.unit_name, user.energy_held()])
@@ -951,18 +1014,24 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	var landing := Vector2i(-999, -999)
 	if ability.get("leaps") == true:
+		_leap_bonus = int(ability.get("leap_bonus"))
 		landing = _leap_tile(user, cell)
+		_leap_bonus = 0
 		if landing.x == -999:
 			log_message.emit("No free tile to land on")
 			return false
+	victims = _guard_the_target(user, ability, cell, victims)   # Vigil steps in, Shield Wall swaps in
 	var tier := skill_tier(ability)
 	user.spend(ability, tier)
+	if ability.get("roots_user") == true:
+		user.item_state[&"no_walk"] = true
 	ability_used.emit(user, ability, cell)
 	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name] if tier <= 1 else "%s uses %s (Tier %d)" % [user.unit_name, ability.display_name, tier])
 	if landing.x != -999 and landing != user.cell:
 		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
 	_resolve(user, ability, victims, cell, "", {}, tier)
+	_set_guard(user, ability, victims)
 	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
 	if state != State.ENDED:
 		_set_state(State.WAIT_INPUT)
@@ -1126,6 +1195,10 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			Ability.Roll.AUTO:
 				amount = roundi(base * scale)
 				info["parts"] = shared_parts
+		if ability is SkillDef and ability.damage_dice == "":
+			amount = 0   # a control skill deals no damage: no stat or grade bonus either
+		if float(ability.get("still_bonus") if ability.get("still_bonus") != null else 0.0) > 0.0 and not user.moved:
+			amount = roundi(amount * (1.0 + float(ability.get("still_bonus"))))   # Counter Cut: it hasn't moved
 		var rider_vs: Variant = ability.get("vs_status")
 		if rider_vs != null and rider_vs != &"" and v.has_status(rider_vs):
 			amount = roundi(amount * float(ability.get("vs_status_mult")))
@@ -1145,6 +1218,14 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
 			results.append_array(WeaponVariants.spill(self, user, v, ability, int(hit_row["report"].get("to_core", 0)) - hp_before))
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
+		var regain := int(ability.get("armor_from_damage") if ability.get("armor_from_damage") != null else 0)
+		if regain > 0 and dealt > 0 and v.side != user.side:   # Bastion Blow
+			var back := mini(mini(dealt / 2, regain), user.max_physical_armor - user.physical_armor)
+			if back > 0:
+				user.physical_armor += back
+				log_message.emit("%s restores %d Armor" % [user.unit_name, back])
+		if main and tag != "reaction" and not user.reacting and v.side != user.side and dealt > 0 and v.is_alive() and not info.get("success", false):
+			_note_hit(user, v, ability)
 		_note_crossing(user, v, hit_row, ability.damage_type == Ability.DamageType.PHYSICAL)
 		if v.side != user.side and dealt > 0 and not info.get("success", false):
 			results.append_array(ItemEffects.on_landed_hit(self, user, v, ability, int(hit_row["report"]["to_core"]), main, v == primary))
@@ -1155,7 +1236,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			killed = killed or not v.is_alive()
 		if main:
 			results.append_array(WeaponVariants.on_attacked(self, user, v, ability, dealt > 0 and not info.get("success", false) and info.get("hit", true), v == primary))
-		_apply_skill_status(ability, v, info)
+		_apply_skill_status(ability, v, info, user)
 		_skill_riders(user, ability, v, info, hit_row, results)
 		var rider: Variant = ability.get("apply_status")
 		if rider != null and rider != &"":
@@ -1295,14 +1376,15 @@ func _pay_stack_table(ability: Ability, table: Array, victim: Unit, result: Dict
 	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
 	var stacks := victim.armor_shred_stacks if physical else victim.fracture_stacks
 	var id: StringName = &""
+	var turns := Tuning.PAYOFF_STATUS_TURNS
 	for row: Array in table:
 		if stacks >= int(row[0]):
 			id = row[1]
+			turns = int(row[2]) if row.size() > 2 else (Tuning.TIER3_TURNS if Tuning.status_tier_any(id) >= 3 else Tuning.PAYOFF_STATUS_TURNS)
 	_spend_stacks(ability, victim, stacks)
 	if id == &"":
 		return 0
-	var turns := Tuning.TIER3_TURNS if Tuning.status_tier_any(id) >= 3 else Tuning.PAYOFF_STATUS_TURNS
-	if not victim.add_status(id, turns):
+	if not _land_status(user, victim, id, turns):
 		log_message.emit("%s: %d stacks spent, %s does nothing" % [victim.unit_name, stacks, Tuning.status_name(id)])
 		return 0
 	var landed := victim.status_in(Tuning.status_family(id)) if Tuning.status_family(id) != &"" else id   # a boss gets its version
@@ -1327,6 +1409,8 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 	for _tile in s.push_tiles:
 		if WeaponVariants.unpushable(v):
 			break
+		if not s.push_bumps and Rules.back_blocked(user, v, units):
+			break   # stops early, with no bump
 		var bump := _push(user, v, hit_row)
 		if not bump.is_empty():
 			results.append(bump)
@@ -1379,10 +1463,12 @@ func _swap(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: St
 	action_executed.emit(user, ability, cell, rows, tag)
 
 ## Pounce: the free tile next to the enemy on `cell` that is nearest the user, within Move - 1. The user's own tile if it is already next to it.
+var _leap_bonus := 0   # the leaping skill's SkillDef.leap_bonus, while use_ability finds its landing
+
 func _leap_tile(user: Unit, cell: Vector2i) -> Vector2i:
 	if Grid.distance(user.cell, cell) == 1:
 		return user.cell
-	var reach := maxi(user.move_range + WeaponVariants.move_bonus(user) - 1, 1)
+	var reach := maxi(user.move_range + WeaponVariants.move_bonus(user) - 1 + _leap_bonus, 1)
 	var best := Vector2i(-999, -999)
 	for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
 		var c := cell + d
@@ -1404,7 +1490,92 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
-func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> void:
+# --- Sentinel guards (docs/decisions/combat/2026-11-11-sentinel-skills.md) -----------------------
+
+## SkillDef.guard: kept on the user until its next turn starts (Unit.guards). Vigil and Shared Burden keep the ally aimed at.
+func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
+	var kind: Variant = ability.get("guard")
+	if kind == null or kind == &"":
+		return
+	var n := int(ability.get("guard_amount"))
+	var ally: Unit = victims[0] if not victims.is_empty() else null
+	match kind:
+		&"wall", &"watch":
+			user.guards[kind] = n
+		&"vigil", &"burden":
+			if ally != null and ally != user:
+				user.guards[kind] = [ally, n]
+	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
+
+## An attack aimed at a guarded ally: a Vigil holder steps next to it, then a Shield Wall next to it swaps in and takes
+## the hit. -> the victims the attack now has.
+func _guard_the_target(user: Unit, ability: Ability, cell: Vector2i, victims: Array) -> Array:
+	if victims.size() != 1 or ability.get("heals") == true or ability.damage_dice == "":
+		return victims
+	var v: Unit = victims[0]
+	if v.side == user.side:
+		return victims
+	for g: Unit in units:
+		var vigil: Variant = g.guards.get(&"vigil")
+		if vigil == null or vigil[0] != v or not _can_guard(g, v) or Grid.distance(g.cell, v.cell) == 1:
+			continue
+		var best := Vector2i(-999, -999)
+		for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			var t := v.cell + d
+			if not grid.has_tile(t) or grid.walls.has(t) or unit_at(t) != null or down_at(t) != null or Grid.distance(g.cell, t) > int(vigil[1]):
+				continue
+			if best.x == -999 or Grid.distance(g.cell, t) < Grid.distance(g.cell, best):
+				best = t
+		if best.x != -999:
+			g.cell = best
+			g.height = grid.height_at(best)
+			_sync_follow_casts(g)
+			_enter_ground(g)
+			log_message.emit("%s steps in beside %s (Vigil)" % [g.unit_name, v.unit_name])
+	if ability.roll != Ability.Roll.ATTACK or ability.damage_type != Ability.DamageType.PHYSICAL or ability.area_radius > 0:
+		return victims
+	for g: Unit in units:
+		if int(g.guards.get(&"wall", 0)) <= 0 or not _can_guard(g, v) or Grid.distance(g.cell, v.cell) != 1:
+			continue
+		var from := g.cell
+		g.cell = v.cell
+		v.cell = from
+		g.height = grid.height_at(g.cell)
+		v.height = grid.height_at(v.cell)
+		_sync_follow_casts(g)
+		_sync_follow_casts(v)
+		g.guards[&"wall"] = int(g.guards[&"wall"]) - 1
+		log_message.emit("%s swaps in and takes the blow for %s (Shield Wall)" % [g.unit_name, v.unit_name])
+		return [g]
+	return victims
+
+## `g` can guard `v`: on its side, up and fighting.
+func _can_guard(g: Unit, v: Unit) -> bool:
+	return g != v and g.side == v.side and g.is_alive() and not g.is_down() and not is_charging(g)
+
+## Shared Burden: the share of `amount` meant for `victim` that a guard takes instead, and that guard. -> [guard, share] or [].
+func _burden_share(attacker: Unit, victim: Unit, amount: int) -> Array:
+	if attacker == null or attacker.side == victim.side or amount < 2:
+		return []
+	for g: Unit in units:
+		var burden: Variant = g.guards.get(&"burden")
+		if burden != null and burden[0] == victim and _can_guard(g, victim):
+			return [g, amount / 2]
+	return []
+
+## Challenged III: the only unit `u` may attack, or null.
+func _challenged_only(u: Unit) -> Unit:
+	if u.status_in(&"challenged") != &"challenged_3":
+		return null
+	return WeaponVariants.challenger_of(u)
+
+## A skill's status on `victim`, from `user`. A Challenged of any tier makes `user` the challenger. -> whether it landed.
+func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
+	if Tuning.status_family(id) == &"challenged" and user != null:
+		return WeaponVariants.challenge_tier(user, victim, id, turns)
+	return victim.add_status(id, turns)
+
+func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user: Unit = null) -> void:
 	var id: Variant = ability.get("apply_status")
 	if id == null or id == &"" or not victim.is_alive():
 		return
@@ -1412,10 +1583,15 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> vo
 		return
 	if info.get("success", false):
 		return
-	if victim.add_status(id, int(ability.get("apply_status_turns"))):
+	if _land_status(user, victim, id, int(ability.get("apply_status_turns"))):
 		log_message.emit("%s is %s" % [victim.unit_name, Tuning.status_name(id)])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
+	var burden := _burden_share(attacker, victim, amount) if not info.get("burden", false) else []
+	if not burden.is_empty():
+		amount -= int(burden[1])
+		log_message.emit("%s takes %d of it for %s (Shared Burden)" % [burden[0].unit_name, int(burden[1]), victim.unit_name])
+		_apply_damage(attacker, burden[0], int(burden[1]), {"burden": true}, damage_type)
 	var taken := ItemEffects.before_hit(attacker, victim, amount, damage_type)
 	amount = taken["amount"]
 	var report := victim.take_damage(amount, damage_type, attacker, taken["no_stacks"])
@@ -1635,7 +1811,11 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	if ability.damage_dice != "":
 		log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, gain])
 	# An item's heal is a plain Ability, with none of a skill's riders.
-	var armor := mini(int(ability.get("restores_armor") if ability.get("restores_armor") != null else 0), v.max_physical_armor - v.physical_armor)
+	var armor_amount := int(ability.get("restores_armor") if ability.get("restores_armor") != null else 0)
+	var armor_dice: Variant = ability.get("restore_armor_dice")
+	if armor_dice != null and armor_dice != "":
+		armor_amount += Rules.roll_dice(rng, armor_dice)   # Hold Fast
+	var armor := mini(armor_amount, v.max_physical_armor - v.physical_armor)
 	var barrier := mini(int(ability.get("restores_barrier") if ability.get("restores_barrier") != null else 0), v.max_magic_barrier - v.magic_barrier)
 	if armor > 0:
 		v.physical_armor += armor

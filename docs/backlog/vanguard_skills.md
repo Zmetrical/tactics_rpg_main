@@ -1,6 +1,6 @@
 # Backlog: Vanguard skills
 
-Drafted with the owner on 2026-11-07, reworked with the owner's changes of 2026-11-08. **Not built.** The game's Vanguard skills today are in `docs/combat/skill_list.md`. Categories and tags follow `docs/combat/skill_design.md`, "Skill categories". The skills, their categories and their effects are the owner's; the tiers and numbers are Claude's proposal, to be checked before building.
+Drafted with the owner on 2026-11-07, reworked with the owner's changes of 2026-11-08. **Built so far (2026-11-11):** Chain Drag, Explosive Breach, and Shockwave Slam's stack table and damage tiers; Break Open's and Skullsplitter's stack tables. The rest is not built. The game's Vanguard skills today are in `docs/combat/skill_list.md`. Categories and tags follow `docs/combat/skill_design.md`, "Skill categories". The skills, their categories and their effects are the owner's; the tiers and numbers are Claude's proposal, to be checked before building.
 
 This is the worked example for designing a skill set (`docs/combat/skill_design.md`, rule 7):
 

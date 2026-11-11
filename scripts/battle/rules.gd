@@ -48,14 +48,39 @@ static func roll_damage(rng: RandomNumberGenerator, ability: Ability, double_dic
 
 ## The same roll, kept apart so the fight can show where each point came from: {dice ("1d12"), base, crit (what a crit's extra dice added), bonus, total}.
 static func roll_damage_parts(rng: RandomNumberGenerator, ability: Ability, double_dice: bool, attacker: Unit = null, mode: int = Mode.NORMAL) -> Dictionary:
-	var dice := ability.damage_dice
-	var bonus := ability.damage_bonus + scaling_bonus(attacker, ability)
+	var dice := dice_of(attacker, ability)
+	var bonus := bonus_of(attacker, ability) + scaling_bonus(attacker, ability)
 	if mode == Mode.ADV:
 		bonus += step_bonus(dice) + ItemEffects.advantage_bonus(attacker)
 		dice = step_dice(dice)
 	var base := roll_dice(rng, dice)
 	var crit := roll_dice(rng, dice) if double_dice else 0
 	return {"dice": dice, "base": base, "crit": crit, "bonus": bonus, "total": maxi(base + crit + bonus, 0)}
+
+## The dice `ability` rolls for `attacker`: a weapon-dice skill (SkillDef.weapon_dice) rolls the wielded weapon's dice,
+## SkillDef.die_steps steps up or down; anything else its own. With no weapon to read, its own.
+static func dice_of(attacker: Unit, ability: Ability) -> String:
+	if ability.get("weapon_dice") != true or attacker == null:
+		return ability.damage_dice
+	var weapon := attacker.weapon_for(ability)
+	if weapon == null or weapon.ability == null or weapon.ability.damage_dice == "":
+		return ability.damage_dice
+	return steps_dice(weapon.ability.damage_dice, int(ability.get("die_steps")))
+
+## The flat bonus `ability` adds for `attacker`: a weapon-dice skill adds the weapon's own.
+static func bonus_of(attacker: Unit, ability: Ability) -> int:
+	if ability.get("weapon_dice") == true and attacker != null:
+		var weapon := attacker.weapon_for(ability)
+		if weapon != null and weapon.ability != null:
+			return weapon.ability.damage_bonus
+	return ability.damage_bonus
+
+## `dice` moved `steps` sizes: +2 sides a step up, -2 down, from d4 to d12. "1d8", -1 -> "1d6".
+static func steps_dice(dice: String, steps: int) -> String:
+	if dice == "" or steps == 0:
+		return dice
+	var parts := dice.to_lower().split("d")
+	return "%sd%d" % [parts[0], clampi(parts[1].to_int() + 2 * steps, 4, 12)]
 
 ## One damage step: each die goes up one size. A d12 stays (step_bonus adds +2 instead). "2d6" -> "2d8".
 static func step_dice(dice: String) -> String:
@@ -111,12 +136,12 @@ static func form_of(user: Unit, ability: Ability) -> Dictionary:
 
 ## How far `ability` reaches for this unit: a weapon's own attack can gain range from an item.
 static func range_of(user: Unit, ability: Ability) -> int:
-	if ability.get("leaps") == true:   # Pounce: land within Move - 1, then strike the tile beyond
-		return maxi(user.move_range + WeaponVariants.move_bonus(user), 2)
+	if ability.get("leaps") == true:   # Pounce: land within Move - 1, then strike the tile beyond; a tier leaps farther
+		return maxi(user.move_range + WeaponVariants.move_bonus(user) + int(ability.get("leap_bonus")), 2)
 	var weapon := user.weapon_for(ability)
 	if weapon != null and weapon.ability == ability:
 		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability)
-	return ability.range_tiles + WeaponVariants.range_bonus(user, ability)
+	return user.reach_of(ability) + WeaponVariants.range_bonus(user, ability)   # a weapon-dice skill of range 0 reaches as the weapon does
 
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:

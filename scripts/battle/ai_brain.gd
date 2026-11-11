@@ -50,6 +50,8 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
+	# Challenged III: it can attack only its challenger.
+	var only: Unit = WeaponVariants.challenger_of(unit) if unit.status_in(&"challenged") == &"challenged_3" else null
 	var route: Dictionary = battle.grid.reach(unit.cell, unit.walk_budget(), unit.jump, battle.occupied(unit), battle.field.move_costs())
 	# With a fight in reach and an instant ready, it keeps a reaction's AP: no idle walk or second action spends it. The first attack still comes first.
 	var reserve := unit.reaction_reserve() if not hostiles.is_empty() and _nearest_distance(hostiles, unit.cell) <= unit.threat_tiles() + _best_range(unit) else 0.0
@@ -67,6 +69,8 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 				if unit.ap_cost_of(a, _tier(a)) > left:
 					continue
 				for aim in _aims(battle, unit, a, cell, hostiles):
+					if only != null and not battle.victims_at(unit, a, aim).has(only):
+						continue
 					var kills := _would_kill(battle, unit, a, aim)
 					if done.has(aim) and (not kills or done[aim] == true):
 						continue
@@ -454,9 +458,12 @@ static func _average(attacker: Unit, target: Unit, ability: Ability, units: Arra
 		stepped = Rules.get_roll_mode(attacker, target, ability, units) == Rules.Mode.ADV
 	else:
 		stepped = Rules.weapon_condition(attacker, target, ability, units) != ""
-	var dice := Rules.step_dice(ability.damage_dice) if stepped else ability.damage_dice
+	var own := Rules.dice_of(attacker, ability)
+	var dice := Rules.step_dice(own) if stepped else own
+	if dice == "":
+		return 0.0
 	var parts := dice.to_lower().split("d")
-	var bonus := ability.damage_bonus + Rules.scaling_bonus(attacker, ability) + (Rules.step_bonus(ability.damage_dice) if stepped else 0)
+	var bonus := Rules.bonus_of(attacker, ability) + Rules.scaling_bonus(attacker, ability) + (Rules.step_bonus(own) if stepped else 0)
 	if stepped and ability.roll == Ability.Roll.ATTACK:
 		bonus += Rules.ItemEffects.advantage_bonus(attacker)
 	return maxf(parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + bonus, 0.0) * Rules.matchup_mult(attacker, target, ability)

@@ -103,7 +103,7 @@ func _battery() -> void:
 	warrior.spend(slam)
 	_check("paying spends both", warrior.energy_held() == 0)
 	_check("and starts its cooldown", warrior.on_cooldown(slam))
-	var anchor := SkillCatalog.by_id(&"anchor_smash")   # 1 Energy, Combat
+	var anchor := SkillCatalog.by_id(&"pin_down")   # 1 Energy, Combat
 	warrior.borrowed = Energy.Type.ARCANE
 	_check("a borrowed pip of another type can't be the first", not warrior.can_pay_energy(anchor))
 	warrior.borrowed = Energy.Type.COMBAT

@@ -60,7 +60,7 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged",
-	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3"]
+	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -183,6 +183,7 @@ const STATUS_NAMES := {
 	&"restrained": "Restrained I", &"challenged": "Challenged I", &"movement_cripple": "Slow II", &"cast_cripple": "Strained II",
 	&"stun": "Stunned III", &"silence": "Silenced III",
 	&"slow_1": "Slow I", &"slow_3": "Slow III", &"vulnerable_1": "Vulnerable I", &"vulnerable_2": "Vulnerable II", &"vulnerable_3": "Vulnerable III",
+	&"challenged_2": "Challenged II", &"challenged_3": "Challenged III",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -191,9 +192,17 @@ const STATUS_NAMES := {
 const STATUS_FAMILY := {
 	&"slow_1": [&"slow", 1], &"movement_cripple": [&"slow", 2], &"slow_3": [&"slow", 3],
 	&"vulnerable_1": [&"vulnerable", 1], &"vulnerable_2": [&"vulnerable", 2], &"vulnerable_3": [&"vulnerable", 3],
+	&"challenged": [&"challenged", 1], &"challenged_2": [&"challenged", 2], &"challenged_3": [&"challenged", 3],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
-const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2"}
+const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2"}
+## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
+const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
+## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.
+const STATUS_GUARDED := &"guarded"
+const GUARDED_RESIST := 0.10
+const STATUS_MENDING := &"mending"
+const MENDING_DICE := "1d6"
 ## Slow I: each AP walks this many tiles less, never below one tile.
 const SLOW1_TILES := 1.0
 ## Vulnerable I / II / III: damage taken from every hit, added to the hit's damage percent (BONUS_PERCENT_MAX holds).

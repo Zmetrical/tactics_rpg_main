@@ -719,8 +719,10 @@ func ap_for_tiles(tiles: int) -> float:
 		return 0.0 if tiles <= 0 else INF
 	return maxf(ceilf((float(tiles) - stride) / rate - Tuning.THRESHOLD_EPSILON), 0.0)
 
-## Pays for a walk of `tiles`. Callers check walk_budget() first.
+## Pays for a walk of `tiles`. Callers check walk_budget() first. Walking ends Planted and the Deadeye's aim at its Quarry.
 func pay_walk(tiles: int) -> void:
+	statuses.erase(Tuning.STATUS_PLANTED)
+	item_state.erase(&"quarry_streak")
 	var buy := ap_for_tiles(tiles)
 	ap = maxf(ap - buy, 0.0)
 	stride = maxf(stride + buy * tiles_per_ap() - float(tiles), 0.0)
@@ -917,7 +919,7 @@ func grant_role_instant() -> void:
 			return
 	const BY_TYPE := {
 		Energy.Type.COMBAT: [&"counter_cut", &"brace"],
-		Energy.Type.TECHNIQUE: [&"pin_shot"],
+		Energy.Type.TECHNIQUE: [],   # Pin Shot was cut with the Deadeye's old set (2026-11-11)
 		Energy.Type.ARCANE: [&"spark"],
 		Energy.Type.DIVINE: [&"battle_hymn"],
 	}

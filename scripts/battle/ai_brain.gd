@@ -45,7 +45,10 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			if c != unit.cell:
 				cells.append(c)
 	var abilities: Array[Ability] = []
+	var suppressed := unit.status_in(&"suppressed") == &"suppressed_3"   # it can't attack this turn
 	for a: Ability in unit.abilities:
+		if suppressed and a.damage_dice != "" and a.get("heals") != true:
+			continue
 		if (a.damage_dice != "" or a.item_effect != &"") and not (a is SpellDef) and not (a is Opportunities.Action) and unit.can_use(a):
 			abilities.append(a)
 	var hostiles := _hostiles(battle, unit)
@@ -466,7 +469,8 @@ static func _average(attacker: Unit, target: Unit, ability: Ability, units: Arra
 	var bonus := Rules.bonus_of(attacker, ability) + Rules.scaling_bonus(attacker, ability) + (Rules.step_bonus(own) if stepped else 0)
 	if stepped and ability.roll == Ability.Roll.ATTACK:
 		bonus += Rules.ItemEffects.advantage_bonus(attacker)
-	return maxf(parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + bonus, 0.0) * Rules.matchup_mult(attacker, target, ability)
+	var avg := maxf(parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + bonus, 0.0) * Rules.matchup_mult(attacker, target, ability)
+	return minf(avg, float(target.physical_armor)) if ability.get("armor_only") == true else avg   # Sunder Bolt can't kill
 
 ## `h`'s strongest usable attack on `target`, wherever each stands now. Cheap enough to call per cell.
 static func _power(h: Unit, target: Unit) -> float:

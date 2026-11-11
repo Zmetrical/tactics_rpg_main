@@ -12,7 +12,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Warrior / Sentinel | Challenge, Shared Burden, Shield Wall, Vigil, Guardian Leap, Hold Fast, Shore Up, Watchful Guard, Reprisal, Counter Cut, Bastion Blow, Hamstring, Pin Down, Taunting Blow, Brace |
 | Rogue / Assassin | Smokescreen, Vanish, Lurk, Shadowstep, Slip the Net, Evade, Exploit, Isolate, Seam Strike, Ambush, Bide, Pass the Baton, Clipped Tendon, Spoil the Guard, Slip the Reflex, Pendulum, Pivot Throw |
 | Rogue / Skirmisher | Flowing Cut, Tumble, Nick, Pinwheel, Needle Rain, Ricochet Shot, Running Shot, Build Speed, Moving Target, Change of Prey, Keep the Beat, Call the Cue, Harry, Knock the Wind Out, Scatter Kick |
-| Ranger / Deadeye | Aimed Shot, Headshot, Pin Shot |
+| Ranger / Deadeye | Bullseye Line, Slow Draw, Unbroken Aim, Double Nock, Sunder Bolt, Snap Interrupt, Sidestep, Plant Your Feet, Spotter's Call, Sighted Shot, Suppressing Fire, Foul the Reflex |
 | Ranger / Pathfinder | Snare Shot, Briar Trap, Oil Flask |
 | Tempest / Thunderer | Static Field, Spark, Storm Surge |
 | Tempest / Windwalker | Gale Lance |
@@ -134,8 +134,22 @@ Built 2026-11-11. The table here is the outline; ranks, ranges and what each tie
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Aimed Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 8 | 0 | now | Attack (DEX) | 1d10 phys | A steady shot up to 8 tiles for damage. Your weapon's Advantage condition applies. |
-| Headshot | 2 Ranger, SHOTS | 2 | 3 | 4 | 3 | 7 | 0 | now | Attack (DEX) | 2d8 phys | Accuracy 65. A devastating shot for damage. |
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/deadeye_skills.md`, "Tiered proposal". Bow or Crossbow; Bullseye Line the Crossbow. Settled: hasn't walked this turn. Quarry: the enemy it damaged last.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Bullseye Line | Weapon strike | 2 | 2 | 0 / 1 / 2 | 3 | Down a line to the first wall: the first unit weapon dice, each behind 50 / 65 / 80%. Allies too |
+| Slow Draw | Weapon strike, Charged | 1 | 2 | 0 / 1 / 2 | 2 | Draws 3 / 6 / 9 ticks, then weapon dice 1 / 2 / 3 steps up at the tile |
+| Unbroken Aim | Weapon strike | 1 | 2 | 0 / 1 / 2 | 1 | +2 per shot in a row at the Quarry while Settled, at most +4 / 6 / 8 |
+| Double Nock | Weapon strike | 2 | 2 | 0 / 1 / 2 | 2 | Two shots, each 50 / 60 / 70% of weapon dice |
+| Sunder Bolt | Weapon strike | 2 | 2 | 0 / 1 / 2 | 3 | Weapon dice 1 / 2 / 3 steps up, only to Physical Armor |
+| Snap Interrupt | Weapon strike, Tempo | 1 | 2 | 0 / 1 / 2 | 2 | A charging target's charge lands 3 / 5 / 7 ticks later |
+| Sidestep | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | To a free tile within 1 / 2 / 3, not walking, so you stay Settled. Opportunity attacks still come |
+| Plant Your Feet | Buff | 1 | 1 | 1 / 2 / 3 | 3 | Planted: your shots reach +2 / 3 / 4 until you walk |
+| Spotter's Call | Buff | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 4 spots: your shots at enemies within 2 of it +10 / 15 / 20% to hit |
+| Sighted Shot | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Sighted I / II / III |
+| Suppressing Fire | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Suppressed I / II / III |
+| Foul the Reflex | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Rattled I / II / III |
 
 ### Ranger / Pathfinder (DEX)
 
@@ -214,7 +228,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Pin Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 5 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A fast shot up to 5 tiles for damage. |
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
 | Ice Shard | 1 Torrent | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | Instant. A shard of ice up to 4 tiles for damage. |

@@ -60,12 +60,13 @@ static func roll_damage_parts(rng: RandomNumberGenerator, ability: Ability, doub
 ## The dice `ability` rolls for `attacker`: a weapon-dice skill (SkillDef.weapon_dice) rolls the wielded weapon's dice,
 ## SkillDef.die_steps steps up or down; anything else its own. With no weapon to read, its own.
 static func dice_of(attacker: Unit, ability: Ability) -> String:
+	var shaken := -1 if attacker != null and ability.instant and attacker.status_in(&"rattled") == &"rattled_1" else 0   # Rattled I
 	if ability.get("weapon_dice") != true or attacker == null:
-		return ability.damage_dice
+		return steps_dice(ability.damage_dice, shaken)
 	var weapon := attacker.weapon_for(ability)
 	if weapon == null or weapon.ability == null or weapon.ability.damage_dice == "":
-		return ability.damage_dice
-	return steps_dice(weapon.ability.damage_dice, int(ability.get("die_steps")))
+		return steps_dice(ability.damage_dice, shaken)
+	return steps_dice(weapon.ability.damage_dice, int(ability.get("die_steps")) + shaken)
 
 ## The flat bonus `ability` adds for `attacker`: a weapon-dice skill adds the weapon's own.
 static func bonus_of(attacker: Unit, ability: Ability) -> int:
@@ -142,8 +143,17 @@ static func range_of(user: Unit, ability: Ability) -> int:
 		return maxi(user.move_range + WeaponVariants.move_bonus(user) + int(ability.get("leap_bonus")), 2)
 	var weapon := user.weapon_for(ability)
 	if weapon != null and weapon.ability == ability:
-		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability)
-	return user.reach_of(ability) + WeaponVariants.range_bonus(user, ability)   # a weapon-dice skill of range 0 reaches as the weapon does
+		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)
+	return user.reach_of(ability) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)   # a weapon-dice skill of range 0 reaches as the weapon does
+
+## Planted: a shot (a skill that needs a Bow or Crossbow, or the bow's own attack) reaches farther.
+static func planted_bonus(user: Unit, ability: Ability) -> int:
+	if not user.has_status(Tuning.STATUS_PLANTED):
+		return 0
+	var weapon := user.weapon_for(ability)
+	if weapon == null or not (weapon.weapon_type in [Weapons.Type.BOW, Weapons.Type.CROSSBOW]):
+		return 0
+	return int(user.item_state.get(&"planted_range", 0))
 
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
@@ -207,13 +217,29 @@ static func _school_of(ability: Ability, weapon) -> StringName:
 
 ## Percent chance to land one strike: accuracy + DEX + position, minus the target's AC above AC_BASE. Resistances are not part of it.
 static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target)
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target) + status_accuracy(attacker, target)
 	raw -= maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
 	if attacker.height > target.height:
 		raw += Tuning.HIT_BONUS_HIGH_GROUND
 	return clampi(raw, Tuning.HIT_CHANCE_MIN, Tuning.HIT_CHANCE_MAX)
+
+## To-hit percent from statuses: Sighted on the target, Suppressed I on the attacker, a Spotter near the target.
+static func status_accuracy(attacker: Unit, target: Unit) -> int:
+	var raw := 0
+	if target != null:
+		raw += int(Tuning.SIGHTED_HIT.get(target.status_in(&"sighted"), 0))
+	if attacker.status_in(&"suppressed") == &"suppressed_1":
+		raw -= Tuning.SUPPRESSED_HIT
+	if target != null:
+		var best := 0
+		for row: Array in attacker.item_state.get(&"spotters", []):
+			var ally: Unit = row[0]
+			if is_instance_valid(ally) and ally.is_alive() and ally.has_status(Tuning.STATUS_SPOTTER) and Grid.distance(ally.cell, target.cell) <= Tuning.SPOTTER_RANGE:
+				best = maxi(best, int(row[1]))
+		raw += best
+	return raw
 
 ## Chance after Advantage (two rolls, keep the success: 75 -> 94) or Disadvantage (keep the failure: 75 -> 56).
 static func chance_with_mode(chance: int, mode: int) -> int:
@@ -319,6 +345,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"evade", 0)) > 0 and Grid.distance(attacker.cell, target.cell) == 1:
 		dis = true   # Evade: a melee attack on it rolls with Disadvantage
 	if ability.roll == Ability.Roll.ATTACK and target.has_status(Tuning.STATUS_ELUSIVE):
+		dis = true
+	if attacker.status_in(&"suppressed") == &"suppressed_2":
 		dis = true
 	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):
 		for u: Unit in all_units:
@@ -429,7 +457,7 @@ static func resolve_attack(rng: RandomNumberGenerator, roll: int, attacker: Unit
 
 ## d20 + this meets the target's armor class to hit: accuracy, DEX and position, in points of the die (5% each). An accuracy of 55% is +0.
 static func attack_bonus(attacker: Unit, target: Unit, ability: Ability) -> int:
-	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target)
+	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target) + status_accuracy(attacker, target)
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
 	if attacker.height > target.height:

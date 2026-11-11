@@ -498,6 +498,18 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	if ability.get("sightline") == true:   # Bullseye Line: every unit on the line toward the aim, to the first wall
+		var d := cell - user.cell
+		if d == Vector2i.ZERO or (d.x != 0 and d.y != 0):
+			return out
+		var step := d.clampi(-1, 1)
+		var c := user.cell + step
+		while grid.has_tile(c) and not grid.walls.has(c):
+			var u := unit_at(c)
+			if u != null:
+				out.append(u)
+			c += step
+		return out
 	if ability.get("around_self") == true:
 		for u in units:
 			if u.is_alive() and Grid.distance(u.cell, user.cell) <= ability.area_radius and (u != user or ability.get("includes_self") == true):
@@ -854,7 +866,7 @@ func _settle() -> void:
 func _can_react(u: Unit, window: Dictionary, defending: bool) -> bool:
 	if u == window["attacker"] or u == _turn_unit or u.reacted or not u.is_alive() or u.is_down() or is_charging(u):
 		return false
-	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) or u.status_in(&"flat_footed") == &"flat_footed_2" or channels.has(u):
+	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) or u.status_in(&"flat_footed") == &"flat_footed_2" or channels.has(u) or u.status_in(&"rattled") == &"rattled_3":
 		return false
 	if window.get("kind", &"") != &"":
 		return u.ready_retaliation(window) != null
@@ -1017,6 +1029,12 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if user.reacting and user.react_kind == &"hit" and unit_at(cell) != user.react_attacker:
 		log_message.emit("%s can only answer %s" % [user.unit_name, user.react_attacker.unit_name if user.react_attacker != null else "the attacker"])
 		return false
+	if user.status_in(&"suppressed") == &"suppressed_3" and ability.damage_dice != "" and ability.get("heals") != true:
+		log_message.emit("%s is Suppressed III: it can't attack" % user.unit_name)
+		return false
+	if user.status_in(&"rattled") == &"rattled_3" and ability.instant:
+		log_message.emit("%s is Rattled III: no Instants" % user.unit_name)
+		return false
 	var forced := _challenged_only(user)
 	if forced != null and ability.damage_dice != "" and ability.get("heals") != true and not victims_at(user, ability, cell).has(forced):
 		log_message.emit("%s is Challenged III: it can attack only %s" % [user.unit_name, forced.unit_name])
@@ -1074,6 +1092,9 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
 	var scales := {}
+	if ability.get("sightline") == true:
+		for i in range(1, victims.size()):
+			scales[victims[i]] = float(ability.get("line_share"))
 	var share := float(ability.get("ricochet") if ability.get("ricochet") != null else 0.0)
 	if share > 0.0 and victims.size() == 1:   # Ricochet Shot: the nearest other enemy within 3 of the target
 		var bounce := _nearest_enemy_to(user, victims[0], 3)
@@ -1081,7 +1102,11 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 			victims = victims + [bounce]
 			scales[bounce] = share
 	_resolve(user, ability, victims, cell, "", scales, tier)
+	for _again in range(1, int(ability.get("shots") if ability.get("shots") != null else 1)):   # Double Nock
+		if state != State.ENDED and not victims.is_empty() and (victims[0] as Unit).is_alive():
+			_resolve(user, ability, [victims[0]], cell, "", {}, tier)
 	_set_guard(user, ability, victims)
+	_after_deadeye(user, ability, victims)
 	_after_skirmish(user, ability, victims)
 	if ability.get("returns") == true and user.is_alive() and user.cell != start and unit_at(start) == null and down_at(start) == null:
 		_leap(user, start)   # Pendulum: back to where it started, free
@@ -1260,6 +1285,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				info["parts"] = shared_parts
 		if ability is SkillDef and ability.damage_dice == "":
 			amount = 0   # a control skill deals no damage: no stat or grade bonus either
+		var aim_max := int(ability.get("quarry_max") if ability.get("quarry_max") != null else 0)
+		if aim_max > 0 and amount > 0 and v == user.item_state.get(&"quarry") and not user.moved:   # Unbroken Aim
+			amount += mini(int(user.item_state.get(&"quarry_streak", 0)) * 2, aim_max)
 		var part := float(ability.get("damage_scale") if ability.get("damage_scale") != null else 1.0)
 		if part < 1.0:
 			amount = roundi(amount * part)   # Nick, Pinwheel
@@ -1285,13 +1313,26 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			log_message.emit("%s takes %d of the blow for %s" % [cover[0].unit_name, share, v.unit_name])
 			results.append(_apply_damage(user, cover[0], share, {}, ability.damage_type))
 			results.append_array(WeaponVariants.guard_push(self, cover[0], user))
+		if ability.get("armor_only") == true:
+			amount = mini(amount, v.physical_armor)   # Sunder Bolt: never past the Armor
 		var hp_before := v.hp
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
 			results.append_array(WeaponVariants.spill(self, user, v, ability, int(hit_row["report"].get("to_core", 0)) - hp_before))
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
+		if v.side != user.side and dealt > 0:   # the Quarry: the enemy it damaged last; Unbroken Aim's streak grows on it
+			if user.item_state.get(&"quarry") != v:
+				user.item_state[&"quarry"] = v
+				user.item_state[&"quarry_streak"] = 0
+			if aim_max > 0:
+				user.item_state[&"quarry_streak"] = int(user.item_state.get(&"quarry_streak", 0)) + 1
 		if v.side != user.side and info.get("hit", true) and not info.get("success", false) and v.is_alive():
+			var delay := int(ability.get("delays_charge") if ability.get("delays_charge") != null else 0)
+			var cast := pending_cast_of(v)
+			if delay > 0 and cast != null:   # Snap Interrupt
+				cast.ticks_left += delay
+				log_message.emit("%s's charge is thrown off: %d ticks later" % [v.unit_name, delay])
 			var more := int(ability.get("adds_shred") if ability.get("adds_shred") != null else 0)
 			if more > 0:
 				v.add_shred(more)   # Nick, Needle Rain
@@ -1617,6 +1658,21 @@ func _keep_beat(unit: Unit) -> void:
 		unit.item_state.erase(&"beat_left")
 		unit.item_state.erase(&"beat_started")
 
+## After a Deadeye skill: Planted on the user, a Spotter on the ally.
+func _after_deadeye(user: Unit, ability: Ability, victims: Array) -> void:
+	var reach := int(ability.get("planted_range") if ability.get("planted_range") != null else 0)
+	if reach > 0:
+		user.statuses[Tuning.STATUS_PLANTED] = Tuning.UNTIL_WALKS
+		user.item_state[&"planted_range"] = reach
+		log_message.emit("%s plants its feet: +%d range until it walks" % [user.unit_name, reach])
+	var spot := int(ability.get("spotter_bonus") if ability.get("spotter_bonus") != null else 0)
+	if spot > 0 and not victims.is_empty() and victims[0] != user:
+		var ally: Unit = victims[0]
+		ally.add_status(Tuning.STATUS_SPOTTER, 2)
+		var list: Array = user.item_state.get_or_add(&"spotters", [])
+		list.append([ally, spot])
+		log_message.emit("%s spots for %s: +%d%% to hit near it" % [ally.unit_name, user.unit_name, spot])
+
 ## The enemy of `user` nearest `from`, other than it, within `reach` tiles of it. Null = none.
 func _nearest_enemy_to(user: Unit, from: Unit, reach: int) -> Unit:
 	var best: Unit = null
@@ -1682,6 +1738,19 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
+		&"sidestep":   # not walking: Settled stays, but leaving an enemy's side still draws its attack
+			if not _free_tile(cell):
+				log_message.emit("No free tile there")
+				return false
+			var info := grid.reach(user.cell, int(ability.range_tiles), user.jump, occupied(user), {})
+			if not info["dist"].has(cell):
+				log_message.emit("Out of reach")
+				return false
+			user.spend(ability, tier)
+			ability_used.emit(user, ability, cell)
+			log_message.emit("%s sidesteps" % user.unit_name)
+			_walk(user, grid.path_to(info["prev"], user.cell, cell))
+			return true
 		&"to_smoke":
 			if field.surface_at(cell) != &"smoke" or not _free_tile(cell):
 				log_message.emit("Vanish needs a free Smoke tile")

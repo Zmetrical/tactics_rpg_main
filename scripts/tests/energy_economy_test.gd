@@ -287,7 +287,7 @@ func _cooldowns() -> void:
 	_check("the longest cooldown is 4", longest <= Tuning.COOLDOWN_MAX)
 	_check("the average is about 2", absf(float(total) / count - 2.0) < 0.3)
 	var u := _unit()
-	var skill := SkillCatalog.by_id(&"headshot")
+	var skill := SkillCatalog.by_id(&"sunder_bolt")   # cooldown 3: a tier would push past the cap
 	u.battery = [u.energy_type, u.energy_type, u.energy_type] as Array[int]
 	u.spend(skill)
 	u.lengthen_cooldown(skill, 3)

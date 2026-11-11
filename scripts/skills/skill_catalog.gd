@@ -31,9 +31,10 @@ const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 const SKIRMISH: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD, Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 const MELEE_LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD]
 const BOWS: Array[int] = [Weapons.Type.BOW]
+const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -270,11 +271,58 @@ static func _rows() -> Array:
 			{"energy": 1, "weapons": SKIRMISH, "mem": 1, "push": 1, "no_bump": true, "scatter": true,
 			 "effect": "Kicks an adjacent enemy straight back, then you step into the tile it left.",
 			 "tiers": {"push_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
-		# --- Ranger / Deadeye (DEX) ---
-		[&"aimed_shot", "Aimed Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d10", 5, 8, 0, 0, 2, 2.0,
-			{"weapons": SHOTS, "effect": "A steady shot up to 8 tiles for {dmg}. Your weapon's Advantage condition applies."}],
-		[&"headshot", "Headshot", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "2d8", 5, 7, 0, 0, 4, 2.0,
-			{"energy": 3, "weapons": SHOTS, "mem": 3, "effect": "A devastating shot for {dmg}.", "accuracy": 65}],
+		# --- Ranger / Deadeye (DEX). The owner's ideas of 2026-11-08, tiered 2026-11-11: docs/backlog/deadeye_skills.md ---
+		[&"bullseye_line", "Bullseye Line", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "1d6", 4, 12, 0, 0, 3, 2.0,
+			{"weapons": CROSSBOWS, "mem": 2, "weapon_dice": true, "sightline": true, "line_share": 0.5,
+			 "effect": "Fires down a straight line to the first wall: the first unit takes {dmg}, each behind it a share. Allies too.",
+			 "tiers": {"line_share": [0.5, 0.65, 0.8]}, "tier_text": ["50% behind", "65% behind", "80% behind"]}],
+		[&"slow_draw", "Slow Draw", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 34, 2, 2.0,
+			{"weapons": SHOTS, "mem": 1, "weapon_dice": true, "die_steps": 1,
+			 "effect": "Draws, then shoots the tile for {dmg}. The longer the draw, the harder the shot; the tile shows the whole wait.",
+			 "tiers": {"charge_speed": [34, 17, 12], "die_steps": [1, 2, 3]}, "tier_text": ["3 ticks, one step up", "6 ticks, two steps up", "9 ticks, three steps up"]}],
+		[&"unbroken_aim", "Unbroken Aim", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 1, 2.0,
+			{"weapons": SHOTS, "mem": 1, "weapon_dice": true, "quarry_max": 4,
+			 "effect": "Shoots for {dmg}, +2 for each shot in a row at the same enemy without walking.",
+			 "tiers": {"quarry_max": [4, 6, 8]}, "tier_text": ["At most +4", "At most +6", "At most +8"]}],
+		[&"double_nock", "Double Nock", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SHOTS, "mem": 2, "weapon_dice": true, "shots": 2, "damage_scale": 0.5,
+			 "effect": "Two shots at one target, each for part of {dmg}. Each builds its own stacks.",
+			 "tiers": {"damage_scale": [0.5, 0.6, 0.7]}, "tier_text": ["50% each", "60% each", "70% each"]}],
+		[&"sunder_bolt", "Sunder Bolt", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 3, 2.0,
+			{"weapons": SHOTS, "mem": 2, "weapon_dice": true, "die_steps": 1, "armor_only": true,
+			 "effect": "A heavy shot for {dmg}, only to Physical Armor: what is past it is lost.",
+			 "tiers": {"die_steps": [1, 2, 3]}, "tier_text": ["One step up", "Two steps up", "Three steps up"]}],
+		[&"snap_interrupt", "Snap Interrupt", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SHOTS, "mem": 1, "weapon_dice": true, "delays_charge": 3,
+			 "effect": "Shoots for {dmg}. A target charging a skill lands it later.",
+			 "tiers": {"delays_charge": [3, 5, 7]}, "tier_text": ["3 ticks later", "5 ticks later", "7 ticks later"]}],
+		[&"sidestep", "Sidestep", &"ranger", &"deadeye", 1, AUTO, DEX, DEX, P, "", 0, 1, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "moves_user": &"sidestep", "aims_tile": true,
+			 "effect": "Step to a free tile; it isn't walking, so you stay Settled. Leaving an enemy's side still draws its attack.",
+			 "tiers": {"range_tiles": [1, 2, 3]}, "tier_text": ["Next to you", "Within 2", "Within 3"]}],
+		[&"plant_your_feet", "Plant Your Feet", &"ranger", &"deadeye", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "heals": true, "planted_range": 2,
+			 "effect": "You are Planted: your shots reach farther until you walk.",
+			 "tiers": {"planted_range": [2, 3, 4]}, "tier_text": ["+2 range", "+3 range", "+4 range"]}],
+		[&"spotters_call", "Spotter's Call", &"ranger", &"deadeye", 2, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "heals": true, "spotter_bonus": 10,
+			 "effect": "An ally within 4 is your Spotter through its next turn: your shots near it hit more often.",
+			 "tiers": {"spotter_bonus": [10, 15, 20]}, "tier_text": ["+10% to hit", "+15%", "+20%"]}],
+		[&"sighted_shot", "Sighted Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"sighted_1"], [3, &"sighted_2"], [5, &"sighted_3"]],
+			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Sighted I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"suppressing_fire", "Suppressing Fire", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"suppressed_1"], [3, &"suppressed_2"], [5, &"suppressed_3"]],
+			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Suppressed I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"foul_the_reflex", "Foul the Reflex", &"ranger", &"deadeye", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"rattled_1"], [3, &"rattled_2"], [5, &"rattled_3"]],
+			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Rattled I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
 		# --- Ranger / Pathfinder (DEX) ---
 		[&"snare_shot", "Snare Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d4", 2, 6, 0, 0, 2, 2.0,
 			{"weapons": SHOTS, "effect": "A pinning shot for {dmg}. The target is Restrained I for 1 turn.", "status": &"restrained", "turns": 1}],
@@ -353,8 +401,6 @@ static func _rows() -> Array:
 			{"energy": 1, "weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained I for 1 turn.",
 			 "req": {&"ranger": 2, &"verdant": 1}, "status": &"restrained", "turns": 1}],
 		# --- Instants: usable as reactions (docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md) ---
-		[&"pin_shot", "Pin Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 5, 0, 0, 2, 2.0,
-			{"instant": true, "weapons": SHOTS, "effect": "[Instant] A fast shot up to 5 tiles for {dmg}."}],
 		[&"spark", "Spark", &"tempest", &"thunderer", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
 			{"instant": true, "energy": 1, "effect": "[Instant] A snap of lightning up to 4 tiles for {dmg}."}],
 		[&"flash", "Flash", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
@@ -385,8 +431,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin and Skirmisher backlogs): by_id gives null, so saves and unit data drop them.
-const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash"]
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher and Deadeye backlogs): by_id gives null, so saves and unit data drop them.
+const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
+		&"aimed_shot", &"headshot", &"pin_shot"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -509,6 +556,14 @@ static func _build(r: Array) -> SkillDef:
 	s.hurries = int(extras.get("hurries", 0))
 	s.beat_turns = int(extras.get("beat_turns", 1))
 	s.scatter = bool(extras.get("scatter", false))
+	s.sightline = bool(extras.get("sightline", false))
+	s.line_share = float(extras.get("line_share", 0.5))
+	s.quarry_max = int(extras.get("quarry_max", 0))
+	s.shots = int(extras.get("shots", 1))
+	s.armor_only = bool(extras.get("armor_only", false))
+	s.delays_charge = int(extras.get("delays_charge", 0))
+	s.planted_range = int(extras.get("planted_range", 0))
+	s.spotter_bonus = int(extras.get("spotter_bonus", 0))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

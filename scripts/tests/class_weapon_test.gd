@@ -248,10 +248,10 @@ func _test_skill_weapons() -> void:
 			_check("every_physical_skill_has_a_requirement: %s" % skill.skill_id, not skill.required_weapons.is_empty())
 		else:
 			_check("spells_need_no_weapon: %s" % skill.skill_id, skill.required_weapons.is_empty())
-	var aimed := SkillCatalog.by_id(&"aimed_shot")
-	_check("aimed shot takes a bow or crossbow", aimed.required_weapons == [Weapons.Type.BOW, Weapons.Type.CROSSBOW])
+	var aimed := SkillCatalog.by_id(&"unbroken_aim")
+	_check("unbroken aim takes a bow or crossbow", aimed.required_weapons == [Weapons.Type.BOW, Weapons.Type.CROSSBOW])
 	var u := _unit("ranger")
-	_check("ranger learns aimed shot", u.learn(aimed))
+	_check("ranger learns unbroken aim", u.learn(aimed))
 	_check("skill_returns_with_weapon: usable with a bow", u.has_weapon_for(aimed) and u.abilities.has(aimed))
 	var bow := u.equipment.get_item(Equipment.Slot.PRIMARY)
 	u.equipment.unequip(Equipment.Slot.PRIMARY)

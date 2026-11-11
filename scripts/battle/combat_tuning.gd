@@ -62,7 +62,8 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged",
 	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3",
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
-	&"winded_1", &"winded_2"]
+	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
+	&"rattled_1", &"rattled_2", &"rattled_3"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -189,6 +190,9 @@ const STATUS_NAMES := {
 	&"dragging_1": "Dragging I", &"dragging_2": "Dragging II", &"dragging_3": "Dragging III",
 	&"stiff_neck_1": "Stiff Neck I", &"stiff_neck_2": "Stiff Neck II", &"flat_footed_1": "Flat-Footed I", &"flat_footed_2": "Flat-Footed II",
 	&"winded_1": "Winded I", &"winded_2": "Winded II",
+	&"sighted_1": "Sighted I", &"sighted_2": "Sighted II", &"sighted_3": "Sighted III",
+	&"suppressed_1": "Suppressed I", &"suppressed_2": "Suppressed II", &"suppressed_3": "Suppressed III",
+	&"rattled_1": "Rattled I", &"rattled_2": "Rattled II", &"rattled_3": "Rattled III",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -202,9 +206,13 @@ const STATUS_FAMILY := {
 	&"stiff_neck_1": [&"stiff_neck", 1], &"stiff_neck_2": [&"stiff_neck", 2],
 	&"flat_footed_1": [&"flat_footed", 1], &"flat_footed_2": [&"flat_footed", 2],
 	&"winded_1": [&"winded", 1], &"winded_2": [&"winded", 2],
+	&"sighted_1": [&"sighted", 1], &"sighted_2": [&"sighted", 2], &"sighted_3": [&"sighted", 3],
+	&"suppressed_1": [&"suppressed", 1], &"suppressed_2": [&"suppressed", 2], &"suppressed_3": [&"suppressed", 3],
+	&"rattled_1": [&"rattled", 1], &"rattled_2": [&"rattled", 2], &"rattled_3": [&"rattled", 3],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
-const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2"}
+const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
+		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -217,6 +225,17 @@ const STATUS_ELUSIVE := &"elusive"
 const WINDED_AP := {&"winded_1": 1.0, &"winded_2": 2.0}
 ## Keep the Beat and Call the Cue together bring one unit's turn at most this many ticks sooner before its next turn (owner).
 const TEMPO_TICKS_MAX := 10
+## The Deadeye's (docs/backlog/statuses.md). Sighted I-III: attacks on it get this much more to hit. Suppressed I: its attacks get
+## SUPPRESSED_HIT less (II: Disadvantage, III: it can't attack). Rattled I: its Instants roll one die step less (II: one Instant
+## a round, today's rule for everyone; III: none). Planted: its shots reach farther until it walks. Spotter: a Deadeye's shots
+## at enemies within SPOTTER_RANGE of it hit more often.
+const SIGHTED_HIT := {&"sighted_1": 10, &"sighted_2": 20, &"sighted_3": 30}
+const SUPPRESSED_HIT := 15
+const STATUS_PLANTED := &"planted"
+const STATUS_SPOTTER := &"spotter"
+const SPOTTER_RANGE := 2
+## Planted lasts until its holder walks: this many of its turns stand in for "until".
+const UNTIL_WALKS := 99
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

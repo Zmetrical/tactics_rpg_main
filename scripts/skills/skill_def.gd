@@ -151,6 +151,23 @@ var beat_turns := 1
 ## Scatter Kick: after the push, the user steps into the tile the target left.
 var scatter := false
 
+## --- Deadeye batch (docs/decisions/combat/2026-11-11-deadeye-skills.md) ---
+## Bullseye Line: fires down the Sightline toward the aim; every unit on it is hit, those behind the first for `line_share`.
+var sightline := false
+var line_share := 0.5
+## Unbroken Aim: +2 for each shot in a row at the Quarry while Settled, at most this. 0 = none.
+var quarry_max := 0
+## Double Nock: how many times it shoots its one target.
+var shots := 1
+## Sunder Bolt: its damage reaches only Physical Armor.
+var armor_only := false
+## Snap Interrupt: a charging target's charge lands this many ticks later.
+var delays_charge := 0
+## Plant Your Feet: Planted, for this much range on your shots, until you walk.
+var planted_range := 0
+## Spotter's Call: the ally becomes your Spotter: your shots at enemies within 2 of it get this much more to hit.
+var spotter_bonus := 0
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

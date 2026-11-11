@@ -175,7 +175,7 @@ func _test_stack_tables() -> void:
 	t.add_status(&"vulnerable_2", 2)
 	b2._consume_stacks(skull, t, {"hit": true}, {}, u)
 	_check("a lower tier than it has does nothing, but the stacks are spent", t.has_status(&"vulnerable_2") and t.armor_shred_stacks == 0)
-	_check("the shared cascade still serves other consumers", SkillCatalog.by_id(&"headshot").stack_table.is_empty() and SkillCatalog.by_id(&"headshot").consumes_stacks)
+	_check("the shared cascade still serves other consumers", SkillCatalog.by_id(&"gale_lance").stack_table.is_empty() and SkillCatalog.by_id(&"gale_lance").consumes_stacks)
 
 
 func _test_needs_stacks() -> void:

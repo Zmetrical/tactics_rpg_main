@@ -419,10 +419,18 @@ func face_toward(target: Vector2i) -> void:
 		return
 	turn_to(Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y)))
 
+## Whether this unit faces `cell`: the tile lies in the half of the board in front of it.
+func faces(cell_to: Vector2i) -> bool:
+	var d := cell_to - cell
+	return facing != Vector2i.ZERO and d.x * facing.x + d.y * facing.y > 0
+
 ## Every turn a unit makes, walking or attacking. Stiff Neck I lets it turn once on its turn, Stiff Neck II not at all.
 func turn_to(dir: Vector2i) -> void:
 	if dir == facing or dir == Vector2i.ZERO:
 		return
+	if status_in(&"transfixed") == &"transfixed_2":
+		return   # Transfixed II: it can't turn away
+	statuses.erase(Tuning.STATUS_BLINDED)   # turning away ends Blinded
 	match status_tier_in(&"stiff_neck"):
 		2:
 			return

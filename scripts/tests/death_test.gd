@@ -16,6 +16,7 @@ const Recruit = preload("res://scripts/progression/recruit_logic.gd")
 const Recruits = preload("res://data/run/recruits.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
@@ -90,7 +91,7 @@ func _test_down() -> void:
 	# Hits
 	var axe: Ability = foe.abilities[0]
 	_check("down_can_be_targeted_by_a_single_attack", b.victims_at(foe, axe, a.cell).has(a))
-	var arc := SkillCatalog.by_id(&"flame_arc")
+	var arc := _fire_arc()
 	_check("area_doesnt_hit_down", not b.victims_at(foe, arc, a.cell).has(a))
 	var left := a.down_turns
 	var hit := false
@@ -271,3 +272,22 @@ func _test_names() -> void:
 	_check("unit_shows_name_and_class", named.unit_name == "Bram" and named.title == "Fighter")
 	_check("spare_names_use_no_rng", Recruits.spare_name(1) == Recruits.spare_name(1 + Recruits.SPARE_NAMES.size()))
 	_check("starting_units_are_named", Recruits.STARTING.size() == 3)
+
+
+## Flame Arc as it was, a fire area that reads Cinder's ground and catches allies (cut from the catalog on 2026-11-11).
+func _fire_arc() -> SkillDef:
+	var s := SkillDef.new()
+	s.skill_id = &"test_flame_arc"
+	s.display_name = "Test Flame Arc"
+	s.discipline = &"cinder"
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.save_stat = Ability.Stat.DEX
+	s.damage_type = Ability.DamageType.MAGICAL
+	s.damage_dice = "2d6"
+	s.range_tiles = 2
+	s.area_radius = 1
+	s.cooldown_turns = 1
+	s.ap_cost = 2.0
+	s.ground = &"fire"
+	return s

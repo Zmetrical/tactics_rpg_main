@@ -10,6 +10,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
@@ -106,7 +107,7 @@ func _test_brain() -> void:
 	a = _unit("goblin", E, Vector2i(5, 3), &"caster")
 	var near_foe := _unit("fighter", P, Vector2i(5, 5))
 	var side_ally := _unit("goblin", E, Vector2i(4, 5))
-	var arc := SkillCatalog.by_id(&"flame_arc")
+	var arc := _fire_arc()
 	var b := _battle([a, near_foe, side_ally])
 	var w := AiRoles.of(a)
 	_check("aoe_avoids_allies", AiBrain.action_value(b, a, a.cell, arc, Vector2i(6, 5), w) > AiBrain.action_value(b, a, a.cell, arc, Vector2i(5, 5), w))
@@ -211,7 +212,7 @@ func _test_roster() -> void:
 	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("knight wears plate and a shield", knight.armor_type == 2 and Equipment.MAIN_SLOTS.any(func(s: int) -> bool: var it = knight.equipment.get_item(s); return it != null and it.off_hand_kind != &""))
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"sandblast")))
+	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"glare")) and mage.abilities.has(SkillCatalog.by_id(&"sandblast")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("bandit can Exploit with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"exploit")))
 	_check("archer is a marksman", load("res://data/units/goblin_archer.tres").ai_role == &"marksman")
@@ -290,3 +291,22 @@ func _test_horn() -> void:
 	f[1].hp = f[1].max_hp / 2
 	f[0]._apply_damage(f[2], f[1], 1, {})
 	_check("horn_with_no_room", f[0].units.size() == 2)
+
+
+## Flame Arc as it was, a fire area that reads Cinder's ground and catches allies (cut from the catalog on 2026-11-11).
+func _fire_arc() -> SkillDef:
+	var s := SkillDef.new()
+	s.skill_id = &"test_flame_arc"
+	s.display_name = "Test Flame Arc"
+	s.discipline = &"cinder"
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.save_stat = Ability.Stat.DEX
+	s.damage_type = Ability.DamageType.MAGICAL
+	s.damage_dice = "2d6"
+	s.range_tiles = 2
+	s.area_radius = 1
+	s.cooldown_turns = 1
+	s.ap_cost = 2.0
+	s.ground = &"fire"
+	return s

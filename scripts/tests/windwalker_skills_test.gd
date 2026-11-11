@@ -34,7 +34,7 @@ func _bare(side: int, cell: Vector2i) -> Unit:
 	var u := Unit.new(load("res://data/units/goblin.tres"), side, cell)
 	for slot in Equipment.ALL_SLOTS:
 		u.equipment.unequip(slot)
-	u.mods = [0, 0, 0, 0, 0]
+	u.mods = [0, -20, 0, 0, 0]   # DEX -20: even a natural 20 fails its save
 	u._uncapped_hp = 400
 	u.max_hp = 400
 	u.hp = 400

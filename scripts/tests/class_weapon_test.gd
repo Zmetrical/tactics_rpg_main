@@ -7,6 +7,7 @@ const Item = preload("res://scripts/inventory/item.gd")
 const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const P = preload("res://data/run/progression_tuning.gd")
@@ -260,7 +261,7 @@ func _test_skill_weapons() -> void:
 	u.equipment.try_equip(bow, Equipment.Slot.PRIMARY)
 	_check("skill_returns_with_weapon: back on re-equip", u.abilities.has(aimed))
 	var caster := _unit("mage")
-	var arc := SkillCatalog.by_id(&"flame_arc")
+	var arc := _fire_arc()
 	caster.learn(arc)
 	caster.equipment.unequip(Equipment.Slot.PRIMARY)
 	_check("casting works with no weapon", caster.abilities.has(arc))
@@ -434,3 +435,22 @@ func _test_weapon_band() -> void:
 	_check("ranged sits below the best melee", E["shortbow"] < E["longsword"] and E["crossbow"] < E["longsword"])
 	for f: String in ["quarterstaff", "ember_staff", "storm_staff", "thorn_staff", "stone_staff"]:
 		_check("staffs_cast_alike: %s is grade C" % f, _item(f).ability.scaling_grade == Ability.Grade.C)
+
+
+## Flame Arc as it was, a fire area that reads Cinder's ground and catches allies (cut from the catalog on 2026-11-11).
+func _fire_arc() -> SkillDef:
+	var s := SkillDef.new()
+	s.skill_id = &"test_flame_arc"
+	s.display_name = "Test Flame Arc"
+	s.discipline = &"cinder"
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.save_stat = Ability.Stat.DEX
+	s.damage_type = Ability.DamageType.MAGICAL
+	s.damage_dice = "2d6"
+	s.range_tiles = 2
+	s.area_radius = 1
+	s.cooldown_turns = 1
+	s.ap_cost = 2.0
+	s.ground = &"fire"
+	return s

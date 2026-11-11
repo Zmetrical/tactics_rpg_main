@@ -261,6 +261,24 @@ var shatters := false
 ## Glaze: the caster's ice spreads under the target.
 var glazes := false
 
+## --- Firebrand batch (docs/decisions/combat/2026-11-11-firebrand-skills.md) ---
+## Radiance: every Firebrand skill. Its condition is a target facing the caster (glare); it skips allies, and Blinds an ally in
+## its area that faces the caster.
+var radiant := false
+## Noon Beam: a line from the caster toward the aim this many tiles long; every unit on it is hit.
+var beam_line := 0
+## Solar Flare: every enemy in the caster's light that faces it. Eclipse: only enemies facing the caster are hit.
+var flare := false
+var facing_only := false
+## Noon Beam: targets facing the caster take it this many die steps up.
+var facing_steps := 0
+## Moth to Flame: the target must face the caster.
+var needs_facing := false
+## Dazzle Turn: every enemy within the area turns to face the caster.
+var dazzles := false
+## Dispel the Shadows: clears smoke in its square area, and Obscured I and Concealed on everyone in it.
+var dispels := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

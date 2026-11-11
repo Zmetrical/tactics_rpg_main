@@ -278,6 +278,10 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 	if forced != "":
 		return forced
 	var weapon := attacker.weapon_for(ability)
+	if attacker.status_in(&"washed_out") != &"":
+		return ""   # Washed Out: no Advantage from position
+	if ability.get("radiant") == true:   # the Firebrand's glare: a target facing it
+		return "facing your glare" if target.faces(attacker.cell) else ""
 	if ability.damage_type == Ability.DamageType.MAGICAL:
 		var school := _school_of(ability, weapon)
 		var on := _ground_condition(target, school)
@@ -357,7 +361,7 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		adv = false
 	if attacker.height - target.height <= -1:
 		dis = true
-	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
+	if target.has_status(Tuning.STATUS_OBSCURED) and target.standing_on != &"light" and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 		dis = true
 	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"evade", 0)) > 0 and Grid.distance(attacker.cell, target.cell) == 1:
 		dis = true   # Evade: a melee attack on it rolls with Disadvantage
@@ -367,6 +371,12 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if attacker.status_in(&"suppressed") == &"suppressed_2":
 		dis = true
+	if attacker.has_status(Tuning.STATUS_BLINDED):
+		dis = true   # Blinded by an ally Firebrand's light
+	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"ward", 0)) > 0 and attacker.faces(target.cell) and Grid.distance(attacker.cell, target.cell) == 1:
+		dis = true   # Radiant Ward
+	if attacker.status_in(&"washed_out") == &"washed_out_2":
+		adv = false   # Washed Out II: no Advantage at all
 	if Grid.distance(attacker.cell, target.cell) > 1 and ranged_screen.is_valid() and bool(ranged_screen.call(attacker.cell, target.cell)):
 		dis = true   # Wind Wall: a ranged attack through it, either way
 	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):

@@ -65,7 +65,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
 	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
 	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2",
-	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2"]
+	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
+	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -199,6 +200,8 @@ const STATUS_NAMES := {
 	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"linked_1": "Linked I", &"linked_2": "Linked II",
 	&"held_1": "Held I", &"held_2": "Held II",
 	&"chilled_1": "Chilled I", &"chilled_2": "Chilled II", &"frozen_3": "Frozen III", &"brittle_1": "Brittle I", &"brittle_2": "Brittle II",
+	&"transfixed_1": "Transfixed I", &"transfixed_2": "Transfixed II", &"transfixed_3": "Transfixed III",
+	&"washed_out_1": "Washed Out I", &"washed_out_2": "Washed Out II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -221,10 +224,13 @@ const STATUS_FAMILY := {
 	&"held_1": [&"held", 1], &"held_2": [&"held", 2],
 	&"chilled_1": [&"chilled", 1], &"chilled_2": [&"chilled", 2], &"frozen_3": [&"chilled", 3],
 	&"brittle_1": [&"brittle", 1], &"brittle_2": [&"brittle", 2],
+	&"transfixed_1": [&"transfixed", 1], &"transfixed_2": [&"transfixed", 2], &"transfixed_3": [&"transfixed", 3],
+	&"washed_out_1": [&"washed_out", 1], &"washed_out_2": [&"washed_out", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
-		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2"}
+		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2",
+		&"transfixed_3": &"transfixed_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -278,6 +284,10 @@ const CHILLED_AC := {&"chilled_1": 2, &"chilled_2": 4}
 const BRITTLE_MULT := {&"brittle_1": 0.25, &"brittle_2": 0.5}
 const STATUS_FROZEN := &"frozen_3"
 const STATUS_ENCASED := &"encased"
+## The Firebrand's (docs/backlog/statuses.md). Blinded: an ally that faced the Firebrand when its light landed; its attacks have
+## Disadvantage until it turns. Shaded Eyes: it can't be Blinded.
+const STATUS_BLINDED := &"blinded"
+const STATUS_SHADED := &"shaded_eyes"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

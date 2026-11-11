@@ -73,6 +73,13 @@ const INFO := {
 	&"brittle_1": {"name": "Brittle I", "short": "BRT1", "text": "The next physical hit on it deals 25% more."},
 	&"brittle_2": {"name": "Brittle II", "short": "BRT2", "text": "The next physical hit on it deals 50% more."},
 	&"encased": {"name": "Encased", "short": "ENCS", "text": "Takes no damage from the next hit before its next turn, and skips that turn."},
+	&"transfixed_1": {"name": "Transfixed I", "short": "TRF1", "text": "At its turn start it turns to face the Firebrand."},
+	&"transfixed_2": {"name": "Transfixed II", "short": "TRF2", "text": "It turns to face the Firebrand and can't turn away on its turn."},
+	&"transfixed_3": {"name": "Transfixed III", "short": "TRF3", "text": "It loses its next turn, staring. A boss gets Transfixed II instead."},
+	&"washed_out_1": {"name": "Washed Out I", "short": "WSH1", "text": "It can't get Advantage from its position."},
+	&"washed_out_2": {"name": "Washed Out II", "short": "WSH2", "text": "It can't get Advantage at all."},
+	&"blinded": {"name": "Blinded", "short": "BLND", "text": "It faced an ally Firebrand's light: its attacks have Disadvantage until it turns."},
+	&"shaded_eyes": {"name": "Shaded Eyes", "short": "SHDE", "text": "It can't be Blinded by the Firebrand's light."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

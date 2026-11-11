@@ -150,7 +150,7 @@ func _test_magic_condition() -> void:
 	var a := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0))
 	var t := _unit("goblin", Unit.Side.ENEMY, Vector2i(0, 0))
 	var drench := SkillCatalog.by_id(&"saturate")   # a Torrent spell (Drench was cut on 2026-11-11)
-	var arc := SkillCatalog.by_id(&"flame_arc")
+	var arc := _fire_arc()
 	_check("magic_needs_the_ground: bare", Rules.weapon_condition(a, t, arc, [a, t]) == "")
 	t.statuses[&"wet"] = 2
 	_check("wet_no_longer_gives_advantage", Rules.weapon_condition(a, t, drench, [a, t]) == "")
@@ -255,7 +255,7 @@ func _test_battle_ground() -> void:
 	# Oil skill
 	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
-	for pair: Array in [[&"flame_arc", &"fire"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"]]:
+	for pair: Array in [[&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"]]:
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])
 
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:
@@ -289,7 +289,7 @@ func _test_ai_ground() -> void:
 	var y := _unit("fighter", P, Vector2i(5, 5))
 	b = _battle([c, x, y])
 	var w := AiRoles.of(c)
-	var arc := SkillCatalog.by_id(&"flame_arc")
+	var arc := _fire_arc()
 	var bare := AiBrain.action_value(b, c, c.cell, arc, x.cell, w)
 	b.field.apply(&"oil", _line(Vector2i(3, 5), 3))
 	b._ground_changed()
@@ -401,3 +401,22 @@ func _test_healing() -> void:
 	p.add_energy()
 	var plan := AiBrain.plan_turn(_battle([p, hurt, _unit("fighter", P, Vector2i(11, 9))]), p)
 	_check("priest_heals_a_hurt_ally", plan["ability"] == mend and plan["aim"] == hurt.cell)
+
+
+## Flame Arc as it was, a fire area that reads Cinder's ground and catches allies (cut from the catalog on 2026-11-11).
+func _fire_arc() -> SkillDef:
+	var s := SkillDef.new()
+	s.skill_id = &"test_flame_arc"
+	s.display_name = "Test Flame Arc"
+	s.discipline = &"cinder"
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.save_stat = Ability.Stat.DEX
+	s.damage_type = Ability.DamageType.MAGICAL
+	s.damage_dice = "2d6"
+	s.range_tiles = 2
+	s.area_radius = 1
+	s.cooldown_turns = 1
+	s.ap_cost = 2.0
+	s.ground = &"fire"
+	return s

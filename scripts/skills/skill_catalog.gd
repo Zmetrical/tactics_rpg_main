@@ -648,8 +648,79 @@ static func _rows() -> Array:
 			 "effect": "[Instant] When an ally hits a Wet I enemy, add a shard for {dmg}.",
 			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
 		# --- Cinder (INT) ---
-		[&"flame_arc", "Flame Arc", &"cinder", &"firebrand", 1, SAVE, INT, DEX, M, "2d6", 3, 2, 1, 0, 1, 2.0,
-			{"ground": &"fire", "effect": "A sweep of flame within 2 tiles, dealing {dmg} to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too."}],
+		# --- Cinder / Firebrand (INT). The owner's ideas of 2026-11-09, tiered 2026-11-11: docs/backlog/firebrand_skills.md ---
+		[&"halo", "Halo", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"light", "channel_ticks": 20, "channel_shape": &"spring",
+			 "effect": "Channel light on your tile and the 4 around it. It moves with you; nobody in it can be Obscured.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"lighthouse", "Lighthouse", &"cinder", &"firebrand", 2, AUTO, INT, DEX, M, "", 0, 1, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"light", "channel_ticks": 20, "channel_shape": &"beam",
+			 "effect": "Channel a 5-tile beam of light toward a tile beside you. It turns 90 degrees clockwise at each of your turn starts.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"corona_lash", "Corona Lash", &"cinder", &"firebrand", 1, SAVE, INT, DEX, M, "1d8", 3, 2, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true,
+			 "effect": "Bound. A ray from your light hits a unit within 2 of it for {dmg}.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"solar_flare", "Solar Flare", &"cinder", &"firebrand", 2, SAVE, INT, DEX, M, "1d8", 3, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "flare": true,
+			 "effect": "Bound. {dmg} to every enemy in your light that faces you.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"glint", "Glint", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d4", 3, 12, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 1, "bound": true, "retaliates": &"glint",
+			 "effect": "[Instant] Bound. When an enemy in your light turns to face you, it takes {dmg}.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"glare", "Glare", &"cinder", &"firebrand", 1, SAVE, INT, DEX, M, "1d10", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1,
+			 "effect": "A beam of light at one enemy for {dmg}.",
+			 "tiers": {"damage_dice": ["1d10", "1d12", "2d8"]}, "tier_text": ["1d10", "1d12", "2d8"]}],
+		[&"noon_beam", "Noon Beam", &"cinder", &"firebrand", 2, SAVE, INT, DEX, M, "1d10", 3, 5, 0, 25, 2, 2.0,
+			{"energy": 1, "mem": 2, "beam_line": 5, "facing_steps": 1,
+			 "effect": "Lands 4 ticks later on a 5-tile line from you: {dmg} to each unit on it, a die step up on those facing you.",
+			 "tiers": {"damage_dice": ["1d10", "1d12", "2d8"]}, "tier_text": ["1d10", "1d12", "2d8"]}],
+		[&"eclipse", "Eclipse", &"cinder", &"firebrand", 2, SAVE, INT, DEX, M, "3d8", 3, 0, 3, 13, 4, 2.0,
+			{"energy": 2, "mem": 3, "facing_only": true,
+			 "effect": "Lands 8 ticks later: {dmg} to every enemy within 3 of where you cast it that faces you.",
+			 "tiers": {"damage_dice": ["3d8", "3d10", "3d12"]}, "tier_text": ["3d8", "3d10", "3d12"]}],
+		[&"dazzle_turn", "Dazzle Turn", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 0, 2, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "dazzles": true,
+			 "effect": "Every enemy near you turns to face you.",
+			 "tiers": {"area_radius": [2, 3, 4]}, "tier_text": ["Within 2", "Within 3", "Within 4"]}],
+		[&"moth_to_flame", "Moth to Flame", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "needs_facing": true, "pull": 2,
+			 "effect": "Pull an enemy that faces you toward you.",
+			 "tiers": {"pull_tiles": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
+		[&"afterimage", "Afterimage", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 2, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "moves_user": &"to_tile",
+			 "effect": "Dart to a free tile with no opportunity attacks; enemies facing your old tile keep facing it.",
+			 "tiers": {"range_tiles": [2, 3, 4]}, "tier_text": ["Within 2", "Within 3", "Within 4"]}],
+		[&"dispel_the_shadows", "Dispel the Shadows", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "dispels": true,
+			 "effect": "Clears the smoke in a square, and ends Obscured I and Concealed on everyone in it.",
+			 "tiers": {"area_radius": [1, 2, 3]}, "tier_text": ["3x3", "5x5", "7x7"]}],
+		[&"shaded_eyes", "Shaded Eyes", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 0, 2, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "around_self": true, "status": &"shaded_eyes", "turns": 2,
+			 "effect": "Allies near you can't be Blinded by your light, through your next turn.",
+			 "tiers": {"area_radius": [2, 3, 4]}, "tier_text": ["Within 2", "Within 3", "Within 4"]}],
+		[&"radiant_ward", "Radiant Ward", &"cinder", &"firebrand", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "guard": &"ward", "guard_amount": 1,
+			 "effect": "Until your next turn, a melee attack on you from an enemy facing you has Disadvantage.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["The next one", "The next 2", "The next 3"]}],
+		[&"pincer_light", "Pincer Light", &"cinder", &"firebrand", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "guard": &"pincer", "guard_amount": 1,
+			 "effect": "Until your next turn, allies' hits from behind an enemy that faces you are die steps up.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["One step", "Two steps", "Three steps"]}],
+		[&"warm_glow", "Warm Glow", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "guard": &"glow", "guard_amount": 1,
+			 "effect": "At your next turn start, restore HP for each enemy facing you.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["1 HP each", "2 HP each", "3 HP each"]}],
+		[&"transfix", "Transfix", &"cinder", &"firebrand", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"transfixed_1"], [3, &"transfixed_2"], [5, &"transfixed_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Transfixed I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"overexposure", "Overexposure", &"cinder", &"firebrand", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"washed_out_1"], [3, &"washed_out_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Washed Out I at 1-2, Washed Out II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		[&"pyre_burst", "Pyre Burst", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "3d6", 4, 3, 2, 18, 4, 2.0,
 			{"energy": 3, "ground": &"fire", "mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
 		# --- Verdant (WIS) ---
@@ -688,7 +759,7 @@ static func _rows() -> Array:
 			{"personal": "Bracken", "weapons": MELEE, "pull": 1, "effect": "Bracken's hooked cut for {dmg}. The enemy is pulled 1 tile toward you, if the tile is free."}],
 		[&"snap_shot", "Snap Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d4", 3, 5, 0, 0, 1, 1.0,
 			{"personal": "Ness", "weapons": SHOTS, "effect": "Ness's light shot for {dmg}."}],
-		[&"ember_lash", "Ember Lash", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
+		[&"ember_lash", "Ember Lash", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
 			{"personal": "Ivo", "ground": &"fire", "effect": "Ivo's lash for {dmg}, leaving fire."}],
 		[&"thorn_touch", "Thorn Touch", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d4", 3, 2, 0, 0, 2, 1.0,
 			{"personal": "Mor", "ground": &"brambles", "effect": "Mor's touch for {dmg}, leaving brambles."}],
@@ -732,9 +803,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller and Frostbinder backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder and Firebrand backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -908,6 +979,14 @@ static func _build(r: Array) -> SkillDef:
 	s.frostbite_steps = int(extras.get("frostbite_steps", 0))
 	s.shatters = bool(extras.get("shatters", false))
 	s.glazes = bool(extras.get("glazes", false))
+	s.radiant = s.archetype == &"firebrand" and s.personal_to == ""
+	s.beam_line = int(extras.get("beam_line", 0))
+	s.flare = bool(extras.get("flare", false))
+	s.facing_only = bool(extras.get("facing_only", false))
+	s.facing_steps = int(extras.get("facing_steps", 0))
+	s.needs_facing = bool(extras.get("needs_facing", false))
+	s.dazzles = bool(extras.get("dazzles", false))
+	s.dispels = bool(extras.get("dispels", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

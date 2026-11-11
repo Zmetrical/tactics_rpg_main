@@ -18,7 +18,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Tempest / Windwalker | Nudge, Slipstream, Gale Haul, Gust Swap, Vortex Draw, Whirl, Cinder Drive, Squall, Sandblast, Gust Front, Fogbank, Drift Bank, Thermal, Wind Wall, Counter-Gust, Redirect |
 | Torrent / Tidecaller | Tide Pool, Spring, Moat, Water Tentacle, Grasping Tide, Wave Crest, Whirlpool, Spout Lift, Brine Spit, Shell Rise, Wellspout, Hardwater, Rinse, Tidal Focus, Undertow Hold, Saturate, Siphon, Frost Dart |
 | Torrent / Frostbinder | Frost Field, Freeze the Pool, Icicle Burst, Deep Freeze, Cold Snap, Ice Block, Glide, Glaze, Flash Freeze, Absolute Zero, Shatterpoint, Cold Read, Needle Volley, Frostbite Mark, Freeze Solid, Brittle, Encase, Iceshatter |
-| Cinder / Firebrand | Flame Arc, Flash, Ember Lash |
+| Cinder / Firebrand | Halo, Lighthouse, Corona Lash, Solar Flare, Glint, Glare, Noon Beam, Eclipse, Dazzle Turn, Moth to Flame, Afterimage, Dispel the Shadows, Shaded Eyes, Radiant Ward, Pincer Light, Warm Glow, Transfix, Overexposure, Flash |
 | Cinder / Pyromancer | Pyre Burst, Cinder Dart, Steam Burst |
 | Verdant / Mender | Mend, Cleanse, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
@@ -276,9 +276,35 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 
 ### Cinder (INT)
 
+#### Cinder / Firebrand
+
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/firebrand_skills.md`, "Tiered proposal". Glare: its spells meet their condition against a target facing the Firebrand. Its light skips allies and Blinds an ally in it that faces the Firebrand (Disadvantage until it turns). Nobody on light is Obscured or Concealed. Ember Lash, Ivo's own, moved to the Pyromancer.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Halo | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel light on and around you, 20 / 30 / 40 ticks; it moves with you |
+| Lighthouse | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 5-tile beam, 20 / 30 / 40 ticks; it turns 90 degrees at each of your turn starts |
+| Corona Lash | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit within 2 of your light: 1d8 / 1d10 / 1d12 |
+| Solar Flare | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | Every enemy in your light facing you: 1d8 / 1d10 / 1d12 |
+| Glint | Spell, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | An enemy in your light turning to face you: 1d4 / 1d6 / 1d8 |
+| Glare | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d10 / 1d12 / 2d8 to one enemy |
+| Noon Beam | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 2 | A 5-tile line, 4 ticks later: 1d10 / 1d12 / 2d8, a step up on those facing you |
+| Eclipse | Spell, Charged | 2 | 2 | 2 / 3 / 4 | 4 | 8 ticks later: 3d8 / 3d10 / 3d12 to every enemy within 3 facing you |
+| Dazzle Turn | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | Enemies within 2 / 3 / 4 turn to face you |
+| Moth to Flame | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | Pull an enemy facing you 2 / 3 / 4 tiles |
+| Afterimage | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | Dart to a free tile within 2 / 3 / 4 |
+| Dispel the Shadows | Spell | 1 | 1 | 1 / 2 / 3 | 2 | Clears smoke, Obscured I and Concealed in a 3x3 / 5x5 / 7x7 |
+| Shaded Eyes | Buff | 1 | 1 | 1 / 2 / 3 | 2 | Allies within 2 / 3 / 4 can't be Blinded by your light |
+| Radiant Ward | Guard | 2 | 1 | 1 / 2 / 3 | 2 | The next 1 / 2 / 3 melee attacks from enemies facing you have Disadvantage |
+| Pincer Light | Buff | 2 | 1 | 1 / 2 / 3 | 2 | Allies' hits from behind an enemy facing you are 1 / 2 / 3 die steps up |
+| Warm Glow | Restore | 1 | 1 | 1 / 2 / 3 | 2 | At your next turn start, 1 / 2 / 3 HP per enemy facing you |
+| Transfix | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Transfixed I / II / III |
+| Overexposure | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Washed Out I, II at 3+ |
+
+#### Cinder, other
+
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Flame Arc | 1 Cinder | 2 | 0 | 1 | 1 | 2 | 1 | now | Save (DEX) | 2d6 magic | Leaves fire. A sweep of flame within 2 tiles, dealing damage to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too. |
 | Pyre Burst | 2 Cinder | 2 | 3 | 4 | 3 | 3 | 2 | 6 ticks | Save (DEX) | 3d6 magic | Leaves fire. Ignites a tile, then deals damage to every unit within 2 tiles. Allies and the caster are caught too. |
 
 ### Verdant (WIS)

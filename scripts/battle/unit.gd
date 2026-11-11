@@ -275,7 +275,12 @@ func skill_slots_free() -> int:
 	return maxi(skill_slots - skill_slots_used(), 0)
 
 func cooldown_left(a: Ability) -> int:
-	return int(cooldowns.get(a, 0))
+	return int(cooldowns.get(root_of(a), 0))
+
+## The ability a tiered copy was made from (SkillDef.at_tier), else `a`. Cooldowns and memory belong to it.
+static func root_of(a: Ability) -> Ability:
+	var src: Variant = a.get("tier_source") if a != null else null
+	return src if src != null else a
 
 func on_cooldown(a: Ability) -> bool:
 	return cooldown_left(a) > 0
@@ -405,11 +410,35 @@ func has_status(id: StringName) -> bool:
 	return int(statuses.get(id, 0)) > 0
 
 ## The one way a status lands from outside. A longer one already there stays. False when Still turned a bad one away.
+## A tiered status (Tuning.STATUS_FAMILY) never stacks with itself: the same or a lower tier of its family does nothing,
+## turns included, and a higher tier replaces the lower one. A boss gets Tuning.BOSS_VERSION of a tier 3 status.
 func add_status(id: StringName, turns: int) -> bool:
 	if has_status(Tuning.STATUS_STILL) and Tuning.BAD_STATUSES.has(id):
 		return false
+	if stun_resist:
+		id = Tuning.BOSS_VERSION.get(id, id)
+	var family := Tuning.status_family(id)
+	if family != &"":
+		var held := status_in(family)
+		if held != &"" and Tuning.status_tier(held) >= Tuning.status_tier(id):
+			return false
+		if held != &"":
+			statuses.erase(held)
+		statuses[id] = turns
+		return true
 	statuses[id] = maxi(int(statuses.get(id, 0)), turns)
 	return true
+
+## The status of `family` this unit has (Tuning.STATUS_FAMILY), or &"" when it has none.
+func status_in(family: StringName) -> StringName:
+	for id: StringName in statuses.keys():
+		if int(statuses[id]) > 0 and Tuning.status_family(id) == family:
+			return id
+	return &""
+
+## The tier of `family` this unit has, 0 when it has none.
+func status_tier_in(family: StringName) -> int:
+	return Tuning.status_tier(status_in(family))
 
 func is_alive() -> bool:
 	return hp > 0
@@ -635,11 +664,19 @@ func start_turn() -> void:
 	_tick_cooldowns()
 	_tick_statuses()
 
-## Tiles one AP buys. Slowed halves it, an item's haste multiplies it, an enemy's aura takes tiles off, though never below one tile.
+## Tiles one AP buys. An item's haste multiplies it, an enemy's aura takes tiles off, though never below one tile.
+## Slow I takes SLOW1_TILES off (never below one tile), Slow II halves it, Slow III stops all walking.
 func tiles_per_ap() -> float:
 	var rate := float(move_range + WeaponVariants.move_bonus(self)) * Tuning.AP_WALK_PER_MOVE * float(item_state.get(&"haste", 1))
 	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
-	return rate * 0.5 if has_status(Tuning.EFFECT_TIER2[StatusCategory.PHYSICAL]) else rate
+	match status_tier_in(&"slow"):
+		1:
+			return maxf(rate - Tuning.SLOW1_TILES, minf(rate, 1.0))
+		2:
+			return rate * 0.5
+		3:
+			return 0.0
+	return rate
 
 ## How far every AP left would take it, part-tile included.
 func walk_budget() -> int:
@@ -649,7 +686,7 @@ func walk_budget() -> int:
 func ap_for_tiles(tiles: int) -> float:
 	var rate := tiles_per_ap()
 	if rate <= 0.0:
-		return INF
+		return 0.0 if tiles <= 0 else INF
 	return maxf(ceilf((float(tiles) - stride) / rate - Tuning.THRESHOLD_EPSILON), 0.0)
 
 ## Pays for a walk of `tiles`. Callers check walk_budget() first.
@@ -752,6 +789,8 @@ func can_afford(cost: float) -> bool:
 
 ## Base-tier check: enough AP to start using `a` at all.
 func can_use(a: Ability) -> bool:
+	if a.get("leaps") == true and status_tier_in(&"slow") >= 3:   # Slow III: no Mobility skills
+		return false
 	if (dashed and a.get("op") == &"dash") or (battery.is_empty() and a.get("op") == &"pass"):
 		return false
 	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(a, 0)) >= a.uses_per_battle:
@@ -815,6 +854,7 @@ func silenced_from(a: Ability) -> bool:
 ## A learned skill / spell that is not in a memory slot can't be used (Divinity: Original Sin 2 style).
 ## Weapon attacks come from gear, not from learning, so they are always available.
 func is_available(a: Ability) -> bool:
+	a = root_of(a)
 	return not _innate_abilities.has(a) or _memorized.has(a)
 
 ## Highest tier (1..max_tier) of `a` this unit can pay for right now, or 0 if it can't use it at all.
@@ -837,7 +877,7 @@ func spend(a: Ability, tier: int = 1) -> void:
 	# +1: the tick at the start of this unit's next turn eats one, so cooldown 1 skips one turn.
 	var cd := a.cooldown_turns
 	if cd > 0:
-		cooldowns[a] = cd + 1
+		cooldowns[root_of(a)] = cd + 1
 
 ## Counts toward Ability.uses_per_battle. ItemEffects.on_battle_start clears it.
 func note_item_use(a: Ability) -> void:
@@ -852,4 +892,4 @@ func start_full_cooldown(a: Ability) -> void:
 ## A higher status tier landed: `a` comes back `extra` turns later. Works on a skill with no cooldown of its own too.
 func lengthen_cooldown(a: Ability, extra: int) -> void:
 	if extra > 0:
-		cooldowns[a] = mini((cooldown_left(a) if on_cooldown(a) else 1) + extra, Tuning.COOLDOWN_MAX + 1)
+		cooldowns[root_of(a)] = mini((cooldown_left(a) if on_cooldown(a) else 1) + extra, Tuning.COOLDOWN_MAX + 1)

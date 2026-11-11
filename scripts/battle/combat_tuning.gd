@@ -59,7 +59,8 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
-const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged"]
+const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged",
+	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -181,7 +182,42 @@ const STATUS_NAMES := {
 	&"weakened": "Weakened I", &"rusted": "Rusted I", &"wet": "Wet I", &"obscured": "Obscured I", &"exposed": "Exposed I",
 	&"restrained": "Restrained I", &"challenged": "Challenged I", &"movement_cripple": "Slow II", &"cast_cripple": "Strained II",
 	&"stun": "Stunned III", &"silence": "Silenced III",
+	&"slow_1": "Slow I", &"slow_3": "Slow III", &"vulnerable_1": "Vulnerable I", &"vulnerable_2": "Vulnerable II", &"vulnerable_3": "Vulnerable III",
 }
+
+# --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
+## One status id per tier, grouped by family: id -> [family, tier]. Slow II keeps today's Slowed id.
+## A status of a family never stacks with itself: the same or a lower tier does nothing, a higher tier replaces it (Unit.add_status).
+const STATUS_FAMILY := {
+	&"slow_1": [&"slow", 1], &"movement_cripple": [&"slow", 2], &"slow_3": [&"slow", 3],
+	&"vulnerable_1": [&"vulnerable", 1], &"vulnerable_2": [&"vulnerable", 2], &"vulnerable_3": [&"vulnerable", 3],
+}
+## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
+const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2"}
+## Slow I: each AP walks this many tiles less, never below one tile.
+const SLOW1_TILES := 1.0
+## Vulnerable I / II / III: damage taken from every hit, added to the hit's damage percent (BONUS_PERCENT_MAX holds).
+const VULNERABLE_PERCENT := {&"vulnerable_1": 0.10, &"vulnerable_2": 0.20, &"vulnerable_3": 0.30}
+## How long a stack payoff's status lasts: statuses tick at the unit's own turn start, so 2 = through its next turn.
+const PAYOFF_STATUS_TURNS := 2
+
+## The family a status id belongs to, or &"" when it has no tiers.
+static func status_family(id: StringName) -> StringName:
+	return STATUS_FAMILY[id][0] if STATUS_FAMILY.has(id) else &""
+
+## Any negative status id's tier, its numeral: a family's tier, 3 for Stunned / Silenced, 2 for Slow II / Strained II, else 1.
+static func status_tier_any(id: StringName) -> int:
+	if STATUS_FAMILY.has(id):
+		return int(STATUS_FAMILY[id][1])
+	if EFFECT_TIER3.values().has(id):
+		return 3
+	if EFFECT_TIER2.values().has(id):
+		return 2
+	return 1
+
+## A status id's tier within its family: 1-3, or 0 when it has no tiers.
+static func status_tier(id: StringName) -> int:
+	return int(STATUS_FAMILY[id][1]) if STATUS_FAMILY.has(id) else 0
 ## What the player reads for an effect id the stacks land.
 const EFFECT_NAMES := {&"weakened": STATUS_NAMES[&"weakened"], &"movement_cripple": STATUS_NAMES[&"movement_cripple"], &"cast_cripple": STATUS_NAMES[&"cast_cripple"], &"stun": STATUS_NAMES[&"stun"], &"silence": STATUS_NAMES[&"silence"]}
 

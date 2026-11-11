@@ -431,9 +431,26 @@ func reachable_cells(unit: Unit) -> Dictionary:
 
 ## Single target: the hostile unit on the cell. Area: every living unit within the radius
 ## of the cell, friendly fire (and the caster) included. Lightning also finds everyone in water joined to the area.
+## The tier a skill is used at: a copy from SkillDef.at_tier() carries it. 1 for everything else (a spell's tier is its plan's).
+static func skill_tier(ability: Ability) -> int:
+	var t: Variant = ability.get("tier")
+	return int(t) if t != null else 1
+
+## SkillDef.needs_stacks: true when `target` has enough Armor Shred (physical skill) or Fracture (magical) for it.
+static func has_needed_stacks(ability: Ability, target: Unit) -> bool:
+	var need := int(ability.get("needs_stacks")) if ability.get("needs_stacks") != null else 0
+	if need <= 0:
+		return true
+	if target == null:
+		return false
+	var have := target.armor_shred_stacks if ability.damage_type == Ability.DamageType.PHYSICAL else target.fracture_stacks
+	return have >= need
+
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if ability.item_effect != &"":
 		return ItemEffects.targets(self, user, ability, cell)
+	if not has_needed_stacks(ability, unit_at(cell)):
+		return []   # a skill that needs stacks can't be aimed at a target without them
 	var out: Array = _base_victims(user, ability, cell)
 	if ability.get("ground") == &"lightning":
 		var wet := {}
@@ -913,6 +930,10 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
+	var skill_t := skill_tier(ability)
+	if skill_t > 1 and not (user.can_afford(user.ap_cost_of(ability, skill_t)) and user.can_pay_energy(ability, skill_t)):
+		log_message.emit("Not enough Energy for %s at Tier %d: needs %d, %s has %d" % [ability.display_name, skill_t, user.energy_cost_of(ability, skill_t), user.unit_name, user.energy_held()])
+		return false
 	if ability is Opportunities.Action:
 		if Opportunities.MOVE_OPS.has(ability.op):
 			return _use_move_action(user, ability, cell)
@@ -934,13 +955,14 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		if landing.x == -999:
 			log_message.emit("No free tile to land on")
 			return false
-	user.spend(ability)
+	var tier := skill_tier(ability)
+	user.spend(ability, tier)
 	ability_used.emit(user, ability, cell)
-	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name] if tier <= 1 else "%s uses %s (Tier %d)" % [user.unit_name, ability.display_name, tier])
 	if landing.x != -999 and landing != user.cell:
 		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
-	_resolve(user, ability, victims, cell)
+	_resolve(user, ability, victims, cell, "", {}, tier)
 	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
 	if state != State.ENDED:
 		_set_state(State.WAIT_INPUT)
@@ -963,7 +985,7 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 		if locked_unit == null:
 			log_message.emit("No unit there to lock onto")
 			return false
-	user.spend(ability, plan.tier if plan != null else 1)
+	user.spend(ability, plan.tier if plan != null else skill_tier(ability))
 	var cast := PendingCast.new()
 	cast.caster = user
 	cast.ability = ability
@@ -1015,7 +1037,7 @@ func _resolve_cast(cast: PendingCast) -> void:
 		ability_used.emit(cast.caster, cast.ability, cast.cell)
 		log_message.emit("%s's %s resolves" % [cast.caster.unit_name, cast.ability.display_name])
 		cast_resolved.emit(cast)
-		_resolve(cast.caster, cast.ability, victims, focus, "cast", scales, cast.plan.tier if cast.plan != null else 1)
+		_resolve(cast.caster, cast.ability, victims, focus, "cast", scales, cast.plan.tier if cast.plan != null else skill_tier(cast.ability))
 	resources_changed.emit()
 	check_end()
 
@@ -1138,7 +1160,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		var rider: Variant = ability.get("apply_status")
 		if rider != null and rider != &"":
 			WeaponVariants.on_status(self, user, v, rider)
-		var landed_tier := _consume_stacks(ability, v, info, hit_row)
+		var landed_tier := _consume_stacks(ability, v, info, hit_row, user)
 		best_tier = maxi(best_tier, landed_tier)
 		if landed_tier >= 2:
 			for id: StringName in [Tuning.EFFECT_TIER2[0], Tuning.EFFECT_TIER2[1], Tuning.EFFECT_TIER3[0], Tuning.EFFECT_TIER3[1]]:
@@ -1248,17 +1270,52 @@ func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
 	return {}
 
 ## SkillDef.consumes_stacks: a victim that survived and was not missed / did not save pays for the highest tier it has stacks for. -> the tier landed.
-func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: Dictionary) -> int:
-	if ability.get("consumes_stacks") != true or not victim.is_alive():
+func _consume_stacks(ability: Ability, victim: Unit, info: Dictionary, result: Dictionary, user: Unit = null) -> int:
+	if not victim.is_alive() or (info.has("hit") and not info["hit"]) or info.get("success", false):
 		return 0
-	if (info.has("hit") and not info["hit"]) or info.get("success", false) or victim.has_status(Tuning.STATUS_STILL):
+	if ability.get("spends_needed_stacks") == true:
+		_spend_stacks(ability, victim, int(ability.get("needs_stacks")))
+	if ability.get("consumes_stacks") != true or victim.has_status(Tuning.STATUS_STILL):
 		return 0
+	var table: Array = ability.get("stack_table") if ability.get("stack_table") != null else []
+	if not table.is_empty():
+		return _pay_stack_table(ability, table, victim, result, user)
 	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
 	var landed := victim.apply_cascading_status(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)
 	result["tier_word"] = String(Tuning.EFFECT_NAMES[landed["effect"]]).to_upper()
 	log_message.emit("%s: %s" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]]] if int(landed["stacks_consumed"]) == 0
 			else "%s: %s, %d stacks spent" % [victim.unit_name, Tuning.EFFECT_NAMES[landed["effect"]], int(landed["stacks_consumed"])])
 	return int(landed["tier"])
+
+## SkillDef.stack_table: spends every stack of the skill's type on `victim` and lands the status of the highest row the count
+## reaches. Statuses land on enemies only; an ally keeps its stacks. -> the status tier landed, 0 for none.
+func _pay_stack_table(ability: Ability, table: Array, victim: Unit, result: Dictionary, user: Unit) -> int:
+	if user != null and victim.side == user.side:
+		return 0
+	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var stacks := victim.armor_shred_stacks if physical else victim.fracture_stacks
+	var id: StringName = &""
+	for row: Array in table:
+		if stacks >= int(row[0]):
+			id = row[1]
+	_spend_stacks(ability, victim, stacks)
+	if id == &"":
+		return 0
+	var turns := Tuning.TIER3_TURNS if Tuning.status_tier_any(id) >= 3 else Tuning.PAYOFF_STATUS_TURNS
+	if not victim.add_status(id, turns):
+		log_message.emit("%s: %d stacks spent, %s does nothing" % [victim.unit_name, stacks, Tuning.status_name(id)])
+		return 0
+	var landed := victim.status_in(Tuning.status_family(id)) if Tuning.status_family(id) != &"" else id   # a boss gets its version
+	result["tier_word"] = Tuning.status_name(landed).to_upper()
+	log_message.emit("%s: %s, %d stacks spent" % [victim.unit_name, Tuning.status_name(landed), stacks])
+	return Tuning.status_tier_any(landed)
+
+## Takes `count` Armor Shred (physical skill) or Fracture (magical) off `victim`, never below 0.
+func _spend_stacks(ability: Ability, victim: Unit, count: int) -> void:
+	if ability.damage_type == Ability.DamageType.PHYSICAL:
+		victim.armor_shred_stacks = maxi(victim.armor_shred_stacks - count, 0)
+	else:
+		victim.fracture_stacks = maxi(victim.fracture_stacks - count, 0)
 
 ## SkillDef riders on an enemy that survived and was not missed / did not save: push, pull, SPD cut, Challenge.
 func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_row: Dictionary, results: Array) -> void:

@@ -181,11 +181,11 @@ The only Vanguard skills that put a status on. Each spends every Armor Shred sta
 
 | Need | Status |
 |---|---|
-| Tiers on every skill: a tier count and per-tier numbers, the tier picked while aiming, the AI picking a tier | New. Tiers exist only on the sample spells today |
-| Slow I, Slow III, Vulnerable I to III, and every status named with its tier (Slowed becomes Slow II, Stunned becomes Stunned III) in `ui/inventory/status_text.gd` | New (`docs/backlog/statuses.md`) |
-| A status never stacks with itself; a higher tier replaces it | New |
-| A stack table per payoff, in place of the one cascade every consumer shares today | New. Today `Battle._consume_stacks` gives every consumer the same tiers |
-| A skill that needs stacks on its target to be aimed (Chain Drag, Run Down) | New |
+| Tiers on every skill: a tier count and per-tier numbers, the tier picked while aiming, the AI picking a tier | Built 2026-11-11: `SkillDef.max_tier`, `tier_values`, `at_tier()`; catalog extras `tiers` and `tier_text`. The AI picks the lowest tier that reaches or drops the target |
+| Slow I, Slow III, Vulnerable I to III, and every status named with its tier (Slowed becomes Slow II, Stunned becomes Stunned III) in `ui/inventory/status_text.gd` | Built 2026-11-11, with the boss versions (`Tuning.BOSS_VERSION`) |
+| A status never stacks with itself; a higher tier replaces it | Built 2026-11-11 for tiered families (`Tuning.STATUS_FAMILY`, `Unit.add_status`) |
+| A stack table per payoff, in place of the one cascade every consumer shares today | Built 2026-11-11: catalog extra `stacks`. Break Open and Skullsplitter use theirs; other archetypes keep the shared cascade |
+| A skill that needs stacks on its target to be aimed (Chain Drag, Run Down) | Built 2026-11-11: catalog extras `needs` and `spends_needed` |
 | "Uses the weapon's dice and form", with die steps | New flag on a skill |
 | Pull, push and bump | Exist (`SkillDef.pull_tiles`, `push_tiles`) |
 | Leap | Exists (`SkillDef.leaps`) |

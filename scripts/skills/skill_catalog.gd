@@ -49,14 +49,16 @@ static func _rows() -> Array:
 			{"energy": 1, "weapons": MELEE, "mem": 2, "leaps": true,
 			 "effect": "Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for {dmg}. Builds Armor Shred."}],
 		[&"break_open", "Break Open", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "1d4", 3, 1, 0, 0, 3, 1.0,
-			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Cracks the guard for {dmg}. Spends Shred on a status: [Consume]."}],
+			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Cracks the guard for {dmg}. Spends every Armor Shred on the target: 1-2 for Vulnerable I, 3-4 for Slow II, 5 for Stunned III.",
+			 "stacks": [[1, &"vulnerable_1"], [3, &"movement_cripple"], [5, &"stun"]]}],
 		[&"haymaker", "Haymaker", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "2d6", 4, 1, 0, 0, 2, 2.0,
 			{"energy": 1, "weapons": MELEE, "mem": 2, "accuracy": 60, "effect": "A huge swing for {dmg}."}],
 		[&"run_down", "Run Down", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "1d10", 4, 3, 0, 0, 2, 2.0,
 			{"energy": 1, "weapons": MELEE, "mem": 2, "effect": "Hunts an enemy up to 3 tiles away for {dmg}. A Slow II target takes 40% more.",
 			 "vs": &"movement_cripple", "vs_mult": 1.4}],
 		[&"skullsplitter", "Skullsplitter", &"warrior", &"vanguard", 2, ATK, STR, DEX, P, "2d8", 5, 1, 0, 0, 4, 2.0,
-			{"energy": 3, "weapons": MELEE, "mem": 3, "accuracy": 65, "effect": "A devastating blow for {dmg}. Spends Shred on a status: [Consume]."}],
+			{"energy": 3, "weapons": MELEE, "mem": 3, "accuracy": 65, "effect": "A devastating blow for {dmg}. Spends every Armor Shred on the target: 1-2 for Vulnerable I, 3-4 for Vulnerable II, 5 for Vulnerable III.",
+			 "stacks": [[1, &"vulnerable_1"], [3, &"vulnerable_2"], [5, &"vulnerable_3"]]}],
 		# --- Warrior / Sentinel (STR) ---
 		[&"shove", "Shove", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
 			{"weapons": MELEE, "push": 1, "effect": "Shoves the target 1 tile straight back for {dmg}. If it can't move, it takes 3 more."}],
@@ -280,4 +282,17 @@ static func _build(r: Array) -> SkillDef:
 	s.apply_status_turns = int(extras.get("turns", 1))
 	s.vs_status = extras.get("vs", &"")
 	s.vs_status_mult = float(extras.get("vs_mult", 1.0))
+	# Tiers: "tiers" {property: [Base, T2, T3]} and "tier_text" [Base, T2, T3]. Either one makes the skill tiered.
+	s.tier_values = extras.get("tiers", {})
+	s.tier_text.assign(extras.get("tier_text", []))
+	if not s.tier_values.is_empty() or not s.tier_text.is_empty():
+		s.max_tier = 3
+	for key: String in s.tier_values.keys():
+		s.set(key, s.tier_values[key][0])
+	# Stack payoffs: "stacks" [[lowest count, status id], ...], and "needs" stacks to aim, kept unless "spends_needed".
+	s.stack_table = extras.get("stacks", [])
+	if not s.stack_table.is_empty():
+		s.consumes_stacks = true
+	s.needs_stacks = int(extras.get("needs", 0))
+	s.spends_needed_stacks = bool(extras.get("spends_needed", false))
 	return s

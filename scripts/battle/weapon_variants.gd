@@ -353,6 +353,7 @@ static func damage(battle: Object, user: Unit, v: Unit, a: Ability, amount: int,
 		add += 2 if _cond(battle, user, v, a) else 1
 	add += _tank_damage(battle, user, v, a)
 	add += _support_damage(user, v, a)
+	mult += float(Tuning.VULNERABLE_PERCENT.get(v.status_in(&"vulnerable"), 0.0))   # counts toward BONUS_PERCENT_MAX
 	# Power budget: the bonus at most doubles the hit and stays under BONUS_FLAT_MAX with worn flat damage; percent under BONUS_PERCENT_MAX.
 	var room := mini(Tuning.BONUS_FLAT_MAX - maxi(user.gear_damage, 0), roundi(amount / maxf(scale, 0.01)))
 	if add > room:

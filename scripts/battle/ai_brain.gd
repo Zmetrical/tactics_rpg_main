@@ -10,6 +10,8 @@ const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
@@ -57,15 +59,23 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 		var left: float = unit.ap - unit.ap_for_tiles(int(route["dist"].get(cell, 0)))   # walking there and acting share one purse
 		if idle > best["score"] and (cell == unit.cell or left >= reserve):
 			best = {"cell": cell, "ability": null, "aim": cell, "score": idle}
-		for a in abilities:
-			if unit.ap_cost_of(a) > left:
-				continue
-			for aim in _aims(battle, unit, a, cell, hostiles):
-				if unit.acted and left - unit.ap_cost_of(a) < reserve and not _would_kill(battle, unit, a, aim):
+		for base in abilities:
+			# A tiered skill: the lowest tier that reaches the aim or drops the target there; a higher tier is never picked for
+			# an aim a lower one already does as well (docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md).
+			var done := {}   # aim -> true when a lower tier reaches it; "kill" -> aims it already drops at
+			for a: Ability in _tiers_to_try(unit, base):
+				if unit.ap_cost_of(a, _tier(a)) > left:
 					continue
-				var value := action_value(battle, unit, cell, a, aim, w)
-				if value > 0.0 and value + pos > best["score"]:
-					best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
+				for aim in _aims(battle, unit, a, cell, hostiles):
+					var kills := _would_kill(battle, unit, a, aim)
+					if done.has(aim) and (not kills or done[aim] == true):
+						continue
+					done[aim] = kills
+					if unit.acted and left - unit.ap_cost_of(a, _tier(a)) < reserve and not kills:
+						continue
+					var value := action_value(battle, unit, cell, a, aim, w)
+					if value > 0.0 and value + pos > best["score"]:
+						best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
 		if battle.rescue_flask.is_valid() and left >= battle.Tuning.RESCUE_AP and battle.rescue_flask.call(unit, false):
 			var fallen: Unit = battle.rescue_target_from(unit, cell)
 			if fallen != null and RESCUE_VALUE + pos > best["score"]:
@@ -75,6 +85,33 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 			if not scene.is_empty() and float(scene["value"]) + pos > best["score"]:
 				best = {"cell": cell, "ability": battle.opportunity["ability"], "aim": scene["aim"], "score": float(scene["value"]) + pos}
 	return best
+
+## `base` at Base, then each higher tier `unit` can pay for right now, lowest first. Untiered abilities: just `base`.
+static func _tiers_to_try(unit: Unit, base: Ability) -> Array[Ability]:
+	var out: Array[Ability] = [base]
+	var top := int(base.get("max_tier")) if base is SkillDef else 1
+	for t in range(2, top + 1):
+		if unit.can_pay_energy(base, t):
+			out.append((base as SkillDef).at_tier(t))
+	return out
+
+## The status tier a stack payoff would land on `v` now: its own stack table, else the shared cascade.
+static func _payoff_tier(ability: Ability, v: Unit) -> int:
+	var physical := ability.damage_type == Ability.DamageType.PHYSICAL
+	var table: Array = ability.get("stack_table") if ability.get("stack_table") != null else []
+	if table.is_empty():
+		return v.status_tier_for(Unit.StatusCategory.PHYSICAL if physical else Unit.StatusCategory.MAGICAL)
+	var stacks := v.armor_shred_stacks if physical else v.fracture_stacks
+	var tier := 0
+	for row: Array in table:
+		if stacks >= int(row[0]):
+			tier = Tuning.status_tier_any(row[1])
+	return tier
+
+## The tier a SkillDef.at_tier() copy carries, 1 for anything else.
+static func _tier(a: Ability) -> int:
+	var t: Variant = a.get("tier")
+	return int(t) if t != null else 1
 
 ## A second attack is worth a reaction's AP when it finishes someone.
 static func _would_kill(battle: Object, unit: Unit, ability: Ability, aim: Vector2i) -> bool:
@@ -272,7 +309,7 @@ static func action_value(battle: Object, unit: Unit, cell: Vector2i, ability: Ab
 		if _is_caster(v):
 			total += float(w["caster"])
 		if ability.get("consumes_stacks") == true:
-			total += float(TIER_VALUE.get(v.status_tier_for(Unit.StatusCategory.PHYSICAL if ability.damage_type == Ability.DamageType.PHYSICAL else Unit.StatusCategory.MAGICAL), 0.0))
+			total += float(TIER_VALUE.get(_payoff_tier(ability, v), 0.0))
 		if int(Rules.form_of(unit, ability).get("push", 0)) > 0:
 			total += _push_value(battle, unit, v)
 	total += _ground_value(battle, unit, ability, aim)

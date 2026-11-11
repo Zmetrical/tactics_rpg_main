@@ -21,6 +21,7 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const ElectricSpells = preload("res://scripts/spells/aeromancy/electric_spells.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SpellGeo = preload("res://scripts/spells/spell_geometry.gd")
 const SpellTargeting = preload("res://scripts/spells/spell_targeting.gd")
@@ -657,14 +658,47 @@ func _is_caster(u: Unit) -> bool:
 ## The aimed spell's slot was clicked again: one tier up (Base -> Tier 2 -> Tier 3). Nothing happens when the spell has no
 ## higher tier; when the unit can't pay for the next tier a log line says what it costs.
 func _on_aim_tier_up() -> void:
+	var skill := _aimed_tiered_skill()
+	if skill != null:
+		if aim_tier < skill.max_tier:
+			_set_aim_tier(aim_tier + 1)
+		return
 	var sess := _session()
 	if sess == null or aim_tier >= sess.ctx.spell.max_tier:
 		return
 	_set_aim_tier(aim_tier + 1)
 
+## The tiered skill being aimed (SkillDef.max_tier > 1), or null. Battle.targeting_ability holds the copy at aim_tier.
+func _aimed_tiered_skill() -> SkillDef:
+	var a := battle.targeting_ability if battle != null and battle.state == Battle.State.TARGETING else null
+	if a is SkillDef and (a as SkillDef).max_tier > 1:
+		return a
+	return null
+
+## Aims the tiered skill at `tier`: the copy with that tier's numbers becomes the targeted ability, so range,
+## highlights, the forecast and the use all read them. Refused, with a log line, when the unit can't pay for it.
+func _set_skill_tier(skill: SkillDef, tier: int, announce: bool) -> void:
+	tier = clampi(tier, 1, skill.max_tier)
+	if tier == aim_tier:
+		return
+	var cur := battle.current
+	var aimed: Ability = skill.at_tier(tier)
+	if not (cur.can_afford(cur.ap_cost_of(aimed, tier)) and cur.can_pay_energy(aimed, tier)):
+		if announce:
+			battle.log_message.emit("Tier %d needs %d Energy, %s has %d" % [tier, cur.energy_cost_of(aimed, tier), cur.unit_name, cur.energy_held()])
+		return
+	aim_tier = tier
+	battle.targeting_ability = aimed
+	hud.set_aim_tier(aim_tier)
+	_update_highlights()
+
 ## Keys 1 / 2 / 3 while aiming: pick the tier for this cast. Costs more AP, so an unaffordable
 ## tier is refused. Tiers change the aim steps, so the aim starts over.
 func _set_aim_tier(tier: int, announce := true) -> void:
+	var skill := _aimed_tiered_skill()
+	if skill != null:
+		_set_skill_tier(skill, tier, announce)
+		return
 	var sess := _session()
 	if sess == null:
 		return
@@ -822,7 +856,7 @@ func _target_click(cell: Vector2i) -> void:
 		return
 	_pending_cell = cell
 	_pending_session = null
-	_open_confirm(cur, a, cell, rows, 1)
+	_open_confirm(cur, a, cell, rows, Battle.skill_tier(a))
 
 func _begin_spell_confirm(sess: SpellTargeting) -> void:
 	var cur := battle.current
@@ -887,6 +921,10 @@ func _aim_back() -> void:
 	var sess := _session()
 	if sess != null and sess.back():
 		_update_highlights()
+		return
+	var skill := _aimed_tiered_skill()
+	if skill != null and aim_tier > 1:
+		_set_skill_tier(skill, 1, false)   # Esc drops a raised skill tier back to Base first, as for spells
 		return
 	if sess != null and aim_tier > 1:
 		# Nothing left to undo but a raised tier: Esc drops it back to Base (the aim restarts) and keeps the spell aimed.
@@ -1096,7 +1134,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_lock_mode(not lock_on_unit)   # same as the TILE / UNIT buttons on the forecast box
 		elif event.keycode == KEY_K and battle.current != null:
 			_set_wind(not WeaponVariants.wind_on(battle.current))   # same as the WIND button
-		elif _tier_for_key(event.keycode) > 0 and _session() != null:
+		elif _tier_for_key(event.keycode) > 0 and (_session() != null or _aimed_tiered_skill() != null):
 			_set_aim_tier(_tier_for_key(event.keycode))
 	elif event.is_action_pressed("ui_accept") and aiming and _player_turn() and _session() != null:
 		# Enter skips an optional aim step (the pivot, a fork).

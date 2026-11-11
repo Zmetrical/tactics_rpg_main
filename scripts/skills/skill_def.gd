@@ -6,6 +6,7 @@ extends "res://scripts/battle/ability.gd"
 ## shows e.g. "ROGUE . ASSASSIN" with no UI change.
 
 const Discipline = preload("res://scripts/skills/discipline.gd")
+const AbilityBase = preload("res://scripts/battle/ability.gd")
 
 ## Weapon families (Weapons.Type) this skill can be used with. Empty = none needed.
 var required_weapons: Array[int] = []
@@ -50,6 +51,44 @@ var leaps := false
 ## Optional rider: victims that have this status take their damage multiplied by `vs_status_mult`.
 @export var vs_status: StringName = &""
 @export var vs_status_mult: float = 1.0
+
+## --- Tiers (docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
+## Base, Tier 2, Tier 3, picked while aiming. Each tier costs ENERGY_PER_TIER more Energy and raises the numbers in `tier_values`.
+var max_tier := 1
+## Property name -> one value per tier, Base first ({"pull_tiles": [3, 4, 5]}). The Base value is also the property's own value.
+var tier_values: Dictionary = {}
+## One short line per tier, Base first, for the tooltip.
+var tier_text: Array[String] = []
+## On a copy from at_tier(): its tier and the skill it was made from. Cooldowns and memory belong to the source (Unit.root_of).
+var tier := 1
+var tier_source: AbilityBase = null
+
+## --- Stack payoffs (docs/backlog/vanguard_skills.md, "What the stacks buy") ---
+## Rows of [lowest stack count, status id], lowest first. When set, the skill spends every Armor Shred (physical) or
+## Fracture (magical) stack on a target that survives and lands the status of the highest row the count reaches
+## (Battle._consume_stacks). Empty = the shared cascade, if `consumes_stacks`.
+var stack_table: Array = []
+## The target needs at least this many stacks for the skill to be aimed at it. Kept unless `spends_needed_stacks`.
+var needs_stacks := 0
+var spends_needed_stacks := false
+
+## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
+func at_tier(t: int) -> AbilityBase:
+	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class
+	t = clampi(t, 1, maxi(int(src.max_tier), 1))
+	if t == 1:
+		return src
+	var copy = (src.get_script() as Script).new()
+	for p: Dictionary in src.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			copy.set(p["name"], src.get(p["name"]))
+	copy.resource_name = src.resource_name
+	for key: String in src.tier_values.keys():
+		var row: Array = src.tier_values[key]
+		copy.set(key, row[mini(t, row.size()) - 1])
+	copy.tier = t
+	copy.tier_source = src
+	return copy
 
 ## The requirements that apply, never empty.
 func all_requirements() -> Dictionary:

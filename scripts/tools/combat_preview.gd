@@ -662,6 +662,7 @@ func _draw_ground() -> void:
 	for c: Vector2i in battle.field.burning_cells():
 		drawn[c] = &"fire"
 	stage.set_surfaces(drawn)
+	stage.sync_heights()   # raised or sunken ground moves who stands on it
 
 
 func _is_support(ab: Ability) -> bool:

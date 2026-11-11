@@ -3,6 +3,7 @@ extends Node3D
 ## No rules and no UI. battle_view.gd feeds it a Grid and Units and tells it what to show.
 
 const Grid = preload("res://scripts/battle/grid.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const TerrainTiles = preload("res://scripts/battle/terrain_tiles.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
@@ -220,11 +221,19 @@ var _silhouettes: Dictionary = {}  # Texture2D -> ImageTexture (all opaque pixel
 var _ps1_mat: ShaderMaterial
 var _last_cam_z := Vector3.INF
 const SURFACE_LOOK := {&"water": [Color(0.15, 0.45, 0.95), 0], &"fire": [Color(1.0, 0.45, 0.05), 1], &"oil": [Color(0.3, 0.1, 0.4), 2],
-		&"ice": [Color(0.7, 0.95, 1.0), 3], &"smoke": [Color(0.75, 0.75, 0.75), 4], &"brambles": [Color(0.2, 0.6, 0.15), 5], &"rubble": [Color(0.5, 0.38, 0.25), 6], &"crystal": [Color(0.55, 0.9, 1.0), 3]}
+		&"ice": [Color(0.7, 0.95, 1.0), 3], &"smoke": [Color(0.75, 0.75, 0.75), 4], &"brambles": [Color(0.2, 0.6, 0.15), 5], &"rubble": [Color(0.5, 0.38, 0.25), 6], &"crystal": [Color(0.55, 0.9, 1.0), 3],
+		# The channeled grounds of the archetype skills (2026-11-11 / 12)
+		&"grove": [Color(0.45, 0.9, 0.35), 4], &"light": [Color(1.0, 0.95, 0.55), 0], &"thermal": [Color(1.0, 0.6, 0.4), 4],
+		&"wind_wall": [Color(0.85, 0.95, 1.0), 1], &"thick_smoke": [Color(0.45, 0.45, 0.5), 4], &"stone": [Color(0.58, 0.55, 0.5), 3],
+		&"raised": [Color(0.7, 0.55, 0.35), 6], &"overhang": [Color(0.38, 0.36, 0.34), 2], &"sunken": [Color(0.22, 0.17, 0.12), 6],
+		&"fissure": [Color(0.3, 0.15, 0.08), 3], &"quake": [Color(0.65, 0.45, 0.28), 1], &"tremor": [Color(0.8, 0.6, 0.35), 4]}
+## Grounds that stand above the map (Tuning.SURFACE_HEIGHT > 0) get an earth column under their overlay.
+const COLUMN_COLOR := Color(0.5, 0.42, 0.32)
 const DOWN_TINT := Color(0.45, 0.45, 0.55)
 var _down := {}
 var _surface_root: Node3D
 var _surface_pool: Array[MeshInstance3D] = []
+var _column_pool: Array[MeshInstance3D] = []
 var _surface_materials := {}
 var _ground_label: Label3D
 var _highlight_mesh: PlaneMesh
@@ -895,6 +904,7 @@ func set_surfaces(surfaces: Dictionary) -> void:
 		_surface_root.name = "Surfaces"
 		add_child(_surface_root)
 	var used := 0
+	var columns := 0
 	for cell: Vector2i in surfaces.keys():
 		if _grid == null or not _grid.has_tile(cell):
 			continue
@@ -905,12 +915,42 @@ func set_surfaces(surfaces: Dictionary) -> void:
 			_surface_root.add_child(q)
 			_surface_pool.append(q)
 		var quad := _surface_pool[used]
+		var lift := maxi(int(Tuning.SURFACE_HEIGHT.get(surfaces[cell], 0)), 0)   # raised ground, a pillar: one level up
+		if lift > 0:
+			_raise_column(columns, cell, lift)
+			columns += 1
 		used += 1
 		quad.material_override = _surface_material(surfaces[cell])
-		quad.position = cell_to_world(cell, surface_level(_grid, cell)) + Vector3(0.0, HIGHLIGHT_LIFT * 0.5, 0.0)
+		quad.position = cell_to_world(cell, surface_level(_grid, cell) + lift) + Vector3(0.0, HIGHLIGHT_LIFT * 0.5, 0.0)
 		quad.visible = true
 	for i in range(used, _surface_pool.size()):
 		_surface_pool[i].visible = false
+	for i in range(columns, _column_pool.size()):
+		_column_pool[i].visible = false
+
+## An earth column `lift` levels tall on `cell`, from the pool at `index`.
+func _raise_column(index: int, cell: Vector2i, lift: int) -> void:
+	if index >= _column_pool.size():
+		var box := MeshInstance3D.new()
+		box.mesh = BoxMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = COLUMN_COLOR
+		box.material_override = mat
+		_surface_root.add_child(box)
+		_column_pool.append(box)
+	var col := _column_pool[index]
+	(col.mesh as BoxMesh).size = Vector3(0.98, STEP * lift, 0.98)
+	col.position = cell_to_world(cell, surface_level(_grid, cell)) + Vector3(0.0, STEP * lift * 0.5, 0.0)
+	col.visible = true
+
+## After the ground changes: a standing unit whose height the ground changed (raised, sunken, a pillar) moves up or down to it.
+func sync_heights() -> void:
+	for u: Unit in _holders.keys():
+		if _hop.has(u) or not (_hop_queue.get(u, []) as Array).is_empty() or _held_rest.has(u):
+			continue
+		var rest := unit_rest(u)
+		if not (_holders[u] as Node3D).position.is_equal_approx(rest):
+			(_holders[u] as Node3D).position = rest
 
 ## One 16 px pattern per surface, generated: no art file needed.
 func _surface_material(id: StringName) -> StandardMaterial3D:

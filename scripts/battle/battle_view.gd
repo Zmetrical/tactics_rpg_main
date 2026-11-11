@@ -1337,6 +1337,7 @@ func _on_ground_changed() -> void:
 	for c: Vector2i in battle.crystal_cells():
 		drawn[c] = &"crystal"
 	stage.set_surfaces(drawn)
+	stage.sync_heights()   # raised or sunken ground moves who stands on it
 	_update_ground_label()
 	_update_highlights()
 

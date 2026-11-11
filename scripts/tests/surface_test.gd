@@ -367,10 +367,10 @@ func _test_opportunities() -> void:
 func _test_healing() -> void:
 	var E := Unit.Side.ENEMY
 	var P := Unit.Side.PLAYER
-	var mend := SkillCatalog.by_id(&"mend")
-	var cleanse := SkillCatalog.by_id(&"cleanse")
-	_check("mend_is_rank_1_verdant", mend != null and mend.requirements.get(&"verdant") == 1 and mend.heals)
-	_check("cleanse_is_rank_2_verdant", cleanse != null and cleanse.requirements.get(&"verdant") == 2 and cleanse.cleanses)
+	var mend := SkillCatalog.by_id(&"triage")   # Mend and Cleanse were cut on 2026-11-12: Triage and Purge
+	var cleanse := SkillCatalog.by_id(&"purge").at_tier(2)
+	_check("triage_is_rank_1_verdant", mend != null and mend.requirements.get(&"verdant") == 1 and mend.heals)
+	_check("purge_is_rank_2_verdant", cleanse != null and cleanse.requirements.get(&"verdant") == 2 and cleanse.purges == 2)
 	var h := _unit("acolyte", P, Vector2i(2, 2))
 	h.learn(mend)
 	h.learn(cleanse)
@@ -381,7 +381,7 @@ func _test_healing() -> void:
 	w.hp = 5
 	var foe := _unit("orc", E, Vector2i(9, 9))
 	var b := _battle([h, w, foe])
-	_check("heals_target_allies", b.victims_at(h, mend, w.cell) == [w] and b.victims_at(h, mend, foe.cell).is_empty())
+	_check("triage_heals_the_lowest_ally", b.victims_at(h, mend, w.cell) == [w] and b.victims_at(h, mend, foe.cell) == [w])
 	b.current = h
 	b.use_ability(h, mend, w.cell)
 	_check("mend_restores_hp", w.hp > 5 and w.hp <= w.max_hp)
@@ -393,6 +393,9 @@ func _test_healing() -> void:
 	w.statuses[&"restrained"] = 2
 	w.statuses[&"wet"] = 2
 	h.ap = h.max_ap
+	h.cooldowns.clear()
+	for i in 4:
+		h.add_energy()
 	b.use_ability(h, cleanse, w.cell)
 	_check("cleanse_removes_bad_statuses", not w.has_status(&"restrained") and not w.has_status(&"wet"))
 	var p := _unit("war_priest", E, Vector2i(2, 2))
@@ -400,7 +403,7 @@ func _test_healing() -> void:
 	hurt.hp = 2
 	p.add_energy()
 	var plan := AiBrain.plan_turn(_battle([p, hurt, _unit("fighter", P, Vector2i(11, 9))]), p)
-	_check("priest_heals_a_hurt_ally", plan["ability"] == mend and plan["aim"] == hurt.cell)
+	_check("priest_heals_a_hurt_ally", plan["ability"] != null and Unit.root_of(plan["ability"]) == mend and plan["aim"] == hurt.cell)
 
 
 ## Flame Arc as it was, a fire area that reads Cinder's ground and catches allies (cut from the catalog on 2026-11-11).

@@ -256,6 +256,10 @@ func _begin_turn(unit: Unit) -> void:
 	current = unit
 	_turn_unit = unit
 	_warm_glow(unit)   # before its guards are cleared
+	if unit.has_status(Tuning.STATUS_HEALING):   # Regrowth, before the tick
+		var g := _heal_hp(unit, Rules.roll_dice(rng, String(unit.item_state.get(&"healing_dice", "1d4"))))
+		if g > 0:
+			log_message.emit("%s regrows %d HP" % [unit.unit_name, g])
 	var had_shred := unit.armor_shred_stacks
 	var had_fracture := unit.fracture_stacks
 	if unit.has_status(Tuning.STATUS_MENDING):   # before the tick, so Mending for 2 turns pays twice
@@ -324,6 +328,10 @@ func end_turn() -> void:
 	_turn_unit = null
 	unit.ct -= 100
 	unit.statuses.erase(Tuning.STATUS_CONCEALED)
+	if unit.is_alive() and field.surface_at(unit.cell) == &"grove":   # a Grove heals whoever ends its turn in it
+		var gg := _heal_hp(unit, Rules.roll_dice(rng, Tuning.GROVE_DICE))
+		if gg > 0:
+			log_message.emit("The Grove restores %d HP to %s" % [gg, unit.unit_name])
 	_apply_tempo(unit)
 	_keep_beat(unit)
 	_gain_charge(unit)
@@ -537,6 +545,9 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	var grown: Variant = _grove_shape(user, ability, cell)
+	if grown != null:
+		return grown
 	var burnt: Variant = _fire_shape(user, ability, cell)
 	if burnt != null:
 		return burnt
@@ -1138,6 +1149,15 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if ability.get("fire") == true and user.has_status(Tuning.STATUS_BURNT_OUT):
 		log_message.emit("%s is burnt out: no fire this turn" % user.unit_name)
 		return false
+	if ability.get("needs_in_grove") == true and (unit_at(cell) == null or not own_grove(user).has(unit_at(cell).cell)):
+		log_message.emit("The target must stand in your Grove")
+		return false
+	_empower_pay = -1
+	if user.has_status(Tuning.STATUS_EMPOWERED) and ability is SkillDef and skill_t < int(ability.get("max_tier")):
+		_empower_pay = skill_t   # Empower: one tier higher, at the cost of its own
+		ability = (ability as SkillDef).at_tier(skill_t + 1)
+		user.statuses.erase(Tuning.STATUS_EMPOWERED)
+		log_message.emit("%s's %s is empowered to Tier %d" % [user.unit_name, ability.display_name, skill_t + 1])
 	if ability.get("aim_own_fire") == true and not own_fire(user).has(cell):
 		log_message.emit("Aim at a tile of your fire")
 		return false
@@ -1191,7 +1211,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 			return false
 	victims = _guard_the_target(user, ability, cell, victims)   # Vigil steps in, Shield Wall swaps in
 	var tier := skill_tier(ability)
-	user.spend(ability, tier)
+	user.spend(ability, tier if _empower_pay < 0 else _empower_pay)
 	if ability.get("roots_user") == true:
 		user.item_state[&"no_walk"] = true
 	ability_used.emit(user, ability, cell)
@@ -1247,7 +1267,7 @@ func _commit_cast(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bo
 		if locked_unit == null:
 			log_message.emit("No unit there to lock onto")
 			return false
-	user.spend(ability, plan.tier if plan != null else skill_tier(ability))
+	user.spend(ability, plan.tier if plan != null else (skill_tier(ability) if _empower_pay < 0 else _empower_pay))
 	var cast := PendingCast.new()
 	cast.caster = user
 	cast.ability = ability
@@ -1373,7 +1393,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if not v.is_alive():
 			continue
 		if ability.get("heals") == true:
-			results.append(_heal(user, v, ability, shared))
+			results.append(_heal(user, v, ability, roundi(shared * float(scales.get(v, 1.0)))))   # Mend Chain's jumps take a share
 			continue
 		var info: Dictionary = {}
 		var amount := 0
@@ -1412,6 +1432,11 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		amount = _frost_mods(user, v, ability, amount)
 		amount = _radiant_mods(user, v, ability, amount)
 		amount = _fire_mods(user, v, ability, amount)
+		var pollen := int(user.item_state.get(&"pollen", 0))
+		if pollen > 0 and user.has_status(Tuning.STATUS_POLLEN) and amount > 0 and v.side != user.side:
+			user.statuses.erase(Tuning.STATUS_POLLEN)   # Pollen Lift: this hit is steps up
+			for _s in pollen:
+				amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
 		var hound := int(ability.get("hound_tiles") if ability.get("hound_tiles") != null else 0)
 		if hound > 0 and amount > 0 and v.stride_walked() >= hound:   # Hound: one die step up
 			amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
@@ -1480,6 +1505,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			_arc_through_water(user, v, dealt)   # Borrowed Lightning
 		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_SIPHON) and v.has_status(Tuning.STATUS_WET):
 			_siphon(user, dealt)
+		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_LIFEBOND):
+			_heal_hp(user, int(user.item_state.get(&"lifebond", 1)))   # Lifebond
 		if ability.get("contagion") == true and v.is_alive() and v.side != user.side:
 			v.item_state[&"contagion"] = user   # Contagion: until its next turn
 		_contagion_check(v)
@@ -1770,6 +1797,131 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Mender (docs/decisions/combat/2026-11-12-mender-skills.md) ---------------------------------
+
+var _empower_pay := -1   # Empower: the tier the use under way pays for, -1 = its own
+
+## HP restored to `v`, after Wilted. -> what it gained.
+func _heal_hp(v: Unit, amount: int) -> int:
+	if not v.is_alive() or amount <= 0:
+		return 0
+	amount = roundi(amount * float(Tuning.WILTED_MULT.get(v.status_in(&"wilted"), 1.0)))
+	var gain := mini(amount, v.max_hp - v.hp)
+	v.hp += gain
+	return gain
+
+## The victims of a Mender shape, or null.
+func _grove_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	var out: Array = []
+	if ability.get("grove_allies") == true:   # every ally in your Grove
+		for u: Unit in units:
+			if u.is_alive() and u.side == user.side and own_grove(user).has(u.cell):
+				out.append(u)
+		return out
+	if ability.get("triage") == true:   # the ally with the lowest HP in range
+		var low: Unit = null
+		for u: Unit in units:
+			if u.is_alive() and not u.is_down() and u.side == user.side and Grid.distance(u.cell, user.cell) <= ability.range_tiles and (low == null or u.hp < low.hp):
+				low = u
+		return [low] if low != null else out
+	var jumps := int(ability.get("heal_jumps") if ability.get("heal_jumps") != null else 0)
+	if jumps > 0:   # Mend Chain: the ally, then the nearest other ally within 2, again and again
+		var last := unit_at(cell)
+		if last == null or last.side != user.side:
+			return out
+		out.append(last)
+		for _j in jumps:
+			var next: Unit = null
+			for u: Unit in units:
+				if u.is_alive() and u.side == user.side and not out.has(u) and Grid.distance(u.cell, last.cell) <= 2 and (next == null or Grid.distance(u.cell, last.cell) < Grid.distance(next.cell, last.cell)):
+					next = u
+			if next == null:
+				break
+			out.append(next)
+			last = next
+		return out
+	if ability.get("rescues") == true:   # a Down ally on the tile
+		var d := down_at(cell)
+		return [d] if d != null and d.side == user.side else out
+	return null
+
+## After a Mender skill: the riders a status can't carry.
+func _after_mend(user: Unit, ability: Ability, victims: Array) -> void:
+	if not ability is SkillDef or victims.is_empty():
+		return
+	var s := ability as SkillDef
+	if s.heal_jumps > 0:
+		pass   # the jumps' half came through `scales` in _resolve
+	if s.apply_status == Tuning.STATUS_HEALING:
+		for v: Unit in victims:
+			v.item_state[&"healing_dice"] = s.buff_dice
+	if s.apply_status == Tuning.STATUS_LIFEBOND:
+		for v: Unit in victims:
+			v.item_state[&"lifebond"] = s.buff_amount
+	if s.apply_status == Tuning.STATUS_POLLEN:
+		for v: Unit in victims:
+			v.item_state[&"pollen"] = s.buff_amount
+	var v0: Unit = victims[0]
+	if s.purges > 0:   # Purge: the highest-tier bad statuses go
+		for id: StringName in _worst_statuses(v0, s.purges):
+			v0.statuses.erase(id)
+			log_message.emit("%s is purged of %s" % [v0.unit_name, Tuning.status_name(id)])
+	if s.absorbs > 0 and v0 != user:   # Absorb Affliction: onto the caster, a tier lower
+		for id: StringName in _worst_statuses(v0, s.absorbs):
+			var turns := int(v0.statuses[id])
+			v0.statuses.erase(id)
+			var lower := _tier_below(id)
+			if lower != &"":
+				user.add_status(lower, turns)
+			log_message.emit("%s takes on %s's %s" % [user.unit_name, v0.unit_name, Tuning.status_name(id)])
+	if s.extends_buffs > 0:   # Extend: good statuses last longer
+		for id: StringName in v0.statuses.keys():
+			if not Tuning.BAD_STATUSES.has(id) and int(v0.statuses[id]) > 0:
+				v0.statuses[id] = int(v0.statuses[id]) + s.extends_buffs
+	if s.rescues and v0.is_down():   # Rescue Bloom
+		v0.stand_up(maxi(roundi(v0.max_hp * Tuning.RESCUE_HP_RATIO), 1))
+		_enter_ground(v0)
+		log_message.emit("%s stands back up" % v0.unit_name)
+
+## `v`'s `count` bad statuses of the highest tiers, highest first.
+func _worst_statuses(v: Unit, count: int) -> Array:
+	var bad: Array = v.statuses.keys().filter(func(id: StringName) -> bool: return Tuning.BAD_STATUSES.has(id) and int(v.statuses[id]) > 0)
+	bad.sort_custom(func(a: StringName, b: StringName) -> bool: return Tuning.status_tier_any(a) > Tuning.status_tier_any(b))
+	return bad.slice(0, count)
+
+## The same family's status one tier lower, or &"" for a tier I one (or one with no family).
+func _tier_below(id: StringName) -> StringName:
+	var family := Tuning.status_family(id)
+	var tier := Tuning.status_tier(id)
+	if family == &"" or tier <= 1:
+		return &""
+	for other: StringName in Tuning.STATUS_FAMILY.keys():
+		if Tuning.status_family(other) == family and Tuning.status_tier(other) == tier - 1:
+			return other
+	return &""
+
+## Last Leaf: a guarding Mender within its range keeps a falling ally at 1 HP, once.
+func _last_leaf(v: Unit) -> bool:
+	for g: Unit in units:
+		var reach := int(g.guards.get(&"leaf", 0))
+		if reach > 0 and g != v and g.side == v.side and g.is_alive() and Grid.distance(g.cell, v.cell) <= reach:
+			g.guards.erase(&"leaf")
+			log_message.emit("%s's Last Leaf holds %s up" % [g.unit_name, v.unit_name])
+			return true
+	return false
+
+## Root Mend: an ally in a guarding Mender's Grove that drops below half HP restores HP at once.
+func _root_mend(v: Unit) -> void:
+	if v.hp * 2 >= v.max_hp:
+		return
+	for g: Unit in units:
+		var sides := int(g.guards.get(&"rootmend", 0))
+		if sides > 0 and g.side == v.side and own_grove(g).has(v.cell):
+			g.guards.erase(&"rootmend")
+			var gain := _heal_hp(v, Rules.roll_dice(rng, "1d%d" % sides))
+			log_message.emit("Roots mend %s: +%d HP" % [v.unit_name, gain])
+			return
+
 # --- Pyromancer (docs/decisions/combat/2026-11-12-pyromancer-skills.md) -------------------------
 
 ## Fire damage on `u`: none while Fireproof, more while Scorched.
@@ -2129,7 +2281,13 @@ func own_ice(user: Unit) -> Array:
 
 ## What a Bound skill starts from: the caster's channeled water or ice.
 func own_ground(user: Unit) -> Array:
-	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user)
+	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user)
+
+## The Grove tiles `user` holds by channeling.
+func own_grove(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"grove")
 
 ## The fire and oil tiles `user` holds by channeling (Wildfire, Wall of Flame, Fuel Line).
 func own_fire(user: Unit) -> Array:
@@ -2663,6 +2821,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	_after_frost(user, ability, victims)
 	_after_radiance(user, ability, victims)
 	_after_fire(user, ability, victims)
+	_after_mend(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -3341,8 +3500,10 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow":
+		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf":
 			user.guards[kind] = n
+	if kind == &"leaf":
+		user.note_item_use(Unit.root_of(ability))   # Last Leaf: once a battle
 	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
 
 ## An attack aimed at a guarded ally: a Vigil holder steps next to it, then a Shield Wall next to it swaps in and takes
@@ -3467,6 +3628,10 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		log_message.emit("%s %s takes %s%s" % ["Resisted!" if info["success"] else "Hit!", who, dmg_text, _damage_sources(info, amount)])
 	else:
 		log_message.emit("%s takes %s%s" % [who, dmg_text, _damage_sources(info, amount)])
+	if not victim.is_alive() and _last_leaf(victim):
+		victim.hp = 1
+	if victim.is_alive():
+		_root_mend(victim)
 	if victim.is_alive():
 		_check_horn(victim)
 	var downed := false
@@ -3658,8 +3823,11 @@ func _use_rescue(user: Unit, action: Ability, cell: Vector2i) -> bool:
 	return true
 
 func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
-	var gain := mini(amount, v.max_hp - v.hp)
-	v.hp += gain
+	var cap := int(ability.get("graft") if ability.get("graft") != null else 0)
+	if cap > 0:   # Graft: from the caster's own HP
+		amount = mini(mini(cap, user.hp - 1), v.max_hp - v.hp)
+		user.hp -= maxi(amount, 0)
+	var gain := _heal_hp(v, amount)
 	if ability.get("cleanses") == true:
 		for id: StringName in Tuning.BAD_STATUSES:
 			v.statuses.erase(id)

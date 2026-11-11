@@ -67,7 +67,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2",
 	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
 	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded",
-	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2"]
+	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2",
+	&"wilted_1", &"wilted_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -205,6 +206,7 @@ const STATUS_NAMES := {
 	&"washed_out_1": "Washed Out I", &"washed_out_2": "Washed Out II",
 	&"burning_1": "Burning I", &"burning_2": "Burning II", &"engulfed_3": "Engulfed III",
 	&"spreading_1": "Spreading I", &"spreading_2": "Spreading II", &"scorched_1": "Scorched I", &"scorched_2": "Scorched II",
+	&"wilted_1": "Wilted I", &"wilted_2": "Wilted II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -232,6 +234,7 @@ const STATUS_FAMILY := {
 	&"burning_1": [&"burning", 1], &"burning_2": [&"burning", 2], &"engulfed_3": [&"burning", 3],
 	&"spreading_1": [&"spreading", 1], &"spreading_2": [&"spreading", 2],
 	&"scorched_1": [&"scorched", 1], &"scorched_2": [&"scorched", 2],
+	&"wilted_1": [&"wilted", 1], &"wilted_2": [&"wilted", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
@@ -303,6 +306,16 @@ const SCORCHED_MULT := {&"scorched_1": 0.25, &"scorched_2": 0.5}
 const STATUS_FIREPROOF := &"fireproof"
 const STATUS_BURNT_OUT := &"burnt_out"
 const STATUS_FIREBREAK := &"firebreak"
+## The Mender's (docs/backlog/statuses.md). Wilted I / II: healing it receives is halved / nothing. Healing: HP at each of its
+## next turn starts. Lifebond: its hits restore HP to it. Ward Seed: it can't gain a tier I bad status. Empowered: its next tiered
+## skill counts one tier higher. Pollen: its next hit is die steps up.
+const WILTED_MULT := {&"wilted_1": 0.5, &"wilted_2": 0.0}
+const STATUS_HEALING := &"healing"
+const STATUS_LIFEBOND := &"lifebond"
+const STATUS_WARD_SEED := &"ward_seed"
+const STATUS_EMPOWERED := &"empowered"
+const STATUS_POLLEN := &"pollen"
+const GROVE_DICE := "1d4"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

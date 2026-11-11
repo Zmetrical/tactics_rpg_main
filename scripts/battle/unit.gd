@@ -452,6 +452,8 @@ func has_status(id: StringName) -> bool:
 func add_status(id: StringName, turns: int) -> bool:
 	if has_status(Tuning.STATUS_STILL) and Tuning.BAD_STATUSES.has(id):
 		return false
+	if has_status(Tuning.STATUS_WARD_SEED) and Tuning.BAD_STATUSES.has(id) and Tuning.status_tier_any(id) == 1:
+		return false   # Ward Seed: no tier I bad status
 	if stun_resist:
 		id = Tuning.BOSS_VERSION.get(id, id)
 	var family := Tuning.status_family(id)
@@ -839,7 +841,7 @@ func can_use(a: Ability) -> bool:
 		return false
 	if (dashed and a.get("op") == &"dash") or (battery.is_empty() and a.get("op") == &"pass"):
 		return false
-	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(a, 0)) >= a.uses_per_battle:
+	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(root_of(a), 0)) >= a.uses_per_battle:
 		return false
 	if reacting and not instant_fits(a, react_defending, react_physical):
 		return false

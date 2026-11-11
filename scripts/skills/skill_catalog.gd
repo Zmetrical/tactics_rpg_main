@@ -800,10 +800,87 @@ static func _rows() -> Array:
 		[&"vine_snare", "Vine Snare", &"verdant", &"thornweaver", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 3, 2.0,
 			{"energy": 2, "ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
 			 "status": &"restrained", "turns": 2}],
-		[&"mend", "Mend", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
-			{"energy": 1, "heals": true, "effect": "Restores {dmg} HP to an ally within 4 tiles."}],
-		[&"cleanse", "Cleanse", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 3, 2.0,
-			{"energy": 2, "heals": true, "cleanses": true, "mem": 2, "effect": "Restores {dmg} HP to an ally within 4 tiles and removes Exposed I, Restrained I, Wet I, Obscured I, Stunned III and Silenced III."}],
+		# --- Verdant / Mender (WIS). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/mender_skills.md ---
+		[&"grove", "Grove", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"grove", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel a 2x2 Grove. Any unit ending its turn in it restores 1d4 HP, enemies too.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"bloom_burst", "Bloom Burst", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "1d6", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "heals": true, "grove_allies": true,
+			 "effect": "Bound. Every ally in your Grove restores {dmg} HP.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"root_mend", "Root Mend", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "instant": true, "bound": true, "heals": true, "guard": &"rootmend", "guard_amount": 6,
+			 "effect": "[Instant] Bound. Until your next turn, the next ally in your Grove to drop below half HP restores 1d6 at once.",
+			 "tiers": {"guard_amount": [6, 8, 10]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"pollen_lift", "Pollen Lift", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "heals": true, "grove_allies": true, "status": &"pollen", "turns": 2, "buff_amount": 1,
+			 "effect": "Bound. Allies in your Grove: their next hit, before their next turn ends, is die steps up.",
+			 "tiers": {"buff_amount": [1, 2, 3]}, "tier_text": ["One step", "Two steps", "Three steps"]}],
+		[&"triage", "Triage", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "2d4", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "heals": true, "triage": true,
+			 "effect": "The ally with the lowest HP within 4 restores {dmg} HP.",
+			 "tiers": {"damage_dice": ["2d4", "2d6", "2d8"]}, "tier_text": ["2d4", "2d6", "2d8"]}],
+		[&"mend_chain", "Mend Chain", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "heals": true, "heal_jumps": 1,
+			 "effect": "An ally restores {dmg} HP. Then it jumps to the nearest other ally within 2 for half.",
+			 "tiers": {"heal_jumps": [1, 2, 3]}, "tier_text": ["Once", "Twice", "3 times"]}],
+		[&"bud", "Bud", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "2d6", 3, 4, 0, 4, 2, 2.0,
+			{"energy": 1, "mem": 1, "heals": true,
+			 "effect": "Lands 4 ticks later on a tile: the ally on it restores {dmg} HP. If it moved off, it misses.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"regrowth", "Regrowth", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"healing", "turns": 2, "buff_dice": "1d4",
+			 "effect": "An ally gains Healing: it restores HP at the start of each of its next 2 turns.",
+			 "tiers": {"buff_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4 a turn", "1d6 a turn", "1d8 a turn"]}],
+		[&"graft", "Graft", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "graft": 6,
+			 "effect": "Move some of your own HP to an ally. You keep at least 1.",
+			 "tiers": {"graft": [6, 8, 10]}, "tier_text": ["Up to 6", "Up to 8", "Up to 10"]}],
+		[&"purge", "Purge", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "purges": 1,
+			 "effect": "Remove an ally's highest-tier bad statuses.",
+			 "tiers": {"purges": [1, 2, 3]}, "tier_text": ["Its highest", "Its 2 highest", "Its 3 highest"]}],
+		[&"absorb_affliction", "Absorb Affliction", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "absorbs": 1,
+			 "effect": "Take an ally's highest-tier bad statuses onto yourself, one tier lower. A tier I one is gone.",
+			 "tiers": {"absorbs": [1, 2, 3]}, "tier_text": ["Its highest", "Its 2 highest", "Its 3 highest"]}],
+		[&"ward_seed", "Ward Seed", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"ward_seed", "turns": 2,
+			 "effect": "An ally can't gain a tier I bad status.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"rescue_bloom", "Rescue Bloom", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 3, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "heals": true, "rescues": true,
+			 "effect": "Stand a Down ally up at 25% HP from a distance, with no flask.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"last_leaf", "Last Leaf", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "instant": true, "heals": true, "guard": &"leaf", "guard_amount": 3, "uses_per_battle": 1,
+			 "effect": "[Instant] Until your next turn, the next ally in range that would go Down stays at 1 HP. Once a battle.",
+			 "tiers": {"guard_amount": [3, 4, 5]}, "tier_text": ["Allies within 3", "Within 4", "Within 5"]}],
+		[&"quickening", "Quickening", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 12, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "heals": true, "needs_in_grove": true, "hurries": 5,
+			 "effect": "Bound. An ally in your Grove: its next turn comes sooner. 10 ticks at most a round.",
+			 "tiers": {"hurries": [5, 7, 10]}, "tier_text": ["5 ticks", "7 ticks", "10 ticks"]}],
+		[&"empower", "Empower", &"verdant", &"mender", 2, AUTO, WIS, DEX, M, "", 3, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "status": &"empowered", "turns": 2,
+			 "effect": "An ally's next tiered skill counts one tier higher, at the cost of its own.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"extend", "Extend", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "extends_buffs": 1,
+			 "effect": "An ally's good statuses each last longer.",
+			 "tiers": {"extends_buffs": [1, 2, 3]}, "tier_text": ["1 more turn", "2 more", "3 more"]}],
+		[&"lifebond", "Lifebond", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"lifebond", "turns": 2, "buff_amount": 1,
+			 "effect": "An ally's hits restore HP to it, through its next turn.",
+			 "tiers": {"buff_amount": [1, 2, 3]}, "tier_text": ["1 HP a hit", "2 HP", "3 HP"]}],
+		[&"wilt", "Wilt", &"verdant", &"mender", 1, SAVE, WIS, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"wilted_1"], [3, &"wilted_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Wilted I at 1-2 (healing it gets is halved), Wilted II at 3 or more (none).",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"thorn_prick", "Thorn Prick", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 1, 2.0,
+			{"energy": 0, "mem": 1,
+			 "effect": "A prick of thorns for {dmg}. Its Base earns a pip of Energy, like a weapon strike.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
 		# --- Tremor (WIS) ---
 		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"quakebreaker", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 1, 2.0,
 			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
@@ -874,9 +951,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand and Pyromancer backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer and Mender backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -1067,6 +1144,18 @@ static func _build(r: Array) -> SkillDef:
 	s.burns_out = bool(extras.get("burns_out", false))
 	s.contagion = bool(extras.get("contagion", false))
 	s.spreads = bool(extras.get("spreads", false))
+	s.grove_allies = bool(extras.get("grove_allies", false))
+	s.needs_in_grove = bool(extras.get("needs_in_grove", false))
+	s.triage = bool(extras.get("triage", false))
+	s.heal_jumps = int(extras.get("heal_jumps", 0))
+	s.graft = int(extras.get("graft", 0))
+	s.purges = int(extras.get("purges", 0))
+	s.absorbs = int(extras.get("absorbs", 0))
+	s.rescues = bool(extras.get("rescues", false))
+	s.extends_buffs = int(extras.get("extends_buffs", 0))
+	s.buff_amount = int(extras.get("buff_amount", 0))
+	s.buff_dice = String(extras.get("buff_dice", ""))
+	s.uses_per_battle = int(extras.get("uses_per_battle", 0))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

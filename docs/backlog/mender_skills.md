@@ -1,6 +1,6 @@
 # Backlog: Mender skills
 
-Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_mender.txt`, cut to the best 20. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Mender skills today are Mend, Cleanse, Battle Hymn and Soft Mend (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_mender.txt`, cut to the best 20. **Built 2026-11-12** to the tiered proposal below (`docs/decisions/combat/2026-11-12-mender-skills.md`). Mend and Cleanse are cut; Battle Hymn and Soft Mend stay. The game's Mender skills are in `docs/combat/skill_list.md`. New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Mender: the enchanter. It heals, cleanses and buffs allies with growing, living things. Unlike the Tidecaller, it mends after the hit.
 
@@ -30,6 +30,37 @@ The Mender: the enchanter. It heals, cleanses and buffs allies with growing, liv
 | Lifebond | Buff | An ally's hits restore 1 HP to it, through its next turn |
 | Wilt | Stack payoff | Spends Fracture: 1-2 stacks Wilted I, 3 or more Wilted II |
 | Thorn Prick | Spell | Small damage. It earns Energy for the Mender's other skills |
+
+## Tiered proposal (Claude, 2026-11-12, for the owner's check)
+
+Ranks, costs, cooldowns and tiers for the 20 ideas, to `docs/combat/skill_design.md` rules 7 and 8: only stack payoffs put a bad status on, a tier raises one number (+1 Energy a tier), Ground skills channel (the tier raises the duration). Bound skills work from the Mender's own Grove, at normal AP. Magic: WIS. Cooldowns sit at 2 where they can, so the catalog's 2.3 average holds.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Memory | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Grove | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 1 | 4 | Channel a 2x2 Grove for 20 ticks: any unit ending its turn in it restores 1d4 HP, enemies too | 30 ticks | 40 ticks | Duration |
+| Bloom Burst | Restore, Bound | 2 | 1 | 1 / 2 / 3 | 2 | 2 | Your Grove | Every ally in your Grove restores 1d6 HP | 1d8 | 1d10 | Healing |
+| Root Mend | Restore, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | 1 | Your Grove | Until your next turn, the next ally in your Grove to drop below half HP restores 1d6 at once | 1d8 | 1d10 | Healing |
+| Pollen Lift | Buff, Bound | 2 | 1 | 1 / 2 / 3 | 2 | 2 | Your Grove | Allies in your Grove: their next hit, before their next turn ends, is one die step up | Two steps | Three steps | Steps |
+| Triage | Restore | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 4 | The ally with the lowest HP within 4 restores 2d4 | 2d6 | 2d8 | Healing |
+| Mend Chain | Restore | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 4 | An ally restores 1d8; then it jumps to the nearest other ally within 2 for half, once | Twice | 3 times | Jumps |
+| Bud | Restore, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 4 | Lands 4 ticks later on a tile: the ally on it restores 2d6. If it moved off, it misses | 2d8 | 2d10 | Healing |
+| Regrowth | Buff | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally gains Healing: it restores 1d4 HP at the start of each of its next 2 turns | 1d6 | 1d8 | Healing |
+| Graft | Restore | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 3 | Move up to 6 of your own HP to an ally | Up to 8 | Up to 10 | HP |
+| Purge | Restore | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | Remove an ally's highest-tier bad status | Its 2 highest | Its 3 highest | Statuses |
+| Absorb Affliction | Restore | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | Take an ally's highest-tier bad status onto yourself, one tier lower (a tier I one is gone) | Its 2 highest | Its 3 highest | Statuses |
+| Ward Seed | Buff | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally can't gain a tier I bad status, through its next turn | Through 2 turns | Through 3 turns | Turns |
+| Rescue Bloom | Restore | 2 | 2 | 1 / 2 / 3 | 3 | 2 | 3 / 4 / 5 | Stand a Down ally up at 25% HP from a distance, with no flask | Within 4 | Within 5 | Range |
+| Last Leaf | Guard, Instant | 2 | 1 | 1 / 2 / 3 | 3 | 2 | Allies within 3 / 4 / 5 | Until your next turn, the next ally in range that would go Down stays at 1 HP. Once a battle | Within 4 | Within 5 | Range |
+| Quickening | Tempo, Bound | 2 | 1 | 1 / 2 / 3 | 3 | 2 | An ally in your Grove | Its next turn comes 5 ticks sooner (within the 10-tick limit) | 7 ticks | 10 ticks | Ticks |
+| Empower | Buff | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 3 / 4 / 5 | An ally's next tiered skill counts one tier higher, at the cost of its own | Within 4 | Within 5 | Range |
+| Extend | Buff | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally's good statuses each last 1 more turn | 2 more | 3 more | Turns |
+| Lifebond | Buff | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally's hits restore 1 HP to it, through its next turn | 2 HP | 3 HP | HP |
+| Wilt | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | 1d6. Spends every Fracture: Wilted I at 1-2, Wilted II at 3 or more | 1d8 | 1d10 | Damage |
+| Thorn Prick | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1 | 4 | 1d4; its Base earns a pip of Energy like a weapon strike | 1d6 | 1d8 | Damage |
+
+- **The open points:** Last Leaf uses the game's once-a-battle count (`Ability.uses_per_battle`). Empower pays the ally's own tier and has cooldown 3, so it can't make Tier 3 cheap every turn. Quickening is Bound to the Grove, which sets it apart from the Skirmisher's Call the Cue, and shares the 10-tick limit. Purge deletes the worst; Absorb Affliction carries it, one tier lower.
+- **Statuses** (`docs/backlog/statuses.md`): Wilted I / II (healing it receives is halved / does nothing, through its next turn), Healing, Lifebond, Ward Seed, Empowered, Pollen.
+- **Healing's cost** (the power budget): every heal here is Bound, delayed, conditional, paid in HP, or small.
 
 ## Bench
 

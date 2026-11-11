@@ -299,6 +299,27 @@ var contagion := false
 ## Wildfire: its channeled fire spreads into oil and brambles beside it each Pulse.
 var spreads := false
 
+## --- Mender batch (docs/decisions/combat/2026-11-12-mender-skills.md) ---
+## Every ally standing in the caster's own Grove (Bloom Burst, Pollen Lift). The target must stand in it (Quickening).
+var grove_allies := false
+var needs_in_grove := false
+## Triage: heals the ally with the lowest HP in range, wherever it is aimed.
+var triage := false
+## Mend Chain: after the ally, the heal jumps this many times to the nearest other ally within 2, for half.
+var heal_jumps := 0
+## Graft: moves up to this much of the caster's own HP to the ally.
+var graft := 0
+## Purge: removes this many of the ally's highest-tier bad statuses. Absorb Affliction: moves them onto the caster, a tier lower.
+var purges := 0
+var absorbs := 0
+## Rescue Bloom: stands a Down ally up from range.
+var rescues := false
+## Extend: the ally's good statuses each last this many more turns.
+var extends_buffs := 0
+## Lifebond, Pollen Lift, Regrowth: their number (HP per hit, die steps, the Healing dice) rides on the status.
+var buff_amount := 0
+var buff_dice := ""
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

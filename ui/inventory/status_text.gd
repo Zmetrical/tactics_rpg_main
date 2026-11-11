@@ -90,6 +90,13 @@ const INFO := {
 	&"fireproof": {"name": "Fireproof", "short": "FPRF", "text": "Takes no fire damage."},
 	&"firebreak": {"name": "Firebreak", "short": "FBRK", "text": "Enemies can't walk through its channeled fire."},
 	&"burnt_out": {"name": "Burnt Out", "short": "BOUT", "text": "It can't cast fire this turn."},
+	&"wilted_1": {"name": "Wilted I", "short": "WLT1", "text": "Healing it receives is halved."},
+	&"wilted_2": {"name": "Wilted II", "short": "WLT2", "text": "Healing it receives does nothing."},
+	&"healing": {"name": "Healing", "short": "HEAL", "text": "Restores HP at the start of each of its turns."},
+	&"lifebond": {"name": "Lifebond", "short": "LFBD", "text": "Its hits restore HP to it."},
+	&"ward_seed": {"name": "Ward Seed", "short": "WSED", "text": "It can't gain a tier I bad status."},
+	&"empowered": {"name": "Empowered", "short": "EMPW", "text": "Its next tiered skill counts one tier higher, at the cost of its own."},
+	&"pollen": {"name": "Pollen", "short": "POLN", "text": "Its next hit is die steps up."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

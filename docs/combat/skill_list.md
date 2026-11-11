@@ -20,7 +20,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Torrent / Frostbinder | Frost Field, Freeze the Pool, Icicle Burst, Deep Freeze, Cold Snap, Ice Block, Glide, Glaze, Flash Freeze, Absolute Zero, Shatterpoint, Cold Read, Needle Volley, Frostbite Mark, Freeze Solid, Brittle, Encase, Iceshatter |
 | Cinder / Firebrand | Halo, Lighthouse, Corona Lash, Solar Flare, Glint, Glare, Noon Beam, Eclipse, Dazzle Turn, Moth to Flame, Afterimage, Dispel the Shadows, Shaded Eyes, Radiant Ward, Pincer Light, Warm Glow, Transfix, Overexposure, Flash |
 | Cinder / Pyromancer | Wildfire, Wall of Flame, Fuel Line, Flare Lash, Flame Burst, Backdraft Jet, Ember Step, Combust, Flashover, Detonate, Cinder Rain, Burnout, Contagion, Firebreak, Fireproof, Ignite, Spreading Burn, Scorch, Cinder Dart, Ember Lash, Steam Burst |
-| Verdant / Mender | Mend, Cleanse, Battle Hymn, Soft Mend |
+| Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
 | Tremor / Earthshaper | Stone Skin, Stone Fist, Mudslide |
 | Tremor / Quakebreaker | Seismic Jolt, Rending Quake, Ground Snap |
@@ -326,14 +326,39 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Spreading Burn | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Spreading I, II at 3+ |
 | Scorch | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Scorched I, II at 3+ |
 
+#### Verdant / Mender
+
+Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/mender_skills.md`, "Tiered proposal". Bound: only while channeling a Grove, from a tile of it. Every heal has a cost, a delay, a condition or a limit. Wilted halves (I) or stops (II) healing. Mend and Cleanse are cut; Battle Hymn and Soft Mend (Lume) stay.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Grove | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 2x2 Grove, 20 / 30 / 40 ticks; any unit ending its turn in it restores 1d4 HP, enemies too |
+| Bloom Burst | Restore, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Every ally in your Grove restores 1d6 / 1d8 / 1d10 |
+| Root Mend | Restore, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next ally in your Grove to drop below half HP restores 1d6 / 1d8 / 1d10 at once |
+| Pollen Lift | Buff, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Allies in your Grove: their next hit is 1 / 2 / 3 die steps up |
+| Triage | Restore | 1 | 2 | 1 / 2 / 3 | 2 | The ally with the lowest HP within 4 restores 2d4 / 2d6 / 2d8 |
+| Mend Chain | Restore | 1 | 2 | 1 / 2 / 3 | 2 | An ally restores 1d8; it jumps 1 / 2 / 3 times to the nearest other ally within 2 for half |
+| Bud | Restore, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 4 ticks later, the ally on the tile restores 2d6 / 2d8 / 2d10 |
+| Regrowth | Buff | 1 | 1 | 1 / 2 / 3 | 2 | Healing: 1d4 / 1d6 / 1d8 HP at the start of each of its next 2 turns |
+| Graft | Restore | 1 | 1 | 1 / 2 / 3 | 2 | Move up to 6 / 8 / 10 of your own HP to an ally |
+| Purge | Restore | 2 | 1 | 1 / 2 / 3 | 2 | Remove an ally's 1 / 2 / 3 highest-tier bad statuses |
+| Absorb Affliction | Restore | 2 | 1 | 1 / 2 / 3 | 2 | Take an ally's 1 / 2 / 3 highest-tier bad statuses, one tier lower |
+| Ward Seed | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally can't gain a tier I bad status, 1 / 2 / 3 turns |
+| Rescue Bloom | Restore | 2 | 2 | 1 / 2 / 3 | 3 | Stand a Down ally within 3 / 4 / 5 up at 25% HP |
+| Last Leaf | Guard, Instant | 2 | 1 | 1 / 2 / 3 | 3 | The next ally within 3 / 4 / 5 that would go Down stays at 1 HP. Once a battle |
+| Quickening | Tempo, Bound | 2 | 1 | 1 / 2 / 3 | 3 | An ally in your Grove: its next turn 5 / 7 / 10 ticks sooner |
+| Empower | Buff | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 3 / 4 / 5: its next tiered skill is a tier higher, at its own cost |
+| Extend | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally's good statuses last 1 / 2 / 3 more turns |
+| Lifebond | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally's hits restore 1 / 2 / 3 HP to it, through its next turn |
+| Wilt | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Wilted I, II at 3+ |
+| Thorn Prick | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1d4 / 1d6 / 1d8; its Base earns a pip |
+
 ### Verdant (WIS)
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Thorn Lash | 1 Verdant | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | A whip of thorns for damage. The target is Restrained for 1 turn. |
 | Vine Snare | 2 Verdant | 2 | 2 | 3 | 2 | 5 | 1 | now | Save (STR) | 1d8 magic | Leaves brambles. Vines burst up under every unit within 1 tile, dealing damage and Restraining enemies for 2 turns. |
-| Mend | 1 Verdant | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Restores damage HP to an ally within 4 tiles. |
-| Cleanse | 2 Verdant | 2 | 2 | 3 | 2 | 4 | 0 | now | Sure hit | 1d4 magic | Restores damage HP to an ally within 4 tiles and removes Exposed, Restrained, Wet, Obscured, Stunned and Silenced. |
 
 ### Tremor (WIS)
 

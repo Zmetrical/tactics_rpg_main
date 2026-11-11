@@ -23,7 +23,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Bramble Patch, Hedge Line, Grasping Roots, Thorn Burst, Creeping Vines, Barbed Hold, Vine Lasso, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest, Lash Back, Strangling Growth, Untangle, Snare, Disarm, Vine Link, Thorn Touch |
 | Tremor / Earthshaper | Stone Pillar, Earthen Wall, Raise Ground, Overhang, Spike Up, Rockslide, Stone Step, Shield Slab, Shrapnel, Boulder, Collapse, Pebble Shot, Earthen Lift, Rift, Ironhide, Granite Guard, Earth Mantle, Stoneform, Petrify, Sink, Stone Fist, Mudslide |
-| Tremor / Quakebreaker | Seismic Jolt, Rending Quake, Ground Snap |
+| Tremor / Quakebreaker | Fissure, Quake Zone, Fault Spike, Edge Collapse, Fault Line, Epicenter, Aftershock, Tremor Pulse, Rattle, Grind, Caster Hunter, Barrier Breaker, Disrupt, Groundbreaker, Upend, Burrow, Seismic Lag, Shared Tremor, Shatter Focus, Faultfinder |
 
 ## Where the catalog falls short today
 
@@ -407,12 +407,32 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Petrify | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Petrified I / II / III |
 | Sink | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Sunk I, II at 3+ |
 
-### Tremor (WIS)
+#### Tremor / Quakebreaker
 
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Seismic Jolt | 1 Tremor | 2 | 0 | 1 | 1 | 6 | 1 | now | Sure hit | 2d4 magic | A jolt through the ground, dealing damage to every unit within 1 tile. Magical damage builds Fracture. |
-| Rending Quake | 2 Tremor | 2 | 3 | 4 | 3 | 5 | 2 | 8 ticks | Save (CON) | 2d6 magic | Leaves rubble. A localized quake that lands after a short delay, dealing damage to every unit within 2 tiles. Heavy Fracture. |
+Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/quakebreaker_skills.md`, "Tiered proposal". Bound: only while channeling a Fissure or a Quake Zone, from a tile of it. A Fissure makes units on it Unsteady I; a Quake Zone makes each AP walk 1 tile less in it, both sides. Seismic Jolt, Rending Quake and Ground Snap are cut.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Fissure | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 4-tile crack, 20 / 30 / 40 ticks |
+| Quake Zone | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3x3 of rumbling ground, 20 / 30 / 40 ticks |
+| Fault Spike | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit on or next to your quake: 1d8 / 1d10 / 1d12 |
+| Edge Collapse | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Units within 1 / 2 / 3 of your Fissure are pulled 1 tile onto it |
+| Fault Line | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 5 ticks later, a 5-tile line: 2d6 / 2d8 / 2d10, allies too |
+| Epicenter | Spell, Charged | 2 | 2 | 2 / 3 / 4 | 3 | 8 ticks later, within 2 of a tile: 3d8 / 3d10 / 3d12, allies too |
+| Aftershock | Spell, Charged | 2 | 1 | 1 / 2 / 3 | 2 | 5 ticks later, your last quake again at half / 75% / full dice |
+| Tremor Pulse | Spell, Ground | 2 | 1 | 1 / 2 / 3 | 2 | Channel 20 / 30 / 40 ticks: each Pulse 1d4 and 1 Fracture to enemies within 2 |
+| Rattle | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 / 1d6 / 1d8 and 1 Fracture to every unit in a 3x3 |
+| Grind | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 and 2 / 3 / 4 Fracture |
+| Caster Hunter | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12, a step up on a unit that cast since its last turn |
+| Barrier Breaker | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 2d6 / 2d8 / 2d10 doubled, into Magic Barrier only |
+| Disrupt | Spell, Instant | 2 | 1 | 1 / 2 / 3 | 2 | An enemy within 4 starting a channel or charge: 1d4 / 1d6 / 1d8 and 2 Fracture |
+| Groundbreaker | Spell | 2 | 2 | 1 / 2 / 3 | 3 | Channeled tiles in a 3x3 / 5x5 / 7x7 are torn up, either side's |
+| Upend | Displacement | 1 | 2 | 1 / 2 / 3 | 2 | An enemy on higher ground: 1d6 / 1d8 / 1d10, thrown 1 tile down |
+| Burrow | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | Underground to a free tile within 3 / 4 / 5 |
+| Seismic Lag | Tempo, Bound | 2 | 1 | 1 / 2 / 3 | 3 | Enemies in your Quake Zone: next turn 5 / 7 / 10 ticks later |
+| Shared Tremor | Buff | 2 | 1 | 1 / 2 / 3 | 2 | Allies' hits on a Shaken enemy are 1 / 2 / 3 die steps up |
+| Shatter Focus | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Shaken I / II / III |
+| Faultfinder | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Cracked I, II at 3+ |
 
 ### Personal (one named recruit each, `data/run/recruits.gd`)
 
@@ -448,7 +468,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
-| Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
 | Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |
 | Battle Hymn | 1 Verdant | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn. |
 

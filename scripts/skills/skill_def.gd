@@ -356,6 +356,26 @@ var lifts := 0
 ## Rift: units within 1 of a 4-tile line from the caster are pushed this many tiles away from it.
 var rift := 0
 
+## --- Quakebreaker batch (docs/decisions/combat/2026-11-12-quakebreaker-skills.md) ---
+## Fault Line: every unit on a 5-tile line from the caster toward the aim. quake_mark: the caster remembers the tiles for Aftershock.
+var quake_line := false
+var quake_mark := false
+## Aftershock: the caster's last quake again, at this share of its dice.
+var aftershock := 0.0
+## Edge Collapse: units within this many tiles of the caster's Fissure are pulled 1 tile onto it.
+var edge_pull := 0
+## Seismic Lag: every enemy in the caster's Quake zone.
+var quake_enemies := false
+## Tremor Pulse: a channel that hits enemies near the caster each Pulse.
+var tremor := false
+## Caster Hunter: die steps up on a unit that cast a spell since its last turn. Barrier Breaker: doubled on Magic Barrier, no further.
+var hunts_casters := 0
+var barrier_breaker := false
+## Groundbreaker: channeled tiles within this square radius of the aim are torn up.
+var breaks_ground := 0
+## Upend: only at an enemy on higher ground; it is thrown 1 tile down.
+var upends := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

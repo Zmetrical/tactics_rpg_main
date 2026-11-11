@@ -113,6 +113,12 @@ const INFO := {
 	&"ironhide": {"name": "Ironhide", "short": "IRON", "text": "+2 AC."},
 	&"earth_mantle": {"name": "Earth Mantle", "short": "MNTL", "text": "Its Physical Armor can go 50% over its max."},
 	&"stoneform": {"name": "Stoneform", "short": "STFM", "text": "Takes half damage, and can't walk."},
+	&"unsteady_1": {"name": "Unsteady I", "short": "UNS1", "text": "Its charged spells land 2 ticks later."},
+	&"shaken_1": {"name": "Shaken I", "short": "SHK1", "text": "Its charged spells land 3 ticks later."},
+	&"shaken_2": {"name": "Shaken II", "short": "SHK2", "text": "Its channel ended, and it can't start one."},
+	&"shaken_3": {"name": "Shaken III", "short": "SHK3", "text": "No spells and no channels."},
+	&"cracked_1": {"name": "Cracked I", "short": "CRK1", "text": "Each hit on it builds 1 more Fracture."},
+	&"cracked_2": {"name": "Cracked II", "short": "CRK2", "text": "Each hit on it builds 2 more Fracture."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

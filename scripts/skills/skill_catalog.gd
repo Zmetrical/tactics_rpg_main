@@ -34,7 +34,7 @@ const BOWS: Array[int] = [Weapons.Type.BOW]
 const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -958,10 +958,87 @@ static func _rows() -> Array:
 			 "effect": "A prick of thorns for {dmg}. Its Base earns a pip of Energy, like a weapon strike.",
 			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
 		# --- Tremor (WIS) ---
-		[&"seismic_jolt", "Seismic Jolt", &"tremor", &"quakebreaker", 1, AUTO, WIS, CON, M, "2d4", 3, 6, 1, 0, 1, 2.0,
-			{"effect": "A jolt through the ground, dealing {dmg} to every unit within 1 tile. Magical damage builds Fracture."}],
-		[&"rending_quake", "Rending Quake", &"tremor", &"quakebreaker", 2, SAVE, WIS, CON, M, "2d6", 4, 5, 2, 14, 4, 2.0,
-			{"energy": 3, "ground": &"rubble", "mem": 3, "effect": "A localized quake that lands after a short delay, dealing {dmg} to every unit within 2 tiles. Heavy Fracture."}],
+		# --- Tremor / Quakebreaker (WIS). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/quakebreaker_skills.md ---
+		[&"fissure", "Fissure", &"tremor", &"quakebreaker", 1, AUTO, WIS, CON, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"fissure", "channel_ticks": 20, "channel_shape": &"line4_at",
+			 "effect": "Channel a 4-tile crack from a tile, on away from you. Units on it are Unsteady I: their charged spells land 2 ticks later.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"quake_zone", "Quake Zone", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"quake", "channel_ticks": 20, "channel_shape": &"square3",
+			 "effect": "Channel a 3x3 of rumbling ground: each AP walks 1 tile less in it, both sides.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"fault_spike", "Fault Spike", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d8", 3, 1, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true,
+			 "effect": "Bound. A spike erupts into a unit on or next to your crack or zone for {dmg}.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"edge_collapse", "Edge Collapse", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "edge_pull": 1,
+			 "effect": "Bound. Units near your Fissure are pulled 1 tile onto it.",
+			 "tiers": {"edge_pull": [1, 2, 3]}, "tier_text": ["Next to it", "Within 2 of it", "Within 3 of it"]}],
+		[&"fault_line", "Fault Line", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "2d6", 3, 5, 0, 5, 2, 2.0,
+			{"energy": 1, "mem": 1, "quake_line": true, "quake_mark": true,
+			 "effect": "Lands 5 ticks later: {dmg} to every unit on a 5-tile line from you, allies too.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"epicenter", "Epicenter", &"tremor", &"quakebreaker", 2, SAVE, WIS, CON, M, "3d8", 3, 5, 2, 8, 3, 2.0,
+			{"energy": 2, "mem": 3, "quake_mark": true,
+			 "effect": "Lands 8 ticks later: {dmg} to every unit within 2 of the tile, allies too.",
+			 "tiers": {"damage_dice": ["3d8", "3d10", "3d12"]}, "tier_text": ["3d8", "3d10", "3d12"]}],
+		[&"aftershock", "Aftershock", &"tremor", &"quakebreaker", 2, SAVE, WIS, CON, M, "1d4", 3, 0, 0, 5, 2, 1.0,
+			{"energy": 1, "mem": 2, "aftershock": 0.5,
+			 "effect": "Lands 5 ticks later: your last Fault Line, Epicenter or Rattle hits the same tiles again, at a share of its dice.",
+			 "tiers": {"aftershock": [0.5, 0.75, 1.0]}, "tier_text": ["Half", "75%", "Full"]}],
+		[&"tremor_pulse", "Tremor Pulse", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"tremor", "channel_ticks": 20, "tremor": true,
+			 "effect": "Channel a tremor: each Pulse, 1d4 and 1 Fracture to every enemy within 2 of you.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"rattle", "Rattle", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d4", 3, 4, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "square": true, "adds_shred": 1, "quake_mark": true,
+			 "effect": "{dmg} and 1 Fracture to every unit in a 3x3, allies too.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"grind", "Grind", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d4", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "adds_shred": 2,
+			 "effect": "{dmg}, grinding Fracture into the target.",
+			 "tiers": {"adds_shred": [2, 3, 4]}, "tier_text": ["2 Fracture", "3 Fracture", "4 Fracture"]}],
+		[&"caster_hunter", "Caster Hunter", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "hunts_casters": 1,
+			 "effect": "{dmg}, a die step up on a unit that cast a spell or began a channel since its last turn.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"barrier_breaker", "Barrier Breaker", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "2d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "barrier_breaker": true,
+			 "effect": "{dmg}, doubled against Magic Barrier. Nothing goes past the Barrier.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"disrupt", "Disrupt", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "1d4", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "instant": true, "retaliates": &"disrupt", "adds_shred": 2,
+			 "effect": "[Instant] When an enemy within 4 starts a channel or a charge: {dmg} and 2 Fracture.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"groundbreaker", "Groundbreaker", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 5, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "breaks_ground": 1,
+			 "effect": "Tear up every channeled surface in a square, either side's: those tiles are gone from their channels.",
+			 "tiers": {"breaks_ground": [1, 2, 3]}, "tier_text": ["3x3", "5x5", "7x7"]}],
+		[&"upend", "Upend", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d6", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "upends": true,
+			 "effect": "{dmg} to an enemy on higher ground than you; it is thrown 1 tile down off it.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"burrow", "Burrow", &"tremor", &"quakebreaker", 1, AUTO, WIS, CON, M, "", 3, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "moves_user": &"burrow",
+			 "effect": "Travel underground to a free tile, past units and walls, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"seismic_lag", "Seismic Lag", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 12, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "quake_enemies": true, "delays_turn": 5,
+			 "effect": "Bound. Every enemy in your Quake Zone: its next turn comes later. 10 ticks at most a round.",
+			 "tiers": {"delays_turn": [5, 7, 10]}, "tier_text": ["5 ticks", "7 ticks", "10 ticks"]}],
+		[&"shared_tremor", "Shared Tremor", &"tremor", &"quakebreaker", 2, AUTO, WIS, CON, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "guard": &"tremor_share", "guard_amount": 1,
+			 "effect": "Until your next turn, allies' hits on a Shaken enemy are die steps up.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["One step", "Two steps", "Three steps"]}],
+		[&"shatter_focus", "Shatter Focus", &"tremor", &"quakebreaker", 1, SAVE, WIS, CON, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"shaken_1"], [3, &"shaken_2"], [5, &"shaken_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Shaken I at 1-2, Shaken II at 3-4, Shaken III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"faultfinder", "Faultfinder", &"tremor", &"quakebreaker", 2, SAVE, WIS, CON, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"cracked_1"], [3, &"cracked_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Cracked I at 1-2, Cracked II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Personal: one named recruit each (data/run/recruits.gd) ---
 		[&"shield_bash", "Shield Bash", &"warrior", &"sentinel", 1, ATK, STR, DEX, P, "1d8", 3, 1, 0, 0, 2, 2.0,
 			{"personal": "Bram", "weapons": MELEE, "effect": "Bram's bash for {dmg}. The target is Exposed I for 1 turn.", "status": &"exposed", "turns": 1}],
@@ -1005,8 +1082,6 @@ static func _rows() -> Array:
 			{"instant": true, "energy": 1, "effect": "[Instant] A snap of lightning up to 4 tiles for {dmg}."}],
 		[&"flash", "Flash", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
 			{"instant": true, "energy": 1, "effect": "[Instant] A burst of flame up to 4 tiles for {dmg}. Spends Fracture on a status: [Consume]."}],
-		[&"ground_snap", "Ground Snap", &"tremor", &"quakebreaker", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
-			{"instant": true, "effect": "[Instant] The ground snaps under an enemy up to 3 tiles away for {dmg}."}],
 		[&"brace", "Brace", &"warrior", &"sentinel", 1, AUTO, CON, DEX, P, "", 0, 2, 0, 0, 3, 2.0,
 			{"instant": true, "energy": 1, "weapons": MELEE, "heals": true, "restore_armor": 6, "effect": "[Instant] An ally within 2 tiles restores 6 Armor, up to its max."}],
 		[&"battle_hymn", "Battle Hymn", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
@@ -1104,9 +1179,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender, Thornweaver and Earthshaper backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender, Thornweaver, Earthshaper and Quakebreaker backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick", &"stone_skin"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick", &"stone_skin", &"seismic_jolt", &"rending_quake", &"ground_snap"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -1326,6 +1401,16 @@ static func _build(r: Array) -> SkillDef:
 	s.sinks_tile = int(extras.get("sinks_tile", 0))
 	s.lifts = int(extras.get("lifts", 0))
 	s.rift = int(extras.get("rift", 0))
+	s.quake_line = bool(extras.get("quake_line", false))
+	s.quake_mark = bool(extras.get("quake_mark", false))
+	s.aftershock = float(extras.get("aftershock", 0.0))
+	s.edge_pull = int(extras.get("edge_pull", 0))
+	s.quake_enemies = bool(extras.get("quake_enemies", false))
+	s.tremor = bool(extras.get("tremor", false))
+	s.hunts_casters = int(extras.get("hunts_casters", 0))
+	s.barrier_breaker = bool(extras.get("barrier_breaker", false))
+	s.breaks_ground = int(extras.get("breaks_ground", 0))
+	s.upends = bool(extras.get("upends", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

@@ -1,6 +1,6 @@
 # Backlog: Quakebreaker skills
 
-Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_quakebreaker.txt`, cut to the best 20. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Quakebreaker skills today are Seismic Jolt, Rending Quake and Ground Snap (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_quakebreaker.txt`, cut to the best 20. **Built 2026-11-12** to the tiered proposal below (`docs/decisions/combat/2026-11-12-quakebreaker-skills.md`). Seismic Jolt, Rending Quake and Ground Snap are cut. The game's skills are in `docs/combat/skill_list.md`. New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Quakebreaker: the caster-breaker. Quakes that tear the ground and build Fracture on the casters standing on it, until their magic fails. Unlike the Thunderer, it shuts down the enemy's magic.
 

@@ -6,10 +6,13 @@ extends Node3D
 ## setup choices differ from the plain ones, so a closed section never hides a changed setting. A search opens every section that has a match.
 ## Items: the picked item is worn in Main 1 (by the attacker, or by the target: see "Item worn by"). Use runs its active if it has one, else attacks with the last weapon picked, so its passives and auras show.
 ## A weapon or item shows its recipe under the card: the item and the parts it is built from, one step down, with what each costs. Click a part to pick it.
+## Sandbox: the picked skill on the real battle view, aimed anywhere, at dummies that stand still: one caster, one ally, three
+## enemies. Free mode (on) refills AP, Energy, cooldowns and the dummies' HP at each of the caster's turns (docs/decisions/combat/2026-11-12-combat-preview-sandbox.md).
 ## Full fight: pick a party and enemies, and play the real BattleView with its whole HUD, turn order and enemy AI. The AI can play your party, to watch.
 ## The attacker is the class that suits the ability's stat. A skill keeps the weapon picked last if it can use it, else takes the first it can.
 ## Debug: COMBAT_PREVIEW_PICK=<part of a name> opens that entry, COMBAT_PREVIEW_SHOT=<path> uses it once and saves a picture, COMBAT_PREVIEW_TEST=1 uses every entry and prints the count,
 ## COMBAT_PREVIEW_FIGHT=<path> runs a full fight with the AI on both sides and saves pictures of the attack preview and the roll,
+## COMBAT_PREVIEW_SANDBOX=1 opens the Sandbox on the picked skill, uses it once on the tile it would aim at, and prints what happened.
 ## COMBAT_PREVIEW_HINTS=<path> stands a Fighter beside an enemy and saves what hovering a tile and aiming at it look like. COMBAT_PREVIEW_WEAPON=<item file> arms it first.
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
@@ -193,6 +196,12 @@ var fight_note: Label
 var end_button: Button
 var tabs: HBoxContainer
 var view: Node = null                 # the running full fight
+var free_button: CheckButton          # the Sandbox's free mode
+const SANDBOX_HP := 999
+## Sandbox: the caster, the ally dummy and the enemy dummies, on the fight map.
+const SANDBOX_CASTER := Vector2i(3, 5)
+const SANDBOX_ALLY := Vector2i(3, 6)
+const SANDBOX_ENEMIES: Array[Vector2i] = [Vector2i(5, 5), Vector2i(10, 4), Vector2i(8, 7), Vector2i(9, 7)]
 var fight_turns := 0
 var party_count := {"fighter": 1, "ranger": 1, "mage": 1, "acolyte": 1}
 var enemy_count := {"goblin": 2, "crossbowman": 1, "orc": 1}
@@ -208,7 +217,9 @@ func _ready() -> void:
 	var pick := OS.get_environment("COMBAT_PREVIEW_PICK").to_lower()
 	var at := entries.find_custom(func(e: Dictionary) -> bool: return pick != "" and String(e["words"]).contains(pick))
 	show_entry(maxi(at, 0))
-	if OS.get_environment("COMBAT_PREVIEW_HINTS") != "":
+	if OS.get_environment("COMBAT_PREVIEW_SANDBOX") != "":
+		_sandbox_check()
+	elif OS.get_environment("COMBAT_PREVIEW_HINTS") != "":
 		_hint_shots(OS.get_environment("COMBAT_PREVIEW_HINTS"))
 	elif OS.get_environment("COMBAT_PREVIEW_FIGHT") != "":
 		_fight_shots(OS.get_environment("COMBAT_PREVIEW_FIGHT"))
@@ -1171,12 +1182,22 @@ func _build_fight_ui() -> void:
 	tabs.offset_top = 8.0
 	bar_root.add_child(tabs)
 	_button(tabs, "One skill", show_bench)
+	_button(tabs, "Sandbox", start_sandbox)
 	_button(tabs, "Full fight", show_fight_setup)
 	end_button = Button.new()
 	end_button.text = "End test"
 	end_button.focus_mode = Control.FOCUS_NONE
 	end_button.visible = false
 	end_button.pressed.connect(end_fight)
+	free_button = CheckButton.new()
+	free_button.text = "Free mode"
+	free_button.button_pressed = true
+	free_button.focus_mode = Control.FOCUS_NONE
+	free_button.visible = false
+	free_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	free_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	free_button.offset_top = 44.0
+	bar_root.add_child(free_button)
 	end_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)   # the top corners belong to the turn order and the charging spells
 	end_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_button.offset_top = 8.0
@@ -1356,9 +1377,103 @@ func _on_fight_ended(won: bool) -> void:
 	end_fight()
 
 
+## The Sandbox: the picked skill (and a Bound skill's Ground skill) on one caster, with the last weapon, against dummies.
+func start_sandbox() -> void:
+	if view != null or (director != null and director.busy) or skill == null:
+		if skill == null:
+			_log("Pick a skill on the One skill tab first.")
+			_show_log()
+		return
+	var picked := skill
+	_clear_arena()
+	bench_root.visible = false
+	fight_setup.visible = false
+	tabs.visible = false
+	end_button.visible = true
+	free_button.visible = true
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var grid := _fight_grid()
+	if RunState.bag == null:
+		RunState.bag = Inventory.new()
+	view = BattleScene.instantiate()
+	view.external = true
+	view.grant_class_skills = false
+	add_child(view)
+	view.prepare_external()
+	var fight_stage: Stage3D = view.stage
+	fight_stage.build_map(grid, FIGHT_MAP)
+	var paint := GroundPaint.new()
+	paint.name = "GroundPaint"
+	fight_stage.add_child(paint)
+	paint.paint(fight_stage, grid, &"RIVER_VALLEY", [], 1, "noon", FIGHT_MAP)
+	var caster := _unit(ATTACKER_BY_STAT.get(picked.stat, "fighter"), Unit.Side.PLAYER, SANDBOX_CASTER, grid)
+	caster.equipment.limit_label = ""
+	caster.equipment.unequip(Equipment.Slot.PRIMARY)
+	caster.equipment.unequip(Equipment.Slot.SECONDARY)
+	caster.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
+	caster.facing = Vector2i(1, 0)
+	_sandbox_learn(caster, picked)
+	var ally := _unit("fighter", Unit.Side.PLAYER, SANDBOX_ALLY, grid)
+	ally.unit_name = "Ally dummy"
+	var fighters: Array[Unit] = [caster, ally]
+	for i in SANDBOX_ENEMIES.size():
+		var e := _unit("orc" if i % 2 == 0 else "goblin", Unit.Side.ENEMY, SANDBOX_ENEMIES[i], grid)
+		e.unit_name = "Dummy %d" % (i + 1)
+		e.facing = Vector2i(-1, 0)
+		fighters.append(e)
+	var dummies: Array = fighters.slice(1)
+	for d: Unit in dummies:
+		d._uncapped_hp = SANDBOX_HP
+		d.max_hp = SANDBOX_HP
+		d.hp = SANDBOX_HP
+	ally.hp = 5   # hurt worst of the party, so heals and Triage find it
+	ally.statuses[&"restrained"] = 2
+	for u in fighters:
+		fight_stage.add_unit(u)
+	view.external_ended.connect(_on_fight_ended, CONNECT_ONE_SHOT)
+	view.begin_external(grid, fighters, rng)
+	var b = view.battle
+	b.idle_units = dummies
+	b.turn_started.connect(func(u: Unit) -> void:
+		if u == caster and free_button.button_pressed:
+			_sandbox_refill(caster, dummies))
+	if b.current == caster and free_button.button_pressed:
+		_sandbox_refill(caster, dummies)
+
+## The caster knows the picked skill, and for a Bound one its archetype's first Ground skill, whatever its class and ranks.
+func _sandbox_learn(caster: Unit, picked: Ability) -> void:
+	var kit: Array = [picked]
+	if picked is SkillDef and (picked.get("bound") == true or picked.get("aim_own_fire") == true or picked.get("aim_own_brambles") == true or picked.get("aim_own_stone") == true):
+		for s: SkillDef in SkillCatalog.all():
+			if s.archetype == (picked as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"" and not s.tremor:
+				kit.append(s)
+				break
+	caster._innate_abilities.clear()   # only the picked skill (and the weapon's attack)
+	caster._memorized.clear()
+	for a: Ability in kit:
+		if not caster._innate_abilities.has(a):
+			caster._innate_abilities.append(a)
+			caster._memorized.append(a)
+	caster._rebuild_abilities()
+
+## Free mode, at the caster's turn: full AP and Energy, no cooldowns, and every dummy back to full HP.
+func _sandbox_refill(caster: Unit, dummies: Array) -> void:
+	caster.ap = caster.max_ap
+	caster.battery.clear()
+	for i in Tuning.BATTERY_SLOTS:
+		caster.add_energy()
+	caster.cooldowns.clear()
+	for d: Unit in dummies:
+		if d.is_alive():
+			d.hp = d.max_hp if d.side == Unit.Side.ENEMY else maxi(d.hp, 1)
+	if view != null:
+		view.battle.resources_changed.emit()
+
 func end_fight() -> void:
 	if view == null:
 		return
+	free_button.visible = false
 	if view.external_ended.is_connected(_on_fight_ended):
 		view.external_ended.disconnect(_on_fight_ended)
 	view.free.call_deferred()
@@ -1370,6 +1485,44 @@ func end_fight() -> void:
 
 
 # --- Debug ----------------------------------------------------------------------------------------------------------------
+
+func _sandbox_check() -> void:
+	await get_tree().process_frame
+	start_sandbox()
+	var b = view.battle
+	b.log_message.connect(func(m: String) -> void: print("sandbox log: ", m))
+	var waited := 0
+	while waited < 600 and (b.current == null or b.current.unit_name.begins_with("Dummy") or b.current.unit_name == "Ally dummy"):
+		await get_tree().process_frame
+		waited += 1
+	var caster: Unit = b.current
+	var turns: Array = []
+	b.turn_started.connect(func(u: Unit) -> void: turns.append(u.unit_name))
+	print("sandbox: turn of %s, skills %s, AP %s, energy %d" % [caster.unit_name, caster.abilities.map(func(a: Ability) -> String: return a.display_name), caster.ap, caster.energy_held()])
+	var ab: Ability = caster.abilities.filter(func(a: Ability) -> bool: return a == skill)[0] if caster.abilities.has(skill) else null
+	var ground := caster.abilities.filter(func(a: Ability) -> bool: return a != skill and a.get("channel_ticks") != null and int(a.get("channel_ticks")) > 0)
+	if not ground.is_empty():
+		print("sandbox: lays ground first: ", b.use_ability(caster, ground[0], SANDBOX_ENEMIES[0] - Vector2i(1, 0)))
+		caster.ap = caster.max_ap
+		caster.cooldowns.clear()
+		while caster.battery.size() < Tuning.BATTERY_SLOTS:
+			caster.add_energy()
+	var aim: Vector2i = SANDBOX_ENEMIES[0]
+	if ab != null and ab.get("heals") == true:
+		aim = SANDBOX_ALLY
+	print("sandbox: use %s on %s -> %s" % [skill.display_name, aim, b.use_ability(caster, ab, aim) if ab != null else "not known"])
+	for i in 900:
+		if not b.presenting and not b.input_locked() and b.state == b.State.WAIT_INPUT:
+			break
+		await get_tree().process_frame
+	for round in 4:   # end the caster's turn a few times: the dummies' turns pass between
+		b.end_turn()
+		for i in 300:
+			await get_tree().process_frame
+			if b.current == caster and not b.presenting and b.state == b.State.WAIT_INPUT:
+				break
+	print("sandbox: turns since: %s; now %s, caster AP %s" % [turns, b.current.unit_name if b.current != null else "nobody", caster.ap])
+	get_tree().quit()
 
 func _shot(path: String) -> void:
 	await get_tree().create_timer(0.5).timeout

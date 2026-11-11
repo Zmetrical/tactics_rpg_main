@@ -307,6 +307,9 @@ func _begin_turn(unit: Unit) -> void:
 	_set_state(State.WAIT_INPUT)
 	turn_started.emit(unit)
 	resources_changed.emit()
+	if idle_units.has(unit):   # a test dummy (the combat preview's Sandbox): its turn passes
+		end_turn.call_deferred()
+		return
 	if unit.side == Unit.Side.ENEMY:
 		_run_ai(unit)
 
@@ -320,6 +323,9 @@ func _stunned(unit: Unit) -> bool:
 	unit.ct -= 100
 	log_message.emit("%s is stunned and loses the turn" % unit.unit_name)
 	return true
+
+## Units whose turns pass at once, both sides: the combat preview's Sandbox dummies.
+var idle_units: Array = []
 
 func end_turn() -> void:
 	if state == State.ENDED or state == State.MOVING or current == null or presenting or input_locked():

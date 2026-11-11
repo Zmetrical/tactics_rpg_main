@@ -56,6 +56,12 @@ const INFO := {
 	&"spooked_2": {"name": "Spooked II", "short": "SPK2", "text": "At its next turn start it steps 2 tiles away from the one that spooked it."},
 	&"spooked_3": {"name": "Spooked III", "short": "SPK3", "text": "It spends its whole walk going away on its next turn, but can still act. A boss gets Spooked II instead."},
 	&"long_eye": {"name": "Long Eye", "short": "LEYE", "text": "Its Crossbow uses the Bow's maximum-range condition in place of its own."},
+	&"conductive_1": {"name": "Conductive I", "short": "CND1", "text": "Lightning that hits it also hits each enemy within 1 of it."},
+	&"conductive_2": {"name": "Conductive II", "short": "CND2", "text": "Lightning that hits it also hits each enemy within 2 of it."},
+	&"linked_1": {"name": "Linked I", "short": "LNK1", "text": "Damage to it also deals 25% to the enemy it is tied to."},
+	&"linked_2": {"name": "Linked II", "short": "LNK2", "text": "Damage to it also deals 50% to the enemy it is tied to."},
+	&"insulated": {"name": "Insulated", "short": "INSL", "text": "Lightning passes it by, even in water."},
+	&"arcing": {"name": "Arcing", "short": "ARC", "text": "Its next weapon strike also runs through the target's water, hitting everyone else in it."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

@@ -15,6 +15,7 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const SpellDef = preload("res://scripts/spells/spell_def.gd")
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
+const SpellGeo = preload("res://scripts/spells/spell_geometry.gd")
 const SpellPlan = preload("res://scripts/spells/spell_plan.gd")
 const SpellResult = preload("res://scripts/spells/spell_result.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
@@ -210,6 +211,7 @@ func pick_next() -> Unit:
 		if not any_alive:
 			return null
 		_tick_casts()
+		_tick_objects()
 		_tick_ground()
 		if state == State.ENDED:
 			return null
@@ -267,6 +269,7 @@ func _begin_turn(unit: Unit) -> void:
 		burned.append_array(_take_ruptures())
 		ground_hurt.emit(burned)
 	_spooked_step(unit)
+	_objects_on_turn(unit)
 	var winded := unit.status_in(&"winded")
 	if winded != &"":
 		unit.ap = maxf(unit.ap - float(Tuning.WINDED_AP[winded]), 0.0)
@@ -313,6 +316,7 @@ func end_turn() -> void:
 	unit.statuses.erase(Tuning.STATUS_CONCEALED)
 	_apply_tempo(unit)
 	_keep_beat(unit)
+	_gain_charge(unit)
 	_set_state(State.WAIT_INPUT)
 	turn_ended.emit(unit)
 	if check_end():
@@ -424,6 +428,9 @@ func occupied(except: Unit = null) -> Dictionary:
 	for u in units:
 		if (u.is_alive() or u.is_down()) and u != except:
 			out[u.cell] = true
+	for o: Dictionary in board_objects:
+		if o["kind"] == &"orb":
+			out[o["cell"]] = true   # Thunder Orb blocks its tile
 	return out
 
 var _reach_key := ""
@@ -479,6 +486,8 @@ func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if int(ability.get("needs_stacks") if ability.get("needs_stacks") != null else 0) > 0:
 		# A skill that needs stacks can't be aimed at a target without them; an area takes only those that have them.
 		out = out.filter(func(u: Unit) -> bool: return u.side != user.side and has_needed_stacks(ability, u))
+	if ability.get("lightning") == true:
+		out = _lightning_reach(user, out)
 	var more := int(ability.get("extra_allies")) if ability.get("extra_allies") != null else 0
 	if more > 0 and not out.is_empty():
 		out.append_array(_most_worn_allies(user, ability, out, more))
@@ -499,6 +508,9 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	var shaped: Variant = _thunder_shape(user, ability, cell)
+	if shaped != null:
+		return shaped
 	if ability.get("around_ally") == true:   # Disengage Volley: every enemy next to the ally aimed at
 		var ally := unit_at(cell)
 		if ally == null or ally.side != user.side or ally == user:
@@ -670,6 +682,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	resources_changed.emit()
 	_note_adjacent(unit)
 	_note_closing(unit, start)
+	_head_watch(unit)
 	_follow_tether(unit, path.size())
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_run_windows()
@@ -1066,6 +1079,10 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if int(ability.get("spread_needed") if ability.get("spread_needed") != null else 0) > user.spread_count():
 		log_message.emit("%s needs a Spread of %d (%d so far)" % [ability.display_name, int(ability.get("spread_needed")), user.spread_count()])
 		return false
+	if ability.get("lightning") == true:
+		user.item_state[&"lightning_cast"] = true   # no Charge this turn
+	if ability is SkillDef and ability.get("board_object") != &"":
+		return _use_board_skill(user, ability, cell, skill_t)
 	if ability is SkillDef and (ability.get("moves_user") != &"" or ability.get("tempo") != &""):
 		return _use_move_skill(user, ability, cell, skill_t)
 	if ability is Opportunities.Action:
@@ -1105,6 +1122,10 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
 	var scales := {}
+	if int(ability.get("arc_jumps") if ability.get("arc_jumps") != null else 0) > 0:
+		for i in range(1, victims.size()):
+			scales[victims[i]] = 0.5   # Arc Jump: each jump for half
+	ability = _stepped_for_use(user, ability, cell)
 	if ability.get("sightline") == true:
 		for i in range(1, victims.size()):
 			scales[victims[i]] = float(ability.get("line_share"))
@@ -1120,6 +1141,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 			_resolve(user, ability, [victims[0]], cell, "", {}, tier)
 	_set_guard(user, ability, victims)
 	_after_deadeye(user, ability, victims)
+	_after_thunder(user, ability, victims)
 	_after_skirmish(user, ability, victims)
 	if ability.get("returns") == true and user.is_alive() and user.cell != start and unit_at(start) == null and down_at(start) == null:
 		_leap(user, start)   # Pendulum: back to where it started, free
@@ -1304,6 +1326,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		var hound := int(ability.get("hound_tiles") if ability.get("hound_tiles") != null else 0)
 		if hound > 0 and amount > 0 and v.stride_walked() >= hound:   # Hound: one die step up
 			amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
+		var res_max := int(ability.get("fracture_bonus_max") if ability.get("fracture_bonus_max") != null else 0)
+		if res_max > 0 and v.side != user.side and amount > 0:   # Resonance: +2 per Fracture, none spent
+			amount += mini(v.fracture_stacks * 2, res_max)
 		var part := float(ability.get("damage_scale") if ability.get("damage_scale") != null else 1.0)
 		if part < 1.0:
 			amount = roundi(amount * part)   # Nick, Pinwheel
@@ -1351,7 +1376,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				cast.ticks_left += delay
 				log_message.emit("%s's charge is thrown off: %d ticks later" % [v.unit_name, delay])
 			var more := int(ability.get("adds_shred") if ability.get("adds_shred") != null else 0)
-			if more > 0:
+			if more > 0 and ability.damage_type == Ability.DamageType.MAGICAL:
+				v.fracture_stacks = mini(v.fracture_stacks + more, Tuning.MAX_STACKS)   # Sheet Lightning
+			elif more > 0:
 				v.add_shred(more)   # Nick, Needle Rain
 			var spread: Array = user.item_state.get_or_add(&"spread", [])
 			if not spread.has(v):
@@ -1360,6 +1387,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 					user.ap = minf(user.ap + 1.0, user.max_ap)
 					log_message.emit("%s turns on new prey: 1 AP back" % user.unit_name)
 				spread.append(v)
+		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_ARCING) and WeaponVariants.is_weapon_attack(user, ability):
+			_arc_through_water(user, v, dealt)   # Borrowed Lightning
 		var regain := int(ability.get("armor_from_damage") if ability.get("armor_from_damage") != null else 0)
 		if regain > 0 and dealt > 0 and v.side != user.side:   # Bastion Blow
 			var back := mini(mini(dealt / 2, regain), user.max_physical_armor - user.physical_armor)
@@ -1643,6 +1672,299 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Thunderer (docs/decisions/combat/2026-11-11-thunderer-skills.md) ---------------------------
+
+## Orbs, held charges and rolling strikes that live on the timeline: {kind, owner, cell, ticks, dice, ...}.
+var board_objects: Array = []
+
+## The victims of a Thunderer shape at `cell`, or null when `ability` has none.
+func _thunder_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	var out: Array = []
+	var jumps := int(ability.get("arc_jumps") if ability.get("arc_jumps") != null else 0)
+	if jumps > 0:   # Arc Jump: the target, then the nearest other unit within 2 of the last, again and again
+		var last := unit_at(cell)
+		if last == null:
+			return out
+		out.append(last)
+		for _j in jumps:
+			var next: Unit = null
+			for u: Unit in units:
+				if u != user and u.is_alive() and not out.has(u) and Grid.distance(u.cell, last.cell) <= 2 and (next == null or Grid.distance(u.cell, last.cell) < Grid.distance(next.cell, last.cell)):
+					next = u
+			if next == null:
+				break
+			out.append(next)
+			last = next
+		return out
+	if ability.get("bridges") == true:   # Bridge: the target, its nearest fellow within 4, and every unit on the line between
+		var a := unit_at(cell)
+		if a == null or a.side == user.side:
+			return out
+		var b := _nearest_enemy_to(user, a, 4)
+		out.append(a)
+		if b == null:
+			return out
+		for c: Vector2i in SpellGeo.line(a.cell, b.cell):
+			var u := unit_at(c)
+			if u != null and u != user and not out.has(u):
+				out.append(u)
+		if not out.has(b):
+			out.append(b)
+		return out
+	if ability.get("hollow") == true:   # Eyewall: the ring, not its center
+		for u: Unit in units:
+			var d := Grid.distance(u.cell, cell)
+			if u.is_alive() and u != user and d >= 1 and d <= ability.area_radius:
+				out.append(u)
+		return out
+	var width := int(ability.get("band_width") if ability.get("band_width") != null else 0)
+	if width > 0:   # Sheet Lightning: a band across the target, crosswise to the caster
+		var d := cell - user.cell
+		var across := Vector2i(0, 1) if absi(d.x) >= absi(d.y) else Vector2i(1, 0)
+		for k in range(-(width / 2), width / 2 + 1):
+			var u := unit_at(cell + across * k)
+			if u != null and u != user:
+				out.append(u)
+		return out
+	if ability.get("pool_except_target") == true:   # Ground Fault: everyone else in the target's water
+		var t := unit_at(cell)
+		if t == null or field.surface_at(t.cell) != &"water":
+			return out
+		for c: Vector2i in field.connected(t.cell, &"water"):
+			var u := unit_at(c)
+			if u != null and u != t and u != user:
+				out.append(u)
+		return out
+	if ability.get("smoke_pool") == true:   # Smoke Arc: everyone in the joined smoke
+		if field.surface_at(cell) != &"smoke":
+			return out
+		for c: Vector2i in field.connected(cell, &"smoke"):
+			var u := unit_at(c)
+			if u != null and u != user:
+				out.append(u)
+		return out
+	if ability.get("insulates") == true:   # Faraday Veil: allies within the area
+		for u: Unit in units:
+			if u.is_alive() and u.side == user.side and Grid.distance(u.cell, cell) <= ability.area_radius:
+				out.append(u)
+		return out
+	return null
+
+## Lightning's reach: Insulated units are passed by; a Conductive one carries it to each enemy within its reach.
+func _lightning_reach(user: Unit, out: Array) -> Array:
+	var kept: Array = out.filter(func(u: Unit) -> bool: return not u.has_status(Tuning.STATUS_INSULATED))
+	for v: Unit in kept.duplicate():
+		var r := int(Tuning.CONDUCTIVE_REACH.get(v.status_in(&"conductive"), 0))
+		if r <= 0:
+			continue
+		for u: Unit in units:
+			if u.is_alive() and u.side != user.side and not kept.has(u) and Grid.distance(u.cell, v.cell) <= r and not u.has_status(Tuning.STATUS_INSULATED):
+				kept.append(u)
+	return kept
+
+## Crowd Surge and Discharge roll more dice this use: a copy with the steps in place.
+func _stepped_for_use(user: Unit, ability: Ability, cell: Vector2i) -> Ability:
+	if not ability is SkillDef:
+		return ability
+	var steps := 0
+	var most := int(ability.get("crowd_steps_max"))
+	if most > 0:
+		var t := unit_at(cell)
+		if t != null:
+			for u: Unit in units:
+				if u != t and u.is_alive() and u.side != user.side and Grid.distance(u.cell, t.cell) <= 1:
+					steps += 1
+		steps = mini(steps, most)
+	if ability.get("discharges") == true:
+		steps = int(user.item_state.get(&"charge", 0))
+		user.item_state[&"charge"] = 0
+		if steps > 0:
+			log_message.emit("%s discharges %d Charge" % [user.unit_name, steps])
+	if steps <= 0:
+		return ability
+	return (ability as SkillDef).with_dice(Rules.steps_dice(ability.damage_dice, steps))
+
+## After a Thunderer skill: Borrowed Lightning's share on the ally.
+func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
+	var share := float(ability.get("arcing_share") if ability.get("arcing_share") != null else 0.0)
+	if share > 0.0 and not victims.is_empty():
+		(victims[0] as Unit).item_state[&"arcing_share"] = share
+
+## Discharge's Charge: a turn with no lightning cast stores one, up to CHARGE_MAX, for a unit that knows Discharge.
+func _gain_charge(unit: Unit) -> void:
+	if unit.item_state.has(&"lightning_cast") or not unit.abilities.any(func(a: Ability) -> bool: return a.get("discharges") == true):
+		return
+	unit.item_state[&"charge"] = mini(int(unit.item_state.get(&"charge", 0)) + 1, Tuning.CHARGE_MAX)
+
+## Linked: damage to a Linked unit also deals its share to the unit it is tied to.
+func _linked_share(attacker: Unit, victim: Unit, amount: int, info: Dictionary) -> void:
+	var id := victim.status_in(&"linked")
+	var tie: Variant = victim.item_state.get(&"linked_to")
+	if id == &"" or info.get("linked", false) or amount <= 0 or not (tie is Unit) or not (tie as Unit).is_alive():
+		return
+	var part := roundi(amount * float(Tuning.LINKED_SHARE[id]))
+	if part > 0:
+		log_message.emit("%s takes %d through the link" % [(tie as Unit).unit_name, part])
+		_apply_damage(attacker, tie, part, {"linked": true, "burden": true}, Ability.DamageType.MAGICAL)
+
+## Borrowed Lightning: the strike runs through the target's water, hitting every other unit in it for the share. Once.
+func _arc_through_water(user: Unit, v: Unit, dealt: int) -> void:
+	var share := float(user.item_state.get(&"arcing_share", 0.5))
+	user.statuses.erase(Tuning.STATUS_ARCING)
+	user.item_state.erase(&"arcing_share")
+	if field.surface_at(v.cell) != &"water":
+		return
+	for c: Vector2i in field.connected(v.cell, &"water"):
+		var u := unit_at(c)
+		if u != null and u != v and u != user and u.is_alive() and not u.has_status(Tuning.STATUS_INSULATED):
+			_apply_damage(user, u, maxi(roundi(dealt * share), 1), {}, Ability.DamageType.MAGICAL)
+	log_message.emit("%s's strike arcs through the water" % user.unit_name)
+
+## Thunder Orb, Thunderhead, Rolling Thunder, Ball Lightning: put their object on the board.
+func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> bool:
+	if not Rules.legal_aim(user, ability, user.cell, cell):
+		log_message.emit("Out of range")
+		return false
+	var kind: StringName = ability.get("board_object")
+	var o := {"kind": kind, "owner": user, "dice": String(ability.get("object_dice")), "ticks": int(ability.get("object_ticks"))}
+	var d := cell - user.cell
+	var straight := d != Vector2i.ZERO and (d.x == 0 or d.y == 0)
+	match kind:
+		&"orb", &"roll":
+			if not straight:
+				log_message.emit("Aim in a straight line")
+				return false
+			o["dir"] = d.clampi(-1, 1)
+		&"head":
+			if field.surface_at(cell) != &"water":
+				log_message.emit("Thunderhead needs water")
+				return false
+			o["pool"] = field.connected(cell, &"water")
+		&"ball":
+			if not _free_tile(cell):
+				log_message.emit("No free tile there")
+				return false
+	user.spend(ability, tier)
+	ability_used.emit(user, ability, cell)
+	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	match kind:
+		&"orb":   # out: the first unit takes the small hit, the orb rests in front of it
+			_end_channel(user, "")
+			var c: Vector2i = user.cell + o["dir"]
+			var rest: Vector2i = user.cell
+			for _i in ability.range_tiles:
+				if not grid.has_tile(c) or grid.walls.has(c):
+					break
+				var u := unit_at(c)
+				if u != null:
+					_apply_damage(user, u, Rules.roll_dice(rng, ability.damage_dice), {}, Ability.DamageType.MAGICAL)
+					break
+				rest = c
+				c += o["dir"]
+			if rest == user.cell:
+				log_message.emit("No room for the orb")
+			else:
+				o["cell"] = rest
+				board_objects.append(o)
+				channels[user] = []
+				field.revision += 1
+		&"head":
+			o["cell"] = cell
+			board_objects.append(o)
+		&"roll":
+			o["cell"] = user.cell + o["dir"]
+			o["next"] = 3   # it lands on the first tile after 3 ticks
+			board_objects.append(o)
+		&"ball":
+			o["cell"] = cell
+			board_objects.append(o)
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
+	resources_changed.emit()
+	return true
+
+## One hit from a board object, lightning: Insulated units are passed by.
+func _object_hit(o: Dictionary, u: Unit) -> void:
+	if u == null or not u.is_alive() or u.has_status(Tuning.STATUS_INSULATED):
+		return
+	var owner: Unit = o["owner"]
+	_apply_damage(owner, u, Rules.roll_dice(rng, o["dice"]), {}, Ability.DamageType.MAGICAL)
+
+## Every tick: orbs count down to their return, held charges to their landing, rolling strikes roll, balls fade.
+func _tick_objects() -> void:
+	for o: Dictionary in board_objects.duplicate():
+		if not board_objects.has(o):
+			continue
+		match o["kind"]:
+			&"orb":
+				o["ticks"] -= 1
+				if o["ticks"] <= 0:
+					_orb_return(o)
+			&"head":
+				o["ticks"] -= 1
+				if o["ticks"] <= 0:
+					_head_release(o)
+			&"ball":
+				o["ticks"] -= 1
+				if o["ticks"] <= 0:
+					board_objects.erase(o)
+			&"roll":
+				o["next"] -= 1
+				if o["next"] <= 0:
+					var c: Vector2i = o["cell"]
+					if not grid.has_tile(c) or grid.walls.has(c) or o["ticks"] <= 0:
+						board_objects.erase(o)
+						continue
+					_object_hit(o, unit_at(c))
+					o["cell"] = c + o["dir"]
+					o["ticks"] -= 1
+					o["next"] = Tuning.PULSE_TICKS
+
+## Thunder Orb comes back: every unit on the line to its caster takes the return hit, until a wall stops it.
+func _orb_return(o: Dictionary) -> void:
+	board_objects.erase(o)
+	field.revision += 1
+	var owner: Unit = o["owner"]
+	channels.erase(owner)
+	if not owner.is_alive():
+		return
+	for c: Vector2i in SpellGeo.line(o["cell"], owner.cell):
+		if c == o["cell"] or c == owner.cell:
+			continue
+		if not grid.has_tile(c) or grid.walls.has(c):
+			break
+		_object_hit(o, unit_at(c))
+	log_message.emit("%s's orb flies back" % owner.unit_name)
+
+## Thunderhead lands: every unit in its Pool now.
+func _head_release(o: Dictionary) -> void:
+	board_objects.erase(o)
+	var cells: Array = field.connected(o["cell"], &"water") if field.surface_at(o["cell"]) == &"water" else o["pool"]
+	for c: Vector2i in cells:
+		_object_hit(o, unit_at(c))
+	log_message.emit("%s's Thunderhead breaks over the water" % (o["owner"] as Unit).unit_name)
+
+## A unit's turn starts: Ball Lightning strikes around it if it is the owner's enemy; a Thunderhead breaks if it stands in its water.
+func _objects_on_turn(unit: Unit) -> void:
+	for o: Dictionary in board_objects.duplicate():
+		var owner: Unit = o["owner"]
+		if owner.side == unit.side:
+			continue
+		if o["kind"] == &"ball":
+			for u: Unit in units:
+				if u.is_alive() and Grid.distance(u.cell, o["cell"]) <= 1:
+					_object_hit(o, u)
+		elif o["kind"] == &"head" and board_objects.has(o):
+			_head_watch(unit)
+
+## Thunderhead: an enemy of its caster in its water sets it off (it releases as an Instant would).
+func _head_watch(unit: Unit) -> void:
+	for o: Dictionary in board_objects.duplicate():
+		if o["kind"] != &"head" or (o["owner"] as Unit).side == unit.side or not board_objects.has(o):
+			continue
+		if field.surface_at(unit.cell) == &"water" and field.connected(o["cell"], &"water").has(unit.cell):
+			_head_release(o)
+
 # --- Pathfinder (docs/decisions/combat/2026-11-11-pathfinder-skills.md) -------------------------
 
 ## Closing In: `mover` ended its walk within 2 of an enemy of its, nearer than it started. It stays so until its next turn,
@@ -1833,6 +2155,7 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 func _end_channel(user: Unit, why: String) -> void:
 	if not channels.has(user):
 		return
+	board_objects = board_objects.filter(func(o: Dictionary) -> bool: return not (o["kind"] == &"orb" and o["owner"] == user))   # the orb vanishes
 	for c: Vector2i in channels[user]:
 		if field.tiles.has(c) and not field.tiles[c].is_empty():
 			field.tiles.erase(c)
@@ -1852,7 +2175,7 @@ func _check_channels() -> void:
 		for c: Vector2i in channels[u]:
 			if field.tiles.has(c):
 				left = true
-		if not left:
+		if not left and not board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"orb" and o["owner"] == u):
 			channels.erase(u)
 
 ## Vanish, Shadowstep, Slip the Net, Bide and Pass the Baton: they move the user or the turn order, and hit nobody.
@@ -1961,6 +2284,8 @@ func _apply_tempo(unit: Unit) -> void:
 			other.ct = ct
 
 func _free_tile(c: Vector2i) -> bool:
+	if board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"orb" and o["cell"] == c):
+		return false
 	return grid.has_tile(c) and not grid.walls.has(c) and unit_at(c) == null and down_at(c) == null
 
 ## Isolate: `v` slides up to `tiles` straight away from its nearest ally, stopping at anything in the way.
@@ -2142,6 +2467,12 @@ func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
 		return false
 	if Tuning.status_family(id) == &"spooked" and user != null:
 		victim.item_state[&"spooked_by"] = user
+	if Tuning.status_family(id) == &"linked":   # tied to the nearest other enemy of the caster
+		var tie: Unit = null
+		for u: Unit in units:
+			if u != victim and u.is_alive() and u.side == victim.side and (tie == null or Grid.distance(u.cell, victim.cell) < Grid.distance(tie.cell, victim.cell)):
+				tie = u
+		victim.item_state[&"linked_to"] = tie
 	return true
 
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user: Unit = null) -> void:
@@ -2156,6 +2487,7 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user:
 		log_message.emit("%s is %s" % [victim.unit_name, Tuning.status_name(id)])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
+	_linked_share(attacker, victim, amount, info)
 	var burden := _burden_share(attacker, victim, amount) if not info.get("burden", false) else []
 	if not burden.is_empty():
 		amount -= int(burden[1])

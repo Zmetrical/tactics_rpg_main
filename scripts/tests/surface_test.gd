@@ -12,6 +12,7 @@ const Item = preload("res://scripts/inventory/item.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
 
@@ -226,7 +227,10 @@ func _test_battle_ground() -> void:
 	var dry := _unit("orc", E, Vector2i(7, 1))
 	b = _battle([s, w1, w2, dry])
 	b.field.apply(&"water", _line(Vector2i(3, 8), 5))
-	var field_skill := SkillCatalog.by_id(&"static_field")
+	var field_skill := SkillDef.new()   # lightning ground on a tile (Static Field was cut on 2026-11-11)
+	field_skill.ground = &"lightning"
+	field_skill.area_radius = 1
+	field_skill.damage_type = Ability.DamageType.MAGICAL
 	var hit: Array = b.victims_at(s, field_skill, Vector2i(3, 8))
 	_check("lightning_hits_all_connected_water", hit.has(w1) and hit.has(w2) and not hit.has(dry))
 	# Fire on an empty tile still lands, and a charged skill too.
@@ -246,7 +250,7 @@ func _test_battle_ground() -> void:
 	# Oil skill
 	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
-	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"static_field", &"lightning"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"], [&"gale_lance", &"wind"]]:
+	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"], [&"gale_lance", &"wind"]]:
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])
 
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:

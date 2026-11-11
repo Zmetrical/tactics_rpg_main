@@ -14,7 +14,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Rogue / Skirmisher | Flowing Cut, Tumble, Nick, Pinwheel, Needle Rain, Ricochet Shot, Running Shot, Build Speed, Moving Target, Change of Prey, Keep the Beat, Call the Cue, Harry, Knock the Wind Out, Scatter Kick |
 | Ranger / Deadeye | Bullseye Line, Slow Draw, Unbroken Aim, Double Nock, Sunder Bolt, Snap Interrupt, Sidestep, Plant Your Feet, Spotter's Call, Sighted Shot, Suppressing Fire, Foul the Reflex |
 | Ranger / Pathfinder | Escape Route, Overtake, Tether, Trail Runner, Lend an Eye, Drive Back, Interdict Shot, Disengage Volley, Hound, Intercept, Spooking Shot |
-| Tempest / Thunderer | Static Field, Spark, Storm Surge |
+| Tempest / Thunderer | Arc Jump, Crowd Surge, Bridge, Thunder Orb, Thunderhead, Ground Fault, Smoke Arc, Rolling Thunder, Eyewall, Resonance, Sheet Lightning, Discharge, Ball Lightning, Borrowed Lightning, Faraday Veil, Lightning Rod, Linked Current, Spark, Storm Surge |
 | Tempest / Windwalker | Gale Lance |
 | Torrent / Tidecaller | Drench, Water Ward, Frost Dart |
 | Torrent / Frostbinder | Glacial Spike, Ice Shard |
@@ -176,7 +176,30 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Gale Lance | 1 Tempest | 2 | 1 | 1 | 1 | 9 | 0 | 5 ticks | Save (DEX) | 2d6 magic | Leaves wind. A long-range lance of wind for damage. |
-| Static Field | 2 Tempest | 2 | 1 | 2 | 2 | 7 | 1 | 7 ticks | Save (DEX) | 1d8 magic | Leaves lightning. Charges a tile, then deals damage to every unit within 1 tile, and to every unit in water joined to it. |
+
+#### Tempest / Thunderer
+
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/thunderer_skills.md`, "Tiered proposal". INT, a DEX save, its own dice. Every one is lightning (and Spark): Insulated, Conductive and Charge read it.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Arc Jump | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8, then jumps to the nearest unit within 2, 3 / 4 / 5 times, each for half. Allies count |
+| Crowd Surge | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 to the target and everyone within 1; a die step per other enemy beside it, at most 2 / 3 / 4 |
+| Bridge | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 2d6 / 2d8 / 2d10 to the target, its nearest fellow within 4, and everyone on the line between |
+| Thunder Orb | Spell, Channeled | 2 | 1 | 1 / 2 / 3 | 3 | 1d4 out to the first unit; blocks the tile before it; after 5 ticks back to you, 2d6 / 2d8 / 2d10 on the way |
+| Thunderhead | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | Hangs over water 10 ticks; breaks on everyone in it, 2d6 / 2d8 / 2d10, when an enemy acts there or time runs out |
+| Ground Fault | Spell | 1 | 2 | 1 / 2 / 3 | 2 | A unit in water: everyone else in that water takes 1d8 / 1d10 / 1d12 |
+| Smoke Arc | Spell | 1 | 2 | 1 / 2 / 3 | 2 | Everyone in the joined smoke takes 1d6 / 1d8 / 1d10 |
+| Rolling Thunder | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | Lands beside you after 3 ticks, rolls 1 tile a Pulse, 3 / 4 / 5 tiles, 1d10 to whoever is there |
+| Eyewall | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 2d6 / 2d8 / 2d10 to everyone within 1 of a tile, not on it |
+| Resonance | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 within 1; enemies +2 per Fracture, at most +4 / 6 / 8, none spent |
+| Sheet Lightning | Spell, Area | 1 | 2 | 1 / 2 / 3 | 2 | A band 3 / 5 / 7 wide across the target: 1d4 and 1 Fracture each, allies too |
+| Discharge | Spell | 2 | 2 | 1 / 2 / 3 | 3 | 1d8 / 1d10 / 1d12, a die step up per Charge (at most 3), then spent |
+| Ball Lightning | Denial | 1 | 1 | 1 / 2 / 3 | 3 | An orb for 20 ticks: at each enemy's turn start, 1d4 / 1d6 / 1d8 to everyone within 1 |
+| Borrowed Lightning | Buff | 1 | 1 | 1 / 2 / 3 | 3 | Arcing: an ally's next weapon strike also hits everyone else in the target's water for 50 / 75 / 100% |
+| Faraday Veil | Guard | 2 | 1 | 1 / 2 / 3 | 3 | Allies within 1 / 2 / 3 of a tile are Insulated through their next turn |
+| Lightning Rod | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Conductive I, II at 3+ |
+| Linked Current | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Linked I, II at 3+, tied to the nearest other enemy |
 
 ### Torrent (INT)
 

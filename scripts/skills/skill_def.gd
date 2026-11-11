@@ -176,22 +176,65 @@ var around_ally := false
 ## Hound: one die step up against an enemy whose Stride on its last turn was at least this. 0 = none.
 var hound_tiles := 0
 
+## --- Thunderer batch (docs/decisions/combat/2026-11-11-thunderer-skills.md) ---
+## Lightning: every Thunderer skill and Spark. Insulated, Conductive and Charge read it.
+var lightning := false
+## Arc Jump: after the target, it jumps to the nearest other unit within 2, this many times, each for half.
+var arc_jumps := 0
+## Crowd Surge: one die step up per other enemy within 1 of the target, at most this.
+var crowd_steps_max := 0
+## Bridge: the target and the nearest other enemy within 4 of it, and every unit on the line between.
+var bridges := false
+## Eyewall: the area skips its center tile.
+var hollow := false
+## Resonance: +2 per Fracture on each enemy hit, at most this. 0 = none.
+var fracture_bonus_max := 0
+## Sheet Lightning: a band this wide across the target, crosswise to the caster. 0 = none.
+var band_width := 0
+## Ground Fault: every other unit in the target's water; the target none. Smoke Arc: every unit in the aimed smoke.
+var pool_except_target := false
+var smoke_pool := false
+## Discharge: one die step up per Charge, then spends them.
+var discharges := false
+## Board objects (Battle.board_objects): &"orb" (Thunder Orb), &"head" (Thunderhead), &"roll" (Rolling Thunder), &"ball" (Ball Lightning).
+var board_object: StringName = &""
+## Their dice: the orb's return hit, the head's and the roll's and the ball's every hit.
+var object_dice := ""
+## Their life in ticks (the orb's out-time, the head's hold, the ball's stay), or the roll's length in tiles.
+var object_ticks := 0
+## Borrowed Lightning: the ally's next weapon strike also hits every other unit in the target's water for this share.
+var arcing_share := 0.0
+## Faraday Veil: allies within the area are Insulated.
+var insulates := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class
 	t = clampi(t, 1, maxi(int(src.max_tier), 1))
 	if t == 1:
 		return src
-	var copy = (src.get_script() as Script).new()
-	for p: Dictionary in src.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			copy.set(p["name"], src.get(p["name"]))
-	copy.resource_name = src.resource_name
+	var copy = _copy_of(src)
 	for key: String in src.tier_values.keys():
 		var row: Array = src.tier_values[key]
 		copy.set(key, row[mini(t, row.size()) - 1])
 	copy.tier = t
 	copy.tier_source = src
+	return copy
+
+## A copy of this skill (at its own tier) rolling `dice` instead: Crowd Surge and Discharge step their dice up per use.
+func with_dice(dice: String) -> AbilityBase:
+	var src = tier_source if tier_source != null else self
+	var copy = _copy_of(self)
+	copy.damage_dice = dice
+	copy.tier_source = src
+	return copy
+
+static func _copy_of(src) -> AbilityBase:
+	var copy = (src.get_script() as Script).new()
+	for p: Dictionary in src.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			copy.set(p["name"], src.get(p["name"]))
+	copy.resource_name = src.resource_name
 	return copy
 
 ## The requirements that apply, never empty.

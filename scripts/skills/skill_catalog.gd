@@ -372,8 +372,75 @@ static func _rows() -> Array:
 		# --- Tempest (INT) ---
 		[&"gale_lance", "Gale Lance", &"tempest", &"windwalker", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 1, 2.0,
 			{"energy": 1, "ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
-		[&"static_field", "Static Field", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "1d8", 3, 7, 1, 16, 2, 2.0,
-			{"energy": 1, "ground": &"lightning", "mem": 2, "effect": "Charges a tile, then deals {dmg} to every unit within 1 tile, and to every unit in water joined to it."}],
+		# --- Tempest / Thunderer (INT). The owner's ideas of 2026-11-08 and 09, tiered 2026-11-11: docs/backlog/thunderer_skills.md ---
+		[&"arc_jump", "Arc Jump", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "arc_jumps": 3,
+			 "effect": "A bolt for {dmg} that jumps to the nearest other unit within 2, again and again, each for half. Allies count.",
+			 "tiers": {"arc_jumps": [3, 4, 5]}, "tier_text": ["3 jumps", "4 jumps", "5 jumps"]}],
+		[&"crowd_surge", "Crowd Surge", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "1d6", 3, 4, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "crowd_steps_max": 2,
+			 "effect": "{dmg} to the target and everyone within 1, allies too; one die step up per other enemy beside the target.",
+			 "tiers": {"crowd_steps_max": [2, 3, 4]}, "tier_text": ["At most 2 steps", "At most 3", "At most 4"]}],
+		[&"bridge", "Bridge", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "2d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bridges": true,
+			 "effect": "{dmg} to the target, its nearest fellow within 4, and every unit on the line between, allies too.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"thunder_orb", "Thunder Orb", &"tempest", &"thunderer", 2, AUTO, INT, DEX, M, "1d4", 3, 5, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "board_object": &"orb", "object_dice": "2d6", "object_ticks": 5,
+			 "effect": "An orb down a line hits the first unit for {dmg} and blocks the tile before it. After 5 ticks it flies back to you.",
+			 "tiers": {"object_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6 on the way back", "2d8", "2d10"]}],
+		[&"thunderhead", "Thunderhead", &"tempest", &"thunderer", 2, AUTO, INT, DEX, M, "", 0, 6, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "board_object": &"head", "object_dice": "2d6", "object_ticks": 10,
+			 "effect": "Hangs over water for 10 ticks. It breaks on every unit in that water when an enemy acts in it, or when it ends.",
+			 "tiers": {"object_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"ground_fault", "Ground Fault", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "pool_except_target": true,
+			 "effect": "Strike a unit in water: everyone else in that water takes {dmg}, the target nothing.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"smoke_arc", "Smoke Arc", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "smoke_pool": true, "aims_tile": false,
+			 "effect": "Lightning runs through smoke: everyone in the smoke joined to the tile takes {dmg}.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"rolling_thunder", "Rolling Thunder", &"tempest", &"thunderer", 2, AUTO, INT, DEX, M, "", 0, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "board_object": &"roll", "object_dice": "1d10", "object_ticks": 3,
+			 "effect": "Lands beside you after 3 ticks and rolls on 1 tile each Pulse, hitting whoever stands there, allies too.",
+			 "tiers": {"object_ticks": [3, 4, 5]}, "tier_text": ["3 tiles", "4 tiles", "5 tiles"]}],
+		[&"eyewall", "Eyewall", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "2d6", 3, 5, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "hollow": true,
+			 "effect": "{dmg} to every unit within 1 of a tile, but not on it.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"resonance", "Resonance", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "fracture_bonus_max": 4,
+			 "effect": "{dmg} to each unit within 1; enemies take +2 per Fracture they carry. None is spent.",
+			 "tiers": {"fracture_bonus_max": [4, 6, 8]}, "tier_text": ["At most +4", "At most +6", "At most +8"]}],
+		[&"sheet_lightning", "Sheet Lightning", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d4", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "band_width": 3, "adds_shred": 1,
+			 "effect": "A band across the target: {dmg} and 1 Fracture to each unit in it, allies too.",
+			 "tiers": {"band_width": [3, 5, 7]}, "tier_text": ["3 wide", "5 wide", "7 wide"]}],
+		[&"discharge", "Discharge", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "discharges": true,
+			 "effect": "{dmg}, a die step up per Charge, then spends them. A turn with no lightning stores 1 Charge, at most 3.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"ball_lightning", "Ball Lightning", &"tempest", &"thunderer", 1, AUTO, INT, DEX, M, "", 0, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "board_object": &"ball", "object_dice": "1d4", "object_ticks": 20,
+			 "effect": "An orb on a free tile for 20 ticks: at each enemy's turn start, every unit within 1 of it is struck, allies too.",
+			 "tiers": {"object_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"borrowed_lightning", "Borrowed Lightning", &"tempest", &"thunderer", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"arcing", "turns": 2, "arcing_share": 0.5,
+			 "effect": "An ally's next weapon strike also hits every other unit in the target's water for a share, allies too.",
+			 "tiers": {"arcing_share": [0.5, 0.75, 1.0]}, "tier_text": ["50%", "75%", "100%"]}],
+		[&"faraday_veil", "Faraday Veil", &"tempest", &"thunderer", 2, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "insulates": true, "status": &"insulated", "turns": 2,
+			 "effect": "Allies near a tile are Insulated through their next turn: lightning passes them by.",
+			 "tiers": {"area_radius": [1, 2, 3]}, "tier_text": ["Radius 1", "Radius 2", "Radius 3"]}],
+		[&"lightning_rod", "Lightning Rod", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"conductive_1"], [3, &"conductive_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Conductive I at 1-2, Conductive II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"linked_current", "Linked Current", &"tempest", &"thunderer", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"linked_1"], [3, &"linked_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Linked I at 1-2, II at 3 or more, tied to the nearest other enemy.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Torrent (INT) ---
 		[&"drench", "Drench", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "1d4", 2, 6, 0, 0, 1, 1.0,
 			{"ground": &"water", "effect": "Soaks an enemy for {dmg} and leaves water on its tile. Wet I for 2 turns.", "status": &"wet", "turns": 2}],
@@ -469,9 +536,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye and Pathfinder backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder and Thunderer backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -605,6 +672,21 @@ static func _build(r: Array) -> SkillDef:
 	s.drive_tiles = int(extras.get("drive_tiles", 0))
 	s.around_ally = bool(extras.get("around_ally", false))
 	s.hound_tiles = int(extras.get("hound_tiles", 0))
+	s.lightning = s.archetype == &"thunderer" or s.skill_id == &"spark"
+	s.arc_jumps = int(extras.get("arc_jumps", 0))
+	s.crowd_steps_max = int(extras.get("crowd_steps_max", 0))
+	s.bridges = bool(extras.get("bridges", false))
+	s.hollow = bool(extras.get("hollow", false))
+	s.fracture_bonus_max = int(extras.get("fracture_bonus_max", 0))
+	s.band_width = int(extras.get("band_width", 0))
+	s.pool_except_target = bool(extras.get("pool_except_target", false))
+	s.smoke_pool = bool(extras.get("smoke_pool", false))
+	s.discharges = bool(extras.get("discharges", false))
+	s.board_object = extras.get("board_object", &"")
+	s.object_dice = String(extras.get("object_dice", ""))
+	s.object_ticks = int(extras.get("object_ticks", 0))
+	s.arcing_share = float(extras.get("arcing_share", 0.0))
+	s.insulates = bool(extras.get("insulates", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

@@ -63,7 +63,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3",
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
-	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3"]
+	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
+	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -194,6 +195,7 @@ const STATUS_NAMES := {
 	&"suppressed_1": "Suppressed I", &"suppressed_2": "Suppressed II", &"suppressed_3": "Suppressed III",
 	&"rattled_1": "Rattled I", &"rattled_2": "Rattled II", &"rattled_3": "Rattled III",
 	&"spooked_1": "Spooked I", &"spooked_2": "Spooked II", &"spooked_3": "Spooked III",
+	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"linked_1": "Linked I", &"linked_2": "Linked II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -211,6 +213,8 @@ const STATUS_FAMILY := {
 	&"suppressed_1": [&"suppressed", 1], &"suppressed_2": [&"suppressed", 2], &"suppressed_3": [&"suppressed", 3],
 	&"rattled_1": [&"rattled", 1], &"rattled_2": [&"rattled", 2], &"rattled_3": [&"rattled", 3],
 	&"spooked_1": [&"spooked", 1], &"spooked_2": [&"spooked", 2], &"spooked_3": [&"spooked", 3],
+	&"conductive_1": [&"conductive", 1], &"conductive_2": [&"conductive", 2],
+	&"linked_1": [&"linked", 1], &"linked_2": [&"linked", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
@@ -244,6 +248,17 @@ const SPOOKED_TILES := {&"spooked_1": 1, &"spooked_2": 2}
 const STATUS_LONG_EYE := &"long_eye"
 ## Intercept guards allies within this many tiles of the Pathfinder.
 const INTERCEPT_RANGE := 5
+## The Thunderer's (docs/backlog/statuses.md). Conductive I / II: lightning that hits it also hits each enemy within this many tiles.
+## Linked I / II: damage to it also deals this share to the enemy it is tied to. Insulated: lightning passes it by. Arcing: its next
+## weapon strike also runs through the target's water.
+const CONDUCTIVE_REACH := {&"conductive_1": 1, &"conductive_2": 2}
+const LINKED_SHARE := {&"linked_1": 0.25, &"linked_2": 0.5}
+const STATUS_INSULATED := &"insulated"
+const STATUS_ARCING := &"arcing"
+## Discharge's Charge: one at the end of each of the Thunderer's turns with no lightning cast, at most this many (owner's cap).
+const CHARGE_MAX := 3
+## A Pulse on the timeline: Rolling Thunder moves one tile each.
+const PULSE_TICKS := 10
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

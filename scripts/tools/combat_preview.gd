@@ -6,7 +6,7 @@ extends Node3D
 ## setup choices differ from the plain ones, so a closed section never hides a changed setting. A search opens every section that has a match.
 ## Items: the picked item is worn in Main 1 (by the attacker, or by the target: see "Item worn by"). Use runs its active if it has one, else attacks with the last weapon picked, so its passives and auras show.
 ## A weapon or item shows its recipe under the card: the item and the parts it is built from, one step down, with what each costs. Click a part to pick it.
-## Sandbox: the picked skill on the real battle view, aimed anywhere, at dummies that stand still: one caster, one ally, three
+## Sandbox: the picked skill's whole archetype on the real battle view, aimed anywhere, at dummies that stand still: one caster, one ally, three
 ## enemies. Free mode (on) refills AP, Energy, cooldowns and the dummies' HP at each of the caster's turns (docs/decisions/combat/2026-11-12-combat-preview-sandbox.md).
 ## Full fight: pick a party and enemies, and play the real BattleView with its whole HUD, turn order and enemy AI. The AI can play your party, to watch.
 ## The attacker is the class that suits the ability's stat. A skill keeps the weapon picked last if it can use it, else takes the first it can.
@@ -196,7 +196,7 @@ var fight_note: Label
 var end_button: Button
 var tabs: HBoxContainer
 var view: Node = null                 # the running full fight
-var free_button: CheckButton          # the Sandbox's free mode
+var free_button: Button               # the Sandbox's free mode: a toggle, styled like the other bar buttons
 const SANDBOX_HP := 999
 ## Sandbox: the caster, the ally dummy and the enemy dummies, on the fight map.
 const SANDBOX_CASTER := Vector2i(3, 5)
@@ -1189,9 +1189,11 @@ func _build_fight_ui() -> void:
 	end_button.focus_mode = Control.FOCUS_NONE
 	end_button.visible = false
 	end_button.pressed.connect(end_fight)
-	free_button = CheckButton.new()
-	free_button.text = "Free mode"
+	free_button = Button.new()   # a plain Button: the game theme styles it, not a CheckButton
+	free_button.toggle_mode = true
 	free_button.button_pressed = true
+	free_button.text = "Free mode: On"
+	free_button.toggled.connect(func(on: bool) -> void: free_button.text = "Free mode: %s" % ("On" if on else "Off"))
 	free_button.focus_mode = Control.FOCUS_NONE
 	free_button.visible = false
 	free_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -1441,14 +1443,14 @@ func start_sandbox() -> void:
 	if b.current == caster and free_button.button_pressed:
 		_sandbox_refill(caster, dummies)
 
-## The caster knows the picked skill, and for a Bound one its archetype's first Ground skill, whatever its class and ranks.
+## The caster knows every skill of the picked skill's archetype (its Ground skills, Bound skills and payoffs together),
+## whatever its class and ranks. A personal skill brings only itself.
 func _sandbox_learn(caster: Unit, picked: Ability) -> void:
 	var kit: Array = [picked]
-	if picked is SkillDef and (picked.get("bound") == true or picked.get("aim_own_fire") == true or picked.get("aim_own_brambles") == true or picked.get("aim_own_stone") == true):
+	if picked is SkillDef and (picked as SkillDef).personal_to == "":
 		for s: SkillDef in SkillCatalog.all():
-			if s.archetype == (picked as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"" and not s.tremor:
+			if s.archetype == (picked as SkillDef).archetype and s.personal_to == "" and not kit.has(s):
 				kit.append(s)
-				break
 	caster._innate_abilities.clear()   # only the picked skill (and the weapon's attack)
 	caster._memorized.clear()
 	for a: Ability in kit:

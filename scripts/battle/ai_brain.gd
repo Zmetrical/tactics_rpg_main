@@ -55,6 +55,8 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
 	# Challenged III: it can attack only its challenger.
 	var only: Unit = WeaponVariants.challenger_of(unit) if unit.status_in(&"challenged") == &"challenged_3" else null
+	if only == null and unit.grappled_by() != null:
+		only = unit.grappled_by()   # Grapple: it can attack only its holder
 	var route: Dictionary = battle.grid.reach(unit.cell, unit.walk_budget(), unit.jump, battle.occupied(unit), battle.move_costs_for(unit))
 	# With a fight in reach and an instant ready, it keeps a reaction's AP: no idle walk or second action spends it. The first attack still comes first.
 	var reserve := unit.reaction_reserve() if not hostiles.is_empty() and _nearest_distance(hostiles, unit.cell) <= unit.threat_tiles() + _best_range(unit) else 0.0

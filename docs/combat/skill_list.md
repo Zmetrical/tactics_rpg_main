@@ -21,7 +21,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Cinder / Firebrand | Halo, Lighthouse, Corona Lash, Solar Flare, Glint, Glare, Noon Beam, Eclipse, Dazzle Turn, Moth to Flame, Afterimage, Dispel the Shadows, Shaded Eyes, Radiant Ward, Pincer Light, Warm Glow, Transfix, Overexposure, Flash |
 | Cinder / Pyromancer | Wildfire, Wall of Flame, Fuel Line, Flare Lash, Flame Burst, Backdraft Jet, Ember Step, Combust, Flashover, Detonate, Cinder Rain, Burnout, Contagion, Firebreak, Fireproof, Ignite, Spreading Burn, Scorch, Cinder Dart, Ember Lash, Steam Burst |
 | Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
-| Verdant / Thornweaver | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
+| Verdant / Thornweaver | Bramble Patch, Hedge Line, Grasping Roots, Thorn Burst, Creeping Vines, Barbed Hold, Vine Lasso, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest, Lash Back, Strangling Growth, Untangle, Snare, Disarm, Vine Link, Thorn Touch |
 | Tremor / Earthshaper | Stone Skin, Stone Fist, Mudslide |
 | Tremor / Quakebreaker | Seismic Jolt, Rending Quake, Ground Snap |
 
@@ -353,12 +353,32 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Wilt | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Wilted I, II at 3+ |
 | Thorn Prick | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1d4 / 1d6 / 1d8; its Base earns a pip |
 
-### Verdant (WIS)
+#### Verdant / Thornweaver
 
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Thorn Lash | 1 Verdant | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | A whip of thorns for damage. The target is Restrained for 1 turn. |
-| Vine Snare | 2 Verdant | 2 | 2 | 3 | 2 | 5 | 1 | now | Save (STR) | 1d8 magic | Leaves brambles. Vines burst up under every unit within 1 tile, dealing damage and Restraining enemies for 2 turns. |
+Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/thornweaver_skills.md`, "Tiered proposal". Bound: only while channeling brambles, from a tile of them. Brambles Restrain any unit in them, both sides, unless it has Briar Ward. Thorn Lash, Vine Snare and Thorn Flick are cut; Thorn Touch (Mor) stays.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Bramble Patch | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel brambles on a 2x2, 20 / 30 / 40 ticks |
+| Hedge Line | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 4-tile line of brambles, 20 / 30 / 40 ticks; a walk into it ends there |
+| Grasping Roots | Displacement, Bound | 1 | 1 | 1 / 2 / 3 | 2 | A unit within 2 / 3 / 4 of your brambles is pulled 1 tile into them |
+| Thorn Burst | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | A tile of your brambles bursts: 1d8 / 1d10 / 1d12 on and beside it |
+| Creeping Vines | Ground, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Your brambles grow 1 / 2 / 3 tiles toward a unit |
+| Barbed Hold | Spell, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next enemy to step out of your brambles takes 1d4 / 1d6 / 1d8 and its move ends |
+| Vine Lasso | Displacement | 1 | 2 | 1 / 2 / 3 | 2 | Pull a unit 2 / 3 / 4 tiles toward your nearest brambles |
+| Pull Together | Displacement | 2 | 2 | 1 / 2 / 3 | 2 | Two enemies within 3 / 4 / 5 of each other are pulled 1 tile together |
+| Grapple | Guard | 2 | 2 | 1 / 2 / 3 | 3 | Hold an enemy next to you: neither walks, it attacks only you; its hits on you 0 / 1 / 2 steps down |
+| Briar Ward | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally walks through brambles freely, 1 / 2 / 3 turns |
+| Hold for the Party | Buff | 2 | 1 | 1 / 2 / 3 | 2 | Allies' hits on a Restrained enemy are 1 / 2 / 3 die steps up |
+| Snag | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1d4 / 1d6 / 1d8, a step up on a Restrained target; its Base earns a pip |
+| Barbs | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 and 1 / 2 / 3 Armor Shred, not Fracture |
+| Thorn Harvest | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | Every unit in your brambles takes 1d8 / 1d10 / 1d12; those brambles are gone |
+| Lash Back | Spell, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | An enemy that hits an ally next to your brambles: 1d6 / 1d8 / 1d10 |
+| Strangling Growth | Tempo | 2 | 1 | 1 / 2 / 3 | 3 | A Restrained enemy's next turn comes 5 / 7 / 10 ticks later |
+| Untangle | Restore | 1 | 1 | 1 / 2 / 3 | 2 | Free an ally within 4 / 5 / 6 from Restrained, Snared and Tangled |
+| Snare | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Snared I / II / III |
+| Disarm | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Disarmed I, II at 3+ |
+| Vine Link | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Tangled I, II at 3+ |
 
 ### Tremor (WIS)
 
@@ -401,7 +421,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
-| Thorn Flick | 1 Verdant | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. A flick of thorns up to 3 tiles for damage. |
 | Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
 | Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |
 | Battle Hymn | 1 Verdant | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn. |

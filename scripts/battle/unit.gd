@@ -323,6 +323,30 @@ func set_scene_actions(list: Array[Ability]) -> void:
 func set_fight(battle: Object) -> void:
 	_fight = weakref(battle)
 
+## Restrained I, or Snared (which is Restrained I and more).
+func is_restrained() -> bool:
+	return has_status(&"restrained") or status_in(&"snared") != &""
+
+## A weapon attack, or a skill that swings the weapon (Disarmed).
+func uses_weapon(a: Ability) -> bool:
+	if a == null:
+		return false
+	if a.get("weapon_dice") == true:
+		return true
+	var needs: Variant = a.get("required_weapons")
+	if needs != null and not (needs as Array).is_empty():
+		return true
+	var w := weapon_for(a)
+	return w != null and w.ability == a
+
+## Grapple: the Thornweaver holding this unit, while its guard lasts. Untyped: this script can't name its own class.
+func grappled_by():
+	var by: Variant = item_state.get(&"grappled_by")
+	if by == null or not is_instance_valid(by) or not by.is_alive():
+		return null
+	var hold: Variant = by.guards.get(&"grapple")
+	return by if hold is Array and hold[0] == self else null
+
 func fight() -> Object:
 	return _fight.get_ref() if _fight != null else null
 
@@ -715,6 +739,8 @@ func tiles_per_ap() -> float:
 	rate = maxf(rate - ItemEffects.aura_amount(fight(), self, &"aura_enemy_slow"), minf(rate, 1.0))
 	if item_state.has(&"no_walk"):   # Hold Fast, Shore Up: it can't walk this turn
 		return 0.0
+	if status_tier_in(&"snared") >= 2 or guards.has(&"grapple") or grappled_by() != null:   # Snared II, Grapple: no walking
+		return 0.0
 	match status_tier_in(&"slow"):
 		1:
 			return maxf(rate - Tuning.SLOW1_TILES, minf(rate, 1.0))
@@ -843,6 +869,8 @@ func can_use(a: Ability) -> bool:
 		return false
 	if a.uses_per_battle > 0 and int(item_state.get(&"uses", {}).get(root_of(a), 0)) >= a.uses_per_battle:
 		return false
+	if status_in(&"disarmed") == &"disarmed_2" and uses_weapon(a):   # Disarmed II: no weapon attacks or skills
+		return false
 	if reacting and not instant_fits(a, react_defending, react_physical):
 		return false
 	return is_available(a) and not silenced_from(a) and not on_cooldown(a) and can_afford(ap_cost_of(a, 1)) and can_pay_energy(a)
@@ -876,6 +904,15 @@ func spread_count() -> int:
 	return (item_state.get(&"spread", []) as Array).size()
 
 ## Keep the Beat, Call the Cue: the next turn comes `ticks` sooner, within TEMPO_TICKS_MAX until this unit's next turn. -> ticks gained.
+## Strangling Growth: its next turn comes `ticks` later, within the same 10-tick limit. -> the ticks it lost.
+func delay(ticks: int) -> int:
+	var room := maxi(Tuning.TEMPO_TICKS_MAX - int(item_state.get(&"ticks_lost", 0)), 0)
+	var loss := mini(ticks, room)
+	if loss > 0:
+		ct -= loss * spd
+		item_state[&"ticks_lost"] = int(item_state.get(&"ticks_lost", 0)) + loss
+	return loss
+
 func hurry(ticks: int) -> int:
 	var room := maxi(Tuning.TEMPO_TICKS_MAX - int(item_state.get(&"ticks_gained", 0)), 0)
 	var gain := mini(ticks, room)
@@ -890,7 +927,7 @@ static func answers(a: Ability, window_kind: StringName) -> bool:
 	if kind == null or kind == &"":
 		return false
 	if window_kind == &"hit":
-		return kind == &"self" or kind == &"ally"
+		return kind == &"self" or kind == &"ally" or kind == &"lash"
 	return kind == window_kind   # &"adjacent" (Slip the Net), &"closing" (Interdict Shot), &"assist" (Iceshatter)
 
 ## A retaliation (SkillDef.retaliates) that answers this hit window right now, activation cost included, or null.
@@ -912,6 +949,9 @@ func ready_retaliation(window: Dictionary) -> Ability:
 			continue
 		if kind == &"ally" and (victim == self or victim.side != side or Grid.distance(cell, attacker.cell) > reach_of(a)):
 			continue
+		if kind == &"lash" and (victim == self or victim.side != side or fight() == null \
+				or not fight().own_brambles(self).any(func(c: Vector2i) -> bool: return Grid.distance(c, victim.cell) <= 1)):
+			continue   # Lash Back: an ally next to (or in) your brambles
 		if is_available(a) and has_weapon_for(a) and not silenced_from(a) and not on_cooldown(a) and can_pay_energy(a) and ap >= Tuning.REACTION_AP + ap_cost_of(a):
 			return a
 	return null

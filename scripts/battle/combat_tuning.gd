@@ -55,7 +55,7 @@ const STATUS_REFLECT := &"reflect"
 ## An item's on-hit: physical resist is down while it lasts (Unit.resistance).
 const STATUS_RUSTED := &"rusted"
 ## Attacking a target with any of these = Advantage. stun / silence come from Broken.
-const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence", &"frozen_3"]
+const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence", &"frozen_3", &"snared_1", &"snared_2", &"snared_3"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
@@ -68,7 +68,7 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
 	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded",
 	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2",
-	&"wilted_1", &"wilted_2"]
+	&"wilted_1", &"wilted_2", &"snared_1", &"snared_2", &"snared_3", &"disarmed_1", &"disarmed_2", &"tangled_1", &"tangled_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -207,6 +207,8 @@ const STATUS_NAMES := {
 	&"burning_1": "Burning I", &"burning_2": "Burning II", &"engulfed_3": "Engulfed III",
 	&"spreading_1": "Spreading I", &"spreading_2": "Spreading II", &"scorched_1": "Scorched I", &"scorched_2": "Scorched II",
 	&"wilted_1": "Wilted I", &"wilted_2": "Wilted II",
+	&"snared_1": "Snared I", &"snared_2": "Snared II", &"snared_3": "Snared III", &"disarmed_1": "Disarmed I", &"disarmed_2": "Disarmed II",
+	&"tangled_1": "Tangled I", &"tangled_2": "Tangled II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -235,11 +237,13 @@ const STATUS_FAMILY := {
 	&"spreading_1": [&"spreading", 1], &"spreading_2": [&"spreading", 2],
 	&"scorched_1": [&"scorched", 1], &"scorched_2": [&"scorched", 2],
 	&"wilted_1": [&"wilted", 1], &"wilted_2": [&"wilted", 2],
+	&"snared_1": [&"snared", 1], &"snared_2": [&"snared", 2], &"snared_3": [&"snared", 3],
+	&"disarmed_1": [&"disarmed", 1], &"disarmed_2": [&"disarmed", 2], &"tangled_1": [&"tangled", 1], &"tangled_2": [&"tangled", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
 		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2",
-		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2"}
+		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2", &"snared_3": &"snared_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -316,6 +320,11 @@ const STATUS_WARD_SEED := &"ward_seed"
 const STATUS_EMPOWERED := &"empowered"
 const STATUS_POLLEN := &"pollen"
 const GROVE_DICE := "1d4"
+## The Thornweaver's (docs/backlog/statuses.md). Snared I: Restrained I. II: and it can't walk. III: it loses its next turn.
+## Disarmed I / II: its weapon attacks and skills are a die step down / can't be used. Tangled I / II: when it walks, the unit it
+## is tied to is dragged 1 / 2 tiles after it. Briar Ward: brambles don't Restrain it or stop its walk.
+const STATUS_BRIAR_WARD := &"briar_ward"
+const TANGLE_DRAG := {&"tangled_1": 1, &"tangled_2": 2}
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

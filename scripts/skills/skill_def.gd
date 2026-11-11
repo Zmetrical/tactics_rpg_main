@@ -320,6 +320,28 @@ var extends_buffs := 0
 var buff_amount := 0
 var buff_dice := ""
 
+## --- Thornweaver batch (docs/decisions/combat/2026-11-12-thornweaver-skills.md) ---
+## Hedge Line: a walk into its brambles ends there. Thorn Burst: aimed at a tile of the caster's own brambles.
+var hedge := false
+var aim_own_brambles := false
+## Grasping Roots, Vine Lasso: the target is pulled up to this many tiles toward the caster's nearest brambles.
+var pulls_to_brambles := 0
+## Pull Together: the target and the nearest other unit of its side within this many tiles are pulled 1 tile toward each other.
+var pull_together := 0
+## Creeping Vines: the caster's brambles grow this many tiles toward the target.
+var creeps := 0
+## Thorn Harvest: hits every unit on the caster's brambles, then those brambles are gone.
+var harvest := false
+## Untangle: frees an ally of Restrained, Snared and Tangled.
+var untangles := false
+## Strangling Growth: a Restrained target's next turn comes this many ticks later. needs_restrained: only at a Restrained target.
+var delays_turn := 0
+var needs_restrained := false
+## Snag: die steps up against a Restrained target.
+var restrained_steps := 0
+## Barbs: a magic skill whose stacks are Armor Shred, not Fracture.
+var shreds_armor := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

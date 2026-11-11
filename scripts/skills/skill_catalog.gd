@@ -34,7 +34,7 @@ const BOWS: Array[int] = [Weapons.Type.BOW]
 const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"vine_snare", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -795,11 +795,87 @@ static func _rows() -> Array:
 			 "effect": "{dmg}. Spends every Fracture: Scorched I at 1-2, Scorched II at 3 or more.",
 			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Verdant (WIS) ---
-		[&"thorn_lash", "Thorn Lash", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d6", 3, 4, 0, 0, 2, 2.0,
-			{"effect": "A whip of thorns for {dmg}. The target is Restrained I for 1 turn.", "status": &"restrained", "turns": 1}],
-		[&"vine_snare", "Vine Snare", &"verdant", &"thornweaver", 2, SAVE, WIS, STR, M, "1d8", 3, 5, 1, 0, 3, 2.0,
-			{"energy": 2, "ground": &"brambles", "mem": 2, "effect": "Vines burst up under every unit within 1 tile, dealing {dmg} and Restraining enemies for 2 turns.",
-			 "status": &"restrained", "turns": 2}],
+		# --- Verdant / Thornweaver (WIS). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/thornweaver_skills.md ---
+		[&"bramble_patch", "Bramble Patch", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"brambles", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel brambles on a 2x2. Units standing in them are Restrained I, both sides.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"hedge_line", "Hedge Line", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"brambles", "channel_ticks": 20, "channel_shape": &"line4_at", "hedge": true,
+			 "effect": "Channel a 4-tile line of brambles from a tile, on away from you. A unit that walks into it ends its move there.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"grasping_roots", "Grasping Roots", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 2, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "pulls_to_brambles": 1,
+			 "effect": "Bound. Vines grab a unit within 2 of your brambles and pull it 1 tile into them.",
+			 "tiers": {"range_tiles": [2, 3, 4]}, "tier_text": ["Within 2", "Within 3", "Within 4"]}],
+		[&"thorn_burst", "Thorn Burst", &"verdant", &"thornweaver", 2, SAVE, WIS, DEX, M, "1d8", 3, 12, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "aim_own_brambles": true,
+			 "effect": "Bound. A tile of your brambles bursts: {dmg} to every unit on it and next to it, allies too.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"creeping_vines", "Creeping Vines", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "creeps": 1,
+			 "effect": "Bound. Your brambles grow toward a unit within 3 of them.",
+			 "tiers": {"creeps": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"barbed_hold", "Barbed Hold", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "instant": true, "bound": true, "heals": true, "guard": &"barbed", "guard_amount": 4,
+			 "effect": "[Instant] Bound. Until your next turn, the next enemy to step out of your brambles takes barbs and its move ends.",
+			 "tiers": {"guard_amount": [4, 6, 8]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"vine_lasso", "Vine Lasso", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "pulls_to_brambles": 2,
+			 "effect": "Pull a unit toward your nearest brambles, or toward you with none down.",
+			 "tiers": {"pulls_to_brambles": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
+		[&"pull_together", "Pull Together", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "pull_together": 3,
+			 "effect": "An enemy and the nearest other enemy near it are pulled 1 tile toward each other.",
+			 "tiers": {"pull_together": [3, 4, 5]}, "tier_text": ["Within 3 of each other", "Within 4", "Within 5"]}],
+		[&"grapple", "Grapple", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "guard": &"grapple", "guard_amount": 0,
+			 "effect": "Hold an enemy next to you: until your next turn neither of you can walk, and it can attack only you.",
+			 "tiers": {"guard_amount": [0, 1, 2]}, "tier_text": ["Hold", "Its hits on you a step down", "Two steps down"]}],
+		[&"briar_ward", "Briar Ward", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"briar_ward", "turns": 2,
+			 "effect": "An ally walks through brambles freely and isn't Restrained by them.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"hold_for_the_party", "Hold for the Party", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "guard": &"hold", "guard_amount": 1,
+			 "effect": "Until your next turn, allies' hits on a Restrained enemy are die steps up.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["One step", "Two steps", "Three steps"]}],
+		[&"snag", "Snag", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d4", 3, 4, 0, 0, 1, 2.0,
+			{"energy": 0, "mem": 1, "restrained_steps": 1,
+			 "effect": "A snag of thorns for {dmg}, a die step up on a Restrained target. Its Base earns a pip of Energy.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"barbs", "Barbs", &"verdant", &"thornweaver", 1, SAVE, WIS, DEX, M, "1d4", 3, 4, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "adds_shred": 1, "shreds_armor": true,
+			 "effect": "Thorns for {dmg}. They build Armor Shred, not Fracture, for the party's physical payoffs.",
+			 "tiers": {"adds_shred": [1, 2, 3]}, "tier_text": ["1 Armor Shred", "2 Armor Shred", "3 Armor Shred"]}],
+		[&"thorn_harvest", "Thorn Harvest", &"verdant", &"thornweaver", 2, SAVE, WIS, DEX, M, "1d8", 3, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "harvest": true,
+			 "effect": "Bound. Every unit standing in your brambles takes {dmg}, and those brambles are gone.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"lash_back", "Lash Back", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d6", 3, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "instant": true, "bound": true, "retaliates": &"lash",
+			 "effect": "[Instant] Bound. When an enemy hits an ally next to your brambles, a vine lashes it for {dmg}.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"strangling_growth", "Strangling Growth", &"verdant", &"thornweaver", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "needs_restrained": true, "delays_turn": 5,
+			 "effect": "A Restrained enemy's next turn comes later. 10 ticks at most a round.",
+			 "tiers": {"delays_turn": [5, 7, 10]}, "tier_text": ["5 ticks", "7 ticks", "10 ticks"]}],
+		[&"untangle", "Untangle", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "untangles": true,
+			 "effect": "Free an ally from Restrained, Snared and Tangled.",
+			 "tiers": {"range_tiles": [4, 5, 6]}, "tier_text": ["Within 4", "Within 5", "Within 6"]}],
+		[&"snare", "Snare", &"verdant", &"thornweaver", 1, SAVE, WIS, STR, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"snared_1"], [3, &"snared_2"], [5, &"snared_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Snared I at 1-2, Snared II at 3-4, Snared III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"disarm", "Disarm", &"verdant", &"thornweaver", 2, SAVE, WIS, STR, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"disarmed_1"], [3, &"disarmed_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Disarmed I at 1-2, Disarmed II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"vine_link", "Vine Link", &"verdant", &"thornweaver", 2, SAVE, WIS, STR, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"tangled_1"], [3, &"tangled_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Tangled I at 1-2, Tangled II at 3 or more, tied to the nearest other enemy.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Verdant / Mender (WIS). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/mender_skills.md ---
 		[&"grove", "Grove", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
 			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"grove", "channel_ticks": 20, "channel_shape": &"square2",
@@ -929,8 +1005,6 @@ static func _rows() -> Array:
 			{"instant": true, "energy": 1, "effect": "[Instant] A snap of lightning up to 4 tiles for {dmg}."}],
 		[&"flash", "Flash", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
 			{"instant": true, "energy": 1, "effect": "[Instant] A burst of flame up to 4 tiles for {dmg}. Spends Fracture on a status: [Consume]."}],
-		[&"thorn_flick", "Thorn Flick", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
-			{"instant": true, "effect": "[Instant] A flick of thorns up to 3 tiles for {dmg}."}],
 		[&"ground_snap", "Ground Snap", &"tremor", &"quakebreaker", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
 			{"instant": true, "effect": "[Instant] The ground snaps under an enemy up to 3 tiles away for {dmg}."}],
 		[&"brace", "Brace", &"warrior", &"sentinel", 1, AUTO, CON, DEX, P, "", 0, 2, 0, 0, 3, 2.0,
@@ -951,9 +1025,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer and Mender backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender and Thornweaver backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -1156,6 +1230,17 @@ static func _build(r: Array) -> SkillDef:
 	s.buff_amount = int(extras.get("buff_amount", 0))
 	s.buff_dice = String(extras.get("buff_dice", ""))
 	s.uses_per_battle = int(extras.get("uses_per_battle", 0))
+	s.hedge = bool(extras.get("hedge", false))
+	s.aim_own_brambles = bool(extras.get("aim_own_brambles", false))
+	s.pulls_to_brambles = int(extras.get("pulls_to_brambles", 0))
+	s.pull_together = int(extras.get("pull_together", 0))
+	s.creeps = int(extras.get("creeps", 0))
+	s.harvest = bool(extras.get("harvest", false))
+	s.untangles = bool(extras.get("untangles", false))
+	s.delays_turn = int(extras.get("delays_turn", 0))
+	s.needs_restrained = bool(extras.get("needs_restrained", false))
+	s.restrained_steps = int(extras.get("restrained_steps", 0))
+	s.shreds_armor = bool(extras.get("shreds_armor", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

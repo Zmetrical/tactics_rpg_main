@@ -1,6 +1,6 @@
 # Backlog: Thornweaver skills
 
-Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_thornweaver.txt`, cut to the best 20. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Thornweaver skills today are Thorn Lash, Vine Snare, Thorn Flick and Thorn Touch (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_thornweaver.txt`, cut to the best 20. **Built 2026-11-12** to the tiered proposal below (`docs/decisions/combat/2026-11-12-thornweaver-skills.md`). Thorn Lash, Vine Snare and Thorn Flick are cut; Thorn Touch (Mor) stays. The game's skills are in `docs/combat/skill_list.md`. New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Thornweaver: the catcher. It roots one enemy in vines and holds it for the party, with brambles and thorns. Unlike the Earthshaper, it grabs the unit itself.
 

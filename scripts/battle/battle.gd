@@ -545,6 +545,9 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	var thorny: Variant = _thorn_shape(user, ability, cell)
+	if thorny != null:
+		return thorny
 	var grown: Variant = _grove_shape(user, ability, cell)
 	if grown != null:
 		return grown
@@ -706,6 +709,8 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	_set_state(State.MOVING)
 	var start := unit.cell
 	for step: Vector2i in path:
+		if _barbed_hold(unit, step):
+			break
 		unit_left_tile.emit(unit, unit.cell, step)
 		await _offer_opportunity_attacks(unit, unit.cell, step)   # called, not signalled: a reacting unit can walk inside another walk's reaction
 		if state == State.ENDED or not unit.is_alive():
@@ -722,6 +727,9 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		if state == State.ENDED or not unit.is_alive():
 			break
 		await _offer_ambush(unit, step)
+		if _in_hedge(unit):
+			log_message.emit("%s is caught in the hedge" % unit.unit_name)
+			break
 		if state == State.ENDED or not unit.is_alive():
 			break
 		await _pace(STEP_DELAY)
@@ -734,6 +742,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	_move_spring(unit)
 	_head_watch(unit)
 	_follow_tether(unit, path.size())
+	_tangle_drag(unit)
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_run_windows()
 		await reactions_done
@@ -1158,6 +1167,12 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		ability = (ability as SkillDef).at_tier(skill_t + 1)
 		user.statuses.erase(Tuning.STATUS_EMPOWERED)
 		log_message.emit("%s's %s is empowered to Tier %d" % [user.unit_name, ability.display_name, skill_t + 1])
+	if ability.get("aim_own_brambles") == true and not own_brambles(user).has(cell):
+		log_message.emit("Aim at a tile of your brambles")
+		return false
+	if ability.get("needs_restrained") == true and (unit_at(cell) == null or not unit_at(cell).is_restrained()):
+		log_message.emit("The target must be Restrained")
+		return false
 	if ability.get("aim_own_fire") == true and not own_fire(user).has(cell):
 		log_message.emit("Aim at a tile of your fire")
 		return false
@@ -1432,6 +1447,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		amount = _frost_mods(user, v, ability, amount)
 		amount = _radiant_mods(user, v, ability, amount)
 		amount = _fire_mods(user, v, ability, amount)
+		amount = _thorn_mods(user, v, ability, amount)
 		var pollen := int(user.item_state.get(&"pollen", 0))
 		if pollen > 0 and user.has_status(Tuning.STATUS_POLLEN) and amount > 0 and v.side != user.side:
 			user.statuses.erase(Tuning.STATUS_POLLEN)   # Pollen Lift: this hit is steps up
@@ -1490,7 +1506,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				cast.ticks_left += delay
 				log_message.emit("%s's charge is thrown off: %d ticks later" % [v.unit_name, delay])
 			var more := int(ability.get("adds_shred") if ability.get("adds_shred") != null else 0)
-			if more > 0 and ability.damage_type == Ability.DamageType.MAGICAL:
+			if more > 0 and ability.damage_type == Ability.DamageType.MAGICAL and ability.get("shreds_armor") != true:
 				v.fracture_stacks = mini(v.fracture_stacks + more, Tuning.MAX_STACKS)   # Sheet Lightning
 			elif more > 0:
 				v.add_shred(more)   # Nick, Needle Rain
@@ -1797,6 +1813,195 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Thornweaver (docs/decisions/combat/2026-11-12-thornweaver-skills.md) -----------------------
+
+## The victims of a Thornweaver shape, or null.
+func _thorn_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	var out: Array = []
+	if ability.get("harvest") == true:   # every unit on your brambles
+		for u: Unit in units:
+			if u.is_alive() and own_brambles(user).has(u.cell):
+				out.append(u)
+		return out
+	var reach := int(ability.get("pull_together") if ability.get("pull_together") != null else 0)
+	if reach > 0:   # the target and the nearest other of its side within reach
+		var a := unit_at(cell)
+		if a == null or a.side == user.side:
+			return out
+		out.append(a)
+		var b: Unit = null
+		for u: Unit in units:
+			if u != a and u.is_alive() and u.side == a.side and Grid.distance(u.cell, a.cell) <= reach and (b == null or Grid.distance(u.cell, a.cell) < Grid.distance(b.cell, a.cell)):
+				b = u
+		if b != null:
+			out.append(b)
+		return out
+	return null
+
+## Snag (steps up on a Restrained target), Hold for the Party (allies' hits on a Restrained enemy), Grapple (the held enemy's hit
+## on its holder is steps down) and Disarmed I (a weapon use a step down).
+func _thorn_mods(user: Unit, v: Unit, ability: Ability, amount: int) -> int:
+	if amount <= 0:
+		return amount
+	var steps := 0
+	if v.side != user.side and v.is_restrained():
+		steps += int(ability.get("restrained_steps") if ability.get("restrained_steps") != null else 0)
+		for g: Unit in units:
+			var hold := int(g.guards.get(&"hold", 0))
+			if hold > 0 and g.side == user.side and g.is_alive():
+				steps += hold
+				break
+	var down := 0
+	var grip: Variant = v.guards.get(&"grapple")
+	if grip is Array and grip[0] == user:
+		down += int(grip[1])
+	if user.status_in(&"disarmed") == &"disarmed_1" and user.uses_weapon(Unit.root_of(ability)):
+		down += 1
+	var dice := Rules.dice_of(user, ability)
+	for _s in steps:
+		amount += Rules.step_gain(rng, ability, dice)
+	for _s in down:
+		amount = maxi(amount - Rules.step_gain(rng, ability, dice), 0)
+	return amount
+
+## After a Thornweaver skill: its pulls, growth, harvest, cures and delay.
+func _after_thorn(user: Unit, ability: Ability, victims: Array) -> void:
+	if not ability is SkillDef:
+		return
+	var s := ability as SkillDef
+	if s.pulls_to_brambles > 0:
+		for v: Unit in victims:
+			if v.is_alive() and v != user:
+				_pull_to_brambles(user, v, s.pulls_to_brambles)
+	if s.pull_together > 0 and victims.size() == 2:
+		var a: Unit = victims[0]
+		var b: Unit = victims[1]
+		_step_toward(a, b.cell)
+		_step_toward(b, a.cell)
+		log_message.emit("%s and %s are pulled together" % [a.unit_name, b.unit_name])
+	if s.creeps > 0 and not victims.is_empty():
+		_creep(user, (victims[0] as Unit).cell, s.creeps)
+	if s.harvest and channels.has(user):
+		var cut: Array = own_brambles(user)
+		for c: Vector2i in cut:
+			field.tiles.erase(c)
+		channels[user] = (channels[user] as Array).filter(func(c: Vector2i) -> bool: return not cut.has(c))
+		field.revision += 1
+		_ground_changed()
+		if (channels[user] as Array).is_empty():
+			channels.erase(user)
+	for v: Unit in victims:
+		if s.untangles and v.side == user.side:
+			for id: StringName in v.statuses.keys():
+				if id == &"restrained" or Tuning.status_family(id) in [&"snared", &"tangled"]:
+					v.statuses.erase(id)
+			log_message.emit("%s is freed" % v.unit_name)
+		if s.delays_turn > 0 and v.side != user.side and v.is_alive():
+			var lost := v.delay(s.delays_turn)
+			log_message.emit("%s's next turn comes %d ticks later" % [v.unit_name, lost] if lost > 0 else "%s can't be held back any more this round" % v.unit_name)
+
+## One step of `v` toward `to`, if the tile is free. -> it moved.
+func _step_toward(v: Unit, to: Vector2i) -> bool:
+	if WeaponVariants.unpushable(v):
+		return false
+	var d := to - v.cell
+	var tries: Array = []
+	if absi(d.x) >= absi(d.y):
+		tries = [Vector2i(signi(d.x), 0), Vector2i(0, signi(d.y))]
+	else:
+		tries = [Vector2i(0, signi(d.y)), Vector2i(signi(d.x), 0)]
+	for st: Vector2i in tries:
+		if st != Vector2i.ZERO and _free_tile(v.cell + st):
+			v.cell += st
+			v.height = grid.height_at(v.cell)
+			_sync_follow_casts(v)
+			_enter_ground(v)
+			return true
+	return false
+
+## Grasping Roots, Vine Lasso: up to `tiles` toward the caster's nearest brambles (or the caster, with none down), stopping in them.
+func _pull_to_brambles(user: Unit, v: Unit, tiles: int) -> void:
+	var from := v.cell
+	for _i in tiles:
+		var own := own_brambles(user)
+		if own.has(v.cell):
+			break
+		var target := user.cell
+		var best := 9999
+		for c: Vector2i in own:
+			if Grid.distance(c, v.cell) < best:
+				best = Grid.distance(c, v.cell)
+				target = c
+		if not _step_toward(v, target):
+			break
+	if v.cell != from:
+		log_message.emit("Vines drag %s in" % v.unit_name)
+
+## Creeping Vines: from the caster's bramble tile nearest `toward`, `tiles` more grow toward it, joining the channel.
+func _creep(user: Unit, toward: Vector2i, tiles: int) -> void:
+	var own := own_brambles(user)
+	if own.is_empty():
+		return
+	var at: Vector2i = own[0]
+	for c: Vector2i in own:
+		if Grid.distance(c, toward) < Grid.distance(at, toward):
+			at = c
+	var ticks := 0
+	for c: Vector2i in own:
+		ticks = maxi(ticks, int(field.tiles[c]["ticks"]))
+	for _i in tiles:
+		if at == toward:
+			break
+		var d := toward - at
+		at += Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+		if not grid.has_tile(at) or grid.walls.has(at):
+			break
+		field.tiles[at] = {"id": &"brambles", "ticks": ticks}
+		if not (channels[user] as Array).has(at):
+			(channels[user] as Array).append(at)
+	field.revision += 1
+	_ground_changed()
+	log_message.emit("%s's brambles creep forward" % user.unit_name)
+
+## Hedge Line: `unit` stands in a hedge's brambles (and no Briar Ward lets it through).
+func _in_hedge(unit: Unit) -> bool:
+	if unit.has_status(Tuning.STATUS_BRIAR_WARD) or field.surface_at(unit.cell) != &"brambles":
+		return false
+	for g: Unit in channels.keys():
+		if g.item_state.has(&"hedge") and (channels[g] as Array).has(unit.cell):
+			return true
+	return false
+
+## Barbed Hold: an enemy stepping out of a guarding Thornweaver's brambles takes the barbs, and its walk ends. -> it was held.
+func _barbed_hold(unit: Unit, step: Vector2i) -> bool:
+	for g: Unit in units:
+		var sides := int(g.guards.get(&"barbed", 0))
+		if sides <= 0 or g.side == unit.side or not g.is_alive():
+			continue
+		var own := own_brambles(g)
+		if own.has(unit.cell) and not own.has(step):
+			g.guards.erase(&"barbed")
+			var rows: Array = [_apply_damage(g, unit, Rules.roll_dice(rng, "1d%d" % sides), {}, Ability.DamageType.MAGICAL)]
+			rows.append_array(_take_ruptures())
+			ground_hurt.emit(rows)
+			log_message.emit("Barbs hold %s in the brambles" % unit.unit_name)
+			return true
+	return false
+
+## Tangled: after `unit` walks, the unit it is tied to is dragged 1 / 2 tiles after it.
+func _tangle_drag(unit: Unit) -> void:
+	var tier := unit.status_in(&"tangled")
+	var knot: Variant = unit.item_state.get(&"tangled_to")
+	if tier == &"" or knot == null or not is_instance_valid(knot) or not (knot as Unit).is_alive():
+		return
+	var moved := false
+	for _i in int(Tuning.TANGLE_DRAG.get(tier, 1)):
+		if Grid.distance((knot as Unit).cell, unit.cell) <= 1 or not _step_toward(knot, unit.cell):
+			break
+		moved = true
+	if moved:
+		log_message.emit("%s is dragged after %s" % [(knot as Unit).unit_name, unit.unit_name])
+
 # --- Mender (docs/decisions/combat/2026-11-12-mender-skills.md) ---------------------------------
 
 var _empower_pay := -1   # Empower: the tier the use under way pays for, -1 = its own
@@ -2246,6 +2451,11 @@ func _iced_turn(unit: Unit) -> bool:
 		unit.ct -= 100
 		log_message.emit("%s is engulfed and loses the turn" % unit.unit_name)
 		return true
+	if unit.has_status(&"snared_3"):   # Snared III: bound fast, it loses the turn
+		unit.statuses.erase(&"snared_3")
+		unit.ct -= 100
+		log_message.emit("%s is bound fast and loses the turn" % unit.unit_name)
+		return true
 	if unit.has_status(&"transfixed_3"):   # Transfixed III: it stares, and loses the turn
 		unit.statuses.erase(&"transfixed_3")
 		unit.ct -= 100
@@ -2281,7 +2491,13 @@ func own_ice(user: Unit) -> Array:
 
 ## What a Bound skill starts from: the caster's channeled water or ice.
 func own_ground(user: Unit) -> Array:
-	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user)
+	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user) + own_brambles(user)
+
+## The bramble tiles `user` holds by channeling (Bramble Patch, Hedge Line).
+func own_brambles(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"brambles")
 
 ## The Grove tiles `user` holds by channeling.
 func own_grove(user: Unit) -> Array:
@@ -2377,6 +2593,15 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	match ability.get("channel_shape"):
 		&"square2":   # Tide Pool
 			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
+		&"line4_at":   # Hedge Line: 4 tiles from the aimed tile, on away from the caster
+			var dh := cell - user.cell
+			var dirh := Vector2i(signi(dh.x), 0) if absi(dh.x) >= absi(dh.y) else Vector2i(0, signi(dh.y))
+			if dirh == Vector2i.ZERO:
+				dirh = Vector2i(1, 0)
+			var outh: Array = []
+			for k in 4:
+				outh.append(cell + dirh * k)
+			return outh
 		&"line4":   # Fuel Line: 4 tiles from the caster toward the aim
 			var dl := cell - user.cell
 			var dirl := Vector2i(signi(dl.x), 0) if absi(dl.x) >= absi(dl.y) else Vector2i(0, signi(dl.y))
@@ -2822,6 +3047,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	_after_radiance(user, ability, victims)
 	_after_fire(user, ability, victims)
 	_after_mend(user, ability, victims)
+	_after_thorn(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -3223,6 +3449,10 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 		user.item_state[&"spring"] = element   # the water or light follows its walk
 	else:
 		user.item_state.erase(&"spring")
+	if ability.get("hedge") == true:
+		user.item_state[&"hedge"] = true   # Hedge Line: a walk into it ends there
+	else:
+		user.item_state.erase(&"hedge")
 	if ability.get("spreads") == true:   # Wildfire
 		board_objects.append({"kind": &"wildfire", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": ""})
 	if ability.get("drifts") == true:
@@ -3500,8 +3730,12 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf":
+		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf", &"hold", &"barbed":
 			user.guards[kind] = n
+		&"grapple":   # Grapple: the enemy next to it, held
+			if ally != null and ally != user and ally.side != user.side:
+				user.guards[kind] = [ally, n]
+				ally.item_state[&"grappled_by"] = user
 	if kind == &"leaf":
 		user.note_item_use(Unit.root_of(ability))   # Last Leaf: once a battle
 	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
@@ -3583,6 +3817,12 @@ func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
 			if u != victim and u.is_alive() and u.side == victim.side and (tie == null or Grid.distance(u.cell, victim.cell) < Grid.distance(tie.cell, victim.cell)):
 				tie = u
 		victim.item_state[&"linked_to"] = tie
+	if Tuning.status_family(id) == &"tangled":   # tied to the nearest other unit of its side
+		var knot: Unit = null
+		for u: Unit in units:
+			if u != victim and u.is_alive() and u.side == victim.side and (knot == null or Grid.distance(u.cell, victim.cell) < Grid.distance(knot.cell, victim.cell)):
+				knot = u
+		victim.item_state[&"tangled_to"] = knot
 	return true
 
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user: Unit = null) -> void:
@@ -4020,7 +4260,7 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 		&"smoke", &"thick_smoke":
 			unit.add_status(Tuning.STATUS_OBSCURED, Tuning.GROUND_STATUS_TURNS)
 		&"brambles":
-			if not standing:
+			if not unit.has_status(Tuning.STATUS_BRIAR_WARD):   # standing in them, or stepping in
 				unit.add_status(Tuning.STATUS_RESTRAINED, 1)
 		&"ice":
 			if standing:

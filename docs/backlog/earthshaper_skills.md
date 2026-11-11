@@ -31,6 +31,37 @@ The Earthshaper: terrain and disengage. It raises stone to block paths and give 
 | Petrify | Stack payoff | Spends Fracture: 1-2 stacks Petrified I, 3-4 Petrified II, 5 Petrified III |
 | Sink | Stack payoff | Spends Fracture: 1-2 stacks Sunk I, 3 or more Sunk II |
 
+## Tiered proposal (Claude, 2026-11-12, for the owner's check)
+
+Ranks, costs, cooldowns and tiers for the 20 ideas, to `docs/combat/skill_design.md` rules 7 and 8: only stack payoffs put a bad status on, a tier raises one number (+1 Energy a tier), Ground skills channel (the tier raises the duration). Bound skills work from the Earthshaper's own stone (pillar, wall, raised ground, overhang), at normal AP. Magic: WIS. Cooldowns sit at 2 where they can, so the catalog's 2.3 average holds.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Memory | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Stone Pillar | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 1 | 4 | Channel a 1-tile pillar for 20 ticks: nothing walks or sees through it. A unit put on it (Stone Step) counts as one height higher | 30 ticks | 40 ticks | Duration |
+| Earthen Wall | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 | Channel a 3-tile wall for 20 ticks: nothing walks or sees through it | 30 ticks | 40 ticks | Duration |
+| Raise Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 1 | 4 | Channel a 2x2 one height level higher, for 20 ticks | 30 ticks | 40 ticks | Duration |
+| Overhang | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 | Channel a stone roof over a 2x2 for 20 ticks: ranged attacks at units under it have Disadvantage, both sides | 30 ticks | 40 ticks | Duration |
+| Spike Up | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | 1 | Next to your stone | A spike hits a unit next to your stone for 1d8 | 1d10 | 1d12 | Damage |
+| Rockslide | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | 2 | Your raised ground | Every unit on your raised ground slides 1 tile off it, the way you choose | 2 tiles | 3 tiles | Tiles |
+| Stone Step | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | Move to a free tile of your stone or next to it, with no opportunity attacks | Within 6 | Within 8 | Range |
+| Shield Slab | Guard, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | 1 | Your stone | Until your next turn, the next ranged attack at an ally next to your stone has Disadvantage | The next 2 | The next 3 | Attacks |
+| Shrapnel | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | 2 | A tile of your stone | Break it: 1d8 to every unit next to it, allies too | 1d10 | 1d12 | Damage |
+| Boulder | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 1 | A line of 6 | Lands 4 ticks later: rolls down the line and hits the first unit for 2d6, pushing it 1 tile | 2d8 | 2d10 | Damage |
+| Collapse | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | 1d6, and the tile under the enemy sinks one level for 20 ticks | 1d8 | 1d10 | Damage |
+| Pebble Shot | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1 | 5 | 1d4; its Base earns a pip of Energy like a weapon strike | 1d6 | 1d8 | Damage |
+| Earthen Lift | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 3 | An ally steps onto a free tile next to it, which rises one level for 20 ticks | Within 4 | Within 5 | Range |
+| Rift | Displacement | 2 | 2 | 1 / 2 / 3 | 3 | 2 | A line of 4 from you | Every unit within 1 tile of the line is pushed 1 tile away from it | 2 tiles | 3 tiles | Tiles |
+| Ironhide | Buff | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally gets +2 AC, through its next turn | Through 2 turns | Through 3 turns | Turns |
+| Granite Guard | Restore | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | An ally restores 1d6 Physical Armor | 1d8 | 1d10 | Armor |
+| Earth Mantle | Buff | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | An ally's Physical Armor can go 50% over its max, and it restores 1d4, through its next turn | 1d6 | 1d8 | Armor |
+| Stoneform | Guard | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 | An ally takes half damage until its next turn, but can't walk on that turn | Within 5 | Within 6 | Range |
+| Petrify | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | 1d6. Spends every Fracture: Petrified I at 1-2, II at 3-4, III at 5 | 1d8 | 1d10 | Damage |
+| Sink | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | 1d6. Spends every Fracture: Sunk I at 1-2, Sunk II at 3 or more | 1d8 | 1d10 | Damage |
+
+- **The open points:** Overhang uses the screen the Windwalker's Wind Wall already has (ranged attacks through it have Disadvantage), so it is cover only in that sense. Stone blocks sight through the same hook Fogbank uses. Raised ground and Collapse change height through a surface, as Thermal does, not the map: the map's height comes back when the channel ends. Granite Guard refills Armor; Earth Mantle lets it go over the max. Stoneform keeps the turn (Encase takes it).
+- **Statuses** (`docs/backlog/statuses.md`): Petrified I / II / III, Sunk I / II, Ironhide, Earth Mantle, Stoneform, and stone as channeled ground.
+- **The old skills:** Stone Skin would be cut (Ironhide and Stoneform cover it). Stone Fist (Garth's) and Mudslide (a hybrid) stay.
+
 ## Bench
 
 Trench, Rubble Field (walking costs 1 more AP, both sides; close to the Tidecaller's Undertow), Stone Ring (around an ally), Bunker (around yourself), Pillar Push, Fortify (Armor for allies next to your stone; close to Granite Guard), Bedrock, Mountain Stance, Settle, Crumble (close to Pierced), Weighed Down (close to Heavy), Tremor Step, Landslide Shield, Stone Echo, Sink Ground (lower a 2x2).

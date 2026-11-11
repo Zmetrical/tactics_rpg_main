@@ -62,7 +62,7 @@ Inside each discipline, skills belong to an archetype (`scripts/skills/disciplin
 | | Tremor | Earthshaper | Rubble and stone: shape the grid, harden allies |
 | | | Quakebreaker | Quakes and Fracture: break the ground and the casters on it |
 
-Every discipline has two archetypes (the magic schools got their second on 2026-11-07). "Assassin" is both a class (the Scout's promotion) and a Rogue archetype: say which is meant. The archetypes' skills are listed in `docs/combat/skill_design.md`, guideline 1 and "Skills in the game".
+Every discipline has two archetypes (the magic schools got their second on 2026-11-07). "Assassin" is both a class (the Scout's promotion) and a Rogue archetype: say which is meant. The archetypes' skills are listed in `docs/combat/skill_list.md`.
 
 How the two kinds of choice combine: a Fighter who promotes to Knight and leans Sentinel plays differently from one who promotes to Champion and leans Vanguard. Each pairing should be a real way to play (rule 3 of "Designing a class"). There is no "Bruiser" archetype: the closest are the Vanguard, and the brawler enemy AI role.
 

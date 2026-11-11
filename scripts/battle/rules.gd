@@ -318,7 +318,7 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 	if is_attack:
 		for id: StringName in Tuning.ADV_VS_STATUSES:
 			if target.has_status(id):
-				lines.append("Advantage: target is %s" % String(id).capitalize())
+				lines.append("Advantage: target is %s" % Tuning.status_name(id))
 	if not is_equal_approx(matchup_mult(attacker, target, ability), 1.0):
 		lines.append("Strong: %s vs %s +%d%%" % [Weapons.type_name(weapon.weapon_type), Weapons.armor_name(target.armor_type), roundi((Weapons.MATCHUP_MULT - 1.0) * 100.0)])
 	var energy := energy_line(attacker, target, ability)
@@ -341,7 +341,7 @@ static func explain(attacker: Unit, target: Unit, ability: Ability, all_units: A
 		if attacker.height - target.height <= -1:
 			lines.append("Disadvantage: uphill")
 		if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
-			lines.append("Disadvantage: target obscured")
+			lines.append("Disadvantage: target %s" % Tuning.status_name(&"obscured"))
 		if ability.range_tiles > 1 and not ability.reach:
 			for u: Unit in all_units:
 				if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:

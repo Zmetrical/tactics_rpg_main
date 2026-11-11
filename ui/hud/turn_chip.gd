@@ -24,7 +24,7 @@ func set_entry(unit: Unit, marker_text: String) -> void:
 	_show_hp_strip(float(unit.hp) / maxf(float(unit.max_hp), 1.0))
 
 ## One strip per chip: the bag's tabs call set_entry() again on every refresh.
-func _show_hp_strip(ratio: float) -> void:
+func _show_hp_strip(ratio: float) -> void:	
 	if _hp_fill == null:
 		var back := ColorRect.new()
 		back.color = Palette.INK_LIGHT

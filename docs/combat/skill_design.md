@@ -1,6 +1,6 @@
 # Skill design
 
-How to design a skill, what a skill may cost, and every skill the game has. How skills are learned and stored is in `docs/combat/skills.md`. This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
+How to design a skill and what a skill may cost. This file is for designing only: every skill the game has is in `docs/combat/skill_list.md`, and how skills are learned and stored is in `docs/combat/skills.md`. This file collects rules decided elsewhere. Where it disagrees with one of these, that file wins:
 
 - `docs/decisions/combat/2026-11-03-ap-energy-economy.md` and `docs/combat/action_points.md`: AP, Energy and cooldowns.
 - `docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md`: instants and reactions.
@@ -59,11 +59,25 @@ Only what `SkillDef` already has, unless a new field is agreed (`docs/combat/ski
 
 Owner's rules of 2026-11-08, set with the Vanguard rework. `docs/backlog/vanguard_skills.md` is the worked example: read it before designing a skill set.
 
-- **Only a stack payoff puts a negative status on,** in every archetype. Every other skill may read a status (Lunge's bonus against Restrained), but never puts one on. A payoff's statuses are set by how many stacks it spends, in a stack table on its row. The ground and items still put statuses on as before (water makes Wet, an item's hits make Rusted). A skill that wants a status without stacks lays the ground that gives it. Buffs on allies are positive statuses and are not limited.
+- **Only a stack payoff puts a negative status on,** in every archetype. Every other skill may read a status (Lunge's bonus against Restrained I), but never puts one on. Statuses are named with their tier (Restrained I, Slow II, Stunned III; `docs/combat/status_design.md`, rule 1). A payoff's statuses are set by how many stacks it spends, in a stack table on its row. The ground and items still put statuses on as before (water makes Wet, an item's hits make Rusted), and so does a channeled surface (rule 8). Buffs on allies are positive statuses and are not limited.
 - **A skill does what its idea says, and no more.** Don't add a rider, a bonus or a second effect to make it worth its cost. A plain skill is fine; the player is underpowered on purpose (`docs/direction/power_budget.md`).
 - **A tier upgrades one thing.** Each tiered skill names the one number its tiers raise: its damage, or its tiles, targets, range or reach. Kinetic Blast's tiers raise the share the units behind take, not that and the area too. Tier 3 adds nothing tier 2 lacks except a bigger number of the same thing.
 - **A tier never changes the status.** The stacks spent decide it, never the tier, so a tier never buys a Stun.
 - **Tier costs:** +1 Energy a tier. A weapon strike's Base costs 0 Energy and earns Energy like a weapon attack; its tiers cost 1 and 2 and earn none.
+
+### 8. Ground is channeled
+
+Owner's design of 2026-11-08 (`docs/decisions/combat/2026-11-08-channeled-ground.md`). A charged skill waits before it lands; a Ground skill lasts after it lands. Both show on the tick timeline.
+
+- **A Ground skill is a channel.** Its surface lasts while the caster channels, up to a set number of ticks, then is gone. The tier raises the number of ticks.
+- **Other skills may channel too** (2026-11-09, for the owner's Thunder Orb). Every rule below holds for them; a Ground skill always channels.
+- **While channeling, the caster can't act:** no attacks, spells, item actives, reactions or Instants. It can still walk. It may stop channeling at the start of its own turn and act normally.
+- **The channel breaks** when the caster dies, or is Stunned III or Silenced III. Reaching the caster is the enemy's answer.
+- **One channel at a time** per caster.
+- **Bound skills are the exception to "can only walk"** (owner, 2026-11-09). A Bound skill can be used only while you channel, starts from a tile of your own channeled surface (its range counts from there), and doesn't break the channel. A Bound Instant can be used as a reaction while you channel; other reactions and Instants still can't. Bound is water's way of attacking first; other schools may get Bound skills later.
+- **Ground affects both sides.** What a surface does depends on the surface. Damage is a small fixed amount, 1d4 at most, because a Ground skill shapes where units go. A unit standing in it may have the surface's own tier I status (Wet I in water, Obscured I in smoke).
+- **Every duration is in ticks,** map ground included.
+- **No traps.** A surface is there for everyone to see from the moment it lands.
 
 ## Skill categories
 
@@ -76,9 +90,9 @@ Owner's criteria of 2026-11-07. Every skill has **one category**, which is its j
 | **Weapon strike** | Damage through the wielded weapon: its dice, form and condition, plus a twist | Lunge, Haymaker, Kinetic Blast | AP and cooldown, 0 Energy; earns Energy |
 | **Spell** | Magic damage with its own dice, reading the ground | Flame Arc, Glacial Spike | AP and Energy |
 | **Displacement** | Moves other units, mostly enemies: push, pull, drag, throw, shove, or an ally into place | Chain Drag, Explosive Breach, Hip Toss, Anchor Toss | Energy, tiers |
-| ~~Impairment~~ | **Retired 2026-11-08** (rule 7): putting a bad status on is a stack payoff's job. Its skills become stack payoffs, or lay ground that gives the status | Was: Hamstring, Stagger, Death Mark | |
+| ~~Impairment~~ | **Retired 2026-11-08** (rule 7): putting a bad status on is a stack payoff's job. Its skills become stack payoffs | Was: Hamstring, Stagger, Death Mark | |
 | **Stack payoff** | Spends Armor Shred or Fracture for a status, by its stack table (rule 7) | Break Open, Skullsplitter, Haymaker | Cooldown, and the stacks it spends |
-| **Ground** | Makes, changes or uses a surface; traps | Oil Flask, Drench, Briar Trap | Energy |
+| **Ground** | Makes a surface by channeling it (rule 8): it lasts while the caster channels, then is gone. No traps | Wall of Flame (example) | Energy, and the caster's turns while it channels |
 | **Mobility** | Moves yourself: leap, dash, step, slip away | Pounce, Overrun | Energy |
 | **Restore** | Heals, refills Armor or Barrier, cleanses | Mend, Brace, Cleanse | Energy, cooldown |
 | **Buff** | A good status or stat mods on yourself or an ally | Battle Hymn, Stone Skin | Energy |
@@ -100,6 +114,7 @@ The examples show the idea; a skill may fit a category without matching one of t
 | Charged | Lands some ticks later, so the enemy sees it coming |
 | Tiered | Tier 2 and 3 for +1 Energy each. Each tier raises the skill's one named number, and never changes its status (rule 7) |
 | Instant | Also usable as a reaction |
+| Bound | Usable only while you channel, starting from a tile of your channeled surface, and doesn't break the channel (rule 8). "Bound, Instant" is also usable as a reaction while you channel |
 | Hybrid | Two categories in one skill. It pays both ways: Energy, and smaller damage than a pure weapon strike |
 
 ### Archetype profiles
@@ -125,24 +140,47 @@ Work through these in order. Each one is a question to answer in the skill's row
 
 A skill does its archetype's job, so two skills from different archetypes play differently. The jobs come from `scripts/skills/discipline.gd`, in the game's terms. The job is the rule. "What it plays with" is what the archetype uses today, not a limit: a new skill may bring a new tool, as long as it does the job.
 
-| Discipline / archetype | Its job | What it plays with | Built today |
-|---|---|---|---|
-| Warrior / Vanguard | Go in first: reach a target, hit an area, start the Armor Shred | Reach, area, Restrained, leaps, Slowed | Lunge, Hamstring, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter |
-| Warrior / Sentinel | Hold a tile: answer attacks, open the enemy for allies, refill an ally's Armor | CON, Exposed, Armor, pushes, Challenged, turn order | Shove, Anchor Smash, Stagger, Pin Down, Punish, Challenge, Take the Place, Counter Cut, Brace |
-| Rogue / Assassin | Burst one target from the right spot | The weapon's condition, Exposed | Backstab, Death Mark |
-| Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away | Skirmish Cut, Sidearm Shot, Opening Slash |
-| Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions | Aimed Shot, Headshot, Pin Shot |
-| Ranger / Pathfinder | Control the grid: where enemies can stand and walk | Traps, oil, Restrained | Snare Shot, Briar Trap, Oil Flask |
-| Tempest / Thunderer | Lightning through water, and chains of it | Lightning, water, charge | Static Field, Spark, Storm Surge |
-| Tempest / Windwalker | Wind and smoke: pushes, moving, the longest reach | Wind, smoke, range | Gale Lance |
-| Torrent / Tidecaller | Soak targets Wet, shield allies with Barrier | Wet, water, Barrier | Drench, Water Ward, Frost Dart |
-| Torrent / Frostbinder | Ice and cold: finish what is Wet | Cold, ice, payoffs against Wet | Glacial Spike, Ice Shard |
-| Cinder / Firebrand | Close-range fire: sweeping arcs and flame around you | Fire, area, allies in the way | Flame Arc, Flash, Ember Lash |
-| Cinder / Pyromancer | Fire on the ground: through oil, spreading, burning tiles | Fire, oil, charge | Pyre Burst, Cinder Dart, Steam Burst |
-| Verdant / Mender | Heals, Cleanse and buffs for allies | Healing, Cleanse, buffs | Mend, Cleanse, Battle Hymn, Soft Mend |
-| Verdant / Thornweaver | Brambles and vines: Restrain and hold the ground | Brambles, Restrained | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
-| Tremor / Earthshaper | Rubble and stone: shape the grid, harden allies | Rubble, buffs | Stone Skin, Stone Fist, Mudslide |
-| Tremor / Quakebreaker | Quakes and Fracture: break the ground and the casters on it | Fracture, area, charge | Seismic Jolt, Rending Quake, Ground Snap |
+**Each archetype has an identity: the idea a skill is designed toward** (owner, 2026-11-08). It is a role in a team fight, borrowed from team-fight games, and it is a way to think, not a description to copy onto a card or a rule to check against. Ask "would this archetype do this?" and take the role's verbs (engage, peel, catch, poke, finish), never another game's abilities. The game's own rules still decide what a skill may do: no wide tier 3 statuses, no invulnerability past the 40% damage cut, and "escaping before the enemy reacts" means acting and walking away in the same turn.
+
+Every archetype has its own identity, never shared: two archetypes may share a role (two bursts, two utilities), but each row says what sets it apart from the nearest one. One row per archetype, the full list.
+
+| Discipline / archetype | Identity | Unlike its nearest |
+|---|---|---|
+| Warrior / Vanguard | The engager and diver: starts the fight and drags enemies where it wants them | The Sentinel waits for the fight; the Vanguard starts it |
+| Warrior / Sentinel | The warden: peels for allies, takes their hits, punishes enemies that come close | The Vanguard moves enemies; the Sentinel moves itself in front of them |
+| Rogue / Assassin | In and out: kills one fragile target from the right spot, then gets away | The Skirmisher hits every turn; the Assassin waits for the one hit that counts |
+| Rogue / Skirmisher | Hit-and-run: cheap hits every turn, never standing still. Open: the duelist reading | The Assassin picks one target; the Skirmisher wears down whoever is near |
+| Ranger / Deadeye | The marksman: stays put and deals high damage | The Pathfinder moves to win; the Deadeye wins by not moving |
+| Ranger / Pathfinder | Mobility and peeling: never stays in one place, and keeps enemies off its allies | The Windwalker moves others; the Pathfinder moves itself and shoots enemies off its allies |
+| Tempest / Thunderer | Burst across many: lightning that chains from enemy to enemy. Water and smoke carry it farther, but it is not a water or air school | The Frostbinder bursts one target; the Thunderer bursts a group |
+| Tempest / Windwalker | Utility: moves units with wind and hides them in smoke | The Pathfinder moves itself; the Windwalker moves everyone else |
+| Torrent / Tidecaller | The protector through water: shields allies with Barrier and soaks enemies Wet for others | The Mender heals HP; the Tidecaller prevents the damage, and sets up |
+| Torrent / Frostbinder | Burst on one: finishes the target that is Wet | The Thunderer spreads; the Frostbinder focuses |
+| Cinder / Firebrand | The radiant battlemage: stands in the fight, glowing. Glare blinds enemies facing it, heat flashes burn around it, and its light clears smoke (owner, 2026-11-09) | The Pyromancer is fire on the ground, from afar; the Firebrand is light around itself, up close |
+| Cinder / Pyromancer | The burner: fire that spreads over the ground, damage over time, and combustion that cashes the burning in at once (owner, 2026-11-09) | The Firebrand is light up close; the Pyromancer is fire that keeps burning |
+| Verdant / Mender | The enchanter: heals, cleanses and buffs | The Tidecaller shields before the hit; the Mender mends after it |
+| Verdant / Thornweaver | The catcher: roots one enemy in vines and holds it for the party | The Earthshaper blocks the way; the Thornweaver grabs the unit |
+| Tremor / Earthshaper | Terrain and disengage: raises stone to block paths and hardens allies | The Quakebreaker breaks the ground; the Earthshaper builds it |
+| Tremor / Quakebreaker | The caster-breaker: quakes that tear the ground and Fracture the casters on it | The Thunderer kills groups; the Quakebreaker silences the enemy's magic |
+
+| Discipline / archetype | Its job | What it plays with |
+|---|---|---|
+| Warrior / Vanguard | Go in first: reach a target, hit an area, start the Armor Shred | Reach, area, Restrained, leaps, Slowed |
+| Warrior / Sentinel | Hold a tile: answer attacks, open the enemy for allies, refill an ally's Armor | CON, Exposed, Armor, pushes, Challenged, turn order |
+| Rogue / Assassin | Burst one target from the right spot | The weapon's condition, Exposed |
+| Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away |
+| Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions |
+| Ranger / Pathfinder | Mobility and peeling: keep moving, and keep enemies off its allies | Its own movement, shots at enemies that close in, Overwatch |
+| Tempest / Thunderer | Lightning and chains of it | Lightning and chains; it interacts with water and smoke but doesn't make them (owner, 2026-11-09) |
+| Tempest / Windwalker | Wind and smoke: pushes, moving, the longest reach | Wind, smoke, range |
+| Torrent / Tidecaller | Soak targets Wet, shield allies with Barrier | Wet, water, Barrier |
+| Torrent / Frostbinder | Ice and cold: finish what is Wet | Cold, ice, payoffs against Wet |
+| Cinder / Firebrand | Radiance around you: glare, heat flashes, light that clears smoke | Light, facing, smoke and Obscured, allies facing it (`docs/decisions/combat/2026-11-09-firebrand-radiance.md`) |
+| Cinder / Pyromancer | Spreading fire, burning tiles, damage over time, combustion | Fire, oil, Burning, channeled fire, charge |
+| Verdant / Mender | Heals, Cleanse and buffs for allies | Healing, Cleanse, buffs |
+| Verdant / Thornweaver | Brambles and vines: Restrain and hold the ground | Brambles, Restrained |
+| Tremor / Earthshaper | Rubble and stone: shape the grid, harden allies | Rubble, buffs |
+| Tremor / Quakebreaker | Quakes and Fracture: break the ground and the casters on it | Fracture, area, charge |
 
 The blurbs also name jobs with no skill yet, because the effect isn't built: Sentinel's intercepts (Challenge is its taunt), Assassin's stealth, Skirmisher's vaults and shoves, Pathfinder's Overwatch, Tempest's updrafts, Tremor's pillars. Windwalker and Frostbinder have the fewest skills (owner's second archetypes of 2026-11-07), so they come first when the Mage line's set is redone. A skill for one of these needs the effect first ("The rules", rule 4).
 
@@ -155,7 +193,7 @@ Before the numbers, write the question the skill asks. If the answer is always "
 | Where do I stand? | Backstab: behind the target, for the Dagger's condition |
 | Who do I hit? | Death Mark: which enemy the party should finish |
 | How close are my allies? | Flame Arc: it burns them too |
-| Where will they be later? | Briar Trap: it springs a few ticks after it is laid |
+| Where will they be later? | Pyre Burst: it lands 6 ticks after it is cast |
 | What ground is there? | Static Field: everyone in the water joined to the tile |
 | What did we set up? | Glacial Spike: was the target made Wet first? |
 
@@ -236,7 +274,7 @@ Adapted from `docs/inventory/item_design.md` rule 6. A rank 2, hybrid or 3-Energ
 | It pairs | It is a setup or a payoff (guideline 3) | Drench and Glacial Spike | A skill that sets up nothing and spends nothing |
 | Nothing is strictly better | It beats its neighbours somewhere, by cost, range, area or roll | Aimed Shot (cheap, 8 range) against Headshot (3 Energy, 2d8) | Same cost, more damage |
 | It has a cost | Guideline 4: a power lever paid with a cost lever | Pyre Burst: 3 Energy, a charge, and allies burn | A big area for 0 Energy and cooldown 1 |
-| The enemy can see it | Its lock, its ground and its status show on the board and in the forecast | Briar Trap's tile | A hidden effect |
+| The enemy can see it | Its lock, its ground and its status show on the board and in the forecast | Pyre Burst's locked tile | A hidden effect |
 | The AI can use it | `ai_brain.gd` can score it, so enemies with it play it | Every catalog skill today | An effect the brain can't score |
 
 ### 9. The card
@@ -255,176 +293,6 @@ The player is underpowered on purpose, and a skill is one of the pieces a combin
 - **It never skips a mechanic** (`power_budget.md` rule 3): no damage straight to HP, no sure hit on big dice, no tier 3 status without 5 stacks or a combination, no Energy made without hitting.
 - **A skill with an item hook** (Ember Edge, Spellsurge Crown, Overwound Spring, Spectrum Prism...) is checked with that item in its worst case, as in `power_budget.md` rule 5.
 - **Numbers to start from:** the catalog pattern in guideline 4 and the scale table in `docs/combat/stats_design.md` section 6.
-
-### Where the catalog falls short today
-
-Read against this guide on 2026-11-07, to fix when skills are next tuned:
-- **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). Haymaker is a plain big hit on purpose: its question is "do I have Advantage?" They read the weapon's condition, but nothing else asks a question.
-- **Put a status on without being a stack payoff (rule 7, 2026-11-08):** Hamstring, Shockwave Slam, Pin Down, Shield Bash (Restrained or Exposed); Death Mark (Exposed); Snare Shot, Briar Trap, Thorn Volley (Restrained); Drench, Frost Dart, Steam Burst (Wet); Thorn Lash, Mudslide (Restrained). Each becomes a stack payoff, lays ground that gives the status (Drench making water, as the ground already makes Wet), or loses the status. Anchor Smash and Vine Snare already spend stacks.
-- **Fixed in the Warrior rework (2026-11-07):** Leaping Strike became Lunge (a Restrained payoff), Iron Rebuke was cut, Pounce really leaps, and the Sentinel got Challenge and Take the Place as protector skills.
-
-## Skills in the game
-
-Every skill in `SkillCatalog._rows()` (`scripts/skills/skill_catalog.gd`), read from the code on 2026-11-07, after the Fighter line's rework (`docs/decisions/combat/2026-11-07-warrior-skills.md`). When this list and the code disagree, the code wins: fix this list. Numbers are first-pass values.
-
-How to read the columns:
-- **Needs:** the discipline ranks to learn it, then a named recruit for a personal skill, then the weapons it needs wielded. MELEE is Sword, Spear, Axe or Mace. BLADES is Dagger or Sword. LIGHT is Dagger, Bow or Crossbow. SHOTS is Bow or Crossbow. Magic needs no weapon.
-- **Area:** the radius around the target tile. 0 is the target alone.
-- **Lands:** "now", or the ticks a charged skill waits (ceil(100 / charge speed)).
-- **Roll:** Attack is d20 against AC with the named stat. Save is the target's save with the named stat; a passed save halves the damage. Sure hit has no roll.
-- **Consumes stacks:** the skill spends Armor Shred or Fracture for a status tier (`SkillCatalog.CONSUMERS`). Every other damaging skill only builds stacks.
-- **Riders** (Fighter line, `SkillDef`): `push_tiles` pushes straight back (a blocked push bumps for 3), `pull_tiles` pulls toward the user, `spd_down` lowers SPD until the target's next turn starts, `challenges` puts on Challenged, `swaps` trades tiles with an ally in a clear line, `leaps` lands next to the target first. They land only on a hit that wasn't missed or saved.
-- **Instant:** also usable as a reaction, at 1 AP more.
-
-### Warrior / Vanguard (STR)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Lunge | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 3 | 0 | now | Attack (STR) | 1d8 phys | Strikes an enemy up to 3 tiles away for damage. Builds Armor Shred. A Restrained target takes 25% more. |
-| Hamstring | 1 Warrior, MELEE | 1 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cuts at the legs for damage. The target is Restrained for 1 turn, so attacks against it have Advantage. |
-| Shockwave Slam | 2 Warrior, MELEE | 2 | 2 | 3 | 2 | 2 | 1 | now | Save (DEX) | 2d6 phys | Deals damage to every unit within 1 tile of the target. Enemies hit are Restrained for 1 turn. |
-| Pounce | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d8 phys | Leaps to a free tile next to an enemy up to Move - 1 tiles away, over units and gaps, with no opportunity attacks, then strikes for damage. Builds Armor Shred. |
-| Break Open | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 1 | 0 | now | Attack (STR) | 1d4 phys | Cracks the guard for damage. Spends Shred on a status: consume. |
-| Haymaker | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 2d6 phys | Accuracy 60. A huge swing for damage. |
-| Run Down | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 3 | 0 | now | Attack (STR) | 1d10 phys | Hunts an enemy up to 3 tiles away for damage. A Slowed target takes 40% more. |
-| Skullsplitter | 2 Warrior, MELEE | 2 | 3 | 4 | 3 | 1 | 0 | now | Attack (STR) | 2d8 phys | Accuracy 65. A devastating blow for damage. Spends Shred on a status: consume. |
-
-### Warrior / Sentinel (STR)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Shove | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Shoves the target 1 tile straight back for damage. If it can't move, it takes 3 more. |
-| Anchor Smash | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | A crushing blow for damage. The target is Exposed for 1 turn. Spends Shred on a status: consume. |
-| Stagger | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d6 phys | A jarring blow for damage. The target's SPD is 3 lower until its next turn starts, so it acts later. |
-| Pin Down | 2 Warrior, MELEE | 2 | 1 | 3 | 2 | 1 | 0 | now | Attack (CON) | 1d6 phys | Pins the target under your weight for damage. It is Restrained for 2 turns, so attacks against it have Advantage. Damage scales with CON. |
-| Punish | 2 Warrior, MELEE | 2 | 1 | 2 | 2 | 1 | 0 | now | Attack (STR) | 1d10 phys | Punishes an opening for damage. An Exposed target takes 25% more. |
-| Challenge | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | An enemy within 3 tiles is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time. |
-| Take the Place | 2 Warrior, MELEE | 1 | 1 | 3 | 2 | 3 | 0 | now | Sure hit |  | Swaps places with an ally within 3 tiles in a clear line. Neither draws opportunity attacks. |
-
-### Rogue / Assassin (DEX)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Backstab | 1 Rogue, BLADES | 2 | 1 | 2 | 1 | 1 | 0 | now | Attack (DEX) | 2d6 phys | A precise strike for damage. Your weapon's Advantage condition applies. |
-| Death Mark | 2 Rogue, LIGHT | 1 | 1 | 3 | 2 | 4 | 0 | now | Attack (DEX) | 1d4 phys | Marks an enemy up to 4 tiles away for damage. The target is Exposed for 2 turns, so attacks against it have Advantage. |
-
-### Rogue / Skirmisher (DEX)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Skirmish Cut | 1 Rogue, BLADES | 2 | 0 | 1 | 1 | 1 | 0 | now | Attack (DEX) | 1d6 phys | A quick cut for damage. |
-| Sidearm Shot | 2 Rogue, LIGHT | 2 | 1 | 2 | 2 | 4 | 0 | now | Attack (DEX) | 1d6 phys | Accuracy 70. A mid-range shot for damage. |
-
-### Ranger / Deadeye (DEX)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Aimed Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 8 | 0 | now | Attack (DEX) | 1d10 phys | A steady shot up to 8 tiles for damage. Your weapon's Advantage condition applies. |
-| Headshot | 2 Ranger, SHOTS | 2 | 3 | 4 | 3 | 7 | 0 | now | Attack (DEX) | 2d8 phys | Accuracy 65. A devastating shot for damage. |
-
-### Ranger / Pathfinder (DEX)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Snare Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 6 | 0 | now | Attack (DEX) | 1d4 phys | A pinning shot for damage. The target is Restrained for 1 turn. |
-| Briar Trap | 2 Ranger, LIGHT | 2 | 1 | 3 | 2 | 5 | 1 | 4 ticks | Save (DEX) | 1d8 phys | Lay a trap on a tile. It springs after a short delay, dealing damage to every unit within 1 tile, who are then Restrained for 1 turn. |
-| Oil Flask | 1 Ranger, LIGHT | 1 | 0 | 2 | 1 | 5 | 1 | now | Sure hit | 1d4 phys | Leaves oil. Throws oil over every tile within 1 of the target for damage. Oil slows, and fire races through it. |
-
-### Tempest (INT)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Gale Lance | 1 Tempest | 2 | 1 | 1 | 1 | 9 | 0 | 5 ticks | Save (DEX) | 2d6 magic | Leaves wind. A long-range lance of wind for damage. |
-| Static Field | 2 Tempest | 2 | 1 | 2 | 2 | 7 | 1 | 7 ticks | Save (DEX) | 1d8 magic | Leaves lightning. Charges a tile, then deals damage to every unit within 1 tile, and to every unit in water joined to it. |
-
-### Torrent (INT)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Drench | 1 Torrent | 1 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Leaves water. Soaks an enemy for damage and leaves water on its tile. Wet for 2 turns. |
-| Glacial Spike | 2 Torrent | 2 | 2 | 3 | 3 | 6 | 0 | 8 ticks | Save (DEX) | 3d8 magic | Leaves cold. Hurls a spike of ice for damage. A Wet target takes 50% more, which shatters Magic Barrier. |
-
-### Cinder (INT)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Flame Arc | 1 Cinder | 2 | 0 | 1 | 1 | 2 | 1 | now | Save (DEX) | 2d6 magic | Leaves fire. A sweep of flame within 2 tiles, dealing damage to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too. |
-| Pyre Burst | 2 Cinder | 2 | 3 | 4 | 3 | 3 | 2 | 6 ticks | Save (DEX) | 3d6 magic | Leaves fire. Ignites a tile, then deals damage to every unit within 2 tiles. Allies and the caster are caught too. |
-
-### Verdant (WIS)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Thorn Lash | 1 Verdant | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | A whip of thorns for damage. The target is Restrained for 1 turn. |
-| Vine Snare | 2 Verdant | 2 | 2 | 3 | 2 | 5 | 1 | now | Save (STR) | 1d8 magic | Leaves brambles. Vines burst up under every unit within 1 tile, dealing damage and Restraining enemies for 2 turns. |
-| Mend | 1 Verdant | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Restores damage HP to an ally within 4 tiles. |
-| Cleanse | 2 Verdant | 2 | 2 | 3 | 2 | 4 | 0 | now | Sure hit | 1d4 magic | Restores damage HP to an ally within 4 tiles and removes Exposed, Restrained, Wet, Obscured, Stunned and Silenced. |
-
-### Tremor (WIS)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Seismic Jolt | 1 Tremor | 2 | 0 | 1 | 1 | 6 | 1 | now | Sure hit | 2d4 magic | A jolt through the ground, dealing damage to every unit within 1 tile. Magical damage builds Fracture. |
-| Rending Quake | 2 Tremor | 2 | 3 | 4 | 3 | 5 | 2 | 8 ticks | Save (CON) | 2d6 magic | Leaves rubble. A localized quake that lands after a short delay, dealing damage to every unit within 2 tiles. Heavy Fracture. |
-
-### Personal (one named recruit each, `data/run/recruits.gd`)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Shield Bash | 1 Warrior, Bram only, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d8 phys | Bram's bash for damage. The target is Exposed for 1 turn. |
-| Wide Cut | 1 Warrior, Hild only, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Hild drives the target 2 tiles straight back for damage. If it can't move the full way, it takes 3 more. |
-| Quick Shot | 1 Ranger, Wren only, SHOTS | 2 | 0 | 1 | 1 | 6 | 0 | now | Attack (DEX) | 1d6 phys | Wren's fast shot for damage. |
-| Low Stab | 1 Ranger, Tam only, BLADES | 2 | 0 | 1 | 1 | 1 | 0 | now | Attack (DEX) | 1d8 phys | Tam's low strike for damage. |
-| Cinder Dart | 1 Cinder, Sera only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Sera's dart of fire for damage. |
-| Frost Dart | 1 Torrent, Odo only | 2 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Odo's dart of cold for damage. Wet for 1 turn. |
-| Soft Mend | 1 Verdant, Lume only | 1 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Lume restores damage HP to an ally within 3 tiles. |
-| Stone Fist | 1 Tremor, Garth only | 2 | 0 | 2 | 1 | 1 | 0 | now | Sure hit | 1d8 magic | Leaves rubble. Garth's blow for damage, leaving rubble. |
-| Hook Cut | 1 Warrior, Bracken only, MELEE | 2 | 0 | 2 | 1 | 2 | 0 | now | Attack (STR) | 1d8 phys | Bracken's hooked cut for damage. The enemy is pulled 1 tile toward you, if the tile is free. |
-| Snap Shot | 1 Ranger, Ness only, SHOTS | 1 | 0 | 1 | 1 | 5 | 0 | now | Attack (DEX) | 1d4 phys | Ness's light shot for damage. |
-| Ember Lash | 1 Cinder, Ivo only | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Leaves fire. Ivo's lash for damage, leaving fire. |
-| Thorn Touch | 1 Verdant, Mor only | 1 | 0 | 2 | 1 | 2 | 0 | now | Sure hit | 1d4 magic | Leaves brambles. Mor's touch for damage, leaving brambles. |
-
-### Hybrids (ranks in two disciplines; the first sets the stat)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Steam Burst | 2 Cinder, 1 Torrent | 2 | 2 | 3 | 2 | 5 | 1 | 6 ticks | Save (DEX) | 2d8 magic | Leaves smoke. Fire meets water: scalds every unit within 1 tile of a charged tile for damage. Wet for 1 turn. |
-| Storm Surge | 2 Tempest, 1 Torrent | 2 | 2 | 3 | 2 | 7 | 0 | 5 ticks | Save (DEX) | 2d6 magic | Lightning through water: strikes one target for damage. A Wet target takes 50% more. |
-| Mudslide | 2 Tremor, 1 Torrent | 2 | 2 | 3 | 2 | 5 | 1 | now | Save (STR) | 1d8 magic | Earth and water: a surge of mud dealing damage to every unit within 1 tile. Enemies hit are Restrained for 1 turn. |
-| Thorn Volley | 2 Ranger, 1 Verdant, SHOTS | 2 | 1 | 3 | 2 | 6 | 0 | now | Attack (DEX) | 1d8 phys | A shot wrapped in vines for damage. The target is Restrained for 1 turn. |
-
-### Instants (also reactions)
-
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Opening Slash | 1 Rogue, BLADES | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A cut into an opening for damage. Spends Shred on a status: consume. |
-| Pin Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 5 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A fast shot up to 5 tiles for damage. |
-| Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
-| Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
-| Counter Cut | 1 Warrior, MELEE | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (STR) | 1d6 phys | Instant. A quick answering blow for damage. |
-| Ice Shard | 1 Torrent | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | Instant. A shard of ice up to 4 tiles for damage. |
-| Thorn Flick | 1 Verdant | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. A flick of thorns up to 3 tiles for damage. |
-| Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
-| Brace | 1 Warrior, MELEE | 2 | 1 | 3 | 1 | 2 | 0 | now | Sure hit |  | Instant. An ally within 2 tiles restores 6 Armor, up to its max. |
-| Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |
-| Battle Hymn | 1 Verdant | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn. |
-| Stone Skin | 1 Tremor | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 CON and WIS mods through its next turn. |
-
-### Not in the catalog
-
-The full list of actions a unit has outside the skill catalog.
-
-| Action | Rule | Where |
-|---|---|---|
-| Weapon attack | Each family's own attack and form | `docs/combat/weapon_design.md` |
-| Staff basic spell | A free basic spell of the staff's school, range 4. Costs no Energy, and earns it | `Weapons.STRIKES` |
-| Dash | 1 AP. Run in a straight line, up to Move tiles, once a turn. Draws opportunity attacks | `scripts/battle/opportunities.gd` `MOVE_TEXT` |
-| Jump | 1 AP. Leap up to 2 tiles over units, gaps and ground, and one level higher than walking. Draws no opportunity attacks | Same |
-| Disengage | 1 AP. No opportunity attacks against you for the rest of the turn | Same |
-| Pass Energy | 0 AP. Give a pip to an ally anywhere, into its Borrow slot | Same |
-| Scene opportunity | 2 AP, from beside the object, at most one per scene. Enemies use them too | `docs/features.md`, "Ground" |
-| Item actives | The item's own AP and cooldown | `docs/inventory/item_design.md` |
-| Aeromancy sample spells | Chain Arc, Thunder, Bolt, Surge. Off in real play | `docs/combat/spell_system.md` |
 
 ## Skill ideas
 

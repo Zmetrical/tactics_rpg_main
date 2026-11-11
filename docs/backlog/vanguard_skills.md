@@ -1,13 +1,13 @@
 # Backlog: Vanguard skills
 
-Drafted with the owner on 2026-11-07, reworked with the owner's changes of 2026-11-08. **Not built.** The game's Vanguard skills today are in `docs/combat/skill_design.md`, "Skills in the game". Categories and tags follow `docs/combat/skill_design.md`, "Skill categories". The skills, their categories and their effects are the owner's; the tiers and numbers are Claude's proposal, to be checked before building.
+Drafted with the owner on 2026-11-07, reworked with the owner's changes of 2026-11-08. **Not built.** The game's Vanguard skills today are in `docs/combat/skill_list.md`. Categories and tags follow `docs/combat/skill_design.md`, "Skill categories". The skills, their categories and their effects are the owner's; the tiers and numbers are Claude's proposal, to be checked before building.
 
 This is the worked example for designing a skill set (`docs/combat/skill_design.md`, rule 7):
 
 - **Only stack payoffs put a status on.** Every other skill moves, reaches or hits, and may read a status, but never puts one on.
 - **A skill does what its idea says, and no more.** No riders added to make it worth its cost.
 - **A tier upgrades one thing.** Each skill's row names that one number in "Tiers raise".
-- **Statuses come in tiers by name:** Slow I to III, Vulnerable I to III (`docs/combat/status_design.md`, "Slow and Vulnerable"). The same status at the same or a lower tier does nothing; a higher one replaces it.
+- **Statuses come in tiers by name:** Slow I to III, Vulnerable I to III (`docs/backlog/statuses.md`). The same status at the same or a lower tier does nothing; a higher one replaces it.
 
 The Vanguard: melee control and placement. It goes in first, moves the enemy where it wants it, and cashes in the Armor Shred it builds. Profile: primary Displacement and Stack payoff; secondary Weapon strike (Area) and Mobility.
 
@@ -90,13 +90,13 @@ Each rolls the wielded weapon's own dice and bonus, uses its form (the Axe's arc
 
 | Skill | Rank | AP | Energy (Base / T2 / T3) | Cooldown | Memory | Range | Roll | Damage | Tiers raise | Tags |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Lunge | 1 | 2 | 0 / 1 / 2 | 2 | 1 | Weapon's +2 | Attack | Weapon dice | The bonus against Restrained | Tiered |
+| Lunge | 1 | 2 | 0 / 1 / 2 | 2 | 1 | Weapon's +2 | Attack | Weapon dice | The bonus against Restrained I | Tiered |
 | Kinetic Blast | 1 | 2 | 0 / 1 / 2 | 2 | 1 | Weapon's | Attack | Weapon dice | The share the units behind take | Tiered, Area |
 | Delayed Eruption | 2 | 2 | 0 / 1 / 2 | 3 | 2 | 3, radius 1 | DEX save, lands after 6 ticks | Weapon dice | The most die steps | Tiered, Area, Charged |
 
 | Skill | Base | Tier 2 | Tier 3 |
 |---|---|---|---|
-| Lunge | Strikes from 2 tiles farther than your weapon reaches. +25% against Restrained | +35% | +50% |
+| Lunge | Strikes from 2 tiles farther than your weapon reaches. +25% against Restrained I | +35% | +50% |
 | Kinetic Blast | Enemies in the 2 tiles behind the target take 50%. If you walked 2+ tiles this turn, it's 3 tiles | 75% | 100% |
 | Delayed Eruption | Erupts on a tile. One die step up for each enemy beyond the first in the area, at most 2 | At most 3 | At most 4 |
 
@@ -134,14 +134,14 @@ The only Vanguard skills that put a status on. Each spends every Armor Shred sta
 
 | Skill | 1 or 2 stacks | 3 or 4 stacks | 5 stacks |
 |---|---|---|---|
-| Break Open | Vulnerable I | Slow II | Stunned |
+| Break Open | Vulnerable I | Slow II | Stunned III |
 | Skullsplitter | Vulnerable I | Vulnerable II | Vulnerable III |
 | Haymaker | Slow I | Slow II | Slow III |
-| Shockwave Slam, each enemy that fails | Restrained | Slow II | Slow II |
+| Shockwave Slam, each enemy that fails | Restrained I | Slow II | Slow II |
 
 - **Each payoff has its own job.** Break Open stops the target, Skullsplitter opens it for the party's hits, Haymaker pins it where it lands, Shockwave Slam holds a group.
 - **An area never gives a tier 3 status:** Shockwave Slam stops at Slow II, so one skill can't Stun or root several enemies at once.
-- **Vulnerable I and Slow I replace Weakened** for these skills below 3 stacks.
+- **Vulnerable I and Slow I replace Weakened I** for these skills below 3 stacks.
 - **Statuses land on enemies only;** Shockwave Slam's allies take the damage, not the status.
 
 ---
@@ -150,7 +150,7 @@ The only Vanguard skills that put a status on. Each spends every Armor Shred sta
 
 | Skill | Pays off | Set up by |
 |---|---|---|
-| Lunge | Restrained | The Sentinel's pins, Shockwave Slam at 1 or 2 stacks |
+| Lunge | Restrained I | The Sentinel's pins, Shockwave Slam at 1 or 2 stacks |
 | Kinetic Blast | Enemies lined up behind the target | Chain Drag, Part the Sea |
 | Delayed Eruption | A cluster | Explosive Breach's pushes against walls, Chain Drag pulling enemies in |
 | Haymaker | Units in its path, and stacks | Run Down, Chain Drag |
@@ -182,7 +182,7 @@ The only Vanguard skills that put a status on. Each spends every Armor Shred sta
 | Need | Status |
 |---|---|
 | Tiers on every skill: a tier count and per-tier numbers, the tier picked while aiming, the AI picking a tier | New. Tiers exist only on the sample spells today |
-| Slow I, Slow III, Vulnerable I to III, and Slowed renamed Slow II | New (`docs/combat/status_design.md`, "Slow and Vulnerable") |
+| Slow I, Slow III, Vulnerable I to III, and every status named with its tier (Slowed becomes Slow II, Stunned becomes Stunned III) in `ui/inventory/status_text.gd` | New (`docs/backlog/statuses.md`) |
 | A status never stacks with itself; a higher tier replaces it | New |
 | A stack table per payoff, in place of the one cascade every consumer shares today | New. Today `Battle._consume_stacks` gives every consumer the same tiers |
 | A skill that needs stacks on its target to be aimed (Chain Drag, Run Down) | New |

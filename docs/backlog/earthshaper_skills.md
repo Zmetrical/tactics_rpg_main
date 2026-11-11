@@ -1,0 +1,44 @@
+# Backlog: Earthshaper skills
+
+Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_earthshaper.txt`, cut to the best 20. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Earthshaper skills today are Stone Skin, Stone Fist and Mudslide (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+
+The Earthshaper: terrain and disengage. It raises stone to block paths and give high ground, and hardens allies. Unlike the Quakebreaker, it builds the ground.
+
+**How it plays:** it channels stone (a pillar, a wall, a raised patch) and acts from it with Bound skills: spikes, slides, steps and slabs. Height is its main tool: it lifts allies onto high ground and drops enemies off it. It hardens allies with Physical Armor and stone forms, not Magic Barrier, which is the Tidecaller's.
+
+20 ideas, the full list.
+
+| Skill | Tags | Effect |
+|---|---|---|
+| Stone Pillar | Ground | Channel a 1-tile pillar within 4: nothing walks or sees through it. A unit standing on it counts as one height higher |
+| Earthen Wall | Ground | Channel a 3-tile wall: nothing walks or sees through it |
+| Raise Ground | Ground | Channel a 2x2 one height level higher than it was |
+| Overhang | Ground | Channel a stone roof over a 2x2: ranged attacks into it have Disadvantage. Both sides |
+| Spike Up | Spell, Bound | A spike juts from your stone, hitting a unit next to it |
+| Rockslide | Displacement, Bound | Every unit on your raised ground is pushed 1 tile off it, in the direction you choose |
+| Stone Step | Mobility, Bound | Move to any tile of your stone or next to it |
+| Shield Slab | Guard, Bound, Instant | When an ally next to your stone is targeted by a ranged attack, a slab rises: the attack has Disadvantage |
+| Shrapnel | Spell | Break part of your stone: units next to the broken tiles are hit by shards |
+| Boulder | Spell, Charged | A boulder rolls down a line 4 ticks later and hits the first unit it meets, pushing it 1 tile |
+| Collapse | Spell | The tile under an enemy drops one height level, taking away its high ground |
+| Pebble Shot | Spell | Small damage. It earns Energy for the Earthshaper's other skills |
+| Earthen Lift | Displacement | Lift an ally onto an adjacent tile one height higher |
+| Rift | Displacement | Every unit within 1 tile of a chosen line is pushed 1 tile away from it. Splits a fight in two |
+| Ironhide | Buff | An ally gets +2 AC, through its next turn |
+| Granite Guard | Restore | An ally restores 1d6 Physical Armor |
+| Earth Mantle | Buff | An ally's Physical Armor can go 50% over its max until its next turn ends |
+| Stoneform | Guard | An ally takes half damage until its next turn, but can't walk on that turn |
+| Petrify | Stack payoff | Spends Fracture: 1-2 stacks Petrified I, 3-4 Petrified II, 5 Petrified III |
+| Sink | Stack payoff | Spends Fracture: 1-2 stacks Sunk I, 3 or more Sunk II |
+
+## Bench
+
+Trench, Rubble Field (walking costs 1 more AP, both sides; close to the Tidecaller's Undertow), Stone Ring (around an ally), Bunker (around yourself), Pillar Push, Fortify (Armor for allies next to your stone; close to Granite Guard), Bedrock, Mountain Stance, Settle, Crumble (close to Pierced), Weighed Down (close to Heavy), Tremor Step, Landslide Shield, Stone Echo, Sink Ground (lower a 2x2).
+
+## Open
+
+- **Overhang adds cover**, which the game doesn't have today (`docs/combat/status_design.md` notes "the game has no cover"). It needs the owner's yes.
+- **Stone Pillar and Earthen Wall block sight.** The game has no line-of-sight blocking for ranged attacks yet; decide whether stone blocks it.
+- **Raise Ground and Collapse** change a tile's height while the channel lasts. Height today is the map's; it would need to change mid-fight.
+- **Granite Guard and Earth Mantle** both feed Physical Armor; one refills, one goes over the max. Keep both only if both get used.
+- **Stoneform** is close to the Frostbinder's Encase (no damage, loses its turn). Stoneform is softer: half damage, and only walking is lost.

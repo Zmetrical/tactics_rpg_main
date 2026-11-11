@@ -920,7 +920,7 @@ func _test_passives() -> void:
 	_check("Obscured gives Disadvantage", Rules.get_roll_mode(attacker, victim, _strike(1), b.units) == Rules.Mode.DIS)
 	_wear(attacker, _passive(&"ignore_obscured"))
 	_check("the passive ignores Obscured", Rules.get_roll_mode(attacker, victim, _strike(1), b.units) == Rules.Mode.NORMAL)
-	_check("the forecast drops the Obscured line", not " ".join(Rules.explain(attacker, victim, _strike(1), b.units)).contains("Disadvantage: target obscured"))
+	_check("the forecast drops the Obscured line", not " ".join(Rules.explain(attacker, victim, _strike(1), b.units)).contains("Disadvantage: target Obscured I"))
 
 	var mage := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
 	_wear(mage, _passive(&"tier_discount", 1.0))

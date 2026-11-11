@@ -176,8 +176,18 @@ const WEAKENED_RESISTANCE_REDUCTION := 0.10
 const EFFECT_TIER3 := {0: &"stun", 1: &"silence"}          # keyed by StatusCategory
 const EFFECT_TIER2 := {0: &"movement_cripple", 1: &"cast_cripple"}
 const TIER3_TURNS := 2
-## What the player reads for an effect id.
-const EFFECT_NAMES := {&"weakened": "Weakened", &"movement_cripple": "Slowed", &"cast_cripple": "Strained", &"stun": "Stun", &"silence": "Silence"}
+## What the player reads for a negative status id: its name with its tier as a numeral (docs/combat/status_design.md, rule 1).
+const STATUS_NAMES := {
+	&"weakened": "Weakened I", &"rusted": "Rusted I", &"wet": "Wet I", &"obscured": "Obscured I", &"exposed": "Exposed I",
+	&"restrained": "Restrained I", &"challenged": "Challenged I", &"movement_cripple": "Slow II", &"cast_cripple": "Strained II",
+	&"stun": "Stunned III", &"silence": "Silenced III",
+}
+## What the player reads for an effect id the stacks land.
+const EFFECT_NAMES := {&"weakened": STATUS_NAMES[&"weakened"], &"movement_cripple": STATUS_NAMES[&"movement_cripple"], &"cast_cripple": STATUS_NAMES[&"cast_cripple"], &"stun": STATUS_NAMES[&"stun"], &"silence": STATUS_NAMES[&"silence"]}
+
+## A status id's name for the player: the tiered name, else the id capitalised (positive statuses have no tier).
+static func status_name(id: StringName) -> String:
+	return String(STATUS_NAMES.get(id, String(id).capitalize()))
 ## Strained: every ability costs this much more.
 const STRAINED_AP := 1.0
 ## A stun-resistant unit (the boss) loses this much AP instead of its turn.

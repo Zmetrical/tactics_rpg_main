@@ -68,7 +68,7 @@ const CARDS := {
 		Group.RANGED: ["Hitting another enemy keeps half your stacks.", {}],
 		Group.STAFF: ["Stacks come from landed spells only.", {0: "2 stacks when your condition is met."}]},
 	REAPER: {"core": "Each enemy you drop gives +1 damage until the battle ends, up to +4. Your first drop each turn gives back 1 AP. Going Down loses every stack.",
-		Group.LIGHT: ["Each drop gives +1 Move this turn.", {Weapons.Type.SPEAR: "Also +1 reach this turn.", Weapons.Type.DAGGER: "You are also Obscured until your next turn."}],
+		Group.LIGHT: ["Each drop gives +1 Move this turn.", {Weapons.Type.SPEAR: "Also +1 reach this turn.", Weapons.Type.DAGGER: "You are also Obscured I until your next turn."}],
 		Group.HEAVY: ["Each drop adds 1 Armor Shred to the enemy nearest the victim.", {Weapons.Type.AXE: "2 Armor Shred when your condition is met.", Weapons.Type.MACE: "That enemy is also pushed 1 tile."}],
 		Group.RANGED: ["At 3 stacks, +1 range.", {Weapons.Type.BOW: "At 3 stacks, also +10% accuracy.", Weapons.Type.CROSSBOW: "At 3 stacks, you can fire after moving, once per turn."}],
 		Group.STAFF: ["Each stack also gives +5% charge speed.", {}]},
@@ -76,7 +76,7 @@ const CARDS := {
 		Group.LIGHT: ["As the core.", {Weapons.Type.SPEAR: "Arcs reach 4 tiles.", Weapons.Type.DAGGER: "An attack from behind counts as two."}],
 		Group.HEAVY: ["Every second attack that lands stores a charge.", {Weapons.Type.AXE: "Arcs hit every enemy within 2 tiles.", Weapons.Type.MACE: "Each arc pushes its target 1 tile."}],
 		Group.RANGED: ["Arcs reach 4 tiles but deal 4.", {0: "An attack when your condition is met counts as two."}],
-		Group.STAFF: ["Counts landed spells, deals 6, and the targets become Wet.", {0: "A Tempest staff's arcs deal +3 to Wet targets."}]},
+		Group.STAFF: ["Counts landed spells, deals 6, and the targets become Wet I.", {0: "A Tempest staff's arcs deal +3 to Wet I targets."}]},
 	EMBER: {"core": "After you use a skill or spell, your next weapon attack this turn deals +6. Once per turn.",
 		Group.LIGHT: ["That attack costs 1 less AP.", {Weapons.Type.SWORD: "It deals +2 more.", Weapons.Type.SPEAR: "It gets +1 reach.", Weapons.Type.DAGGER: "Your condition counts as met."}],
 		Group.HEAVY: ["That attack adds 1 Armor Shred.", {Weapons.Type.AXE: "2 Armor Shred when your condition is met.", Weapons.Type.MACE: "It also pushes 1 more tile."}],
@@ -112,9 +112,9 @@ const CARDS := {
 		Group.HEAVY: ["+1 per 5 armor, up to +4.", {Weapons.Type.AXE: "+1 more when your condition is met.", Weapons.Type.MACE: "At +3 or more, the attack pushes 1 tile."}],
 		Group.RANGED: ["Only your first attack each turn, but +1 per 4 armor, up to +4.", {Weapons.Type.BOW: "+1 more when your condition is met."}],
 		Group.STAFF: ["Your spells read Magic Barrier instead: +1 per 6, up to +3.", {0: "+1 more when your condition is met."}]},
-	CHALLENGE: {"core": "An enemy your melee weapon attack hits is Challenged until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time.",
+	CHALLENGE: {"core": "An enemy your melee weapon attack hits is Challenged I until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time.",
 		Group.LIGHT: ["30% less instead.", {Weapons.Type.SWORD: "It lasts a turn longer when your condition is met."}],
-		Group.HEAVY: ["A Challenged enemy can't have Advantage against you.", {Weapons.Type.AXE: "Also Challenges an enemy next to you when your condition is met.", Weapons.Type.MACE: "The attack pushes the target 1 tile."}],
+		Group.HEAVY: ["A Challenged I enemy can't have Advantage against you.", {Weapons.Type.AXE: "Also Challenges an enemy next to you when your condition is met.", Weapons.Type.MACE: "The attack pushes the target 1 tile."}],
 		Group.RANGED: ["Works at range, for 20% less.", {Weapons.Type.BOW: "30% less when your condition is met."}],
 		Group.STAFF: ["Your spells Challenge too.", {0: "30% less when your condition is met."}]},
 	RAMPART: {"core": "At your turn start, gain a Rampart stack if an enemy is next to you, up to 4. With no enemy that close, lose them all. Your first landed weapon attack each turn spends them for 3 Physical Armor each, up to your max.",
@@ -142,11 +142,11 @@ const CARDS := {
 		Group.HEAVY: ["Only your first landed hit each turn, but up to +8.", {Weapons.Type.AXE: "+2 more when your condition is met.", Weapons.Type.MACE: "At +4 or more, that hit pushes 1 tile."}],
 		Group.RANGED: ["Only your first shot each turn.", {Weapons.Type.BOW: "+2 more when your condition is met."}],
 		Group.STAFF: ["Only your first spell each turn, up to +4.", {0: "+2 more when your condition is met."}]},
-	GATE: {"core": "An opportunity attack you land deals +2 and leaves the target Slowed until its next turn starts.",
+	GATE: {"core": "An opportunity attack you land deals +2 and leaves the target Slow II until its next turn starts.",
 		Group.LIGHT: ["An enemy that steps next to you also draws it.", {Weapons.Type.SPEAR: "It reaches 2 tiles."}],
-		Group.HEAVY: ["Slowed lasts through its next turn.", {Weapons.Type.AXE: "It hits every enemy next to you.", Weapons.Type.MACE: "It pushes the target 1 tile."}],
+		Group.HEAVY: ["Slow II lasts through its next turn.", {Weapons.Type.AXE: "It hits every enemy next to you.", Weapons.Type.MACE: "It pushes the target 1 tile."}],
 		Group.RANGED: ["An enemy that walks to 2 tiles from you draws a shot, once a round.", {}],
-		Group.STAFF: ["Your spells deal +2 to Slowed enemies.", {0: "+2 more when your condition is met."}]},
+		Group.STAFF: ["Your spells deal +2 to Slow II enemies.", {0: "+2 more when your condition is met."}]},
 	LODESTONE: {"core": "When an enemy uses a skill or spell on you or your tile, restore 4 Magic Barrier. The first enemy skill or spell to hit you each round deals 20% less.",
 		Group.LIGHT: ["Also restore 3 Physical Armor.", {Weapons.Type.SWORD: "2 more of each when your condition is met."}],
 		Group.HEAVY: ["30% less instead.", {Weapons.Type.AXE: "Skills and spells on allies next to you count too."}],
@@ -158,12 +158,12 @@ const CARDS := {
 		Group.RANGED: ["Radius 4.", {Weapons.Type.BOW: "2 more when your condition is met."}],
 		Group.STAFF: ["Restores Magic Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
 	SPRING: {"core": "When you start a charged skill or spell, you may wind it up (WIND, or K): 3 more ticks for +30% damage. Any damage you take while it charges removes the bonus, but the ticks stay.",
-		Group.LIGHT: ["2 more ticks for +25% instead.", {Weapons.Type.DAGGER: "You are Obscured while it charges."}],
+		Group.LIGHT: ["2 more ticks for +25% instead.", {Weapons.Type.DAGGER: "You are Obscured I while it charges."}],
 		Group.STAFF: ["As the core.", {0: "+40% instead when your condition is met."}]},
 	SPILL: {"core": "When your skill or spell drops an enemy, the damage past its HP, up to 10, hits the nearest other unit within 3 tiles. That can be an ally.",
 		Group.LIGHT: ["A weapon attack's drop spills too, up to 6, on enemies only.", {}],
 		Group.STAFF: ["The spill also leaves your school's ground on that tile.", {0: "Up to 14 when your condition is met."}]},
-	SMOLDER: {"core": "A skill or spell that damages an enemy Torments it: 4% of its max HP (at least 2) as magic damage at the start of its next 2 turns. Being Wet ends it.",
+	SMOLDER: {"core": "A skill or spell that damages an enemy Torments it: 4% of its max HP (at least 2) as magic damage at the start of its next 2 turns. Being Wet I ends it.",
 		Group.LIGHT: ["Your first landed weapon attack each turn Torments too, for 3% (at least 1).", {}],
 		Group.STAFF: ["As the core.", {0: "6% when your condition is met."}]},
 	LONGSHOT: {"core": "Skills and spells deal +20% to targets 4 or more tiles away, and 20% less within 2.",
@@ -927,7 +927,7 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, units: Arra
 			lines.append("Grudgekeeper: +%d" % _stacks(attacker, &"grudge"))
 		var by := challenger_of(attacker)
 		if by != null and by != target:
-			lines.append("Challenged by %s: less damage" % by.unit_name)
+			lines.append("Challenged I by %s: less damage" % by.unit_name)
 		if braced(target):
 			lines.append("Target is Braced: less damage, can't be pushed")
 		if has(target, LODESTONE) and (is_skill(a) or is_spell(a)) and not is_weapon_attack(attacker, a) and not target.item_state.has(&"lode_hit"):
@@ -1078,7 +1078,7 @@ static func _tank_on_hit(battle: Object, u: Unit, v: Unit, a: Ability, primary: 
 	if has(u, GATE) and tag_now == "reaction" and alive:
 		var slow: StringName = Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]
 		if v.add_status(slow, 2 if g == Group.HEAVY else 1):
-			battle.log_message.emit("%s is Slowed by Gatekeeper's Chain" % v.unit_name)
+			battle.log_message.emit("%s is Slow II by Gatekeeper's Chain" % v.unit_name)
 		if fam == Weapons.Type.MACE:
 			_shove(battle, u, v, rows)
 	if has(u, ANVIL) and fam == Weapons.Type.MACE and primary and alive and anvil_bonus(battle, u, v, a) >= 3:

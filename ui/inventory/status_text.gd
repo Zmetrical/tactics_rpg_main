@@ -8,20 +8,20 @@ const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 
 ## id -> {name, short, text}. Unknown ids still show, with a capitalised name.
 const INFO := {
-	&"exposed": {"name": "Exposed", "short": "EXPO", "text": "Attacks against this unit have Advantage."},
-	&"restrained": {"name": "Restrained", "short": "RSTR", "text": "Attacks against this unit have Advantage."},
-	&"obscured": {"name": "Obscured", "short": "OBSC", "text": "Attacks against this unit have Disadvantage."},
-	&"rusted": {"name": "Rusted", "short": "RUST", "text": "An item's hits have lowered this unit's physical resist while this lasts."},
+	&"exposed": {"name": "Exposed I", "short": "EXPO", "text": "Attacks against this unit have Advantage."},
+	&"restrained": {"name": "Restrained I", "short": "RSTR", "text": "Attacks against this unit have Advantage."},
+	&"obscured": {"name": "Obscured I", "short": "OBSC", "text": "Attacks against this unit have Disadvantage."},
+	&"rusted": {"name": "Rusted I", "short": "RUST", "text": "An item's hits have lowered this unit's physical resist while this lasts."},
 	&"still": {"name": "Still", "short": "STIL", "text": "Gains no stacks and no bad statuses until its next turn."},
 	&"reflect": {"name": "Spines", "short": "SPIN", "text": "Melee attackers are hurt by a share of the damage they deal, until its next turn."},
-	&"wet": {"name": "Wet", "short": "WET", "text": "Soaked. Some water and ice skills hit it harder."},
-	&"stun": {"name": "Stunned", "short": "STUN", "text": "Broken from Armor Shred. Loses its next turn, and attacks against it have Advantage until then. A boss loses AP instead."},
-	&"silence": {"name": "Silenced", "short": "SILN", "text": "Broken from Fracture. No magic on its next turn, and attacks against it have Advantage."},
-	&"movement_cripple": {"name": "Slowed", "short": "SLOW", "text": "Crippled from Armor Shred. Each AP walks half as far on its next turn."},
-	&"cast_cripple": {"name": "Strained", "short": "STRN", "text": "Crippled from Fracture. Abilities cost 1 more AP on its next turn."},
+	&"wet": {"name": "Wet I", "short": "WET", "text": "Soaked. Some water and ice skills hit it harder."},
+	&"stun": {"name": "Stunned III", "short": "STUN", "text": "Broken from Armor Shred. Loses its next turn, and attacks against it have Advantage until then. A boss loses AP instead."},
+	&"silence": {"name": "Silenced III", "short": "SILN", "text": "Broken from Fracture. No magic on its next turn, and attacks against it have Advantage."},
+	&"movement_cripple": {"name": "Slow II", "short": "SLOW", "text": "Crippled from Armor Shred. Each AP walks half as far on its next turn."},
+	&"cast_cripple": {"name": "Strained II", "short": "STRN", "text": "Crippled from Fracture. Abilities cost 1 more AP on its next turn."},
 	&"battle_hymn": {"name": "Battle Hymn", "short": "HYMN", "text": "STR, DEX and INT mods are 2 higher."},
 	&"stone_skin": {"name": "Stone Skin", "short": "SKIN", "text": "CON and WIS mods are 2 higher."},
-	&"challenged": {"name": "Challenged", "short": "CHAL", "text": "Challenger's Mark: deals less damage to anyone but the unit that Challenged it."},
+	&"challenged": {"name": "Challenged I", "short": "CHAL", "text": "Challenger's Mark: deals less damage to anyone but the unit that Challenged it."},
 }
 
 static func _turns(n: int) -> String:

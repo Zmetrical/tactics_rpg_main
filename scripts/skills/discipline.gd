@@ -32,13 +32,13 @@ const DEFS := {
 		"blurb": "Mobility, positioning and exploiting Advantage to pierce physical defenses.",
 		"archetypes": {
 			&"deadeye": {"name": "Deadeye", "blurb": "Pure ranged hyper-carry. High Ground Advantage and frontline protection."},
-			&"pathfinder": {"name": "Pathfinder", "blurb": "Grid control: traps, difficult terrain and Overwatch reaction shots."},
+			&"pathfinder": {"name": "Pathfinder", "blurb": "Mobility and peeling: keeps moving, and keeps enemies off its allies with its shots."},
 		},
 	},
 	&"tempest": {
 		"name": "Tempest", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Wind and lightning. Artillery: extreme-range bombardment, chain lightning, updrafts.",
-		"archetypes": {&"thunderer": {"name": "Thunderer", "blurb": "Lightning through water and chains of it."}, &"windwalker": {"name": "Windwalker", "blurb": "Wind and smoke: pushes, moving, the longest reach."}},
+		"archetypes": {&"thunderer": {"name": "Thunderer", "blurb": "Lightning and chains of it. Water and smoke carry it farther."}, &"windwalker": {"name": "Windwalker", "blurb": "Wind and smoke: pushes, moving, the longest reach."}},
 	},
 	&"torrent": {
 		"name": "Torrent", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
@@ -47,8 +47,8 @@ const DEFS := {
 	},
 	&"cinder": {
 		"name": "Cinder", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
-		"blurb": "Fire. Close-quarters battlemage: auras, sweeping arcs of flame, burning tiles.",
-		"archetypes": {&"firebrand": {"name": "Firebrand", "blurb": "Close-range fire: sweeping arcs and flame around you."}, &"pyromancer": {"name": "Pyromancer", "blurb": "Fire on the ground: through oil, spreading, burning tiles."}},
+		"blurb": "Fire and sun. Radiance up close, and fire spreading over the ground.",
+		"archetypes": {&"firebrand": {"name": "Firebrand", "blurb": "Radiance around you: glare that blinds those facing you, heat flashes, light that clears smoke."}, &"pyromancer": {"name": "Pyromancer", "blurb": "Fire that spreads: burning tiles, damage over time, and combustion."}},
 	},
 	&"verdant": {
 		"name": "Verdant", "branch": Branch.DIVINE, "stat": Ability.Stat.WIS,

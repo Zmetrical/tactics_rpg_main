@@ -301,7 +301,7 @@ static func on_landed_hit(battle: Object, attacker: Unit, victim: Unit, a: Abili
 		if count >= slow.every:
 			count = 0
 			if victim.add_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL], roundi(slow.amount) + 1):   # +1: its own turn start ticks one off before it walks
-				battle.log_message.emit("%s is Slowed" % victim.unit_name)
+				battle.log_message.emit("%s is Slow II" % victim.unit_name)
 		attacker.item_state[&"slow_hits"] = count
 	return rows
 
@@ -409,7 +409,7 @@ static func active_text(a: Ability) -> String:
 		&"push":
 			line = "Pushes a unit in a straight line, %d tile%s. Blocked, it takes a bump." % [maxi(n, 1), "" if n <= 1 else "s"]
 		&"silence_save":
-			line = "Target saves or is Silenced %d turn%s." % [maxi(n, 1), "" if n <= 1 else "s"]
+			line = "Target saves or is Silenced III %d turn%s." % [maxi(n, 1), "" if n <= 1 else "s"]
 		&"still":
 			line = "Until your next turn, you gain no stacks and no bad statuses."
 		&"reflect":
@@ -419,7 +419,7 @@ static func active_text(a: Ability) -> String:
 		&"rally_ap":
 			line = around + "start their next turn with +%d AP, up to their maximum." % n
 		&"obscure":
-			line = "An ally is Obscured until their next turn."
+			line = "An ally is Obscured I until their next turn."
 		&"rescue":
 			line = "Stands a Down ally up at %d%% HP, with no flask charge." % roundi(Tuning.RESCUE_HP_RATIO * 100.0)
 		&"spend_charges":
@@ -460,11 +460,11 @@ static func passive_text(p: ItemPassive) -> String:
 		&"resist_down_on_hit":
 			return "A landed hit lowers the target's physical resist %d%% for %d turns, up to %d%%." % [_percent(p.amount), p.every, _percent(p.amount * p.max_charges)]
 		&"slow_every_n":
-			return "Every %s landed hit leaves the target Slowed %d turn%s." % [ORDINALS.get(p.every, "%dth" % p.every), whole, "" if whole == 1 else "s"]
+			return "Every %s landed hit leaves the target Slow II %d turn%s." % [ORDINALS.get(p.every, "%dth" % p.every), whole, "" if whole == 1 else "s"]
 		&"lifesteal":
 			return "Heals %d%% of the physical damage you deal to Core Health." % _percent(p.amount)
 		&"ignore_obscured":
-			return "Ignores Obscured."
+			return "Ignores Obscured I."
 		&"tier_discount":
 			return "Your first tier-up each turn costs %d less Energy." % whole
 		&"no_opportunity":

@@ -1,6 +1,6 @@
 # Fighter line skills: decisions
 
-Owner's 15-skill set for the Fighter line (Fighter, Knight, Champion; the Warrior discipline), 2026-11-07, built the same day. The skills are in `scripts/skills/skill_catalog.gd` and listed in `docs/combat/skill_design.md`, "Skills in the game". Rows marked **assumed** were chosen by Claude while building and are open to change.
+Owner's 15-skill set for the Fighter line (Fighter, Knight, Champion; the Warrior discipline), 2026-11-07, built the same day. The skills are in `scripts/skills/skill_catalog.gd` and listed in `docs/combat/skill_list.md`. Rows marked **assumed** were chosen by Claude while building and are open to change.
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|

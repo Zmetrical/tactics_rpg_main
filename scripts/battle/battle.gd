@@ -1356,7 +1356,7 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary) -> vo
 	if info.get("success", false):
 		return
 	if victim.add_status(id, int(ability.get("apply_status_turns"))):
-		log_message.emit("%s is %s" % [victim.unit_name, String(id).capitalize()])
+		log_message.emit("%s is %s" % [victim.unit_name, Tuning.status_name(id)])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
 	var taken := ItemEffects.before_hit(attacker, victim, amount, damage_type)

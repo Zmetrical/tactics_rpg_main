@@ -34,7 +34,7 @@ The tier is **how severe the status is** (owner, 2026-11-07). The game's stack t
 
 The "Today" column shows the game's stack tiers as examples of each tier. When unsure, ask how much of the victim's next turn is gone. A little is tier 1, a lot is tier 2, all of it or a whole kind of action is tier 3.
 
-- **A status that comes in steps carries its tier in its name** (owner, 2026-11-08): Slow I, Slow II, Slow III; Vulnerable I, II, III. The numeral is the tier, so the player reads how bad it is at a glance.
+- **Every negative status carries its tier in its name** (owner, 2026-11-08): Restrained I, Strained II, Stunned III. A status that comes in steps has one name per step: Slow I, Slow II, Slow III; Vulnerable I, II, III. The numeral is the tier, so the player reads how bad it is at a glance. Positive statuses have no tier and no numeral.
 - A tier 3 status lasts **one turn** of the victim. It takes the turn or a whole kind of action, so longer is too much.
 - A tier 3 status comes only from 5 stacks or from a combination (rule 4). One cheap hit never gives it.
 - A boss resists losing its turn: a Stun takes 2 AP instead (`STUN_RESIST_AP_LOSS`). Every new tier 3 status needs its boss version.
@@ -46,13 +46,13 @@ The ways the game has today. A new way (an aura, a reaction, a scene object) is 
 | Way | Rule | Where |
 |---|---|---|
 | Stacks | 3 stacks for tier 2, 5 for tier 3, spent by a skill in `SkillCatalog.CONSUMERS` that lands on a victim that survives. A landed tier 2 adds 1 to the skill's cooldown, a tier 3 adds 2 | `Battle._consume_stacks` |
-| A skill | `SkillDef.apply_status` and `apply_status_turns` put it on each victim hit. From 2026-11-08 only stack payoffs may (see below); the skills that break this are listed in `docs/combat/skill_design.md`, "Where the catalog falls short today" | `docs/combat/skills.md` |
+| A skill | `SkillDef.apply_status` and `apply_status_turns` put it on each victim hit. From 2026-11-08 only stack payoffs may (see below); the skills that break this are listed in `docs/combat/skill_list.md`, "Where the catalog falls short today" | `docs/combat/skills.md` |
 | The ground | Standing in water makes a unit Wet; fire deals 1d6 on entry and at turn start | `scripts/battle/battlefield.gd` |
 | An item | An on-hit passive, such as Rusted | `docs/inventory/item_design.md` |
 
 - Never a chance. A status lands when its hit lands or its save fails.
 - A miss or a passed save puts nothing on and spends no stacks.
-- **Only a stack payoff skill puts a negative status on,** in every archetype (owner, 2026-11-08; `docs/combat/skill_design.md`, rule 7). The ground and items still do. Other skills may read a status, such as Lunge's bonus against Restrained, but never put one on.
+- **Only a stack payoff skill puts a negative status on,** in every archetype (owner, 2026-11-08; `docs/combat/skill_design.md`, rule 7). The ground and items still do. Other skills may read a status, such as Lunge's bonus against Restrained I, but never put one on.
 - **A status never stacks with itself** (owner, 2026-11-08). Putting the same status on at the same or a lower tier does nothing: no second copy and no fresh turns. A higher tier replaces the lower one. Slow I on a unit that has Slow I does nothing; Slow II on it replaces it with Slow II.
 
 ### 3. What every status must be
@@ -90,18 +90,21 @@ From `ui/inventory/status_text.gd` and `docs/combat/defense_system.md`.
 
 ### Negative
 
-| Status | Tier | Comes from | Effect |
-|---|---|---|---|
-| Armor Shred, Fracture | Stacks | Physical or magic impact, 12% of max HP a stack, cap 5 | Spent for tiers 2 and 3. Lost at the unit's turn start if none were added since its last turn |
-| Weakened | 1 | Any consuming skill below 3 stacks | -10% resist of that type, floor -50% |
-| Rusted | 1 | An item's hits | Lower physical resist, stacking to the item's limit |
-| Wet | 1 | Water | Some water and ice skills deal more |
-| Obscured | 1 | Smoke, items | Attacks against it have Disadvantage |
-| Exposed, Restrained | 1 | Skills | Attacks against it have Advantage |
-| Slowed | 2 | 3 Shred | Each AP walks half as far, next turn |
-| Strained | 2 | 3 Fracture | Abilities cost 1 more AP, next turn |
-| Stunned | 3 | 5 Shred | Loses its next turn; attackers have Advantage. A boss loses 2 AP |
-| Silenced | 3 | 5 Fracture | No magic next turn; attackers have Advantage. Item actives still work |
+"Name with tier" is the name by the 2026-11-08 rule (rule 1). The game still shows the "Status" name until `ui/inventory/status_text.gd` is changed.
+
+| Status | Name with tier | Tier | Comes from | Effect |
+|---|---|---|---|---|
+| Armor Shred, Fracture | Same (stacks, not a status) | Stacks | Physical or magic impact, 12% of max HP a stack, cap 5 | Spent for tiers 2 and 3. Lost at the unit's turn start if none were added since its last turn |
+| Weakened | Weakened I | 1 | Any consuming skill below 3 stacks | -10% resist of that type, floor -50% |
+| Rusted | Rusted I | 1 | An item's hits | Lower physical resist, stacking to the item's limit |
+| Wet | Wet I | 1 | Water | Some water and ice skills deal more |
+| Obscured | Obscured I | 1 | Smoke, items | Attacks against it have Disadvantage |
+| Exposed, Restrained | Exposed I, Restrained I | 1 | Skills | Attacks against it have Advantage |
+| Challenged | Challenged I | 1 | Taunting Blow, items | Deals 25% less to anyone but its challenger |
+| Slowed | Slow II | 2 | 3 Shred | Each AP walks half as far, next turn |
+| Strained | Strained II | 2 | 3 Fracture | Abilities cost 1 more AP, next turn |
+| Stunned | Stunned III | 3 | 5 Shred | Loses its next turn; attackers have Advantage. A boss loses 2 AP |
+| Silenced | Silenced III | 3 | 5 Fracture | No magic next turn; attackers have Advantage. Item actives still work |
 
 Obscured helps the unit that has it, but the code lists it in `Tuning.BAD_STATUSES`, so Cleanse removes it and Still blocks it. Moving it to the positive kind needs a code change.
 
@@ -149,7 +152,7 @@ The owner's list, put in tiers by how severe each one is (rule 1) and written in
 | Chilled | Each AP walks a third less, and -2 AC. Chilled again, or Wet while Chilled, makes Frozen | Fits rule 4: water and cold already make ice |
 | Weak | -2 STR mod and -50% weapon damage | Fits |
 | Blinded | -2 range and -35% hit chance | Fits |
-| Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Became Slow III (2026-11-08), tier 3, see "Slow and Vulnerable" |
+| Crippled (rooted) | Can't walk or use Dash or Jump; can still attack | Became Slow III (2026-11-08), tier 3, see `docs/backlog/statuses.md` |
 | Tethered | Can't walk away from a tile or a unit; can still attack | Fits. It is Rooted with an anchor |
 | Slowed (-50% walking, -1 AP) | The game's Slowed already halves walking | Became Slow II (2026-11-08). The -1 AP part is Shocked's, so it stays out |
 | Decaying | Healing deals damage instead | Fits. It takes healing away from the unit's side, and needs the AI to know it |
@@ -169,23 +172,9 @@ The owner's list, put in tiers by how severe each one is (rule 1) and written in
 
 Swap and Pull are skills, not statuses: see `docs/combat/skill_design.md`.
 
-## Slow and Vulnerable
+## New statuses
 
-Owner's statuses of 2026-11-08, from the Vanguard rework (`docs/backlog/vanguard_skills.md`). **Not built.** The names and tiers are the owner's; the numbers are Claude's proposal. Full list of both.
-
-| Status | Tier | Effect | Boss version |
-|---|---|---|---|
-| Slow I | 1 | Each AP walks 1 tile less (at least 1), next turn | Same |
-| Slow II | 2 | Each AP walks half as far, and Mobility skills cost 1 more AP, next turn. Replaces today's Slowed | Same |
-| Slow III | 3 | Can't walk or use Mobility skills next turn. It can still attack, and others can still move it | Slow II instead |
-| Vulnerable I | 1 | Takes 10% more damage from every hit, next turn | Same |
-| Vulnerable II | 2 | Takes 20% more damage | Same |
-| Vulnerable III | 3 | Takes 30% more damage | Vulnerable II instead |
-
-- **Slow III is not Restrained.** Restrained gives attackers Advantage and is tier 1. Slow III only takes the walking away.
-- **Vulnerable's bonus counts toward the +50% damage-percent ceiling** together with the attacker's item effects (`power_budget.md` rule 2), so it can't push one hit past it.
-- **Vulnerable I overlaps Weakened** (-10% resist of the hit's type, from a consuming skill below 3 stacks). The Vanguard's payoffs use Vulnerable I in its place. Whether Weakened goes is open.
-- Both come only from stack payoffs (rule 2). Which skill gives which tier is in the payoff's own stack table.
+The statuses the Vanguard and Sentinel reworks add (Slow I to III, Vulnerable I to III, Challenged I to III, Guarded, Mending) are in `docs/backlog/statuses.md`, with their numbers and what building them needs. They move into "Statuses in the game" once built.
 
 ## Positive status ideas
 
@@ -200,7 +189,7 @@ The owner's list of 2026-11-07, written in the game's terms by rule 5.
 | Magic Shell | +6 max Magic Barrier, and fills that much | Fits, as Fortified's magic twin. The game calls it Magic Barrier, not Magic Armor |
 | Hasted | +2 Move | Fits. 1 AP walks Move/2 tiles, so +2 Move is +1 tile per AP. Item haste already doubles tiles per AP for a turn |
 | Healing | +HP at each own turn start | Fits, like the `aura_hp_regen` aura and `hp_regen` items |
-| Mending | +Physical Armor at each own turn start | Fits, like `armor_regen` |
+| Mending | +Physical Armor at each own turn start | In: the Sentinel's Shore Up gives it (2026-11-08, `docs/backlog/statuses.md`) |
 | Soothing Cold | +Magic Barrier at each own turn start | Fits, like `barrier_regen`. Fits Torrent's water and ice |
 | Hastened (Action Advance) | The ally's next turn comes sooner on the charge timeline | Out as a status by rule 5: a sooner turn is near a whole extra turn. It fits as a skill or item active with a cooldown (`docs/combat/skill_design.md`) |
 

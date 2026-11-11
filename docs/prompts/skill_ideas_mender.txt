@@ -1,0 +1,189 @@
+You are designing skill ideas for one archetype in a turn-based grid tactics RPG. Give me ideas, not numbers.
+
+THE ARCHETYPE: Verdant / Mender (WIS; casts spells, best with a Verdant Staff).
+Identity: the enchanter. It heals, cleanses and buffs allies with growing, living things.
+What sets it apart: the Tidecaller shields before the hit; the Mender mends after it.
+It already has: Mend, Cleanse, Battle Hymn, Soft Mend. Don't repeat them.
+Note: it may channel living growth on the ground and help allies from it with Bound skills, as the water casters strike from their water. A Down ally (0 HP) can be rescued. The player is underpowered on purpose, so healing must never undo a whole enemy turn for free.
+
+THE GAME'S MECHANICS (the base to build on):
+- Each turn a unit has AP: a damaging skill costs 2 AP, a non-damaging one 1. Walking costs AP.
+- Turn order is a timeline of ticks: each unit's clock fills, faster with higher SPD, and it acts when the clock is full. Effects may move a unit's next turn sooner or later by a number of ticks.
+- Energy: pips earned by landing hits (max 4). Control skills spend Energy.
+- Hits wear down Physical Armor or Magic Barrier first, then HP.
+- Hits build stacks on the target: Armor Shred (physical) or Fracture (magic), up to 5. A Stack payoff skill spends them for a status: 1-2 stacks a tier 1, 3-4 a tier 2, 5 a tier 3.
+- Statuses in the game: Exposed I and Restrained I (attacks against it have Advantage), Obscured I (Disadvantage), Wet I, Slow I-III, Vulnerable I-III (takes more damage), Challenged I-III (hits others for less), Stunned III, Silenced III.
+- Spells are magic: they need no weapon (a Staff of the same school casts them better), hit Magic Barrier first, and build Fracture. 3 Fracture can make a unit Strained II (its skills cost 1 more AP); 5 can make it Silenced III (no magic next turn).
+- Magic reads the ground: a spell has Advantage (roll 2 dice, keep the better, damage a step up) when the target stands on its school's ground. Verdant's ground is brambles.
+- Position: facing matters (+10% to hit from behind), height matters (+5% from high ground), and leaving a melee enemy's side draws an opportunity attack.
+- Ground: water, fire, oil, smoke, ice, brambles, rubble. It affects both sides. Smoke makes units in it Obscured I. Grounds react: cold turns water to ice, fire on water makes smoke, lightning runs through connected water and hits everyone standing in it, wind clears smoke and pushes fire one tile along.
+- Areas and lines hit everyone in them, allies too, but never the caster.
+- Instants: some skills can also be used as reactions, on the enemy's turn.
+- Bound: some skills can be used only while the caster channels, starting from a tile of its channeled surface, without breaking the channel. A "Bound, Instant" skill also works as a reaction while channeling.
+- Charged skills land a few ticks later, and the enemy sees where. Ground skills are the opposite: they land now and last while channeled. Other skills may channel too (a spell that keeps working while held), under the same channel rules.
+
+STATUSES, SURFACES AND MECHANICS THAT ALREADY EXIST
+Don't invent a duplicate. If your idea does what one of these does, reuse its name and say so; if it only differs in its number, it is the same status at another tier. A new status must do something none of these do.
+
+In the game today, bad:
+- Exposed I: attacks against it have Advantage
+- Restrained I: attacks against it have Advantage
+- Obscured I: attacks against it have Disadvantage
+- Wet I: some water and ice skills hit it harder
+- Rusted I: lower physical resist, from an item's hits
+- Weakened I: -10% resist of one damage type, from spending under 3 stacks
+- Slow II: each AP walks half as far on its next turn
+- Strained II: its skills cost 1 more AP on its next turn
+- Stunned III: loses its next turn; attacks against it have Advantage
+- Silenced III: no magic on its next turn; attacks against it have Advantage
+- Challenged I: deals less to anyone but its challenger
+In the game today, good:
+- Still: gains no stacks and no bad statuses until its next turn
+- Spines: melee attackers take back a share of what they deal
+- Battle Hymn: +2 to STR, DEX and INT mods
+- Stone Skin: +2 to CON and WIS mods
+- Braced: takes less damage and can't be pushed until it walks
+Planned, bad (in steps I, II, III where shown):
+- Slow I / II / III: each AP walks 1 tile less (at least 1), next turn
+- Vulnerable I / II / III: takes 10% more damage from every hit, next turn
+- Challenged I / II / III: deals 25% less to anyone but its challenger, until the end of its next turn.
+- Dragging I / II / III: its next turn comes 10 / 20 / 40 ticks later.
+- Stiff Neck I / II: it turns at most once on its next turn.
+- Flat-Footed I / II: makes no opportunity attacks on its next turn.
+- Winded I / II: starts its next turn with 1 / 2 less AP
+- Hemorrhage I / II / III: loses 1 / 2 / 3 HP for each tile it walks, on its next turn
+- Suppressed I / II / III: its attacks get -15% to hit on its next turn.
+- Sighted I / II / III: attacks against it get +10% / +20% / +30% to hit, through its next turn
+- Rattled I / II / III: its Instants deal one damage step less.
+- Pierced I / II / III: its max Physical Armor is 2 / 4 / 6 lower until its next turn ends
+- Spooked I / II / III: it starts its next turn by stepping 1 / 2 tiles away from the Pathfinder, for free.
+- Windswept I / II: every push or pull moves it 1 / 2 tiles farther, through its next turn
+- Conductive I / II: lightning that hits it also hits each enemy within 1 / 2 tiles of it, even on dry ground
+- Magnetized I / II: at the end of its turn it is dragged 1 / 2 tiles toward the nearest other Magnetized enemy
+- Linked I / II: damage to it also deals 25% / 50% to the enemy it is tied to, through its next turn
+- Held I / II: stepping out of water costs it 2 AP a tile.
+- Chilled I / II: its AC is 2 / 4 lower, through its next turn
+- Frozen III: loses its next turn; attacks against it have Advantage.
+- Brittle I / II: the next physical hit on it deals 25% / 50% more
+- Burning I / II: takes 1 / 2 fire damage at its turn start, through 2 turns.
+- Engulfed III: loses its next turn and takes 1d6.
+- Scorched I / II: takes 25% / 50% more fire damage, through its next turn
+- Spreading I / II: at its turn start, its Burning spreads to 1 / all units next to it
+- Transfixed I / II / III: it turns to face the Firebrand at its turn start.
+- Sunburnt I / II: takes 1d4 / 2d4 at its turn start if it is facing the Firebrand
+- Washed Out I / II: it can't get Advantage from its position (weapon conditions, behind, height).
+- Wilted I / II: healing it receives is halved / does nothing, through its next turn.
+- Snared I / II / III: restrained I.
+- Disarmed I / II: its weapon attacks and weapon skills deal one die step less / can't be used, through its next turn.
+- Tangled I / II: tied to another enemy: when one walks, the other is dragged 1 / 2 tiles after it
+- Petrified I / II / III: each AP walks 1 tile less.
+- Sunk I / II: it counts as standing 1 / 2 height levels lower, through its next turn
+- Unsteady I: its charged spells land 2 ticks later, while it stands on a Fissure
+- Shaken I / II / III: its charged spells land 3 ticks later.
+- Cracked I / II: every hit on it builds 1 / 2 extra Fracture, through its next turn
+Planned, good:
+- Guarded: +10% physical and +10% magic resistance
+- Mending: restores 1d6 Armor, up to max, at the start of each of its turns
+- Concealed: its walking draws no opportunity attacks, until it attacks or its turn ends.
+- Elusive: attacks against it have Disadvantage, through its next turn
+- Poised: its next damaging skill this turn costs 1 AP less
+- Unseen: enemies more than 2 tiles away can't target it, through its next turn
+- Planted: +2 range on its shots, until it walks
+- Spotter: the Deadeye's shots at enemies within 2 tiles of this ally get +10% to hit, through its next turn
+- Long Eye: its Bow or Crossbow uses the maximum-range condition in place of its own
+- Hasted: +1 Move through its next turn.
+- Watched Back: attacks against it from behind lose the "from behind" bonus: no +10% to hit, no Dagger Advantage
+- Anchored: it can't be pushed or pulled, through its next turn
+- Insulated: lightning passes it by, even in water, through its next turn
+- Arcing: its next weapon strike also runs through the target's connected water, hitting every other unit in it, allies...
+- Hardwater: its Magic Barrier also soaks physical hits, through its next turn
+- Tidal Focus: its next spell has Advantage against a Wet I target
+- Encased: takes no damage from the next hit before its next turn, and skips that turn
+- Fireproof: takes no fire damage, through its next turn
+- Kiln Skin: takes 1 less damage per hit while standing on fire
+- Beacon: the Firebrand's Bound skills may start from this ally's tile, through the Firebrand's next turn
+- Shaded Eyes: can't be blinded by the Firebrand's light, through its next turn
+- Healing: restores 1d4 HP at the start of each of its next 2 turns.
+- Lifebond: its hits restore 1 HP to it, through its next turn
+- Ward Seed: can't gain a tier I bad status, through its next turn
+- Briar Ward: walks through brambles freely and isn't Restrained by them, through its next turn
+- Ironhide: +2 AC, through its next turn
+- Earth Mantle: its Physical Armor can go 50% over its max until its next turn ends
+- Stoneform: takes half damage until its next turn, and can't walk on that turn
+Planned surfaces:
+- Thermal: units standing on it count as one height higher.
+- Wind Wall: enemies of its caster can't walk through it; allies can.
+- Tied smoke: smoke that covers one unit's tile and the tiles around it, and moves with that unit
+- Thick smoke: smoke that nothing can target through.
+- Spring: water on the caster's tile and the tiles around it, moving with the caster
+- Moat: a ring of water that skips its center tile.
+- Ring of fire: fire on the 8 tiles around the caster, moving with it.
+- Halo: light on the tiles within 1 of the caster, moving with it.
+- Lighthouse: a 5-tile beam of light from the caster that it turns 90 degrees once a turn.
+- Bramble patch: channeled brambles: units standing in them are Restrained I.
+- Grove: blooming growth: any unit ending its turn on it restores 1d4 HP.
+- Fissure: a channeled crack: units on it are Unsteady I.
+- Quake zone: channeled rumbling ground: each AP walks 1 tile less in it.
+- Stone pillar, Earthen wall: nothing walks or sees through them.
+- Raised ground: tiles one height level higher while the channel lasts.
+- Overhang: ranged attacks into it have Disadvantage.
+Planned mechanics:
+- Stride: the tiles a unit has walked this turn.
+- Spread: the different enemies a unit has hit this turn.
+- Leap: moves straight to a tile without walking the tiles between, so it ignores their ground and draws no...
+- Anchor: a tile a skill marks; the unit returns to it for free later that turn
+- Settled: a unit is Settled while it has spent no AP on walking this turn
+- Quarry: the enemy the Deadeye damaged last.
+- Sightline: the straight line of tiles from a unit to the first wall.
+- Drawn Time: a charged skill whose user picks how many ticks it charges, within a limit.
+- Trail: the tiles the Pathfinder walked this turn, until its next turn.
+- Closing In: an enemy that ended a move within 2 tiles of an ally, nearer to it than it started
+- Tether: a link between the Pathfinder and an ally, up to 4 tiles long
+- Overwatch: a unit ends its turn watching a lane the enemy can see.
+- Pulse: every 10 ticks while a moving effect lasts, it acts once
+- Pool: a group of joined water tiles.
+- Held Charge: a charged spell that waits after its charge ends.
+- Hollow Area: an area that skips its center tile
+- Arc: lightning that jumps from a struck unit to the nearest other unit within 2 tiles, then on again, up to a set...
+- Charge: stored by ending a turn without casting lightning, up to 3.
+- Thunder Orb: an orb that blocks its tile while its caster channels, then returns in a straight line to the caster
+- Ball Lightning: an orb that hits every unit within 1 tile at the start of each enemy turn, for a set number of ticks
+- Spill: damage past what kills a unit carries on as a fresh hit to the next enemy in the same water, nearest first
+- Wind Heading: one wind direction for the whole board, shown on it.
+- Consume Wet: some skills end a target's Wet I for a bigger effect
+- Frostbite mark: a marked target; the next hit on it this round, from anyone, is one step up
+- Ice block: blocks its tile until the channel ends
+- Bound: usable only while channeling, from a tile of the caster's own channeled surface, without breaking the channel...
+- Firebreak: the caster's fire can't be walked through by enemies
+- Consume Burning: some skills end a target's Burning for a bigger effect, like Consume Wet
+- Blinded: an ally facing the Firebrand when its light lands attacks with Disadvantage until it turns away.
+- Afterimage: enemies facing a unit's old tile keep facing it after the unit moves
+
+RULES:
+- Each skill has one category: Spell, Weapon strike, Displacement, Stack payoff, Ground, Mobility, Restore, Buff, Guard, Tempo or Denial. A hybrid may have two.
+- Only a Stack payoff may put a negative status on an enemy. Other skills may read a status, but never add one.
+- A skill does what its idea says, and no more: no extra riders.
+- No traps. No damage straight to HP, no sure hit on big damage.
+- A Ground skill is channeled: its surface lasts while the caster channels, up to a number of ticks, then is gone. While channeling, the caster can only walk and use Bound skills: no other attacks, spells, item actives, reactions or Instants. It may stop channeling at the start of its own turn and act normally. The channel breaks if the caster dies or is Stunned III or Silenced III; being pushed doesn't break it. A caster holds one channel at a time. A surface affects both sides, deals 1d4 at most, and may give its own tier I status to units standing in it. Every duration in the game is in ticks.
+- No two ideas may do the same job.
+- The player is weak alone and strong in combinations, so each idea should pay off a setup or set one up.
+
+NEW STATUSES AND MECHANICS:
+You may invent new statuses (bad ones on enemies, good ones on allies) and new mechanics. Brainstorm them; don't only reuse the lists above, and never duplicate one. Each one must follow these rules:
+- A bad status has a tier, written in its name: I is mild (the unit plays its turn a little worse), II is serious (it must change its plan), III is severe (it loses its turn or a whole kind of action). Tier III lasts one turn, needs 5 stacks, and is weaker on a boss.
+- A bad status can come in steps (Bleeding I, II, III), each step stronger.
+- It says one number the player can read ("loses 2 HP for each tile it walks"), not a vague word.
+- A unit can't have the same status twice: the same or a lower step does nothing, a higher one replaces it.
+- A good status has no tier, gives one thing, and lasts through the unit's next turn unless the skill says longer.
+- A new mechanic uses the game's own pieces: AP, Energy, the tick timeline, stacks, facing, height, ground, reactions.
+
+HOW TO THINK:
+- Don't reach for the cliché (a plain heal, a plain +2 to a stat). Find the identity through the mechanics above: healing after the hit and when it lands, cleansing statuses by their tier, good statuses and how long they last, a Down ally, the tick timeline, channeled growth with Bound skills, and what the healing costs the Mender.
+- Study how other games design this role (tactics RPGs, team-fight games, card games) for the strategy behind it: what decision it asks of the player, and how the enemy answers it. Rebuild that strategy from this game's mechanics. Don't name the source game, and don't copy an ability.
+
+OUTPUT: two tables, nothing else.
+1. Ten skill ideas:
+| Skill | Category | Effect |
+2. Every new status or mechanic the skills use:
+| Name | Kind (bad status, good status or mechanic) | Tier | Effect |
+Each Effect is one or two plain sentences, in the game's own terms. Mark a skill that uses something new with (new) after its name.

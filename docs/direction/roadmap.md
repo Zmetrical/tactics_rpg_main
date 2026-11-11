@@ -52,7 +52,7 @@ From 8 to 10 comes from watching real people play.
 **How the owner wants to work:**
 - New mechanics must grow out of existing systems and never feel shoved in. Question them on design choices before building.
 - Be fully critical. Don't assume "FE" or other short names: confirm them.
-- Don't re-propose rejected ideas: posture break, punish the wind-up, plan the fight before it starts, bonds, enemy intent display, XCOM, Battle Brothers, Hades.
+- Don't re-propose rejected ideas: traps as a mechanic (2026-11-08), posture break, punish the wind-up, plan the fight before it starts, bonds, enemy intent display, XCOM, Battle Brothers, Hades.
 - Undecided, not rejected: shove and knock off ledges, spend less act sooner, weather from moods, weak points by facing, scars that stay, party composition traits.
 
 **Careful with:**

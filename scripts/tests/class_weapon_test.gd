@@ -393,7 +393,7 @@ func _test_forecast() -> void:
 	_check("forecast_explains_every_bonus: high ground", _has_line(lines, "High ground: +1"))
 	_check("forecast_explains_every_bonus: AC", Rules.armor_class(t) == 14)
 	t.statuses[&"exposed"] = 1
-	_check("forecast names a status", _has_line(Array(Rules.explain(a, t, axe, [a, t])), "Advantage: target is Exposed"))
+	_check("forecast names a status", _has_line(Array(Rules.explain(a, t, axe, [a, t])), "Advantage: target is Exposed I"))
 	t.statuses.clear()
 	var e := _duel("longsword")
 	e[1].hp -= 1

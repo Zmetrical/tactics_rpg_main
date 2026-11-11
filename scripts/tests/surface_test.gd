@@ -241,7 +241,7 @@ func _test_battle_ground() -> void:
 	# Fire on an empty tile still lands, and a charged skill too.
 	var f := _unit("mage", P, Vector2i(1, 2))
 	f.set_discipline_rank(&"cinder", 2)
-	var pyre := SkillCatalog.by_id(&"pyre_burst")
+	var pyre := _pyre()
 	f.learn(pyre)
 	f.ap = f.max_ap
 	f.add_energy()
@@ -417,6 +417,27 @@ func _fire_arc() -> SkillDef:
 	s.range_tiles = 2
 	s.area_radius = 1
 	s.cooldown_turns = 1
+	s.ap_cost = 2.0
+	s.ground = &"fire"
+	return s
+
+
+## Pyre Burst as it was: a charged fire area of Cinder's (cut from the catalog on 2026-11-12).
+func _pyre() -> SkillDef:
+	var s := SkillDef.new()
+	s.skill_id = &"test_pyre_burst"
+	s.display_name = "Test Pyre Burst"
+	s.discipline = &"cinder"
+	s.roll = Ability.Roll.SAVE
+	s.stat = Ability.Stat.INT
+	s.save_stat = Ability.Stat.DEX
+	s.damage_type = Ability.DamageType.MAGICAL
+	s.damage_dice = "3d6"
+	s.range_tiles = 3
+	s.area_radius = 2
+	s.charge_speed = 18
+	s.cooldown_turns = 4
+	s.energy_cost = 3
 	s.ap_cost = 2.0
 	s.ground = &"fire"
 	return s

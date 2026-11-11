@@ -87,7 +87,9 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		# The Pathfinder: its Trail (tiles walked this turn, kept until its next) and the ally it is Closing In on
 		&"trail", &"closing_in",
 		# The Thunderer: lightning cast this turn (no Charge then)
-		&"lightning_cast"]
+		&"lightning_cast",
+		# The Pyromancer: who marked it with Contagion, until its next turn
+		&"contagion"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.

@@ -66,7 +66,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
 	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2",
 	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
-	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded"]
+	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded",
+	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -202,6 +203,8 @@ const STATUS_NAMES := {
 	&"chilled_1": "Chilled I", &"chilled_2": "Chilled II", &"frozen_3": "Frozen III", &"brittle_1": "Brittle I", &"brittle_2": "Brittle II",
 	&"transfixed_1": "Transfixed I", &"transfixed_2": "Transfixed II", &"transfixed_3": "Transfixed III",
 	&"washed_out_1": "Washed Out I", &"washed_out_2": "Washed Out II",
+	&"burning_1": "Burning I", &"burning_2": "Burning II", &"engulfed_3": "Engulfed III",
+	&"spreading_1": "Spreading I", &"spreading_2": "Spreading II", &"scorched_1": "Scorched I", &"scorched_2": "Scorched II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -226,11 +229,14 @@ const STATUS_FAMILY := {
 	&"brittle_1": [&"brittle", 1], &"brittle_2": [&"brittle", 2],
 	&"transfixed_1": [&"transfixed", 1], &"transfixed_2": [&"transfixed", 2], &"transfixed_3": [&"transfixed", 3],
 	&"washed_out_1": [&"washed_out", 1], &"washed_out_2": [&"washed_out", 2],
+	&"burning_1": [&"burning", 1], &"burning_2": [&"burning", 2], &"engulfed_3": [&"burning", 3],
+	&"spreading_1": [&"spreading", 1], &"spreading_2": [&"spreading", 2],
+	&"scorched_1": [&"scorched", 1], &"scorched_2": [&"scorched", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
 		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2",
-		&"transfixed_3": &"transfixed_2"}
+		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -288,6 +294,15 @@ const STATUS_ENCASED := &"encased"
 ## Disadvantage until it turns. Shaded Eyes: it can't be Blinded.
 const STATUS_BLINDED := &"blinded"
 const STATUS_SHADED := &"shaded_eyes"
+## The Pyromancer's (docs/backlog/statuses.md). Burning I / II: this much fire damage at its turn start. Engulfed III: loses its
+## next turn and takes ENGULFED_DICE. Spreading I / II: at its turn start its Burning spreads to 1 / every unit next to it.
+## Scorched I / II: fire damage on it this much more. Fireproof: no fire damage. Burnt Out: its caster can't cast fire.
+const BURNING_DAMAGE := {&"burning_1": 1, &"burning_2": 2}
+const ENGULFED_DICE := "1d6"
+const SCORCHED_MULT := {&"scorched_1": 0.25, &"scorched_2": 0.5}
+const STATUS_FIREPROOF := &"fireproof"
+const STATUS_BURNT_OUT := &"burnt_out"
+const STATUS_FIREBREAK := &"firebreak"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

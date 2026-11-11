@@ -279,6 +279,26 @@ var dazzles := false
 ## Dispel the Shadows: clears smoke in its square area, and Obscured I and Concealed on everyone in it.
 var dispels := false
 
+## --- Pyromancer batch (docs/decisions/combat/2026-11-12-pyromancer-skills.md) ---
+## Fire: every Pyromancer skill. Fireproof stops it, Scorched raises it, Burnt Out forbids it.
+var fire := false
+## The aimed tile must be the caster's own channeled fire (Flame Burst).
+var aim_own_fire := false
+## Combust: a Burning target loses its Burning for a die step per step of it.
+var combusts := false
+## Flashover: every fire tile within its radius of the caster flares (units on them are hit), then goes out.
+var flashover := false
+## Detonate: the oil in its square explodes (units on it are hit), then is gone.
+var detonates := false
+## Cinder Rain: the oil and brambles in its square catch fire.
+var lights_area := false
+## Burnout: afterwards the caster's channel ends and it can't cast fire on its next turn.
+var burns_out := false
+## Contagion: if the target falls while Burning before its next turn, its Burning passes on.
+var contagion := false
+## Wildfire: its channeled fire spreads into oil and brambles beside it each Pulse.
+var spreads := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

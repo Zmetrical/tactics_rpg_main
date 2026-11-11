@@ -19,7 +19,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Torrent / Tidecaller | Tide Pool, Spring, Moat, Water Tentacle, Grasping Tide, Wave Crest, Whirlpool, Spout Lift, Brine Spit, Shell Rise, Wellspout, Hardwater, Rinse, Tidal Focus, Undertow Hold, Saturate, Siphon, Frost Dart |
 | Torrent / Frostbinder | Frost Field, Freeze the Pool, Icicle Burst, Deep Freeze, Cold Snap, Ice Block, Glide, Glaze, Flash Freeze, Absolute Zero, Shatterpoint, Cold Read, Needle Volley, Frostbite Mark, Freeze Solid, Brittle, Encase, Iceshatter |
 | Cinder / Firebrand | Halo, Lighthouse, Corona Lash, Solar Flare, Glint, Glare, Noon Beam, Eclipse, Dazzle Turn, Moth to Flame, Afterimage, Dispel the Shadows, Shaded Eyes, Radiant Ward, Pincer Light, Warm Glow, Transfix, Overexposure, Flash |
-| Cinder / Pyromancer | Pyre Burst, Cinder Dart, Steam Burst |
+| Cinder / Pyromancer | Wildfire, Wall of Flame, Fuel Line, Flare Lash, Flame Burst, Backdraft Jet, Ember Step, Combust, Flashover, Detonate, Cinder Rain, Burnout, Contagion, Firebreak, Fireproof, Ignite, Spreading Burn, Scorch, Cinder Dart, Ember Lash, Steam Burst |
 | Verdant / Mender | Mend, Cleanse, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Thorn Lash, Vine Snare, Thorn Flick, Thorn Touch |
 | Tremor / Earthshaper | Stone Skin, Stone Fist, Mudslide |
@@ -301,11 +301,30 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 | Transfix | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Transfixed I / II / III |
 | Overexposure | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Washed Out I, II at 3+ |
 
-#### Cinder, other
+#### Cinder / Pyromancer
 
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Pyre Burst | 2 Cinder | 2 | 3 | 4 | 3 | 3 | 2 | 6 ticks | Save (DEX) | 3d6 magic | Leaves fire. Ignites a tile, then deals damage to every unit within 2 tiles. Allies and the caster are caught too. |
+Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/pyromancer_skills.md`, "Tiered proposal". Bound: only while channeling fire or oil, from a tile of it. Fire damage: its skills, fire on the ground, and Burning. Cinder Dart (Sera), Ember Lash (Ivo) and Steam Burst (a hybrid) stay.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Wildfire | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel fire on and around a tile, 20 / 30 / 40 ticks; it spreads into oil and brambles each Pulse |
+| Wall of Flame | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 3-tile wall of fire, 20 / 30 / 40 ticks |
+| Fuel Line | Ground | 1 | 1 | 1 / 2 / 3 | 2 | Channel oil on a 4-tile line from you, 20 / 30 / 40 ticks |
+| Flare Lash | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit within 2 of your fire: 1d8 / 1d10 / 1d12 |
+| Flame Burst | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | A tile of your fire erupts: 1d8 / 1d10 / 1d12 on and beside it |
+| Backdraft Jet | Spell, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | An enemy stepping next to your fire: 1d6 / 1d8 / 1d10 |
+| Ember Step | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Move to a tile of your fire within 4 / 6 / 8 |
+| Combust | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12; Burning is spent for a die step per step of it |
+| Flashover | Spell | 2 | 2 | 1 / 2 / 3 | 2 | Fire within 3 flares, 1d8 / 1d10 / 1d12 to each unit on it, then goes out |
+| Detonate | Spell | 2 | 2 | 1 / 2 / 3 | 2 | Oil in a 3x3 explodes, 2d6 / 2d8 / 2d10 to each unit on it |
+| Cinder Rain | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 5 ticks later on a 3x3: 1d4 / 1d6 / 1d8 and 1 Fracture; oil and brambles catch fire |
+| Burnout | Spell | 2 | 2 | 2 / 3 / 4 | 4 | 4d8 / 4d10 / 4d12; your channel ends, no fire next turn |
+| Contagion | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10; if it falls Burning before its next turn, its Burning passes on |
+| Firebreak | Denial, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Enemies can't walk through your fire, 1 / 2 / 3 turns |
+| Fireproof | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally within 3 / 4 / 5 takes no fire damage through its next turn |
+| Ignite | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Burning I / II / Engulfed III |
+| Spreading Burn | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Spreading I, II at 3+ |
+| Scorch | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Scorched I, II at 3+ |
 
 ### Verdant (WIS)
 

@@ -47,7 +47,7 @@ godot --headless --path . -s res://scripts/tests/surface_test.gd
 
 | Area | Scripts |
 |---|---|
-| Rules and combat | `honest_rules_test`, `class_weapon_test`, `weapon_form_test`, `energy_economy_test`, `reaction_test`, `status_tier_test`, `skill_tier_test`, `warrior_skills_test`, `assassin_skills_test`, `skirmisher_skills_test`, `deadeye_skills_test`, `pathfinder_skills_test`, `thunderer_skills_test`, `windwalker_skills_test`, `tidecaller_skills_test`, `frostbinder_skills_test`, `firebrand_skills_test`, `surface_test`, `combat_feel_test`, `death_test` |
+| Rules and combat | `honest_rules_test`, `class_weapon_test`, `weapon_form_test`, `energy_economy_test`, `reaction_test`, `status_tier_test`, `skill_tier_test`, `warrior_skills_test`, `assassin_skills_test`, `skirmisher_skills_test`, `deadeye_skills_test`, `pathfinder_skills_test`, `thunderer_skills_test`, `windwalker_skills_test`, `tidecaller_skills_test`, `frostbinder_skills_test`, `firebrand_skills_test`, `pyromancer_skills_test`, `surface_test`, `combat_feel_test`, `death_test` |
 | Enemies and balance | `enemy_ai_test`, `balance_sim` (shape only), `gear_sim` |
 | Rewards, UI, story, sound | `reward_test`, `build_choice_test`, `ability_card_test`, `ability_card_live_test`, `found_test`, `sound_test` |
 | Exploration | `explore_test` (validator, `SEEDS=1,2,3`), `explore_tick_sim`, `scene_audit` |

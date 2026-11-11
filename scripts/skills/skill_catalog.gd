@@ -34,7 +34,7 @@ const BOWS: Array[int] = [Weapons.Type.BOW]
 const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"vine_snare", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -721,8 +721,79 @@ static func _rows() -> Array:
 			{"energy": 1, "mem": 1, "stacks": [[1, &"washed_out_1"], [3, &"washed_out_2"]],
 			 "effect": "{dmg}. Spends every Fracture: Washed Out I at 1-2, Washed Out II at 3 or more.",
 			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
-		[&"pyre_burst", "Pyre Burst", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "3d6", 4, 3, 2, 18, 4, 2.0,
-			{"energy": 3, "ground": &"fire", "mem": 3, "effect": "Ignites a tile, then deals {dmg} to every unit within 2 tiles. Allies and the caster are caught too."}],
+		# --- Cinder / Pyromancer (INT). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/pyromancer_skills.md ---
+		[&"wildfire", "Wildfire", &"cinder", &"pyromancer", 2, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"fire", "channel_ticks": 20, "spreads": true,
+			 "effect": "Channel fire on a tile and the 4 around it. Each Pulse it spreads 1 tile into oil and brambles beside it.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"wall_of_flame", "Wall of Flame", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"fire", "channel_ticks": 20, "wall_width": 3,
+			 "effect": "Channel a 3-tile wall of fire.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"fuel_line", "Fuel Line", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "", 0, 1, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"oil", "channel_ticks": 20, "channel_shape": &"line4",
+			 "effect": "Channel oil on the 4 tiles in a line from you, toward a tile beside you. Fire races down it.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"flare_lash", "Flare Lash", &"cinder", &"pyromancer", 1, SAVE, INT, DEX, M, "1d8", 3, 2, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true,
+			 "effect": "Bound. A whip of flame hits a unit within 2 of your fire for {dmg}.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"flame_burst", "Flame Burst", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "1d8", 3, 12, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "aim_own_fire": true,
+			 "effect": "Bound. A tile of your fire erupts: {dmg} to every unit on it and next to it, allies too.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"backdraft_jet", "Backdraft Jet", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "1d6", 3, 12, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 1, "bound": true, "retaliates": &"backdraft",
+			 "effect": "[Instant] Bound. When an enemy steps next to your fire, a jet hits it for {dmg}.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"ember_step", "Ember Step", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "moves_user": &"to_own_fire",
+			 "effect": "Bound. Move to a free tile of your fire, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [4, 6, 8]}, "tier_text": ["Within 4", "Within 6", "Within 8"]}],
+		[&"combust", "Combust", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "combusts": true,
+			 "effect": "{dmg}. A Burning target loses its Burning and takes it a die step up per step of it.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"flashover", "Flashover", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "1d8", 3, 0, 3, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "flashover": true,
+			 "effect": "Every fire tile within 3 of you flares: {dmg} to each unit on one, then that fire goes out.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"detonate", "Detonate", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "2d6", 3, 4, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "detonates": true,
+			 "effect": "The oil in a 3x3 explodes: {dmg} to each unit on it, and the oil is gone.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"cinder_rain", "Cinder Rain", &"cinder", &"pyromancer", 1, SAVE, INT, DEX, M, "1d4", 3, 5, 1, 20, 2, 2.0,
+			{"energy": 1, "mem": 1, "square": true, "adds_shred": 1, "lights_area": true,
+			 "effect": "Lands 5 ticks later: {dmg} and 1 Fracture to each unit in a 3x3, and its oil and brambles catch fire.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"burnout", "Burnout", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "4d8", 3, 5, 0, 0, 4, 2.0,
+			{"energy": 2, "mem": 3, "burns_out": true,
+			 "effect": "{dmg}. Then your channel ends and you can't cast fire on your next turn.",
+			 "tiers": {"damage_dice": ["4d8", "4d10", "4d12"]}, "tier_text": ["4d8", "4d10", "4d12"]}],
+		[&"contagion", "Contagion", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "contagion": true,
+			 "effect": "{dmg}. If it falls while Burning before its next turn, its Burning passes to the nearest other enemy.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"firebreak", "Firebreak", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "heals": true, "status": &"firebreak", "turns": 2,
+			 "effect": "Bound. Enemies can't walk through your fire, through your next turn.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Until your next turn", "Until 2 turns", "Until 3 turns"]}],
+		[&"fireproof", "Fireproof", &"cinder", &"pyromancer", 1, AUTO, INT, DEX, M, "", 0, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"fireproof", "turns": 2,
+			 "effect": "An ally takes no fire damage, through its next turn.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"ignite", "Ignite", &"cinder", &"pyromancer", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"burning_1"], [3, &"burning_2"], [5, &"engulfed_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Burning I at 1-2, Burning II at 3-4, Engulfed III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"spreading_burn", "Spreading Burn", &"cinder", &"pyromancer", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"spreading_1"], [3, &"spreading_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Spreading I at 1-2, Spreading II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"scorch", "Scorch", &"cinder", &"pyromancer", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"scorched_1"], [3, &"scorched_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Scorched I at 1-2, Scorched II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Verdant (WIS) ---
 		[&"thorn_lash", "Thorn Lash", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d6", 3, 4, 0, 0, 2, 2.0,
 			{"effect": "A whip of thorns for {dmg}. The target is Restrained I for 1 turn.", "status": &"restrained", "turns": 1}],
@@ -803,9 +874,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder and Firebrand backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand and Pyromancer backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -987,6 +1058,15 @@ static func _build(r: Array) -> SkillDef:
 	s.needs_facing = bool(extras.get("needs_facing", false))
 	s.dazzles = bool(extras.get("dazzles", false))
 	s.dispels = bool(extras.get("dispels", false))
+	s.fire = s.archetype == &"pyromancer"
+	s.aim_own_fire = bool(extras.get("aim_own_fire", false))
+	s.combusts = bool(extras.get("combusts", false))
+	s.flashover = bool(extras.get("flashover", false))
+	s.detonates = bool(extras.get("detonates", false))
+	s.lights_area = bool(extras.get("lights_area", false))
+	s.burns_out = bool(extras.get("burns_out", false))
+	s.contagion = bool(extras.get("contagion", false))
+	s.spreads = bool(extras.get("spreads", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

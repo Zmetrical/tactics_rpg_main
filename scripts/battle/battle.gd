@@ -272,6 +272,7 @@ func _begin_turn(unit: Unit) -> void:
 	if not burned.is_empty():
 		burned.append_array(_take_ruptures())
 		ground_hurt.emit(burned)
+	_burn_turn(unit)
 	_spooked_step(unit)
 	_transfix_turn(unit)
 	_turn_beam(unit)
@@ -447,6 +448,10 @@ func occupied(except: Unit = null) -> Dictionary:
 					out[c + d] = true
 	if except != null:
 		for owner: Unit in channels.keys():
+			if owner.side != except.side and owner.has_status(Tuning.STATUS_FIREBREAK):
+				for c: Vector2i in own_fire(owner):
+					if field.surface_at(c) == &"fire":
+						out[c] = true   # Firebreak: its caster's enemies can't walk through its fire
 			if owner.side != except.side:
 				for c: Vector2i in channels[owner]:
 					if field.surface_at(c) == &"wind_wall":
@@ -532,6 +537,9 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	var burnt: Variant = _fire_shape(user, ability, cell)
+	if burnt != null:
+		return burnt
 	var lit: Variant = _radiant_shape(user, ability, cell)
 	if lit != null:
 		return lit
@@ -1111,7 +1119,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if user.reacting and user.react_kind == &"adjacent" and ability.get("moves_user") != &"to_tile":
 		return false
 	if ability.get("bound") == true and own_ground(user).is_empty():
-		log_message.emit("%s needs your channeled water, ice or light" % ability.display_name)
+		log_message.emit("%s needs your channeled ground" % ability.display_name)
 		return false
 	if ability.get("needs_on_ice") == true and not own_ice(user).has(unit_at(cell).cell if unit_at(cell) != null else Vector2i(-999, -999)):
 		log_message.emit("The target must stand on your ice")
@@ -1127,6 +1135,12 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	_aim_dir = dir
 	_aim_cell = cell
+	if ability.get("fire") == true and user.has_status(Tuning.STATUS_BURNT_OUT):
+		log_message.emit("%s is burnt out: no fire this turn" % user.unit_name)
+		return false
+	if ability.get("aim_own_fire") == true and not own_fire(user).has(cell):
+		log_message.emit("Aim at a tile of your fire")
+		return false
 	if ability.get("needs_facing") == true and (unit_at(cell) == null or not unit_at(cell).faces(user.cell)):
 		log_message.emit("The target must be facing you")
 		return false
@@ -1281,6 +1295,8 @@ func _resolve_cast(cast: PendingCast) -> void:
 		log_message.emit("%s fizzles" % cast.ability.display_name)
 		cast_cancelled.emit(cast, "fizzle")
 		_leave_ground(cast.caster, cast.ability, cast.cell)
+		_aim_cell = cast.cell
+		_after_fire(cast.caster, cast.ability, victims)   # Cinder Rain still lights its oil and brambles
 	else:
 		ability_used.emit(cast.caster, cast.ability, cast.cell)
 		log_message.emit("%s's %s resolves" % [cast.caster.unit_name, cast.ability.display_name])
@@ -1288,6 +1304,7 @@ func _resolve_cast(cast: PendingCast) -> void:
 		_resolve(cast.caster, cast.ability, victims, focus, "cast", scales, cast.plan.tier if cast.plan != null else skill_tier(cast.ability))
 		_aim_cell = cast.cell
 		_after_radiance(cast.caster, cast.ability, victims)   # a charged Firebrand spell's light, as it lands
+		_after_fire(cast.caster, cast.ability, victims)
 	resources_changed.emit()
 	check_end()
 
@@ -1394,6 +1411,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			amount += mini(int(user.item_state.get(&"quarry_streak", 0)) * 2, aim_max)
 		amount = _frost_mods(user, v, ability, amount)
 		amount = _radiant_mods(user, v, ability, amount)
+		amount = _fire_mods(user, v, ability, amount)
 		var hound := int(ability.get("hound_tiles") if ability.get("hound_tiles") != null else 0)
 		if hound > 0 and amount > 0 and v.stride_walked() >= hound:   # Hound: one die step up
 			amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
@@ -1462,6 +1480,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			_arc_through_water(user, v, dealt)   # Borrowed Lightning
 		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_SIPHON) and v.has_status(Tuning.STATUS_WET):
 			_siphon(user, dealt)
+		if ability.get("contagion") == true and v.is_alive() and v.side != user.side:
+			v.item_state[&"contagion"] = user   # Contagion: until its next turn
+		_contagion_check(v)
 		var regain := int(ability.get("armor_from_damage") if ability.get("armor_from_damage") != null else 0)
 		if regain > 0 and dealt > 0 and v.side != user.side:   # Bastion Blow
 			var back := mini(mini(dealt / 2, regain), user.max_physical_armor - user.physical_armor)
@@ -1749,6 +1770,130 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Pyromancer (docs/decisions/combat/2026-11-12-pyromancer-skills.md) -------------------------
+
+## Fire damage on `u`: none while Fireproof, more while Scorched.
+func _fire_taken(u: Unit, amount: int) -> int:
+	if u.has_status(Tuning.STATUS_FIREPROOF):
+		return 0
+	return roundi(amount * (1.0 + float(Tuning.SCORCHED_MULT.get(u.status_in(&"scorched"), 0.0))))
+
+## A Pyromancer hit: Fireproof and Scorched, and Combust spends Burning for die steps.
+func _fire_mods(user: Unit, v: Unit, ability: Ability, amount: int) -> int:
+	if ability.get("fire") != true or amount <= 0:
+		return amount
+	if ability.get("combusts") == true:
+		var burning := v.status_in(&"burning")
+		if burning != &"":
+			v.statuses.erase(burning)
+			for _s in Tuning.status_tier(burning):
+				amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
+			log_message.emit("%s combusts" % v.unit_name)
+	return _fire_taken(v, amount)
+
+## The victims of a Pyromancer shape, or null.
+func _fire_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	var out: Array = []
+	if ability.get("flashover") == true:   # every fire tile within the radius of the caster
+		for u: Unit in units:
+			if u.is_alive() and field.surface_at(u.cell) == &"fire" and Grid.distance(u.cell, user.cell) <= ability.area_radius:
+				out.append(u)
+		return out
+	if ability.get("detonates") == true:   # units on oil in the square
+		for u: Unit in units:
+			if u.is_alive() and field.surface_at(u.cell) == &"oil" and maxi(absi(u.cell.x - cell.x), absi(u.cell.y - cell.y)) <= ability.area_radius:
+				out.append(u)
+		return out
+	return null
+
+## After a Pyromancer skill: Flashover and Detonate clear their ground, Cinder Rain lights it, Burnout ends the channel.
+func _after_fire(user: Unit, ability: Ability, victims: Array) -> void:
+	if ability.get("fire") != true:
+		return
+	if ability.get("flashover") == true:
+		for c: Vector2i in field.tiles.keys():
+			if field.surface_at(c) == &"fire" and Grid.distance(c, user.cell) <= ability.area_radius:
+				field.tiles.erase(c)
+		field.revision += 1
+		_ground_changed()
+	var r: int = ability.area_radius
+	if ability.get("detonates") == true or ability.get("lights_area") == true:
+		var lit: Array = []
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var c := _aim_cell + Vector2i(x, y)
+				var id := field.surface_at(c)
+				if ability.get("detonates") == true and id == &"oil":
+					field.tiles.erase(c)
+				elif ability.get("lights_area") == true and id in [&"oil", &"brambles"]:
+					lit.append(c)
+		if not lit.is_empty():
+			field.apply(&"fire", lit)
+		field.revision += 1
+		_ground_changed()
+	if ability.get("burns_out") == true:
+		_end_channel(user, "burns out")
+		user.add_status(Tuning.STATUS_BURNT_OUT, 2)
+
+## Burning, Spreading, at the unit's turn start.
+func _burn_turn(unit: Unit) -> void:
+	var burning := unit.status_in(&"burning")
+	if burning == &"" or burning == &"engulfed_3" or not unit.is_alive():
+		return
+	var spread := unit.status_in(&"spreading")
+	if spread != &"":   # its Burning spreads to 1 / every unit next to it
+		var near: Array = units.filter(func(u: Unit) -> bool: return u != unit and u.is_alive() and Grid.distance(u.cell, unit.cell) == 1)
+		if spread == &"spreading_1":
+			near = near.slice(0, 1)
+		for u: Unit in near:
+			if u.add_status(burning, 2):
+				log_message.emit("The fire spreads to %s" % u.unit_name)
+	var dmg := _fire_taken(unit, int(Tuning.BURNING_DAMAGE[burning]))
+	if dmg > 0:
+		_apply_damage(null, unit, dmg, {}, Ability.DamageType.MAGICAL)
+		log_message.emit("%s burns for %d" % [unit.unit_name, dmg])
+	_contagion_check(unit)
+
+## Contagion: a marked unit that fell while Burning passes its Burning to the nearest other unit of its side.
+func _contagion_check(v: Unit) -> void:
+	if v.is_alive() or not v.item_state.has(&"contagion"):
+		return
+	var burning := v.status_in(&"burning")
+	v.item_state.erase(&"contagion")
+	if burning == &"":
+		return
+	var near: Unit = null
+	for u: Unit in units:
+		if u != v and u.is_alive() and u.side == v.side and (near == null or Grid.distance(u.cell, v.cell) < Grid.distance(near.cell, v.cell)):
+			near = u
+	if near != null and near.add_status(burning, 2):
+		log_message.emit("The fire leaps from %s to %s" % [v.unit_name, near.unit_name])
+
+## Wildfire: its fire spreads 1 tile into the oil and brambles beside it.
+func _wildfire(o: Dictionary) -> void:
+	var owner: Unit = o["owner"]
+	if not channels.has(owner):
+		board_objects.erase(o)
+		return
+	var grow: Array = []
+	for c: Vector2i in own_fire(owner):
+		if field.surface_at(c) != &"fire":
+			continue
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if field.surface_at(c + d) in [&"oil", &"brambles"] and not grow.has(c + d):
+				grow.append(c + d)
+	var ticks := 0
+	for c: Vector2i in channels[owner]:
+		if field.tiles.has(c):
+			ticks = maxi(ticks, int(field.tiles[c]["ticks"]))
+	for c: Vector2i in grow:
+		field.tiles[c] = {"id": &"fire", "ticks": ticks}
+		(channels[owner] as Array).append(c)
+	if not grow.is_empty():
+		field.revision += 1
+		_ground_changed()
+		log_message.emit("The wildfire spreads")
+
 # --- Firebrand (docs/decisions/combat/2026-11-11-firebrand-skills.md) ---------------------------
 
 ## The victims of a Firebrand shape at `cell`, or null when `ability` has none.
@@ -1943,6 +2088,12 @@ func _after_frost(user: Unit, ability: Ability, victims: Array) -> void:
 
 ## Frozen III and Encased, at the unit's turn start: it loses the turn (a boss's Frozen was made Chilled II). -> whether it did.
 func _iced_turn(unit: Unit) -> bool:
+	if unit.has_status(&"engulfed_3"):   # Engulfed III: it burns, and loses the turn
+		unit.statuses.erase(&"engulfed_3")
+		_apply_damage(null, unit, _fire_taken(unit, Rules.roll_dice(rng, Tuning.ENGULFED_DICE)), {}, Ability.DamageType.MAGICAL)
+		unit.ct -= 100
+		log_message.emit("%s is engulfed and loses the turn" % unit.unit_name)
+		return true
 	if unit.has_status(&"transfixed_3"):   # Transfixed III: it stares, and loses the turn
 		unit.statuses.erase(&"transfixed_3")
 		unit.ct -= 100
@@ -1978,7 +2129,13 @@ func own_ice(user: Unit) -> Array:
 
 ## What a Bound skill starts from: the caster's channeled water or ice.
 func own_ground(user: Unit) -> Array:
-	return own_water(user) + own_ice(user) + own_light(user)
+	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user)
+
+## The fire and oil tiles `user` holds by channeling (Wildfire, Wall of Flame, Fuel Line).
+func own_fire(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) in [&"fire", &"oil"])
 
 ## The light tiles `user` holds by channeling (Halo, Lighthouse).
 func own_light(user: Unit) -> Array:
@@ -2062,6 +2219,13 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	match ability.get("channel_shape"):
 		&"square2":   # Tide Pool
 			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
+		&"line4":   # Fuel Line: 4 tiles from the caster toward the aim
+			var dl := cell - user.cell
+			var dirl := Vector2i(signi(dl.x), 0) if absi(dl.x) >= absi(dl.y) else Vector2i(0, signi(dl.y))
+			var outl: Array = []
+			for k in range(1, 5):
+				outl.append(user.cell + dirl * k)
+			return outl
 		&"beam":   # Lighthouse: 5 tiles from the caster toward the aim
 			var d := cell - user.cell
 			var dir := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
@@ -2498,6 +2662,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 		(victims[0] as Unit).item_state[&"arcing_share"] = share
 	_after_frost(user, ability, victims)
 	_after_radiance(user, ability, victims)
+	_after_fire(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -2641,12 +2806,14 @@ func _tick_objects() -> void:
 				o["ticks"] -= 1
 				if o["ticks"] <= 0:
 					board_objects.erase(o)
-			&"drift", &"front":
+			&"drift", &"front", &"wildfire":
 				o["next"] -= 1
 				if o["next"] <= 0:
 					o["next"] = Tuning.PULSE_TICKS
 					if o["kind"] == &"drift":
 						_drift(o)
+					elif o["kind"] == &"wildfire":
+						_wildfire(o)
 					else:
 						_front_pulse(o)
 			&"roll":
@@ -2897,6 +3064,8 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 		user.item_state[&"spring"] = element   # the water or light follows its walk
 	else:
 		user.item_state.erase(&"spring")
+	if ability.get("spreads") == true:   # Wildfire
+		board_objects.append({"kind": &"wildfire", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": ""})
 	if ability.get("drifts") == true:
 		board_objects.append({"kind": &"drift", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": ""})
 	_ground_changed()
@@ -2939,6 +3108,11 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
+		&"to_own_fire":   # Ember Step
+			if not own_fire(user).has(cell) or not _free_tile(cell):
+				log_message.emit("Ember Step needs a free tile of your fire")
+				return false
+			dest = cell
 		&"glide":   # Glide: from your ice, slide along it as far as it goes
 			var d := cell - user.cell
 			if not own_ice(user).has(user.cell) or d == Vector2i.ZERO or (d.x != 0 and d.y != 0):
@@ -3107,7 +3281,8 @@ func _offer_ambush(mover: Unit, step: Vector2i) -> void:
 			var kind: Variant = a.get("retaliates")
 			var turned_in: bool = mover.faces(u.cell) and Vector2i(mover.item_state.get(&"prev_facing", Vector2i.ZERO)) != mover.facing
 			var fits: bool = (kind == &"ambush" and u.cell + u.facing == step and not channels.has(u)) or (kind == &"cold_snap" and own_ice(u).has(step)) \
-					or (kind == &"glint" and own_light(u).has(step) and turned_in)   # Ambush, Cold Snap, Glint
+					or (kind == &"glint" and own_light(u).has(step) and turned_in) \
+					or (kind == &"backdraft" and own_fire(u).any(func(c: Vector2i) -> bool: return Grid.distance(c, step) == 1))   # Ambush, Cold Snap, Glint, Backdraft Jet
 			if fits and a.instant and u.is_available(a) and u.has_weapon_for(a) and not u.on_cooldown(a) and u.can_pay_energy(a) and u.ap >= Tuning.REACTION_AP + u.ap_cost_of(a):
 				ambush = a
 		if ambush == null:
@@ -3668,7 +3843,7 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 	unit.standing_on = field.surface_at(unit.cell)
 	match unit.standing_on:
 		&"fire":
-			var dmg := Rules.roll_dice(rng, Tuning.FIRE_DICE)
+			var dmg := _fire_taken(unit, Rules.roll_dice(rng, Tuning.FIRE_DICE))
 			var rows: Array = [_apply_damage(null, unit, dmg, {}, Ability.DamageType.MAGICAL)]
 			rows.append_array(_take_ruptures())
 			ground_hurt.emit(rows)

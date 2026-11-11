@@ -851,7 +851,7 @@ func _target_click(cell: Vector2i) -> void:
 	if a.item_effect != &"" and not Battle.ItemEffects.can_aim(battle, cur, a, cell):
 		battle.log_message.emit("No valid target there")
 		return
-	if rows.is_empty() and not a.is_charged() and a.item_effect == &"":
+	if rows.is_empty() and not a.is_charged() and a.item_effect == &"" and a.get("aims_tile") != true:
 		battle.log_message.emit("No valid target there")
 		return
 	_pending_cell = cell

@@ -877,6 +877,8 @@ static func ignores_adjacent_disadvantage(u: Unit, a: Ability) -> bool:
 
 ## A reason the family's condition counts as met without its position: an echo from behind, or a primed Ember Edge on a Dagger. "" otherwise.
 static func forced_condition(u: Unit, a: Ability) -> String:
+	if u.has_status(Tuning.STATUS_LURKING) and u.standing_on == &"smoke" and a.damage_type == Ability.DamageType.PHYSICAL:
+		return "Lurk: in Smoke"
 	if echo_unit == u and echo_condition:
 		return "the repeat counts as from behind"
 	if _primed(u) and family(u) == Weapons.Type.DAGGER and is_weapon_attack(u, a):

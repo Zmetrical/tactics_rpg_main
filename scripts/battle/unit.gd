@@ -81,7 +81,7 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		&"walked", &"fury_first", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used",
 		&"reap_ap", &"surge_lit", &"anvil_used", &"grudge_used", &"rampart_spent", &"spited", &"gate_shot",
 		&"windstep", &"windstep_used", &"torment_first", &"overflow_move", &"schools_used",
-		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk"]
+		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk", &"turned", &"exploit_used"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -411,12 +411,26 @@ func face_toward(target: Vector2i) -> void:
 	var d := target - cell
 	if d == Vector2i.ZERO:
 		return
-	facing = Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+	turn_to(Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y)))
+
+## Every turn a unit makes, walking or attacking. Stiff Neck I lets it turn once on its turn, Stiff Neck II not at all.
+func turn_to(dir: Vector2i) -> void:
+	if dir == facing or dir == Vector2i.ZERO:
+		return
+	match status_tier_in(&"stiff_neck"):
+		2:
+			return
+		1:
+			if item_state.has(&"turned"):
+				return
+			item_state[&"turned"] = true
+	facing = dir
 
 func has_status(id: StringName) -> bool:
 	return int(statuses.get(id, 0)) > 0
 
 ## The one way a status lands from outside. A longer one already there stays. False when Still turned a bad one away.
+## Dragging pushes its next turn back at once: CT for the ticks it names.
 ## A tiered status (Tuning.STATUS_FAMILY) never stacks with itself: the same or a lower tier of its family does nothing,
 ## turns included, and a higher tier replaces the lower one. A boss gets Tuning.BOSS_VERSION of a tier 3 status.
 func add_status(id: StringName, turns: int) -> bool:
@@ -432,6 +446,8 @@ func add_status(id: StringName, turns: int) -> bool:
 		if held != &"":
 			statuses.erase(held)
 		statuses[id] = turns
+		if family == &"dragging":
+			ct -= int(Tuning.DRAG_TICKS[id]) * spd - (int(Tuning.DRAG_TICKS[held]) * spd if held != &"" else 0)
 		return true
 	statuses[id] = maxi(int(statuses.get(id, 0)), turns)
 	return true
@@ -816,10 +832,10 @@ func instant_fits(a: Ability, defending: bool, physical: bool) -> bool:
 	if not a.instant:
 		return false
 	var answers_hits: bool = a.get("retaliates") != null and a.get("retaliates") != &""
-	if reacting and react_kind == &"hit":
-		return answers_hits   # a hit window takes only a retaliation
+	if reacting and react_kind != &"":
+		return answers(a, react_kind)   # a hit or adjacency window takes only what answers it
 	if answers_hits:
-		return false   # a retaliation answers hits only, never a stack window
+		return false   # a retaliation never answers a stack window
 	var defensive: bool = a.get("heals") == true
 	if defending:
 		return defensive
@@ -832,6 +848,15 @@ func ready_instant(defending: bool, physical: bool) -> Ability:
 			return a
 	return null
 
+## A window kind a retaliation answers: hit windows take &"self" and &"ally", adjacency windows &"adjacent".
+static func answers(a: Ability, window_kind: StringName) -> bool:
+	var kind: Variant = a.get("retaliates")
+	if kind == null or kind == &"":
+		return false
+	if window_kind == &"hit":
+		return kind == &"self" or kind == &"ally"
+	return kind == window_kind
+
 ## A retaliation (SkillDef.retaliates) that answers this hit window right now, activation cost included, or null.
 ## Counter Cut: this unit was hit in melee. Reprisal: an ally was, by an attacker within this unit's reach.
 func ready_retaliation(window: Dictionary) -> Ability:
@@ -839,7 +864,9 @@ func ready_retaliation(window: Dictionary) -> Ability:
 	var victim = window["victim"]
 	for a: Ability in abilities:
 		var kind: Variant = a.get("retaliates")
-		if kind == null or kind == &"" or not a.instant:
+		if not a.instant or not answers(a, window.get("kind", &"hit")):
+			continue
+		if kind == &"adjacent" and victim != self:
 			continue
 		if kind == &"self" and (victim != self or not window.get("melee", false)):
 			continue

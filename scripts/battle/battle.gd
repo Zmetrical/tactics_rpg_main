@@ -267,6 +267,9 @@ func _begin_turn(unit: Unit) -> void:
 		burned.append_array(_take_ruptures())
 		ground_hurt.emit(burned)
 	_stand_on_ground(unit)
+	if unit.is_alive() and unit.standing_on == &"smoke":
+		unit.add_status(Tuning.STATUS_CONCEALED, 1)   # until it attacks or its turn ends
+	_check_channels()
 	_refresh_scene_action(unit)
 	if state == State.ENDED:
 		return
@@ -302,6 +305,8 @@ func end_turn() -> void:
 	var unit := current
 	_turn_unit = null
 	unit.ct -= 100
+	unit.statuses.erase(Tuning.STATUS_CONCEALED)
+	_apply_tempo(unit)
 	_set_state(State.WAIT_INPUT)
 	turn_ended.emit(unit)
 	if check_end():
@@ -462,6 +467,8 @@ static func has_needed_stacks(ability: Ability, target: Unit) -> bool:
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if ability.item_effect != &"":
 		return ItemEffects.targets(self, user, ability, cell)
+	if ability.get("aims_tile") == true:
+		return []   # a tile skill (Smokescreen) hits nobody
 	var out: Array = _base_victims(user, ability, cell)
 	if int(ability.get("needs_stacks") if ability.get("needs_stacks") != null else 0) > 0:
 		# A skill that needs stacks can't be aimed at a target without them; an area takes only those that have them.
@@ -614,7 +621,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		await _offer_opportunity_attacks(unit, unit.cell, step)   # called, not signalled: a reacting unit can walk inside another walk's reaction
 		if state == State.ENDED or not unit.is_alive():
 			break
-		unit.facing = step - unit.cell
+		unit.turn_to(step - unit.cell)
 		unit.cell = step
 		unit.height = grid.height_at(step)
 		_sync_follow_casts(unit)
@@ -622,11 +629,18 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		_enter_ground(unit)
 		if state == State.ENDED or not unit.is_alive():
 			break
+		await _offer_ambush(unit, step)
+		if state == State.ENDED or not unit.is_alive():
+			break
 		await _pace(STEP_DELAY)
 	if state != State.ENDED:
 		_refresh_scene_action(unit)
 		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
+	_note_adjacent(unit)
+	if not _windows.is_empty() and not windows_active and state != State.ENDED:
+		_run_windows()
+		await reactions_done
 	if state != State.ENDED and not unit.is_alive() and unit == current:
 		end_turn()
 
@@ -796,7 +810,7 @@ func _drain_windows() -> void:
 	while not _windows.is_empty() and state != State.ENDED:
 		var window: Dictionary = _windows.pop_back()
 		await _settle()
-		var hit: bool = window.get("kind", &"") == &"hit"   # a hit window: only the hit unit's side answers, with a retaliation
+		var hit: bool = window.get("kind", &"") != &""   # a hit or adjacency window: only that unit's side answers
 		if not hit:
 			reaction_window.emit(window["victim"], int(window["stacks"]))
 		for defending: bool in ([true] if hit else [true, false]):
@@ -832,9 +846,9 @@ func _settle() -> void:
 func _can_react(u: Unit, window: Dictionary, defending: bool) -> bool:
 	if u == window["attacker"] or u == _turn_unit or u.reacted or not u.is_alive() or u.is_down() or is_charging(u):
 		return false
-	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]):
+	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) or u.status_in(&"flat_footed") == &"flat_footed_2" or channels.has(u):
 		return false
-	if window.get("kind", &"") == &"hit":
+	if window.get("kind", &"") != &"":
 		return u.ready_retaliation(window) != null
 	return u.ready_instant(defending, window["physical"]) != null
 
@@ -851,7 +865,8 @@ func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool)
 	for u: Unit in candidates:
 		if side != Unit.Side.ENEMY and not bool(reaction_decider.call(u, window["victim"])):
 			continue
-		var plan: Dictionary = _retaliation_plan(u, window) if window.get("kind", &"") == &"hit" else AiBrain.plan_reaction(self, u, defending, window["physical"])
+		var kind: StringName = window.get("kind", &"")
+		var plan: Dictionary = _retaliation_plan(u, window) if kind == &"hit" else (_slip_plan(u, window) if kind == &"adjacent" else AiBrain.plan_reaction(self, u, defending, window["physical"]))
 		if not plan.is_empty() and (best.is_empty() or float(plan["score"]) > float(best["plan"]["score"])):
 			best = {"unit": u, "plan": plan}
 	return best
@@ -920,7 +935,10 @@ func _ai_react(unit: Unit, plan: Dictionary) -> void:
 		await _settle()
 	var ability: Ability = plan["ability"]
 	var target := unit_at(plan["aim"])
-	if not unit.can_use(ability) or target == null:
+	if not unit.can_use(ability) or (target == null and ability.get("aims_tile") != true):
+		return
+	if target == null:   # Slip the Net: a tile, no lineup
+		use_ability(unit, ability, plan["aim"])
 		return
 	attack_lineup.emit(unit, target, ability)
 	await _pace(AI_LINEUP_PAUSE)
@@ -934,6 +952,8 @@ func _ai_react(unit: Unit, plan: Dictionary) -> void:
 func _can_opportunity_attack(reactor: Unit, mover: Unit, from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if reactor == mover or not reactor.is_alive() or reactor.side == mover.side:
 		return false
+	if mover.has_status(Tuning.STATUS_CONCEALED) or reactor.status_in(&"flat_footed") != &"" or channels.has(reactor):
+		return false   # Concealed walks free; Flat-Footed makes none; a channeler can't strike
 	var melee := _opp_ability(reactor)
 	if melee == null or is_charging(reactor) or not (reactor.can_afford(ItemEffects.opportunity_cost(reactor)) or int(reactor.guards.get(&"watch", 0)) > 0):
 		return false
@@ -997,6 +1017,12 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if skill_t > 1 and not (user.can_afford(user.ap_cost_of(ability, skill_t)) and user.can_pay_energy(ability, skill_t)):
 		log_message.emit("Not enough Energy for %s at Tier %d: needs %d, %s has %d" % [ability.display_name, skill_t, user.energy_cost_of(ability, skill_t), user.unit_name, user.energy_held()])
 		return false
+	if user.reacting and user.react_kind == &"adjacent" and ability.get("moves_user") != &"to_tile":
+		return false
+	if channels.has(user) and not (ability is Opportunities.Action) and ability.get("moves_user") in [null, &""]:
+		_end_channel(user, "lets the Smoke go")   # acting lets the channel go first; moving, like walking, keeps it
+	if ability is SkillDef and (ability.get("moves_user") != &"" or ability.get("tempo") != &""):
+		return _use_move_skill(user, ability, cell, skill_t)
 	if ability is Opportunities.Action:
 		if Opportunities.MOVE_OPS.has(ability.op):
 			return _use_move_action(user, ability, cell)
@@ -1009,14 +1035,17 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if ability.is_charged():
 		return _commit_cast(user, ability, cell, lock_on_unit)
 	var victims := victims_at(user, ability, cell)
-	if victims.is_empty():
+	if victims.is_empty() and ability.get("aims_tile") != true:
 		log_message.emit("No valid target there")
 		return false
 	var landing := Vector2i(-999, -999)
+	var start := user.cell
 	if ability.get("leaps") == true:
 		_leap_bonus = int(ability.get("leap_bonus"))
+		_leap_reach = int(ability.get("leap_reach"))
 		landing = _leap_tile(user, cell)
 		_leap_bonus = 0
+		_leap_reach = 0
 		if landing.x == -999:
 			log_message.emit("No free tile to land on")
 			return false
@@ -1032,6 +1061,10 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	WeaponVariants.on_committed(self, user, ability, cell)
 	_resolve(user, ability, victims, cell, "", {}, tier)
 	_set_guard(user, ability, victims)
+	if ability.get("returns") == true and user.is_alive() and user.cell != start and unit_at(start) == null and down_at(start) == null:
+		_leap(user, start)   # Pendulum: back to where it started, free
+	if int(ability.get("channel_ticks") if ability.get("channel_ticks") != null else 0) > 0:
+		_start_channel(user, ability, cell)
 	# A reacting user's window runner still owns current: it restores the state when the reaction closes.
 	if state != State.ENDED:
 		_set_state(State.WAIT_INPUT)
@@ -1165,6 +1198,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	var outer_tag := WeaponVariants.tag_now
 	WeaponVariants.tag_now = tag
 	var primary := _primary_target(user, victims, cell)   # one action counts once for item counters
+	if ability.damage_dice != "" and ability.get("heals") != true:
+		user.statuses.erase(Tuning.STATUS_CONCEALED)   # attacking ends Concealed
 	for v: Unit in victims:
 		if v.is_down():
 			results.append(_hit_down(user, v, ability))
@@ -1186,6 +1221,12 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				var mode := Rules.get_roll_mode(user, v, ability, units)
 				info = Rules.attack_roll(rng, user, v, ability, mode)
 				info["mode"] = mode
+				if int(v.guards.get(&"evade", 0)) > 0 and Grid.distance(user.cell, v.cell) == 1:
+					v.guards[&"evade"] = int(v.guards[&"evade"]) - 1   # Evade: this melee attack used one
+				if ability.get("exploit") == true and info.get("hit", false) and (v.has_status(&"exposed") or v.has_status(&"restrained")) and not user.item_state.has(&"exploit_used"):
+					user.item_state[&"exploit_used"] = true
+					user.ap = minf(user.ap + 1.0, user.max_ap)
+					log_message.emit("%s exploits the opening: 1 AP back" % user.unit_name)
 				amount = roundi(int(info["damage"]) * scale)
 			Ability.Roll.SAVE:
 				info = Rules.save_throw(rng, user, v, ability, Rules.save_mode(user, v, ability, units))
@@ -1197,6 +1238,10 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				info["parts"] = shared_parts
 		if ability is SkillDef and ability.damage_dice == "":
 			amount = 0   # a control skill deals no damage: no stat or grade bonus either
+		var seam := float(ability.get("seam_max") if ability.get("seam_max") != null else 0.0)
+		if seam > 0.0 and v.max_physical_armor > 0:   # Seam Strike: +1% for each 2% of its Armor gone
+			var gone := 1.0 - float(v.physical_armor) / float(v.max_physical_armor)
+			amount = roundi(amount * (1.0 + minf(gone * 0.5, seam)))
 		if float(ability.get("still_bonus") if ability.get("still_bonus") != null else 0.0) > 0.0 and not user.moved:
 			amount = roundi(amount * (1.0 + float(ability.get("still_bonus"))))   # Counter Cut: it hasn't moved
 		var rider_vs: Variant = ability.get("vs_status")
@@ -1419,6 +1464,10 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 			break
 	if s.pull_tiles > 0:
 		WeaponVariants._pull(self, user, v, s.pull_tiles, results)
+	if s.isolate_tiles > 0:
+		_isolate(v, s.isolate_tiles, results)
+	if s.pivots:
+		_pivot(user, v)
 	if s.spd_down > 0:
 		WeaponVariants._slow_spd(v, s.spd_down)
 	if s.challenges:
@@ -1464,11 +1513,12 @@ func _swap(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag: St
 
 ## Pounce: the free tile next to the enemy on `cell` that is nearest the user, within Move - 1. The user's own tile if it is already next to it.
 var _leap_bonus := 0   # the leaping skill's SkillDef.leap_bonus, while use_ability finds its landing
+var _leap_reach := 0   # Pendulum's SkillDef.leap_reach, the same way
 
 func _leap_tile(user: Unit, cell: Vector2i) -> Vector2i:
 	if Grid.distance(user.cell, cell) == 1:
 		return user.cell
-	var reach := maxi(user.move_range + WeaponVariants.move_bonus(user) - 1 + _leap_bonus, 1)
+	var reach := _leap_reach if _leap_reach > 0 else maxi(user.move_range + WeaponVariants.move_bonus(user) - 1 + _leap_bonus, 1)
 	var best := Vector2i(-999, -999)
 	for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
 		var c := cell + d
@@ -1490,6 +1540,218 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Assassin (docs/decisions/combat/2026-11-11-assassin-skills.md) ----------------------------
+
+## Caster -> the tiles its channeled ground holds. While it channels it can walk, but can't strike, react or make
+## opportunity attacks; using any skill lets the ground go first. Death, Stunned III or Silenced III break it.
+var channels: Dictionary = {}
+
+func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
+	_end_channel(user, "")
+	var element: StringName = ability.get("ground")
+	var ticks := int(ability.get("channel_ticks"))
+	var cells: Array = []
+	for c: Vector2i in _ground_cells(ability, cell):
+		if field.surface_at(c) == element:
+			field.tiles[c] = {"id": element, "ticks": ticks}
+			cells.append(c)
+	field.revision += 1
+	channels[user] = cells
+	_ground_changed()
+	log_message.emit("%s channels %s for %d ticks" % [user.unit_name, String(element).capitalize(), ticks])
+
+## The channel ends: its ground goes. `why` = "" stays quiet.
+func _end_channel(user: Unit, why: String) -> void:
+	if not channels.has(user):
+		return
+	for c: Vector2i in channels[user]:
+		if field.tiles.has(c) and not field.tiles[c].is_empty():
+			field.tiles.erase(c)
+	channels.erase(user)
+	field.revision += 1
+	_ground_changed()
+	if why != "":
+		log_message.emit("%s %s" % [user.unit_name, why])
+
+## Ends a channel whose caster fell or was Stunned III or Silenced III, and forgets one whose ground ran out.
+func _check_channels() -> void:
+	for u: Unit in channels.keys():
+		if not u.is_alive() or u.is_down() or u.has_status(&"stun") or u.has_status(&"silence"):
+			_end_channel(u, "loses the channel")
+			continue
+		var left := false
+		for c: Vector2i in channels[u]:
+			if field.tiles.has(c):
+				left = true
+		if not left:
+			channels.erase(u)
+
+## Vanish, Shadowstep, Slip the Net, Bide and Pass the Baton: they move the user or the turn order, and hit nobody.
+func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> bool:
+	if not Rules.legal_aim(user, ability, user.cell, cell):
+		log_message.emit("Out of range")
+		return false
+	var dest := Vector2i(-999, -999)
+	var other := unit_at(cell)
+	match ability.get("moves_user"):
+		&"to_smoke":
+			if field.surface_at(cell) != &"smoke" or not _free_tile(cell):
+				log_message.emit("Vanish needs a free Smoke tile")
+				return false
+			dest = cell
+		&"to_tile":
+			if not _free_tile(cell):
+				log_message.emit("No free tile there")
+				return false
+			dest = cell
+		&"behind":
+			if other == null or other.side == user.side:
+				log_message.emit("No enemy there")
+				return false
+			var back := -other.facing if other.facing != Vector2i.ZERO else (other.cell - user.cell).clampi(-1, 1)
+			dest = other.cell + back
+			if not _free_tile(dest):
+				log_message.emit("The tile behind %s isn't free" % other.unit_name)
+				return false
+	match ability.get("tempo"):
+		&"bide":
+			if other == null or other.side == user.side:
+				log_message.emit("Choose an enemy")
+				return false
+		&"baton":
+			if other == null or other == user or other.side != user.side:
+				log_message.emit("Choose an ally")
+				return false
+	user.spend(ability, tier)
+	ability_used.emit(user, ability, cell)
+	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	if dest.x != -999:
+		_leap(user, dest)
+		if other != null:
+			user.face_toward(other.cell)
+	if ability.get("tempo") != &"":
+		user.item_state[&"tempo"] = [ability.get("tempo"), other]
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
+	resources_changed.emit()
+	if user.reacting:
+		_reaction_acted = true
+		_reaction_over.emit()
+	elif ability.get("tempo") == &"bide":
+		end_turn.call_deferred()   # Bide ends the turn
+	return true
+
+## Bide and Pass the Baton, as the user's turn ends: CT set so the next turn falls where the skill said.
+func _apply_tempo(unit: Unit) -> void:
+	var t: Variant = unit.item_state.get(&"tempo")
+	if t == null:
+		return
+	unit.item_state.erase(&"tempo")
+	var other: Unit = t[1]
+	if other == null or not other.is_alive():
+		return
+	match t[0]:
+		&"bide":   # right after `other`: one tick behind it reaching 100
+			var ticks := maxi(ceili(float(100 - other.ct) / float(maxi(other.spd, 1))), 0)
+			unit.ct = 100 - unit.spd * (ticks + 1)
+		&"baton":
+			var ct := unit.ct
+			unit.ct = other.ct
+			other.ct = ct
+
+func _free_tile(c: Vector2i) -> bool:
+	return grid.has_tile(c) and not grid.walls.has(c) and unit_at(c) == null and down_at(c) == null
+
+## Isolate: `v` slides up to `tiles` straight away from its nearest ally, stopping at anything in the way.
+func _isolate(v: Unit, tiles: int, results: Array) -> void:
+	var near: Unit = null
+	for u: Unit in units:
+		if u != v and u.is_alive() and u.side == v.side and (near == null or Grid.distance(u.cell, v.cell) < Grid.distance(near.cell, v.cell)):
+			near = u
+	if near == null or WeaponVariants.unpushable(v):
+		return
+	var d := v.cell - near.cell
+	var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+	var from := v.cell
+	for _i in tiles:
+		if not _free_tile(v.cell + step):
+			break
+		v.cell += step
+		v.height = grid.height_at(v.cell)
+	if v.cell != from:
+		_sync_follow_casts(v)
+		_enter_ground(v)
+		log_message.emit("%s is cut off from its allies" % v.unit_name)
+		results.append({"unit": v, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}, "pushed_from": from, "pushed_height": grid.height_at(from)})
+
+## Pivot Throw: the two trade tiles, and `v` ends facing away from `user`.
+func _pivot(user: Unit, v: Unit) -> void:
+	if WeaponVariants.unpushable(v) or not _clear_line(user.cell, v.cell):
+		return   # a straight, clear line only
+	var a := user.cell
+	user.cell = v.cell
+	v.cell = a
+	user.height = grid.height_at(user.cell)
+	v.height = grid.height_at(v.cell)
+	_sync_follow_casts(user)
+	_sync_follow_casts(v)
+	var away := v.cell - user.cell
+	v.facing = Vector2i(signi(away.x), 0) if absi(away.x) >= absi(away.y) else Vector2i(0, signi(away.y))   # thrown: not a turn of its own
+	user.face_toward(v.cell)
+	log_message.emit("%s throws %s past, its back turned" % [user.unit_name, v.unit_name])
+
+## Ambush: an enemy that steps onto the tile a ready Ambusher faces draws its strike (asked, like an opportunity attack).
+func _offer_ambush(mover: Unit, step: Vector2i) -> void:
+	for u: Unit in units:
+		if u == mover or u.side == mover.side or not u.is_alive() or u.is_down() or u.reacted or channels.has(u) or u.status_in(&"flat_footed") == &"flat_footed_2":
+			continue
+		if u.cell + u.facing != step or mover.has_status(Tuning.STATUS_CONCEALED):
+			continue
+		var ambush: Ability = null
+		for a: Ability in u.abilities:
+			if a.get("retaliates") == &"ambush" and a.instant and u.is_available(a) and u.has_weapon_for(a) and not u.on_cooldown(a) and u.can_pay_energy(a) and u.ap >= Tuning.REACTION_AP + u.ap_cost_of(a):
+				ambush = a
+		if ambush == null:
+			continue
+		var take: bool = await _ask_reaction(u, mover)
+		if not take or state == State.ENDED or not mover.is_alive():
+			continue
+		u.ap -= Tuning.REACTION_AP
+		u.reacted = true
+		u.spend(ambush)
+		log_message.emit("%s springs an Ambush on %s" % [u.unit_name, mover.unit_name])
+		_resolve(u, ambush, [mover], mover.cell, "reaction")
+		if presenting:
+			await presentation_finished
+		if windows_active:
+			await reactions_done
+
+## An enemy ended its walk next to a unit that holds a ready Slip the Net: an adjacency window opens for it.
+func _note_adjacent(mover: Unit) -> void:
+	if not mover.is_alive():
+		return
+	for u: Unit in units:
+		if u.side == mover.side or Grid.distance(u.cell, mover.cell) != 1:
+			continue
+		var window := {"kind": &"adjacent", "attacker": mover, "victim": u, "stacks": 0, "physical": true, "melee": true}
+		if _can_react(u, window, true):
+			_windows.append(window)
+
+## The AI's Slip the Net: the free tile in reach farthest from the enemy that stepped in.
+func _slip_plan(u: Unit, window: Dictionary) -> Dictionary:
+	var a := u.ready_retaliation(window)
+	if a == null:
+		return {}
+	var mover: Unit = window["attacker"]
+	var best := Vector2i(-999, -999)
+	var r := Rules.range_of(u, a)
+	for x in range(-r, r + 1):
+		for y in range(-r, r + 1):
+			var c := u.cell + Vector2i(x, y)
+			if Grid.distance(c, u.cell) <= r and _free_tile(c) and (best.x == -999 or Grid.distance(c, mover.cell) > Grid.distance(best, mover.cell)):
+				best = c
+	return {} if best.x == -999 else {"cell": u.cell, "ability": a, "aim": best, "score": 1.0}
+
 # --- Sentinel guards (docs/decisions/combat/2026-11-11-sentinel-skills.md) -----------------------
 
 ## SkillDef.guard: kept on the user until its next turn starts (Unit.guards). Vigil and Shared Burden keep the ally aimed at.
@@ -1500,7 +1762,7 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 	var n := int(ability.get("guard_amount"))
 	var ally: Unit = victims[0] if not victims.is_empty() else null
 	match kind:
-		&"wall", &"watch":
+		&"wall", &"watch", &"evade":
 			user.guards[kind] = n
 		&"vigil", &"burden":
 			if ally != null and ally != user:
@@ -1962,6 +2224,7 @@ func _ground_changed() -> void:
 	ground_changed.emit()
 
 func _tick_ground() -> void:
+	_check_channels()
 	var before := field.revision
 	for cells: Array in field.tick():
 		prop_destroyed.emit(cells)

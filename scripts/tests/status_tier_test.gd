@@ -70,7 +70,7 @@ func _test_effects() -> void:
 	u.ap = 8.0
 	u.statuses[&"silence"] = Tuning.TIER3_TURNS
 	_check("Silence blocks magic", u.silenced_from(spell))
-	_check("Silence leaves physical skills", not u.silenced_from(SkillCatalog.by_id(&"backstab")))
+	_check("Silence leaves physical skills", not u.silenced_from(SkillCatalog.by_id(&"exploit")))
 	u.start_turn()
 	_check("Silence lasts through the next turn", u.has_status(&"silence"))
 	u.start_turn()
@@ -102,7 +102,7 @@ func _test_cooldown() -> void:
 			_check("a miss spends nothing and adds nothing", target.armor_shred_stacks == row[0] and user.cooldown_left(skill) == before)
 		_check("a hit landed with %d stacks" % row[0], landed)
 	var no_cd := _unit("fighter", Unit.Side.PLAYER)
-	var free := SkillCatalog.by_id(&"backstab")
+	var free := SkillCatalog.by_id(&"exploit")
 	no_cd.lengthen_cooldown(free, 2)
 	no_cd.start_turn()
 	_check("a skill with no cooldown of its own still waits", no_cd.on_cooldown(free))

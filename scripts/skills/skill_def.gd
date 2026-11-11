@@ -102,6 +102,27 @@ var still_bonus := 0.0
 ## A support skill aimed at an ally also reaches this many more allies within its range, the most worn first (Shore Up).
 var extra_allies := 0
 
+## --- Assassin batch (docs/decisions/combat/2026-11-11-assassin-skills.md) ---
+## Moves the user instead of hitting (Battle._use_move_skill): &"to_smoke" (Vanish), &"behind" (Shadowstep), &"to_tile" (Slip the Net).
+var moves_user: StringName = &""
+## Aimed at a tile, which may be empty (Vanish, Slip the Net, Smokescreen).
+var aims_tile := false
+## Channels its `ground` for this many ticks: it lasts while the user channels (Battle channels). 0 = plain ground.
+var channel_ticks := 0
+## Pendulum: walks up to this many tiles to a free tile next to the target, strikes, then returns. 0 = none.
+var leap_reach := 0
+var returns := false
+## On a hit against an Exposed I or Restrained I target: 1 AP back, once a turn (Exploit).
+var exploit := false
+## Seam Strike: +1% damage for each 2% of the target's Physical Armor gone, up to this fraction.
+var seam_max := 0.0
+## Isolate: tiles the target is moved straight away from its nearest ally.
+var isolate_tiles := 0
+## Pivot Throw: swap tiles with the target, which ends facing away from the user.
+var pivots := false
+## Tempo: &"bide" (your next turn comes right after the chosen enemy's) or &"baton" (swap turn-order places with an ally).
+var tempo: StringName = &""
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

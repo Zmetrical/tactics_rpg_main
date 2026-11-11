@@ -60,7 +60,8 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged",
-	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3"]
+	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3",
+	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -184,6 +185,8 @@ const STATUS_NAMES := {
 	&"stun": "Stunned III", &"silence": "Silenced III",
 	&"slow_1": "Slow I", &"slow_3": "Slow III", &"vulnerable_1": "Vulnerable I", &"vulnerable_2": "Vulnerable II", &"vulnerable_3": "Vulnerable III",
 	&"challenged_2": "Challenged II", &"challenged_3": "Challenged III",
+	&"dragging_1": "Dragging I", &"dragging_2": "Dragging II", &"dragging_3": "Dragging III",
+	&"stiff_neck_1": "Stiff Neck I", &"stiff_neck_2": "Stiff Neck II", &"flat_footed_1": "Flat-Footed I", &"flat_footed_2": "Flat-Footed II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -193,9 +196,18 @@ const STATUS_FAMILY := {
 	&"slow_1": [&"slow", 1], &"movement_cripple": [&"slow", 2], &"slow_3": [&"slow", 3],
 	&"vulnerable_1": [&"vulnerable", 1], &"vulnerable_2": [&"vulnerable", 2], &"vulnerable_3": [&"vulnerable", 3],
 	&"challenged": [&"challenged", 1], &"challenged_2": [&"challenged", 2], &"challenged_3": [&"challenged", 3],
+	&"dragging_1": [&"dragging", 1], &"dragging_2": [&"dragging", 2], &"dragging_3": [&"dragging", 3],
+	&"stiff_neck_1": [&"stiff_neck", 1], &"stiff_neck_2": [&"stiff_neck", 2],
+	&"flat_footed_1": [&"flat_footed", 1], &"flat_footed_2": [&"flat_footed", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
-const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2"}
+const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2"}
+## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
+const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
+## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
+## opportunity attacks until it attacks or its turn ends. Lurking: in Smoke it meets its weapon's Advantage condition.
+const STATUS_CONCEALED := &"concealed"
+const STATUS_LURKING := &"lurking"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

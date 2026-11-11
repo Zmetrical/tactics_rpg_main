@@ -66,8 +66,8 @@ func _test_skills_reachable() -> void:
 	m.rank_bonus[&"rogue"] = 1
 	var u: Unit = PartyUnit.build(m, Vector2i.ZERO)
 	var names := u.learned_skills().map(func(a): return a.display_name)
-	_check("rank reaches a skill", names.has("Backstab"))
-	_check("rank 2 stays locked", not names.has("Death Mark"))
+	_check("rank reaches a skill", names.has("Exploit"))
+	_check("rank 2 stays locked", not names.has("Vanish"))
 	var before := u.learned_skills().size()
 	for s in SkillCatalog.all():
 		u.learn(s)

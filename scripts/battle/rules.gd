@@ -136,6 +136,8 @@ static func form_of(user: Unit, ability: Ability) -> Dictionary:
 
 ## How far `ability` reaches for this unit: a weapon's own attack can gain range from an item.
 static func range_of(user: Unit, ability: Ability) -> int:
+	if int(ability.get("leap_reach") if ability.get("leap_reach") != null else 0) > 0:   # Pendulum: walk this far, then strike
+		return int(ability.get("leap_reach")) + 1
 	if ability.get("leaps") == true:   # Pounce: land within Move - 1, then strike the tile beyond; a tier leaps farther
 		return maxi(user.move_range + WeaponVariants.move_bonus(user) + int(ability.get("leap_bonus")), 2)
 	var weapon := user.weapon_for(ability)
@@ -311,6 +313,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if target.has_status(Tuning.STATUS_OBSCURED) and ItemEffects.passive(attacker, &"ignore_obscured") == null:
 		dis = true
+	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"evade", 0)) > 0 and Grid.distance(attacker.cell, target.cell) == 1:
+		dis = true   # Evade: a melee attack on it rolls with Disadvantage
 	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):
 		for u: Unit in all_units:
 			if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:

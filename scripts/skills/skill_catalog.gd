@@ -29,7 +29,7 @@ const LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.BOW, Weapons.Type.C
 const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"backstab", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -131,12 +131,78 @@ static func _rows() -> Array:
 			 "stacks": [[1, &"challenged"], [3, &"challenged_2"], [5, &"challenged_3"]],
 			 "effect": "Strikes for {dmg}. Spends every Armor Shred: Challenged I at 1-2, II at 3-4, III at 5.",
 			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
-		# --- Rogue / Assassin (DEX) ---
-		[&"backstab", "Backstab", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "2d6", 4, 1, 0, 0, 2, 2.0,
-			{"energy": 1, "weapons": BLADES, "effect": "A precise strike for {dmg}. Your weapon's Advantage condition applies."}],
-		[&"death_mark", "Death Mark", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d4", 2, 4, 0, 0, 3, 1.0,
-			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "Marks an enemy up to 4 tiles away for {dmg}. The target is Exposed I for 2 turns, so attacks against it have Advantage.",
-			 "status": &"exposed", "turns": 2}],
+		# --- Rogue / Assassin (DEX). The owner's ideas of 2026-11-08, tiered 2026-11-11: docs/backlog/assassin_skills.md ---
+		[&"smokescreen", "Smokescreen", &"rogue", &"assassin", 2, AUTO, DEX, DEX, P, "", 0, 4, 1, 0, 3, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "ground": &"smoke", "aims_tile": true, "channel_ticks": 20,
+			 "effect": "Channel Smoke on a tile and the 4 around it. While it holds you can walk but not strike; acting lets it go.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"vanish", "Vanish", &"rogue", &"assassin", 2, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "moves_user": &"to_smoke", "aims_tile": true,
+			 "effect": "Move to a free Smoke tile, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [4, 5, 6]}, "tier_text": ["Within 4 tiles", "Within 5 tiles", "Within 6 tiles"]}],
+		[&"lurk", "Lurk", &"rogue", &"assassin", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "heals": true, "status": &"lurking", "turns": 2,
+			 "effect": "While you stand in Smoke you meet your weapon's Advantage condition.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through your next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"shadowstep", "Shadowstep", &"rogue", &"assassin", 1, AUTO, DEX, DEX, P, "", 0, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "moves_user": &"behind",
+			 "effect": "Step to the free tile behind an enemy, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Enemy within 3", "Within 4", "Within 5"]}],
+		[&"slip_the_net", "Slip the Net", &"rogue", &"assassin", 2, AUTO, DEX, DEX, P, "", 0, 2, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "weapons": BLADES, "mem": 2, "moves_user": &"to_tile", "aims_tile": true, "retaliates": &"adjacent",
+			 "effect": "[Instant] When an enemy steps next to you, move to a free tile, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [2, 3, 4]}, "tier_text": ["Up to 2 tiles", "Up to 3 tiles", "Up to 4 tiles"]}],
+		[&"evade", "Evade", &"rogue", &"assassin", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "weapons": BLADES, "mem": 1, "heals": true, "guard": &"evade", "guard_amount": 1,
+			 "effect": "[Instant] Until your next turn, a melee attack on you rolls with Disadvantage.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["The next one", "The next 2", "The next 3"]}],
+		[&"exploit", "Exploit", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": BLADES, "mem": 1, "weapon_dice": true, "exploit": true,
+			 "effect": "Strikes for {dmg}. On a hit against an Exposed I or Restrained I target, 1 AP back, once a turn.",
+			 "tiers": {"die_steps": [0, 1, 2]}, "tier_text": ["Weapon dice", "One step up", "Two steps up"]}],
+		[&"isolate", "Isolate", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "", 0, 1, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "isolate_tiles": 1,
+			 "effect": "Pulls an adjacent enemy straight away from its nearest ally.",
+			 "tiers": {"isolate_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"seam_strike", "Seam Strike", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": BLADES, "mem": 2, "weapon_dice": true, "seam_max": 0.3,
+			 "effect": "Strikes for {dmg}, +1% for each 2% of the target's Armor gone.",
+			 "tiers": {"seam_max": [0.3, 0.4, 0.5]}, "tier_text": ["Up to +30%", "Up to +40%", "Up to +50%"]}],
+		[&"ambush", "Ambush", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d6", 4, 1, 0, 0, 3, 2.0,
+			{"instant": true, "weapons": BLADES, "mem": 2, "weapon_dice": true, "retaliates": &"ambush",
+			 "effect": "[Instant] When an enemy steps onto the tile you face, strike it for {dmg}.",
+			 "tiers": {"die_steps": [0, 1, 2]}, "tier_text": ["Weapon dice", "One step up", "Two steps up"]}],
+		[&"bide", "Bide", &"rogue", &"assassin", 1, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "tempo": &"bide",
+			 "effect": "Ends your turn. Your next one comes right after the chosen enemy's.",
+			 "tiers": {"range_tiles": [4, 6, 8]}, "tier_text": ["Enemy within 4", "Within 6", "Within 8"]}],
+		[&"pass_the_baton", "Pass the Baton", &"rogue", &"assassin", 2, AUTO, DEX, DEX, P, "", 0, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "heals": true, "tempo": &"baton",
+			 "effect": "When your turn ends, you and the ally swap places in the turn order.",
+			 "tiers": {"range_tiles": [3, 5, 7]}, "tier_text": ["Ally within 3", "Within 5", "Within 7"]}],
+		[&"clipped_tendon", "Clipped Tendon", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"dragging_1"], [3, &"dragging_2"], [5, &"dragging_3"]],
+			 "effect": "Strikes for {dmg}. Spends every Armor Shred: Dragging I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"spoil_the_guard", "Spoil the Guard", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"stiff_neck_1"], [3, &"stiff_neck_2"]],
+			 "effect": "Strikes for {dmg}. Spends every Armor Shred: Stiff Neck I at 1-2, II at 3 or more.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"slip_the_reflex", "Slip the Reflex", &"rogue", &"assassin", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 1, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"flat_footed_1"], [3, &"flat_footed_2"]],
+			 "effect": "Strikes for {dmg}. Spends every Armor Shred: Flat-Footed I at 1-2, II at 3 or more.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"pendulum", "Pendulum", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "1d6", 4, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "weapon_dice": true, "leaps": true, "leap_reach": 2, "returns": true,
+			 "effect": "Darts to a free tile next to the target, strikes for {dmg}, then returns to where you started, free.",
+			 "tiers": {"leap_reach": [2, 3, 4]}, "tier_text": ["Up to 2 tiles away", "Up to 3", "Up to 4"]}],
+		[&"pivot_throw", "Pivot Throw", &"rogue", &"assassin", 2, ATK, DEX, DEX, P, "", 0, 1, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": BLADES, "mem": 2, "pivots": true,
+			 "effect": "Swap tiles with an enemy in a clear straight line; it ends facing away from you.",
+			 "tiers": {"range_tiles": [1, 2, 3]}, "tier_text": ["Next to you", "Within 2", "Within 3"]}],
 		# --- Rogue / Skirmisher (DEX) ---
 		[&"skirmish_cut", "Skirmish Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 1, 2.0,
 			{"weapons": BLADES, "effect": "A quick cut for {dmg}."}],
@@ -259,8 +325,8 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut from the Sentinel on 2026-11-11 (docs/backlog/sentinel_skills.md, owner): by_id gives null, so saves and unit data drop them.
-const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke"]
+## Cut by the owner on 2026-11-11 (the Sentinel and Assassin backlogs): by_id gives null, so saves and unit data drop them.
+const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -360,6 +426,16 @@ static func _build(r: Array) -> SkillDef:
 	s.retaliates = extras.get("retaliates", &"")
 	s.still_bonus = float(extras.get("still_bonus", 0.0))
 	s.extra_allies = int(extras.get("extra_allies", 0))
+	s.moves_user = extras.get("moves_user", &"")
+	s.aims_tile = bool(extras.get("aims_tile", false))
+	s.channel_ticks = int(extras.get("channel_ticks", 0))
+	s.leap_reach = int(extras.get("leap_reach", 0))
+	s.returns = bool(extras.get("returns", false))
+	s.exploit = bool(extras.get("exploit", false))
+	s.seam_max = float(extras.get("seam_max", 0.0))
+	s.isolate_tiles = int(extras.get("isolate_tiles", 0))
+	s.pivots = bool(extras.get("pivots", false))
+	s.tempo = extras.get("tempo", &"")
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

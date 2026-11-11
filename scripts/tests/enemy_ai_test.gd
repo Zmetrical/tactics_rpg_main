@@ -212,7 +212,7 @@ func _test_roster() -> void:
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"gale_lance")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("bandit can backstab with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"backstab")))
+	_check("bandit can Exploit with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"exploit")))
 	_check("archer is a marksman", load("res://data/units/goblin_archer.tres").ai_role == &"marksman")
 	for biome: String in ["plains", "forest", "ridge"]:
 		var names: Array = load("res://data/biomes/%s.tres" % biome).enemy_roster.map(func(d) -> String: return d.resource_path.get_file().get_basename())

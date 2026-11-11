@@ -10,7 +10,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 |---|---|
 | Warrior / Vanguard | Lunge, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter, Chain Drag, Explosive Breach |
 | Warrior / Sentinel | Challenge, Shared Burden, Shield Wall, Vigil, Guardian Leap, Hold Fast, Shore Up, Watchful Guard, Reprisal, Counter Cut, Bastion Blow, Hamstring, Pin Down, Taunting Blow, Brace |
-| Rogue / Assassin | Backstab, Death Mark |
+| Rogue / Assassin | Smokescreen, Vanish, Lurk, Shadowstep, Slip the Net, Evade, Exploit, Isolate, Seam Strike, Ambush, Bide, Pass the Baton, Clipped Tendon, Spoil the Guard, Slip the Reflex, Pendulum, Pivot Throw |
 | Rogue / Skirmisher | Skirmish Cut, Sidearm Shot, Opening Slash |
 | Ranger / Deadeye | Aimed Shot, Headshot, Pin Shot |
 | Ranger / Pathfinder | Snare Shot, Briar Trap, Oil Flask |
@@ -84,10 +84,27 @@ Built 2026-11-11 from `docs/backlog/sentinel_skills.md`. "Weapon" dice and range
 
 ### Rogue / Assassin (DEX)
 
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Backstab | 1 Rogue, BLADES | 2 | 1 | 2 | 1 | 1 | 0 | now | Attack (DEX) | 2d6 phys | A precise strike for damage. Your weapon's Advantage condition applies. |
-| Death Mark | 2 Rogue, LIGHT | 1 | 1 | 3 | 2 | 4 | 0 | now | Attack (DEX) | 1d4 phys | Marks an enemy up to 4 tiles away for damage. The target is Exposed for 2 turns, so attacks against it have Advantage. |
+Built 2026-11-11. Every one is tiered; ranks, costs, cooldowns and what each tier raises are in `docs/backlog/assassin_skills.md`, "Tiered proposal". Each needs a Dagger or Sword (BLADES). "Weapon" dice and range are the wielded weapon's.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Smokescreen | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channels Smoke on a tile and the 4 around it for 20 / 30 / 40 ticks. Walk freely; acting lets it go |
+| Vanish | Mobility | 2 | 1 | 1 / 2 / 3 | 2 | Move to a free Smoke tile within 4 / 5 / 6, with no opportunity attacks |
+| Lurk | Buff | 1 | 1 | 1 / 2 / 3 | 3 | In Smoke you meet your weapon's Advantage condition, for 1 / 2 / 3 turns |
+| Shadowstep | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | To the free tile behind an enemy within 3 / 4 / 5, with no opportunity attacks |
+| Slip the Net | Mobility, Instant | 2 | 1 | 1 / 2 / 3 | 2 | When an enemy steps next to you, move to a free tile within 2 / 3 / 4 |
+| Evade | Guard, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next 1 / 2 / 3 melee attacks on you before your next turn roll with Disadvantage |
+| Exploit | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | Weapon dice, +0 / 1 / 2 steps. 1 AP back on a hit against Exposed I or Restrained I, once a turn |
+| Isolate | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | Moves an adjacent enemy 1 / 2 / 3 tiles straight away from its nearest ally |
+| Seam Strike | Weapon strike | 2 | 2 | 0 / 1 / 2 | 2 | Weapon dice, +1% for each 2% of the target's Armor gone, up to +30 / 40 / 50% |
+| Ambush | Weapon strike, Instant | 2 | 2 | 0 / 1 / 2 | 3 | When an enemy steps onto the tile you face, strike it; +0 / 1 / 2 steps |
+| Bide | Tempo | 1 | 1 | 1 / 2 / 3 | 3 | Ends your turn; your next comes right after an enemy within 4 / 6 / 8 |
+| Pass the Baton | Tempo | 2 | 1 | 1 / 2 / 3 | 3 | As your turn ends, swap turn-order places with an ally within 3 / 5 / 7 |
+| Clipped Tendon | Stack payoff | 1 | 1 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Dragging I / II / III |
+| Spoil the Guard | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Stiff Neck I, II at 3+ |
+| Slip the Reflex | Stack payoff | 1 | 1 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Flat-Footed I, II at 3+ |
+| Pendulum | Weapon strike, Mobility | 2 | 2 | 1 / 2 / 3 | 3 | Darts up to 2 / 3 / 4 tiles to strike, then returns, with no opportunity attacks |
+| Pivot Throw | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | Swap tiles with an enemy in a clear line within 1 / 2 / 3; it ends facing away |
 
 ### Rogue / Skirmisher (DEX)
 

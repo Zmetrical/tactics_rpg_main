@@ -38,6 +38,9 @@ const INFO := {
 	&"flat_footed_2": {"name": "Flat-Footed II", "short": "FLT2", "text": "It makes no reactions at all: no opportunity attacks, no Instants."},
 	&"concealed": {"name": "Concealed", "short": "CNCL", "text": "Started its turn in Smoke: its walking draws no opportunity attacks until it attacks or its turn ends."},
 	&"lurking": {"name": "Lurking", "short": "LURK", "text": "While it stands in Smoke it meets its weapon's Advantage condition."},
+	&"winded_1": {"name": "Winded I", "short": "WND1", "text": "Starts its next turn with 1 AP less."},
+	&"winded_2": {"name": "Winded II", "short": "WND2", "text": "Starts its next turn with 2 AP less."},
+	&"elusive": {"name": "Elusive", "short": "ELUS", "text": "Attacks against it have Disadvantage."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

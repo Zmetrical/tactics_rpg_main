@@ -81,7 +81,9 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		&"walked", &"fury_first", &"sunder_first", &"ember", &"ember_used", &"attacked", &"reap_move", &"reap_reach", &"reap_xbow_used",
 		&"reap_ap", &"surge_lit", &"anvil_used", &"grudge_used", &"rampart_spent", &"spited", &"gate_shot",
 		&"windstep", &"windstep_used", &"torment_first", &"overflow_move", &"schools_used",
-		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk", &"turned", &"exploit_used"]
+		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk", &"turned", &"exploit_used",
+		# The Skirmisher: Stride (tiles walked), Spread (enemies hit), a refund used, ticks gained from tempo skills
+		&"stride", &"spread", &"prey_used", &"ticks_gained"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -848,6 +850,22 @@ func ready_instant(defending: bool, physical: bool) -> Ability:
 			return a
 	return null
 
+## Tiles walked this turn (Stride) and the different enemies hit this turn (Spread): the Skirmisher's skills read them.
+func stride_walked() -> int:
+	return int(item_state.get(&"stride", 0))
+
+func spread_count() -> int:
+	return (item_state.get(&"spread", []) as Array).size()
+
+## Keep the Beat, Call the Cue: the next turn comes `ticks` sooner, within TEMPO_TICKS_MAX until this unit's next turn. -> ticks gained.
+func hurry(ticks: int) -> int:
+	var room := maxi(Tuning.TEMPO_TICKS_MAX - int(item_state.get(&"ticks_gained", 0)), 0)
+	var gain := mini(ticks, room)
+	if gain > 0:
+		ct += gain * spd
+		item_state[&"ticks_gained"] = int(item_state.get(&"ticks_gained", 0)) + gain
+	return gain
+
 ## A window kind a retaliation answers: hit windows take &"self" and &"ally", adjacency windows &"adjacent".
 static func answers(a: Ability, window_kind: StringName) -> bool:
 	var kind: Variant = a.get("retaliates")
@@ -898,8 +916,8 @@ func grant_role_instant() -> void:
 		if a.instant:
 			return
 	const BY_TYPE := {
-		Energy.Type.COMBAT: [&"opening_slash", &"counter_cut", &"brace"],
-		Energy.Type.TECHNIQUE: [&"pin_shot", &"opening_slash"],
+		Energy.Type.COMBAT: [&"counter_cut", &"brace"],
+		Energy.Type.TECHNIQUE: [&"pin_shot"],
 		Energy.Type.ARCANE: [&"spark"],
 		Energy.Type.DIVINE: [&"battle_hymn"],
 	}

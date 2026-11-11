@@ -27,9 +27,13 @@ const MELEE: Array[int] = [Weapons.Type.SWORD, Weapons.Type.SPEAR, Weapons.Type.
 const BLADES: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD]
 const LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.BOW, Weapons.Type.CROSSBOW]
 const SHOTS: Array[int] = [Weapons.Type.BOW, Weapons.Type.CROSSBOW]
+## The Skirmisher's weapons: the Light ones and the Sword. Pinwheel's melee only; Needle Rain's the Bow.
+const SKIRMISH: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD, Weapons.Type.BOW, Weapons.Type.CROSSBOW]
+const MELEE_LIGHT: Array[int] = [Weapons.Type.DAGGER, Weapons.Type.SWORD]
+const BOWS: Array[int] = [Weapons.Type.BOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"opening_slash", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"headshot", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -203,11 +207,69 @@ static func _rows() -> Array:
 			{"energy": 1, "weapons": BLADES, "mem": 2, "pivots": true,
 			 "effect": "Swap tiles with an enemy in a clear straight line; it ends facing away from you.",
 			 "tiers": {"range_tiles": [1, 2, 3]}, "tier_text": ["Next to you", "Within 2", "Within 3"]}],
-		# --- Rogue / Skirmisher (DEX) ---
-		[&"skirmish_cut", "Skirmish Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 1, 2.0,
-			{"weapons": BLADES, "effect": "A quick cut for {dmg}."}],
-		[&"sidearm_shot", "Sidearm Shot", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 4, 0, 0, 2, 2.0,
-			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "A mid-range shot for {dmg}.", "accuracy": 70}],
+		# --- Rogue / Skirmisher (DEX). The owner's ideas of 2026-11-08, tiered 2026-11-11: docs/backlog/skirmisher_skills.md ---
+		[&"flowing_cut", "Flowing Cut", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SKIRMISH, "mem": 1, "weapon_dice": true, "grants_walk": 2,
+			 "effect": "Strikes for {dmg}, then you can walk 2 tiles free, with no opportunity attacks this turn.",
+			 "tiers": {"grants_walk": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
+		[&"tumble", "Tumble", &"rogue", &"skirmisher", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 1, "heals": true, "grants_walk": 2,
+			 "effect": "You can walk 2 tiles free, with no opportunity attacks this turn.",
+			 "tiers": {"grants_walk": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
+		[&"nick", "Nick", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 1, 1.0,
+			{"weapons": SKIRMISH, "mem": 1, "weapon_dice": true, "damage_scale": 0.5, "adds_shred": 1,
+			 "effect": "A quick nick for part of {dmg}. A hit adds 1 Armor Shred.",
+			 "tiers": {"damage_scale": [0.5, 0.6, 0.7]}, "tier_text": ["50% of the roll", "60%", "70%"]}],
+		[&"pinwheel", "Pinwheel", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 1, 0, 2, 2.0,
+			{"weapons": MELEE_LIGHT, "mem": 2, "weapon_dice": true, "around_self": true, "enemies_only": true, "damage_scale": 0.6,
+			 "effect": "Strikes every enemy next to you for part of {dmg}.",
+			 "tiers": {"damage_scale": [0.6, 0.7, 0.8]}, "tier_text": ["60% of the roll", "70%", "80%"]}],
+		[&"needle_rain", "Needle Rain", &"rogue", &"skirmisher", 2, SAVE, DEX, DEX, P, "1d6", 4, 6, 1, 25, 3, 2.0,
+			{"weapons": BOWS, "mem": 2, "weapon_dice": true, "die_steps": -2, "adds_shred": 1,
+			 "effect": "Needles fall on a tile and the 4 around it for {dmg}. Each unit hit gains 1 Armor Shred.",
+			 "tiers": {"die_steps": [-2, -1, 0]}, "tier_text": ["Weapon dice two steps down", "One step down", "Weapon dice"]}],
+		[&"ricochet_shot", "Ricochet Shot", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SHOTS, "mem": 1, "weapon_dice": true, "ricochet": 0.5,
+			 "effect": "Shoots for {dmg}, then the nearest other enemy within 3 of the target takes a share.",
+			 "tiers": {"ricochet": [0.5, 0.65, 0.8]}, "tier_text": ["50%", "65%", "80%"]}],
+		[&"running_shot", "Running Shot", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SKIRMISH, "mem": 1, "weapon_dice": true, "stride_adv": 3,
+			 "effect": "Strikes for {dmg}, with Advantage if you walked enough tiles this turn, in place of your weapon's condition.",
+			 "tiers": {"stride_adv": [3, 2, 1]}, "tier_text": ["Stride 3", "Stride 2", "Stride 1"]}],
+		[&"build_speed", "Build Speed", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SKIRMISH, "mem": 1, "weapon_dice": true, "stride_bonus_max": 3,
+			 "effect": "Strikes for {dmg}, +1 for each tile you walked this turn.",
+			 "tiers": {"stride_bonus_max": [3, 4, 5]}, "tier_text": ["At most +3", "At most +4", "At most +5"]}],
+		[&"moving_target", "Moving Target", &"rogue", &"skirmisher", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 1, "heals": true, "stride_needed": 3, "status": &"elusive", "turns": 2,
+			 "effect": "Needs a Stride this turn. You are Elusive through your next turn: attacks on you have Disadvantage.",
+			 "tiers": {"stride_needed": [3, 2, 1]}, "tier_text": ["Stride 3", "Stride 2", "Stride 1"]}],
+		[&"change_of_prey", "Change of Prey", &"rogue", &"skirmisher", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SKIRMISH, "mem": 2, "weapon_dice": true, "spread_refund": true,
+			 "effect": "Strikes for {dmg}. 1 AP back if it's an enemy you haven't hit this turn, once a turn.",
+			 "tiers": {"die_steps": [0, 1, 2]}, "tier_text": ["Weapon dice", "One step up", "Two steps up"]}],
+		[&"keep_the_beat", "Keep the Beat", &"rogue", &"skirmisher", 2, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 2, "heals": true, "spread_needed": 2, "hurries": 10,
+			 "effect": "Needs a Spread of 2: your next turn comes 10 ticks sooner. 10 ticks at most a round.",
+			 "tiers": {"beat_turns": [1, 2, 3]}, "tier_text": ["Your next turn", "Your next 2 turns", "Your next 3 turns"]}],
+		[&"call_the_cue", "Call the Cue", &"rogue", &"skirmisher", 2, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 2, "heals": true, "hurries": 10,
+			 "effect": "An ally's next turn comes 10 ticks sooner. 10 ticks at most a round.",
+			 "tiers": {"range_tiles": [4, 6, 8]}, "tier_text": ["An ally within 4", "Within 6", "Within 8"]}],
+		[&"harry", "Harry", &"rogue", &"skirmisher", 2, AUTO, DEX, DEX, P, "", 0, 0, 1, 0, 3, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 2, "around_self": true, "enemies_only": true,
+			 "stacks": [[1, &"slow_1"], [3, &"movement_cripple"]],
+			 "effect": "Each enemy near you spends every Armor Shred: Slow I at 1-2, Slow II at 3 or more.",
+			 "tiers": {"area_radius": [1, 2, 3]}, "tier_text": ["Radius 1", "Radius 2", "Radius 3"]}],
+		[&"knock_the_wind_out", "Knock the Wind Out", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 1, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"winded_1"], [3, &"winded_2"]],
+			 "effect": "Strikes for {dmg}. Spends every Armor Shred: Winded I at 1-2, Winded II at 3 or more.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
+		[&"scatter_kick", "Scatter Kick", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "", 0, 1, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SKIRMISH, "mem": 1, "push": 1, "no_bump": true, "scatter": true,
+			 "effect": "Kicks an adjacent enemy straight back, then you step into the tile it left.",
+			 "tiers": {"push_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
 		# --- Ranger / Deadeye (DEX) ---
 		[&"aimed_shot", "Aimed Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d10", 5, 8, 0, 0, 2, 2.0,
 			{"weapons": SHOTS, "effect": "A steady shot up to 8 tiles for {dmg}. Your weapon's Advantage condition applies."}],
@@ -291,8 +353,6 @@ static func _rows() -> Array:
 			{"energy": 1, "weapons": SHOTS, "mem": 2, "effect": "A shot wrapped in vines for {dmg}. The target is Restrained I for 1 turn.",
 			 "req": {&"ranger": 2, &"verdant": 1}, "status": &"restrained", "turns": 1}],
 		# --- Instants: usable as reactions (docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md) ---
-		[&"opening_slash", "Opening Slash", &"rogue", &"skirmisher", 1, ATK, DEX, DEX, P, "1d6", 3, 1, 0, 0, 2, 2.0,
-			{"instant": true, "weapons": BLADES, "effect": "[Instant] A cut into an opening for {dmg}. Spends Shred on a status: [Consume]."}],
 		[&"pin_shot", "Pin Shot", &"ranger", &"deadeye", 1, ATK, DEX, DEX, P, "1d6", 3, 5, 0, 0, 2, 2.0,
 			{"instant": true, "weapons": SHOTS, "effect": "[Instant] A fast shot up to 5 tiles for {dmg}."}],
 		[&"spark", "Spark", &"tempest", &"thunderer", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
@@ -325,8 +385,8 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel and Assassin backlogs): by_id gives null, so saves and unit data drop them.
-const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark"]
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin and Skirmisher backlogs): by_id gives null, so saves and unit data drop them.
+const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -436,6 +496,19 @@ static func _build(r: Array) -> SkillDef:
 	s.isolate_tiles = int(extras.get("isolate_tiles", 0))
 	s.pivots = bool(extras.get("pivots", false))
 	s.tempo = extras.get("tempo", &"")
+	s.grants_walk = int(extras.get("grants_walk", 0))
+	s.damage_scale = float(extras.get("damage_scale", 1.0))
+	s.adds_shred = int(extras.get("adds_shred", 0))
+	s.enemies_only = bool(extras.get("enemies_only", false))
+	s.ricochet = float(extras.get("ricochet", 0.0))
+	s.stride_adv = int(extras.get("stride_adv", 0))
+	s.stride_bonus_max = int(extras.get("stride_bonus_max", 0))
+	s.stride_needed = int(extras.get("stride_needed", 0))
+	s.spread_refund = bool(extras.get("spread_refund", false))
+	s.spread_needed = int(extras.get("spread_needed", 0))
+	s.hurries = int(extras.get("hurries", 0))
+	s.beat_turns = int(extras.get("beat_turns", 1))
+	s.scatter = bool(extras.get("scatter", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

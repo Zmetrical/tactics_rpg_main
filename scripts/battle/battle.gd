@@ -266,6 +266,10 @@ func _begin_turn(unit: Unit) -> void:
 	if not burned.is_empty():
 		burned.append_array(_take_ruptures())
 		ground_hurt.emit(burned)
+	var winded := unit.status_in(&"winded")
+	if winded != &"":
+		unit.ap = maxf(unit.ap - float(Tuning.WINDED_AP[winded]), 0.0)
+		log_message.emit("%s is %s: %s AP less" % [unit.unit_name, Tuning.status_name(winded), ap_str(Tuning.WINDED_AP[winded])])
 	_stand_on_ground(unit)
 	if unit.is_alive() and unit.standing_on == &"smoke":
 		unit.add_status(Tuning.STATUS_CONCEALED, 1)   # until it attacks or its turn ends
@@ -307,6 +311,7 @@ func end_turn() -> void:
 	unit.ct -= 100
 	unit.statuses.erase(Tuning.STATUS_CONCEALED)
 	_apply_tempo(unit)
+	_keep_beat(unit)
 	_set_state(State.WAIT_INPUT)
 	turn_ended.emit(unit)
 	if check_end():
@@ -496,6 +501,8 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if ability.get("around_self") == true:
 		for u in units:
 			if u.is_alive() and Grid.distance(u.cell, user.cell) <= ability.area_radius and (u != user or ability.get("includes_self") == true):
+				if ability.get("enemies_only") == true and u.side == user.side:
+					continue
 				if ability.get("heals") != true or u.side == user.side:   # a restore around you reaches only your side
 					out.append(u)
 		return out
@@ -623,6 +630,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 			break
 		unit.turn_to(step - unit.cell)
 		unit.cell = step
+		unit.item_state[&"stride"] = unit.stride_walked() + 1   # Stride
 		unit.height = grid.height_at(step)
 		_sync_follow_casts(unit)
 		unit_stepped.emit(unit, step)
@@ -1021,6 +1029,12 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if channels.has(user) and not (ability is Opportunities.Action) and ability.get("moves_user") in [null, &""]:
 		_end_channel(user, "lets the Smoke go")   # acting lets the channel go first; moving, like walking, keeps it
+	if int(ability.get("stride_needed") if ability.get("stride_needed") != null else 0) > user.stride_walked():
+		log_message.emit("%s needs a Stride of %d (%d so far)" % [ability.display_name, int(ability.get("stride_needed")), user.stride_walked()])
+		return false
+	if int(ability.get("spread_needed") if ability.get("spread_needed") != null else 0) > user.spread_count():
+		log_message.emit("%s needs a Spread of %d (%d so far)" % [ability.display_name, int(ability.get("spread_needed")), user.spread_count()])
+		return false
 	if ability is SkillDef and (ability.get("moves_user") != &"" or ability.get("tempo") != &""):
 		return _use_move_skill(user, ability, cell, skill_t)
 	if ability is Opportunities.Action:
@@ -1059,8 +1073,16 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 	if landing.x != -999 and landing != user.cell:
 		_leap(user, landing)
 	WeaponVariants.on_committed(self, user, ability, cell)
-	_resolve(user, ability, victims, cell, "", {}, tier)
+	var scales := {}
+	var share := float(ability.get("ricochet") if ability.get("ricochet") != null else 0.0)
+	if share > 0.0 and victims.size() == 1:   # Ricochet Shot: the nearest other enemy within 3 of the target
+		var bounce := _nearest_enemy_to(user, victims[0], 3)
+		if bounce != null:
+			victims = victims + [bounce]
+			scales[bounce] = share
+	_resolve(user, ability, victims, cell, "", scales, tier)
 	_set_guard(user, ability, victims)
+	_after_skirmish(user, ability, victims)
 	if ability.get("returns") == true and user.is_alive() and user.cell != start and unit_at(start) == null and down_at(start) == null:
 		_leap(user, start)   # Pendulum: back to where it started, free
 	if int(ability.get("channel_ticks") if ability.get("channel_ticks") != null else 0) > 0:
@@ -1238,6 +1260,12 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				info["parts"] = shared_parts
 		if ability is SkillDef and ability.damage_dice == "":
 			amount = 0   # a control skill deals no damage: no stat or grade bonus either
+		var part := float(ability.get("damage_scale") if ability.get("damage_scale") != null else 1.0)
+		if part < 1.0:
+			amount = roundi(amount * part)   # Nick, Pinwheel
+		var speed_max := int(ability.get("stride_bonus_max") if ability.get("stride_bonus_max") != null else 0)
+		if speed_max > 0 and amount > 0:
+			amount += mini(user.stride_walked(), speed_max)   # Build Speed
 		var seam := float(ability.get("seam_max") if ability.get("seam_max") != null else 0.0)
 		if seam > 0.0 and v.max_physical_armor > 0:   # Seam Strike: +1% for each 2% of its Armor gone
 			var gone := 1.0 - float(v.physical_armor) / float(v.max_physical_armor)
@@ -1263,6 +1291,17 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
 			results.append_array(WeaponVariants.spill(self, user, v, ability, int(hit_row["report"].get("to_core", 0)) - hp_before))
 		var dealt := int(hit_row["amount"])   # an item on the victim may have taken some off
+		if v.side != user.side and info.get("hit", true) and not info.get("success", false) and v.is_alive():
+			var more := int(ability.get("adds_shred") if ability.get("adds_shred") != null else 0)
+			if more > 0:
+				v.add_shred(more)   # Nick, Needle Rain
+			var spread: Array = user.item_state.get_or_add(&"spread", [])
+			if not spread.has(v):
+				if ability.get("spread_refund") == true and not user.item_state.has(&"prey_used"):
+					user.item_state[&"prey_used"] = true
+					user.ap = minf(user.ap + 1.0, user.max_ap)
+					log_message.emit("%s turns on new prey: 1 AP back" % user.unit_name)
+				spread.append(v)
 		var regain := int(ability.get("armor_from_damage") if ability.get("armor_from_damage") != null else 0)
 		if regain > 0 and dealt > 0 and v.side != user.side:   # Bastion Blow
 			var back := mini(mini(dealt / 2, regain), user.max_physical_armor - user.physical_armor)
@@ -1451,6 +1490,7 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 	if (info.has("hit") and not info["hit"]) or info.get("success", false):
 		return
 	var s := ability as SkillDef
+	var left_from := v.cell
 	for _tile in s.push_tiles:
 		if WeaponVariants.unpushable(v):
 			break
@@ -1466,6 +1506,9 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 		WeaponVariants._pull(self, user, v, s.pull_tiles, results)
 	if s.isolate_tiles > 0:
 		_isolate(v, s.isolate_tiles, results)
+	if s.scatter and v.cell != left_from and _free_tile(left_from):
+		_leap(user, left_from)   # Scatter Kick: into the tile it left
+		log_message.emit("%s steps in" % user.unit_name)
 	if s.pivots:
 		_pivot(user, v)
 	if s.spd_down > 0:
@@ -1540,6 +1583,51 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Skirmisher (docs/decisions/combat/2026-11-11-skirmisher-skills.md) -------------------------
+
+## After a Skirmisher skill: free walking (Flowing Cut, Tumble) and a sooner turn (Keep the Beat, Call the Cue).
+func _after_skirmish(user: Unit, ability: Ability, victims: Array) -> void:
+	var walk := int(ability.get("grants_walk") if ability.get("grants_walk") != null else 0)
+	if walk > 0 and user.is_alive():
+		user.stride += float(walk)
+		user.free_walk = true
+		log_message.emit("%s can walk %d tiles free, with no opportunity attacks" % [user.unit_name, walk])
+	var ticks := int(ability.get("hurries") if ability.get("hurries") != null else 0)
+	if ticks > 0:
+		var who: Unit = user
+		if not victims.is_empty() and victims[0] != user and (victims[0] as Unit).side == user.side:
+			who = victims[0]   # Call the Cue: the ally
+		var gained := who.hurry(ticks)
+		var more := int(ability.get("beat_turns") if ability.get("beat_turns") != null else 1) - 1
+		if who == user and more > 0:
+			user.item_state[&"beat_left"] = [ticks, more]   # Keep the Beat's tiers: the turns after this one too
+		log_message.emit("%s's next turn comes %d ticks sooner" % [who.unit_name, gained] if gained > 0 else "%s can't come any sooner this round" % who.unit_name)
+
+## Keep the Beat's tiers, as `unit`'s turn ends: after each later turn, the one after it comes sooner too, within the limit.
+func _keep_beat(unit: Unit) -> void:
+	var beat: Variant = unit.item_state.get(&"beat_left")
+	if beat == null:
+		return
+	if unit.item_state.get(&"beat_started") != true:
+		unit.item_state[&"beat_started"] = true   # the turn it was used in: that one already counted
+		return
+	unit.hurry(int(beat[0]))
+	beat[1] = int(beat[1]) - 1
+	if int(beat[1]) <= 0:
+		unit.item_state.erase(&"beat_left")
+		unit.item_state.erase(&"beat_started")
+
+## The enemy of `user` nearest `from`, other than it, within `reach` tiles of it. Null = none.
+func _nearest_enemy_to(user: Unit, from: Unit, reach: int) -> Unit:
+	var best: Unit = null
+	for u: Unit in units:
+		if u == from or not u.is_alive() or u.is_down() or u.side == user.side:
+			continue
+		var d := Grid.distance(u.cell, from.cell)
+		if d <= reach and (best == null or d < Grid.distance(best.cell, from.cell)):
+			best = u
+	return best
+
 # --- Assassin (docs/decisions/combat/2026-11-11-assassin-skills.md) ----------------------------
 
 ## Caster -> the tiles its channeled ground holds. While it channels it can walk, but can't strike, react or make

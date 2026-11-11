@@ -11,7 +11,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Warrior / Vanguard | Lunge, Shockwave Slam, Pounce, Break Open, Haymaker, Run Down, Skullsplitter, Chain Drag, Explosive Breach |
 | Warrior / Sentinel | Challenge, Shared Burden, Shield Wall, Vigil, Guardian Leap, Hold Fast, Shore Up, Watchful Guard, Reprisal, Counter Cut, Bastion Blow, Hamstring, Pin Down, Taunting Blow, Brace |
 | Rogue / Assassin | Smokescreen, Vanish, Lurk, Shadowstep, Slip the Net, Evade, Exploit, Isolate, Seam Strike, Ambush, Bide, Pass the Baton, Clipped Tendon, Spoil the Guard, Slip the Reflex, Pendulum, Pivot Throw |
-| Rogue / Skirmisher | Skirmish Cut, Sidearm Shot, Opening Slash |
+| Rogue / Skirmisher | Flowing Cut, Tumble, Nick, Pinwheel, Needle Rain, Ricochet Shot, Running Shot, Build Speed, Moving Target, Change of Prey, Keep the Beat, Call the Cue, Harry, Knock the Wind Out, Scatter Kick |
 | Ranger / Deadeye | Aimed Shot, Headshot, Pin Shot |
 | Ranger / Pathfinder | Snare Shot, Briar Trap, Oil Flask |
 | Tempest / Thunderer | Static Field, Spark, Storm Surge |
@@ -110,8 +110,25 @@ Built 2026-11-11. Every one is tiered; ranks, costs, cooldowns and what each tie
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Skirmish Cut | 1 Rogue, BLADES | 2 | 0 | 1 | 1 | 1 | 0 | now | Attack (DEX) | 1d6 phys | A quick cut for damage. |
-| Sidearm Shot | 2 Rogue, LIGHT | 2 | 1 | 2 | 2 | 4 | 0 | now | Attack (DEX) | 1d6 phys | Accuracy 70. A mid-range shot for damage. |
+Built 2026-11-11. The table here is the outline; ranks, ranges and what each tier raises are in `docs/backlog/skirmisher_skills.md`, "Tiered proposal". Stride is the tiles walked this turn, Spread the different enemies hit this turn.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Flowing Cut | Weapon strike, Mobility | 1 | 2 | 0 / 1 / 2 | 2 | Weapon dice, then 2 / 3 / 4 free tiles, no opportunity attacks this turn |
+| Tumble | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | 2 / 3 / 4 free tiles, no opportunity attacks this turn |
+| Nick | Weapon strike | 1 | 1 | 0 / 1 / 2 | 1 | 50 / 60 / 70% of weapon dice; a hit adds 1 Armor Shred |
+| Pinwheel | Weapon strike, Area | 2 | 2 | 0 / 1 / 2 | 2 | Every enemy next to you, for 60 / 70 / 80% of weapon dice |
+| Needle Rain | Weapon strike, Charged, Area | 2 | 2 | 0 / 1 / 2 | 3 | Bow. Lands after 4 ticks, weapon dice -2 / -1 / 0 steps; 1 Shred on each unit hit |
+| Ricochet Shot | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | Bow or Crossbow; the nearest other enemy within 3 of the target takes 50 / 65 / 80% |
+| Running Shot | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | Advantage with Stride 3 / 2 / 1, in place of the weapon's condition |
+| Build Speed | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | +1 per tile of Stride, at most +3 / 4 / 5 |
+| Moving Target | Guard | 1 | 1 | 1 / 2 / 3 | 3 | With Stride 3 / 2 / 1, Elusive through your next turn |
+| Change of Prey | Weapon strike | 2 | 2 | 0 / 1 / 2 | 2 | 1 AP back on an enemy you haven't hit this turn, once a turn; +0 / 1 / 2 steps |
+| Keep the Beat | Tempo | 2 | 1 | 1 / 2 / 3 | 3 | With Spread 2, your next 1 / 2 / 3 turns each come 10 ticks sooner, at most 10 a round |
+| Call the Cue | Tempo | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 4 / 6 / 8: its next turn 10 ticks sooner, at most 10 a round |
+| Harry | Stack payoff, Area | 2 | 1 | 1 / 2 / 3 | 3 | Each enemy within 1 / 2 / 3 spends every Shred: Slow I, Slow II at 3+ |
+| Knock the Wind Out | Stack payoff | 1 | 1 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Winded I, Winded II at 3+ |
+| Scatter Kick | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | Pushes an adjacent enemy 1 / 2 / 3 tiles, then you step into the tile it left |
 
 ### Ranger / Deadeye (DEX)
 
@@ -197,7 +214,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Opening Slash | 1 Rogue, BLADES | 2 | 0 | 2 | 1 | 1 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A cut into an opening for damage. Spends Shred on a status: consume. |
 | Pin Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 5 | 0 | now | Attack (DEX) | 1d6 phys | Instant. A fast shot up to 5 tiles for damage. |
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |

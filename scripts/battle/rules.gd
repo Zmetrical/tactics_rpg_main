@@ -301,6 +301,9 @@ static func matchup_mult(attacker: Unit, target: Unit, ability: Ability) -> floa
 ## DIS: ranged while an enemy is adjacent, attacking uphill, target obscured (smoke / fog / foliage).
 static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Mode:
 	var adv := weapon_condition(attacker, target, ability, all_units) != ""
+	var need := int(ability.get("stride_adv") if ability.get("stride_adv") != null else 0)
+	if need > 0:   # Running Shot: moving gives Advantage instead of the weapon's position
+		adv = attacker.stride_walked() >= need
 	var dis := false
 	for id: StringName in Tuning.ADV_VS_STATUSES:
 		if target.has_status(id):
@@ -315,6 +318,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"evade", 0)) > 0 and Grid.distance(attacker.cell, target.cell) == 1:
 		dis = true   # Evade: a melee attack on it rolls with Disadvantage
+	if ability.roll == Ability.Roll.ATTACK and target.has_status(Tuning.STATUS_ELUSIVE):
+		dis = true
 	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):
 		for u: Unit in all_units:
 			if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:

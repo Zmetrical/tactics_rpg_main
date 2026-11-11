@@ -61,7 +61,8 @@ const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", 
 ## What Cleanse removes.
 const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"obscured", &"stun", &"silence", &"movement_cripple", &"cast_cripple", &"rusted", &"challenged",
 	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3",
-	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2"]
+	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
+	&"winded_1", &"winded_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -187,6 +188,7 @@ const STATUS_NAMES := {
 	&"challenged_2": "Challenged II", &"challenged_3": "Challenged III",
 	&"dragging_1": "Dragging I", &"dragging_2": "Dragging II", &"dragging_3": "Dragging III",
 	&"stiff_neck_1": "Stiff Neck I", &"stiff_neck_2": "Stiff Neck II", &"flat_footed_1": "Flat-Footed I", &"flat_footed_2": "Flat-Footed II",
+	&"winded_1": "Winded I", &"winded_2": "Winded II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -199,6 +201,7 @@ const STATUS_FAMILY := {
 	&"dragging_1": [&"dragging", 1], &"dragging_2": [&"dragging", 2], &"dragging_3": [&"dragging", 3],
 	&"stiff_neck_1": [&"stiff_neck", 1], &"stiff_neck_2": [&"stiff_neck", 2],
 	&"flat_footed_1": [&"flat_footed", 1], &"flat_footed_2": [&"flat_footed", 2],
+	&"winded_1": [&"winded", 1], &"winded_2": [&"winded", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2"}
@@ -208,6 +211,12 @@ const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## opportunity attacks until it attacks or its turn ends. Lurking: in Smoke it meets its weapon's Advantage condition.
 const STATUS_CONCEALED := &"concealed"
 const STATUS_LURKING := &"lurking"
+## The Skirmisher's (docs/backlog/statuses.md). Elusive: attacks against it have Disadvantage. Winded I / II: its next turn starts
+## with this much less AP.
+const STATUS_ELUSIVE := &"elusive"
+const WINDED_AP := {&"winded_1": 1.0, &"winded_2": 2.0}
+## Keep the Beat and Call the Cue together bring one unit's turn at most this many ticks sooner before its next turn (owner).
+const TEMPO_TICKS_MAX := 10
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

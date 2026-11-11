@@ -5,6 +5,7 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
@@ -77,6 +78,18 @@ func _test_effects() -> void:
 	_check("Silence ends after it", not u.has_status(&"silence"))
 
 
+## A physical skill on the shared cascade with a cooldown of 2, so the extra the tier adds stays under COOLDOWN_MAX.
+func _cascade_consumer() -> SkillDef:
+	var s := SkillDef.new()
+	s.display_name = "Test Consumer"
+	s.roll = Ability.Roll.ATTACK
+	s.damage_type = Ability.DamageType.PHYSICAL
+	s.damage_dice = "1d6"
+	s.range_tiles = 1
+	s.cooldown_turns = 2
+	s.consumes_stacks = true
+	return s
+
 func _test_cooldown() -> void:
 	for row: Array in [[0, 0], [3, 1], [5, 2]]:
 		var user := _unit("fighter", Unit.Side.PLAYER)
@@ -84,7 +97,7 @@ func _test_cooldown() -> void:
 		target.max_hp = 500
 		target.hp = 500
 		var b := _battle([user, target])
-		var skill := SkillCatalog.by_id(&"opening_slash")
+		var skill := _cascade_consumer()
 		var landed := false
 		for _i in 40:
 			target.armor_shred_stacks = row[0]
@@ -135,4 +148,4 @@ func _test_stun() -> void:
 	b2._begin_turn(boss)
 	_check("A boss keeps its turn", boss_turn[0])
 	_check("A boss loses AP instead", boss.ap < 8.0)
-	_check("Consumers are tagged", SkillCatalog.by_id(&"opening_slash").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)
+	_check("Consumers are tagged", SkillCatalog.by_id(&"headshot").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)

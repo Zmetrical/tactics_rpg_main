@@ -123,6 +123,34 @@ var pivots := false
 ## Tempo: &"bide" (your next turn comes right after the chosen enemy's) or &"baton" (swap turn-order places with an ally).
 var tempo: StringName = &""
 
+## --- Skirmisher batch (docs/decisions/combat/2026-11-11-skirmisher-skills.md) ---
+## Free tiles of walking it gives the user this turn, with no opportunity attacks for the rest of it (Flowing Cut, Tumble).
+var grants_walk := 0
+## The damage is this share of the roll (Nick, Pinwheel). 1 = all of it.
+var damage_scale := 1.0
+## Armor Shred each unit it hits gains on top (Nick, Needle Rain).
+var adds_shred := 0
+## around_self: enemies only (Pinwheel, Harry).
+var enemies_only := false
+## Ricochet Shot: the nearest other enemy within 3 of the target is hit too, for this share. 0 = none.
+var ricochet := 0.0
+## Running Shot: Advantage when the user's Stride is at least this, in place of the weapon's condition. 0 = none.
+var stride_adv := 0
+## Build Speed: +1 damage per tile of Stride, at most this. 0 = none.
+var stride_bonus_max := 0
+## Moving Target: usable only with at least this Stride. 0 = none.
+var stride_needed := 0
+## Change of Prey: 1 AP back when the target is an enemy the user hasn't hit this turn, once a turn.
+var spread_refund := false
+## Keep the Beat: usable only with at least this Spread. 0 = none.
+var spread_needed := 0
+## Keep the Beat (the user), Call the Cue (the ally): the next turn comes this many ticks sooner (Unit.hurry).
+var hurries := 0
+## Keep the Beat: how many of the user's next turns come sooner, the first now and one more as each turn ends.
+var beat_turns := 1
+## Scatter Kick: after the push, the user steps into the tile the target left.
+var scatter := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

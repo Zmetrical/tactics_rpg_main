@@ -16,7 +16,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Ranger / Pathfinder | Escape Route, Overtake, Tether, Trail Runner, Lend an Eye, Drive Back, Interdict Shot, Disengage Volley, Hound, Intercept, Spooking Shot |
 | Tempest / Thunderer | Arc Jump, Crowd Surge, Bridge, Thunder Orb, Thunderhead, Ground Fault, Smoke Arc, Rolling Thunder, Eyewall, Resonance, Sheet Lightning, Discharge, Ball Lightning, Borrowed Lightning, Faraday Veil, Lightning Rod, Linked Current, Spark, Storm Surge |
 | Tempest / Windwalker | Nudge, Slipstream, Gale Haul, Gust Swap, Vortex Draw, Whirl, Cinder Drive, Squall, Sandblast, Gust Front, Fogbank, Drift Bank, Thermal, Wind Wall, Counter-Gust, Redirect |
-| Torrent / Tidecaller | Drench, Water Ward, Frost Dart |
+| Torrent / Tidecaller | Tide Pool, Spring, Moat, Water Tentacle, Grasping Tide, Wave Crest, Whirlpool, Spout Lift, Brine Spit, Shell Rise, Wellspout, Hardwater, Rinse, Tidal Focus, Undertow Hold, Saturate, Siphon, Frost Dart |
 | Torrent / Frostbinder | Glacial Spike, Ice Shard |
 | Cinder / Firebrand | Flame Arc, Flash, Ember Lash |
 | Cinder / Pyromancer | Pyre Burst, Cinder Dart, Steam Burst |
@@ -225,9 +225,34 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 
 ### Torrent (INT)
 
+#### Torrent / Tidecaller
+
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/tidecaller_skills.md`, "Tiered proposal". Bound: only while channeling water, from a tile of it, without breaking the channel. "In your water": standing on the Tidecaller's channeled water.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Tide Pool | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel water on a 2x2, 20 / 30 / 40 ticks |
+| Spring | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel water on and around you, 20 / 30 / 40 ticks; it moves with you |
+| Moat | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel water around a unit, its tile dry, 20 / 30 / 40 ticks |
+| Water Tentacle | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A 3-tile line from your water in a chosen direction: 1d8 / 1d10 / 1d12 |
+| Grasping Tide | Displacement, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Pull an enemy within 2 / 3 / 4 of your water into it: Wet I |
+| Wave Crest | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Enemies beside your water pushed 1 / 2 / 3 tiles away |
+| Whirlpool | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Units in your water within 1 / 2 / 3 of a tile pulled toward it |
+| Spout Lift | Displacement, Bound | 1 | 1 | 1 / 2 / 3 | 2 / 1 / 0 | An ally in your water to another free tile of it |
+| Brine Spit | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 1 | 1d4 / 1d6 / 1d8 and 1 Fracture, within 3 of your water |
+| Shell Rise | Guard, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next ally in your water attacked gains 1d6 / 1d8 / 1d10 Barrier first |
+| Wellspout | Restore, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Allies in your water restore 1d4 / 1d6 / 1d8 Barrier |
+| Hardwater | Buff, Bound | 2 | 1 | 1 / 2 / 3 | 3 | An ally in your water: its Barrier soaks physical hits, 1 / 2 / 3 turns |
+| Rinse | Restore, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Wash 2 / 3 / 4 stacks off an ally in your water |
+| Tidal Focus | Buff, Bound | 1 | 1 | 1 / 2 / 3 | 3 | An ally in your water: its next spell has Advantage against Wet I, 1 / 2 / 3 turns |
+| Undertow Hold | Stack payoff, Bound | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10 to an enemy in your water. Spends every Fracture: Held I, II at 3+ |
+| Saturate | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Wet I, for 2 turns at 3+ |
+| Siphon | Restore | 2 | 1 | 1 / 2 / 3 | 3 | Your damage to Wet I enemies restores that much Barrier to your nearest ally, 1 / 2 / 3 turns |
+
+#### Torrent, other
+
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Drench | 1 Torrent | 1 | 0 | 1 | 1 | 6 | 0 | now | Sure hit | 1d4 magic | Leaves water. Soaks an enemy for damage and leaves water on its tile. Wet for 2 turns. |
 | Glacial Spike | 2 Torrent | 2 | 2 | 3 | 3 | 6 | 0 | 8 ticks | Save (DEX) | 3d8 magic | Leaves cold. Hurls a spike of ice for damage. A Wet target takes 50% more, which shatters Magic Barrier. |
 
 ### Cinder (INT)

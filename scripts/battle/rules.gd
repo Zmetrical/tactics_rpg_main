@@ -131,6 +131,9 @@ static var move_aim := Callable()
 static var sight_block := Callable()
 ## (from, to) -> bool: a Wind Wall stands between them: ranged attacks through it have Disadvantage. Battle sets it.
 static var ranged_screen := Callable()
+## (user, aim) -> Vector2i: where a Bound skill starts, the tile of the user's channeled water nearest the aim, or (-999, -999)
+## for none. Battle sets it.
+static var bound_origin := Callable()
 
 ## How this attack works, if it is a weapon's own attack: Weapons.FORMS. {} for a skill or a spell.
 static func form_of(user: Unit, ability: Ability) -> Dictionary:
@@ -161,6 +164,10 @@ static func planted_bonus(user: Unit, ability: Ability) -> int:
 
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
+	if ability.get("bound") == true and ability.range_tiles > 0 and bound_origin.is_valid():
+		from = bound_origin.call(user, aim)   # a Bound skill starts from the caster's water
+		if from.x == -999:
+			return false
 	if move_aim.is_valid() and Opportunities.is_move_action(ability):
 		return move_aim.call(user, ability, from, aim)
 	var d := Grid.distance(from, aim)
@@ -354,6 +361,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if ability.roll == Ability.Roll.ATTACK and int(target.guards.get(&"evade", 0)) > 0 and Grid.distance(attacker.cell, target.cell) == 1:
 		dis = true   # Evade: a melee attack on it rolls with Disadvantage
+	if attacker.has_status(Tuning.STATUS_TIDAL_FOCUS) and target.has_status(Tuning.STATUS_WET) and ability.damage_type == Ability.DamageType.MAGICAL:
+		adv = true   # Tidal Focus
 	if ability.roll == Ability.Roll.ATTACK and target.has_status(Tuning.STATUS_ELUSIVE):
 		dis = true
 	if attacker.status_in(&"suppressed") == &"suppressed_2":
@@ -375,6 +384,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 
 ## SAVE abilities have no hit to reroll: the weapon's condition makes the target save with Disadvantage (and the damage steps up, see Battle._resolve).
 static func save_mode(attacker: Unit, target: Unit, ability: Ability, all_units: Array) -> Mode:
+	if attacker.has_status(Tuning.STATUS_TIDAL_FOCUS) and target.has_status(Tuning.STATUS_WET) and ability.damage_type == Ability.DamageType.MAGICAL:
+		return Mode.DIS   # Tidal Focus: a Wet I target saves at Disadvantage
 	return Mode.DIS if weapon_condition(attacker, target, ability, all_units) != "" or WeaponVariants.set_save_disadvantage(attacker, target, ability) else Mode.NORMAL
 
 ## Every line the forecast shows about why this attack's numbers are what they are.

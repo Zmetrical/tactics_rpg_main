@@ -844,13 +844,14 @@ func _target_click(cell: Vector2i) -> void:
 				battle.log_message.emit("Out of range")
 				return
 			_aim_first = cell
-			battle.log_message.emit("Now click a tile beside it for the direction")
+			battle.log_message.emit("Now click where it goes" if a.get("aim_two") == true else "Now click a tile beside it for the direction")
 			return
 		var d := cell - _aim_first
-		if absi(d.x) + absi(d.y) != 1:
+		if a.get("aim_two") != true and absi(d.x) + absi(d.y) != 1:
 			battle.log_message.emit("Click a tile beside the target for the direction")
 			return
 		_pending_dir = d
+		battle._aim_dir = d   # the forecast's victims read it (Water Tentacle)
 		cell = _aim_first
 		_aim_first = Vector2i(-999, -999)
 	if not Rules.legal_aim(cur, a, cur.cell, cell):
@@ -1206,7 +1207,7 @@ func _update_move_arrow() -> void:
 		return
 	var cur := battle.current
 	if cur != null and _player_turn() and not _busy() and hud.state == BattleUIScript.State.ROOT_MENU and battle.state == Battle.State.WAIT_INPUT and _can_walk_to(cur, hover_cell):
-		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.field.move_costs())
+		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.move_costs_for(cur))
 		var path: Array = [cur.cell]
 		path.append_array(grid.path_to(info["prev"], cur.cell, hover_cell))
 		stage.set_move_arrow(path)
@@ -1350,7 +1351,7 @@ func _update_ground_label() -> void:
 		text = String(id).capitalize() if left < 0 else "%s, %d round%s" % [String(id).capitalize(), left, "" if left == 1 else "s"]
 	var cur := battle.current
 	if cur != null and _player_turn() and battle.state == Battle.State.WAIT_INPUT:
-		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.field.move_costs())
+		var info := grid.reach(cur.cell, cur.walk_budget(), cur.jump, battle.occupied(cur), battle.move_costs_for(cur))
 		if _can_walk_to(cur, hover_cell):
 			var burns := 0
 			for c: Vector2i in grid.path_to(info["prev"], cur.cell, hover_cell):

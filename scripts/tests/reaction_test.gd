@@ -7,6 +7,7 @@ const Battle = preload("res://scripts/battle/battle.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
+const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitData = preload("res://scripts/battle/unit_data.gd")
@@ -131,13 +132,23 @@ func _buffs() -> void:
 	_check("it lasts through the ally's next turn", ally.mod(Ability.Stat.STR) == before + 2)
 	ally.start_turn()
 	_check("then it is gone", ally.mod(Ability.Stat.STR) == before)
-	var w := _with(_unit(), &"water_ward")
+	var ward := SkillDef.new()   # a Barrier-restoring Instant (Water Ward was cut on 2026-11-11)
+	ward.instant = true
+	ward.heals = true
+	ward.restores_barrier = 6
+	ward.range_tiles = 4
+	ward.energy_cost = 1
+	ward.ap_cost = 2.0
+	ward.discipline = &"torrent"
+	var w := _unit()
+	w.set_discipline_rank(&"torrent", 1)
+	w.learn(ward)
 	var hurt := _unit(Unit.Side.PLAYER, Vector2i(1, 0))
 	hurt.max_magic_barrier = 8
 	hurt.magic_barrier = 4
 	var b2 := _battle([w, hurt], w)
 	w.battery.append(w.energy_type)
-	b2.use_ability(w, SkillCatalog.by_id(&"water_ward"), hurt.cell)
+	b2.use_ability(w, ward, hurt.cell)
 	_check("restoring stops at the max", hurt.magic_barrier == 8)
 
 func _instant(bonus: int, physical := false) -> Ability:

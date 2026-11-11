@@ -227,6 +227,23 @@ var defensive := false
 ## Drift Bank: its channeled smoke drifts one tile along the Wind Heading each Pulse.
 var drifts := false
 
+## --- Tidecaller batch (docs/decisions/combat/2026-11-11-tidecaller-skills.md) ---
+## Bound: used only while the caster channels water, from a tile of it (range counts from the nearest), without breaking it.
+var bound := false
+## The target must stand in the caster's own channeled water.
+var needs_in_water := false
+## How a channel lays its water: &"square2" (Tide Pool), &"spring" (around the caster, moving with it), &"moat" (around an ally).
+var channel_shape: StringName = &""
+## Water Tentacle: a line this long from the aimed water tile in the chosen direction.
+var tentacle := 0
+## Wellspout: every ally in the caster's water restores this much Barrier.
+var water_allies := false
+var restore_barrier_dice := ""
+## Rinse: washes up to this many stacks off the ally.
+var rinse := 0
+## The second click may be any tile, not only one beside the target (Spout Lift). Its offset is Battle.use_ability's `dir`.
+var aim_two := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

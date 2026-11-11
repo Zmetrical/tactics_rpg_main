@@ -505,8 +505,75 @@ static func _rows() -> Array:
 			 "effect": "{dmg}. Spends every Fracture: Linked I at 1-2, II at 3 or more, tied to the nearest other enemy.",
 			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 		# --- Torrent (INT) ---
-		[&"drench", "Drench", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "1d4", 2, 6, 0, 0, 1, 1.0,
-			{"ground": &"water", "effect": "Soaks an enemy for {dmg} and leaves water on its tile. Wet I for 2 turns.", "status": &"wet", "turns": 2}],
+		# --- Torrent / Tidecaller (INT). The owner's ideas of 2026-11-09, tiered 2026-11-11: docs/backlog/tidecaller_skills.md ---
+		[&"tide_pool", "Tide Pool", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"water", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel water on a 2x2.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"spring", "Spring", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"water", "channel_ticks": 20, "channel_shape": &"spring",
+			 "effect": "Channel water on your tile and the 4 around it. It moves with you as you walk.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"moat", "Moat", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"water", "channel_ticks": 20, "channel_shape": &"moat",
+			 "effect": "Channel water on the 4 tiles around a unit, its own tile left dry.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"water_tentacle", "Water Tentacle", &"torrent", &"tidecaller", 1, SAVE, INT, DEX, M, "1d8", 3, 12, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true, "aim_direction": true, "tentacle": 3,
+			 "effect": "Bound. From a tile of your water, a 3-tile line in the direction you pick: {dmg} to each unit on it.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"grasping_tide", "Grasping Tide", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 2, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "wind": &"grasp",
+			 "effect": "Bound. Pull an enemy near your water into its nearest free tile, where it gets Wet I.",
+			 "tiers": {"range_tiles": [2, 3, 4]}, "tier_text": ["Within 2 of your water", "Within 3", "Within 4"]}],
+		[&"wave_crest", "Wave Crest", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "aims_tile": true, "wind": &"crest", "wind_tiles": 1,
+			 "effect": "Bound. Every enemy next to your water is pushed away from it.",
+			 "tiers": {"wind_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"whirlpool", "Whirlpool", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "aims_tile": true, "wind": &"whirlpool", "wind_tiles": 1,
+			 "effect": "Bound. Every unit in your water near a tile of it is pulled 1 tile toward it.",
+			 "tiers": {"wind_tiles": [1, 2, 3]}, "tier_text": ["Within 1", "Within 2", "Within 3"]}],
+		[&"spout_lift", "Spout Lift", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "aim_direction": true, "aim_two": true, "wind": &"spout",
+			 "effect": "Bound. Click an ally in your water, then another free tile of it: it moves there with no opportunity attacks.",
+			 "tiers": {"cooldown_turns": [2, 1, 0]}, "tier_text": ["Cooldown 2", "Cooldown 1", "No cooldown"]}],
+		[&"brine_spit", "Brine Spit", &"torrent", &"tidecaller", 1, SAVE, INT, DEX, M, "1d4", 3, 3, 0, 0, 1, 2.0,
+			{"energy": 1, "mem": 1, "bound": true, "adds_shred": 1,
+			 "effect": "Bound. {dmg} and 1 Fracture to an enemy within 3 of your water.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"shell_rise", "Shell Rise", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 1, "bound": true, "heals": true, "guard": &"shell", "guard_amount": 6,
+			 "effect": "[Instant] Bound. The next ally in your water an enemy attacks gains Barrier before the hit.",
+			 "tiers": {"guard_amount": [6, 8, 10]}, "tier_text": ["1d6 Barrier", "1d8", "1d10"]}],
+		[&"wellspout", "Wellspout", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "heals": true, "water_allies": true, "restore_barrier_dice": "1d4",
+			 "effect": "Bound. Every ally in your water restores Barrier, up to its max.",
+			 "tiers": {"restore_barrier_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"hardwater", "Hardwater", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "heals": true, "needs_in_water": true, "status": &"hardwater", "turns": 2,
+			 "effect": "Bound. An ally in your water has Hardwater: its Magic Barrier soaks physical hits too.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"rinse", "Rinse", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "heals": true, "needs_in_water": true, "rinse": 2,
+			 "effect": "Bound. Wash Fracture or Armor Shred stacks off an ally in your water, the larger pile first.",
+			 "tiers": {"rinse": [2, 3, 4]}, "tier_text": ["Up to 2", "Up to 3", "Up to 4"]}],
+		[&"tidal_focus", "Tidal Focus", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "heals": true, "needs_in_water": true, "status": &"tidal_focus", "turns": 2,
+			 "effect": "Bound. An ally in your water: its next spell has Advantage against a Wet I target.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"undertow_hold", "Undertow Hold", &"torrent", &"tidecaller", 2, SAVE, INT, DEX, M, "1d6", 3, 12, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "needs_in_water": true, "stacks": [[1, &"held_1"], [3, &"held_2"]],
+			 "effect": "Bound. {dmg} to an enemy in your water. Spends every Fracture: Held I at 1-2, Held II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"saturate", "Saturate", &"torrent", &"tidecaller", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"wet", 2], [3, &"wet", 3]],
+			 "effect": "{dmg}. Spends every Fracture: Wet I at 1-2, Wet I for 2 turns at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"siphon", "Siphon", &"torrent", &"tidecaller", 2, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "status": &"siphon", "turns": 2,
+			 "effect": "Your damage to a Wet I enemy restores that much Barrier to your nearest ally.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through your next turn", "Through 2 turns", "Through 3 turns"]}],
 		[&"glacial_spike", "Glacial Spike", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "3d8", 5, 6, 0, 14, 3, 2.0,
 			{"energy": 2, "ground": &"cold", "mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet I target takes 50% more, which shatters Magic Barrier.",
 			 "vs": &"wet", "vs_mult": 1.5}],
@@ -581,8 +648,6 @@ static func _rows() -> Array:
 			{"instant": true, "effect": "[Instant] The ground snaps under an enemy up to 3 tiles away for {dmg}."}],
 		[&"brace", "Brace", &"warrior", &"sentinel", 1, AUTO, CON, DEX, P, "", 0, 2, 0, 0, 3, 2.0,
 			{"instant": true, "energy": 1, "weapons": MELEE, "heals": true, "restore_armor": 6, "effect": "[Instant] An ally within 2 tiles restores 6 Armor, up to its max."}],
-		[&"water_ward", "Water Ward", &"torrent", &"tidecaller", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
-			{"instant": true, "energy": 1, "heals": true, "restore_barrier": 6, "effect": "[Instant] An ally within 4 tiles restores 6 Barrier, up to its max."}],
 		[&"battle_hymn", "Battle Hymn", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
 			{"instant": true, "energy": 1, "heals": true, "status": &"battle_hymn", "turns": 2, "effect": "[Instant] An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn."}],
 		[&"stone_skin", "Stone Skin", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
@@ -599,9 +664,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer and Windwalker backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker and Tidecaller backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -759,6 +824,14 @@ static func _build(r: Array) -> SkillDef:
 	s.wall_width = int(extras.get("wall_width", 0))
 	s.defensive = bool(extras.get("defensive", false))
 	s.drifts = bool(extras.get("drifts", false))
+	s.bound = bool(extras.get("bound", false))
+	s.needs_in_water = bool(extras.get("needs_in_water", false))
+	s.channel_shape = extras.get("channel_shape", &"")
+	s.tentacle = int(extras.get("tentacle", 0))
+	s.water_allies = bool(extras.get("water_allies", false))
+	s.restore_barrier_dice = String(extras.get("restore_barrier_dice", ""))
+	s.rinse = int(extras.get("rinse", 0))
+	s.aim_two = bool(extras.get("aim_two", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

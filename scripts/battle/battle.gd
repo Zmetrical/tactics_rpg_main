@@ -153,6 +153,7 @@ func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
 	Rules.move_aim = _move_aim_legal
 	Rules.sight_block = _fog_between
 	Rules.ranged_screen = _wind_wall_between
+	Rules.bound_origin = _bound_origin
 	units.assign(p_units)
 	for u in units:
 		u.set_fight(self)
@@ -433,6 +434,11 @@ func occupied(except: Unit = null) -> Dictionary:
 	for o: Dictionary in board_objects:
 		if o["kind"] == &"orb":
 			out[o["cell"]] = true   # Thunder Orb blocks its tile
+	if except != null and except.status_in(&"held") == &"held_2" and field.surface_at(except.cell) == &"water":
+		for c: Vector2i in field.connected(except.cell, &"water"):   # Held II: it can't leave the water
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if field.surface_at(c + d) != &"water":
+					out[c + d] = true
 	if except != null:
 		for owner: Unit in channels.keys():
 			if owner.side != except.side:
@@ -448,13 +454,13 @@ var _reach_dist: Dictionary = {}
 ## Cached: the hover preview asks for this on every mouse-cell change. Recomputed only when the unit, its
 ## stats or anybody's position changed.
 func reachable_cells(unit: Unit) -> Dictionary:
-	var key := "%d:%d,%d,%d,%d,%d" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.walk_budget(), unit.jump, field.revision]
+	var key := "%d:%d,%d,%d,%d,%d,%s" % [grid.get_instance_id(), unit.cell.x, unit.cell.y, unit.walk_budget(), unit.jump, field.revision, unit.status_in(&"held")]
 	for u in units:
 		if u.is_alive() and u != unit:
 			key += ";%d,%d" % [u.cell.x, u.cell.y]
 	if unit == _reach_unit and key == _reach_key:
 		return _reach_dist
-	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), field.move_costs())
+	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), move_costs_for(unit))
 	_reach_unit = unit
 	_reach_key = key
 	_reach_dist = info["dist"]
@@ -646,7 +652,7 @@ func can_undo_move() -> bool:
 func move_unit(unit: Unit, dest: Vector2i) -> bool:
 	if state != State.WAIT_INPUT or unit == null or not unit.is_alive() or is_charging(unit) or presenting or input_locked():
 		return false
-	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), field.move_costs())
+	var info := grid.reach(unit.cell, unit.walk_budget(), unit.jump, occupied(unit), move_costs_for(unit))
 	var dist: Dictionary = info["dist"]
 	if dest == unit.cell or not dist.has(dest):
 		return false
@@ -692,6 +698,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	resources_changed.emit()
 	_note_adjacent(unit)
 	_note_closing(unit, start)
+	_move_spring(unit)
 	_head_watch(unit)
 	_follow_tether(unit, path.size())
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
@@ -902,7 +909,9 @@ func _settle() -> void:
 func _can_react(u: Unit, window: Dictionary, defending: bool) -> bool:
 	if u == window["attacker"] or u == _turn_unit or u.reacted or not u.is_alive() or u.is_down() or is_charging(u):
 		return false
-	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) or u.status_in(&"flat_footed") == &"flat_footed_2" or channels.has(u) or u.status_in(&"rattled") == &"rattled_3":
+	if u.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) or u.status_in(&"flat_footed") == &"flat_footed_2" or u.status_in(&"rattled") == &"rattled_3":
+		return false
+	if channels.has(u) and not u.abilities.any(func(a: Ability) -> bool: return a.get("bound") == true and a.instant):   # a channeler reacts only with a Bound Instant
 		return false
 	if window.get("kind", &"") != &"":
 		return u.ready_retaliation(window) != null
@@ -1081,7 +1090,14 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if user.reacting and user.react_kind == &"adjacent" and ability.get("moves_user") != &"to_tile":
 		return false
-	if channels.has(user) and not (ability is Opportunities.Action) and ability.get("moves_user") in [null, &""]:
+	if ability.get("bound") == true and own_water(user).is_empty():
+		log_message.emit("%s needs your channeled water" % ability.display_name)
+		return false
+	if ability.get("needs_in_water") == true and not _in_own_water(user, unit_at(cell)):
+		log_message.emit("The target must stand in your water")
+		return false
+	_aim_dir = dir
+	if channels.has(user) and not (ability is Opportunities.Action) and ability.get("moves_user") in [null, &""] and ability.get("bound") != true:
 		_end_channel(user, "lets the Smoke go")   # acting lets the channel go first; moving, like walking, keeps it
 	if int(ability.get("stride_needed") if ability.get("stride_needed") != null else 0) > user.stride_walked():
 		log_message.emit("%s needs a Stride of %d (%d so far)" % [ability.display_name, int(ability.get("stride_needed")), user.stride_walked()])
@@ -1292,6 +1308,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	var outer_tag := WeaponVariants.tag_now
 	WeaponVariants.tag_now = tag
 	var primary := _primary_target(user, victims, cell)   # one action counts once for item counters
+	var focused := user.has_status(Tuning.STATUS_TIDAL_FOCUS) and ability.damage_type == Ability.DamageType.MAGICAL and ability.damage_dice != ""
 	if ability.damage_dice != "" and ability.get("heals") != true:
 		user.statuses.erase(Tuning.STATUS_CONCEALED)   # attacking ends Concealed
 	for v: Unit in victims:
@@ -1401,6 +1418,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 				spread.append(v)
 		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_ARCING) and WeaponVariants.is_weapon_attack(user, ability):
 			_arc_through_water(user, v, dealt)   # Borrowed Lightning
+		if dealt > 0 and v.side != user.side and user.has_status(Tuning.STATUS_SIPHON) and v.has_status(Tuning.STATUS_WET):
+			_siphon(user, dealt)
 		var regain := int(ability.get("armor_from_damage") if ability.get("armor_from_damage") != null else 0)
 		if regain > 0 and dealt > 0 and v.side != user.side:   # Bastion Blow
 			var back := mini(mini(dealt / 2, regain), user.max_physical_armor - user.physical_armor)
@@ -1441,6 +1460,8 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		if not spines.is_empty():
 			results.append(spines)
 	WeaponVariants.tag_now = outer_tag
+	if focused:
+		user.statuses.erase(Tuning.STATUS_TIDAL_FOCUS)   # spent on this spell
 	if Rules.form_of(user, ability).get("slip", false):
 		user.free_walk = true
 	if ability.get("consumes_stacks") == true:
@@ -1686,6 +1707,82 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Tidecaller (docs/decisions/combat/2026-11-11-tidecaller-skills.md) -------------------------
+
+var _aim_dir := Vector2i.ZERO   # the use under way's second-click direction or offset (Water Tentacle reads it)
+
+## The water tiles `user` holds by channeling.
+func own_water(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"water")
+
+func _in_own_water(owner: Unit, u: Unit) -> bool:
+	return u != null and own_water(owner).has(u.cell)
+
+## Rules.bound_origin: the tile of `user`'s water nearest `aim`, or (-999, -999).
+func _bound_origin(user: Unit, aim: Vector2i) -> Vector2i:
+	var best := Vector2i(-999, -999)
+	for c: Vector2i in own_water(user):
+		if best.x == -999 or Grid.distance(c, aim) < Grid.distance(best, aim):
+			best = c
+	return best
+
+## Walking costs for `unit`: the ground's, and Held I makes every tile out of water cost one more.
+func move_costs_for(unit: Unit) -> Dictionary:
+	var out := field.move_costs()
+	if unit != null and unit.status_in(&"held") == &"held_1":
+		var r := unit.walk_budget() + 1
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var c := unit.cell + Vector2i(x, y)
+				if absi(x) + absi(y) <= r and field.surface_at(c) != &"water":
+					out[c] = int(out.get(c, 0)) + 1
+	return out
+
+## Spring: the channeled water follows its caster, keeping its ticks.
+func _move_spring(unit: Unit) -> void:
+	if not unit.item_state.has(&"spring") or not channels.has(unit):
+		return
+	var ticks := 0
+	for c: Vector2i in channels[unit]:
+		if field.tiles.has(c):
+			ticks = maxi(ticks, int(field.tiles[c]["ticks"]))
+			field.tiles.erase(c)
+	var cells: Array = []
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var c := unit.cell + d
+		if grid.has_tile(c) and not grid.walls.has(c) and ticks > 0:
+			field.tiles[c] = {"id": &"water", "ticks": ticks}
+			cells.append(c)
+	channels[unit] = cells
+	field.revision += 1
+	_ground_changed()
+
+## Shell Rise: an ally in a guarding Tidecaller's water gains Barrier before the hit.
+func _shell_rise(v: Unit) -> void:
+	for g: Unit in units:
+		var sides := int(g.guards.get(&"shell", 0))
+		if sides <= 0 or g.side != v.side or not _in_own_water(g, v):
+			continue
+		g.guards.erase(&"shell")
+		var gain := mini(Rules.roll_dice(rng, "1d%d" % sides), maxi(v.max_magic_barrier - v.magic_barrier, 0))
+		v.magic_barrier += gain
+		log_message.emit("A shell of water rises around %s: +%d Barrier" % [v.unit_name, gain])
+		return
+
+## Siphon: damage to a Wet I enemy restores that much Barrier to the user's nearest ally.
+func _siphon(user: Unit, amount: int) -> void:
+	var near: Unit = null
+	for u: Unit in units:
+		if u != user and u.is_alive() and u.side == user.side and (near == null or Grid.distance(u.cell, user.cell) < Grid.distance(near.cell, user.cell)):
+			near = u
+	if near != null:
+		var gain := mini(amount, maxi(near.max_magic_barrier - near.magic_barrier, 0))
+		near.magic_barrier += gain
+		if gain > 0:
+			log_message.emit("%s siphons %d Barrier to %s" % [user.unit_name, gain, near.unit_name])
+
 # --- Windwalker (docs/decisions/combat/2026-11-11-windwalker-skills.md) -------------------------
 
 ## Where the board's wind blows (Drift Bank). It starts east; nothing turns it yet.
@@ -1693,6 +1790,13 @@ var wind_heading := Vector2i(1, 0)
 
 ## The tiles a channel holds: a crosswise wall (Fogbank, Wind Wall), else the skill's area.
 func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
+	match ability.get("channel_shape"):
+		&"square2":   # Tide Pool
+			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
+		&"spring":   # around the caster, moving with it
+			return [user.cell, user.cell + Vector2i(1, 0), user.cell + Vector2i(-1, 0), user.cell + Vector2i(0, 1), user.cell + Vector2i(0, -1)]
+		&"moat":   # around an ally, its tile dry
+			return [cell + Vector2i(1, 0), cell + Vector2i(-1, 0), cell + Vector2i(0, 1), cell + Vector2i(0, -1)]
 	var width := int(ability.get("wall_width") if ability.get("wall_width") != null else 0)
 	if width <= 0:
 		return _ground_cells(ability, cell)
@@ -1774,7 +1878,7 @@ func _use_wind_skill(user: Unit, ability: Ability, cell: Vector2i, dir: Vector2i
 	if not Rules.legal_aim(user, ability, user.cell, cell):
 		log_message.emit("Out of range")
 		return false
-	if ability.get("aim_direction") == true and absi(dir.x) + absi(dir.y) != 1:
+	if ability.get("aim_direction") == true and ability.get("aim_two") != true and absi(dir.x) + absi(dir.y) != 1:
 		log_message.emit("Pick a direction: a tile beside the target")
 		return false
 	var n := int(ability.get("wind_tiles"))
@@ -1859,6 +1963,49 @@ func _use_wind_skill(user: Unit, ability: Ability, cell: Vector2i, dir: Vector2i
 				log_message.emit("No fire, oil, water or smoke there")
 				return false
 			plan = func() -> void: _drive_surface(cell, id, dir, n)
+		&"grasp":   # Grasping Tide: into the nearest free tile of your water
+			if target == null or target.side == user.side:
+				log_message.emit("Choose an enemy")
+				return false
+			plan = func() -> void:
+				var best := Vector2i(-999, -999)
+				for c: Vector2i in own_water(user):
+					if _free_tile(c) and (best.x == -999 or Grid.distance(c, target.cell) < Grid.distance(best, target.cell)):
+						best = c
+				if best.x != -999 and not WeaponVariants.unpushable(target) and not _gust_cancels(user, target):
+					_leap(target, best)
+		&"crest":   # Wave Crest: enemies beside your water pushed away from it
+			plan = func() -> void:
+				var water := own_water(user)
+				for u: Unit in units.duplicate():
+					if not u.is_alive() or u.side == user.side or water.has(u.cell):
+						continue
+					for c: Vector2i in water:
+						if Grid.distance(c, u.cell) == 1:
+							_slide(u, u.cell - c, n, user)
+							break
+		&"whirlpool":   # units in your water within the radius pulled toward the tile
+			if not own_water(user).has(cell):
+				log_message.emit("Aim at a tile of your water")
+				return false
+			plan = func() -> void:
+				var water := own_water(user)
+				for u: Unit in units:
+					if not u.is_alive() or not water.has(u.cell) or u.cell == cell or Grid.distance(u.cell, cell) > n:
+						continue
+					var d := cell - u.cell
+					var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+					if not WeaponVariants.unpushable(u) and _free_tile(u.cell + step):
+						u.cell += step
+						u.height = grid.height_at(u.cell)
+						_sync_follow_casts(u)
+						_enter_ground(u)
+		&"spout":   # Spout Lift: an ally in your water to another free tile of it
+			var to := cell + dir
+			if target == null or target.side != user.side or not own_water(user).has(target.cell) or not own_water(user).has(to) or not _free_tile(to):
+				log_message.emit("Pick an ally in your water, then a free tile of it")
+				return false
+			plan = func() -> void: _leap(target, to)
 		&"redirect":
 			var cast: PendingCast = null
 			for pc: PendingCast in pending_casts:
@@ -1945,6 +2092,20 @@ var board_objects: Array = []
 ## The victims of a Thunderer shape at `cell`, or null when `ability` has none.
 func _thunder_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
 	var out: Array = []
+	var reach := int(ability.get("tentacle") if ability.get("tentacle") != null else 0)
+	if reach > 0:   # Water Tentacle: a line from the aimed water tile in the chosen direction
+		if _aim_dir == Vector2i.ZERO or not own_water(user).has(cell):
+			return out
+		for k in range(1, reach + 1):
+			var u := unit_at(cell + _aim_dir * k)
+			if u != null and u != user:
+				out.append(u)
+		return out
+	if ability.get("water_allies") == true:   # Wellspout: every ally in your water
+		for u: Unit in units:
+			if u.is_alive() and u.side == user.side and _in_own_water(user, u):
+				out.append(u)
+		return out
 	var jumps := int(ability.get("arc_jumps") if ability.get("arc_jumps") != null else 0)
 	if jumps > 0:   # Arc Jump: the target, then the nearest other unit within 2 of the last, again and again
 		var last := unit_at(cell)
@@ -2054,6 +2215,15 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	var share := float(ability.get("arcing_share") if ability.get("arcing_share") != null else 0.0)
 	if share > 0.0 and not victims.is_empty():
 		(victims[0] as Unit).item_state[&"arcing_share"] = share
+	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
+	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
+		var v: Unit = victims[0]
+		for _i in wash:
+			if v.fracture_stacks >= v.armor_shred_stacks and v.fracture_stacks > 0:
+				v.fracture_stacks -= 1
+			elif v.armor_shred_stacks > 0:
+				v.armor_shred_stacks -= 1
+		log_message.emit("%s is rinsed clean" % v.unit_name)
 
 ## Discharge's Charge: a turn with no lightning cast stores one, up to CHARGE_MAX, for a unit that knows Discharge.
 func _gain_charge(unit: Unit) -> void:
@@ -2271,7 +2441,7 @@ func _follow_tether(mover: Unit, tiles: int) -> void:
 		if tether == null or tether[0] != mover or not _can_guard(g, mover) or tiles <= 0:
 			continue
 		var budget := mini(tiles, int(tether[1]))
-		var info := grid.reach(g.cell, budget, g.jump, occupied(g), field.move_costs())
+		var info := grid.reach(g.cell, budget, g.jump, occupied(g), move_costs_for(g))
 		var best := g.cell
 		for c: Vector2i in info["dist"].keys():
 			if _free_tile(c) and Grid.distance(c, mover.cell) < Grid.distance(best, mover.cell):
@@ -2336,7 +2506,7 @@ func _spooked_step(unit: Unit) -> void:
 	if id == &"" or not (by is Unit) or not is_instance_valid(by):
 		return
 	var tiles: int = Tuning.SPOOKED_TILES.get(id, unit.walk_budget())
-	var info := grid.reach(unit.cell, tiles, unit.jump, occupied(unit), field.move_costs())
+	var info := grid.reach(unit.cell, tiles, unit.jump, occupied(unit), move_costs_for(unit))
 	var best := unit.cell
 	for c: Vector2i in info["dist"].keys():
 		if _free_tile(c) and Grid.distance(c, (by as Unit).cell) > Grid.distance(best, (by as Unit).cell):
@@ -2425,6 +2595,10 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 			cells.append(c)
 	field.revision += 1
 	channels[user] = cells
+	if ability.get("channel_shape") == &"spring":
+		user.item_state[&"spring"] = true   # the water follows its walk
+	else:
+		user.item_state.erase(&"spring")
 	if ability.get("drifts") == true:
 		board_objects.append({"kind": &"drift", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": ""})
 	_ground_changed()
@@ -2672,7 +2846,7 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept", &"counter":
+		&"trail_runner", &"intercept", &"counter", &"shell":
 			user.guards[kind] = n
 	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
 
@@ -2684,6 +2858,7 @@ func _guard_the_target(user: Unit, ability: Ability, cell: Vector2i, victims: Ar
 	var v: Unit = victims[0]
 	if v.side == user.side:
 		return victims
+	_shell_rise(v)
 	for g: Unit in units:
 		var vigil: Variant = g.guards.get(&"vigil")
 		if vigil == null or vigil[0] != v or not _can_guard(g, v) or Grid.distance(g.cell, v.cell) == 1:
@@ -2766,6 +2941,8 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user:
 		log_message.emit("%s is %s" % [victim.unit_name, Tuning.status_name(id)])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
+	if damage_type == Ability.DamageType.PHYSICAL and victim.has_status(Tuning.STATUS_HARDWATER) and victim.magic_barrier > 0:
+		damage_type = Ability.DamageType.MAGICAL   # Hardwater: the Barrier soaks it
 	_linked_share(attacker, victim, amount, info)
 	var burden := _burden_share(attacker, victim, amount) if not info.get("burden", false) else []
 	if not burden.is_empty():
@@ -2996,7 +3173,11 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	if armor_dice != null and armor_dice != "":
 		armor_amount += Rules.roll_dice(rng, armor_dice)   # Hold Fast
 	var armor := mini(armor_amount, v.max_physical_armor - v.physical_armor)
-	var barrier := mini(int(ability.get("restores_barrier") if ability.get("restores_barrier") != null else 0), v.max_magic_barrier - v.magic_barrier)
+	var barrier_amount := int(ability.get("restores_barrier") if ability.get("restores_barrier") != null else 0)
+	var barrier_dice: Variant = ability.get("restore_barrier_dice")
+	if barrier_dice != null and barrier_dice != "":
+		barrier_amount += Rules.roll_dice(rng, barrier_dice)   # Wellspout
+	var barrier := mini(barrier_amount, v.max_magic_barrier - v.magic_barrier)
 	if armor > 0:
 		v.physical_armor += armor
 		row["tier_word"] = "+%d ARMOR" % armor
@@ -3129,8 +3310,8 @@ func _ground_cells(ability: Ability, cell: Vector2i) -> Array[Vector2i]:
 ## A skill with a "ground" rider changes the tiles it landed on, hit or miss.
 func _leave_ground(user: Unit, ability: Ability, cell: Vector2i) -> void:
 	var element: Variant = ability.get("ground")
-	if element == null or element == &"":
-		return
+	if element == null or element == &"" or int(ability.get("channel_ticks") if ability.get("channel_ticks") != null else 0) > 0:
+		return   # a channel lays its own ground (_start_channel)
 	var wind := (cell - user.cell).clampi(-1, 1)
 	field.apply(element, _ground_cells(ability, cell), wind if absi(wind.x) + absi(wind.y) == 1 else Vector2i.ZERO)
 	_ground_changed()

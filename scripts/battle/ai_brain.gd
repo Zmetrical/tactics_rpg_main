@@ -55,7 +55,7 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 	var best := {"cell": unit.cell, "ability": null, "aim": unit.cell, "score": -INF}
 	# Challenged III: it can attack only its challenger.
 	var only: Unit = WeaponVariants.challenger_of(unit) if unit.status_in(&"challenged") == &"challenged_3" else null
-	var route: Dictionary = battle.grid.reach(unit.cell, unit.walk_budget(), unit.jump, battle.occupied(unit), battle.field.move_costs())
+	var route: Dictionary = battle.grid.reach(unit.cell, unit.walk_budget(), unit.jump, battle.occupied(unit), battle.move_costs_for(unit))
 	# With a fight in reach and an instant ready, it keeps a reaction's AP: no idle walk or second action spends it. The first attack still comes first.
 	var reserve := unit.reaction_reserve() if not hostiles.is_empty() and _nearest_distance(hostiles, unit.cell) <= unit.threat_tiles() + _best_range(unit) else 0.0
 	for cell in cells:
@@ -136,7 +136,7 @@ static func plan_reaction(battle: Object, unit: Unit, defending: bool, physical:
 	unit.moved = false
 	var purse: float = unit.ap - battle.Tuning.REACTION_AP
 	var budget := floori(purse * unit.tiles_per_ap() + battle.Tuning.THRESHOLD_EPSILON)
-	var route: Dictionary = battle.grid.reach(unit.cell, budget, unit.jump, battle.occupied(unit), battle.field.move_costs())
+	var route: Dictionary = battle.grid.reach(unit.cell, budget, unit.jump, battle.occupied(unit), battle.move_costs_for(unit))
 	var cells: Array[Vector2i] = [unit.cell]
 	for c: Vector2i in route["dist"].keys():
 		if c != unit.cell:

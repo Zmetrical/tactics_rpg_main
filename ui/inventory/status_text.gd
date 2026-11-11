@@ -62,6 +62,11 @@ const INFO := {
 	&"linked_2": {"name": "Linked II", "short": "LNK2", "text": "Damage to it also deals 50% to the enemy it is tied to."},
 	&"insulated": {"name": "Insulated", "short": "INSL", "text": "Lightning passes it by, even in water."},
 	&"arcing": {"name": "Arcing", "short": "ARC", "text": "Its next weapon strike also runs through the target's water, hitting everyone else in it."},
+	&"held_1": {"name": "Held I", "short": "HLD1", "text": "Each tile it walks out of water costs one more."},
+	&"held_2": {"name": "Held II", "short": "HLD2", "text": "It can't leave the water on its next turn."},
+	&"hardwater": {"name": "Hardwater", "short": "HRDW", "text": "Its Magic Barrier soaks physical hits too."},
+	&"tidal_focus": {"name": "Tidal Focus", "short": "TDFC", "text": "Its next spell has Advantage against a Wet I target."},
+	&"siphon": {"name": "Siphon", "short": "SIPH", "text": "Its damage to Wet I enemies restores that much Barrier to its nearest ally."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

@@ -64,7 +64,7 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
 	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
-	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2"]
+	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -196,6 +196,7 @@ const STATUS_NAMES := {
 	&"rattled_1": "Rattled I", &"rattled_2": "Rattled II", &"rattled_3": "Rattled III",
 	&"spooked_1": "Spooked I", &"spooked_2": "Spooked II", &"spooked_3": "Spooked III",
 	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"linked_1": "Linked I", &"linked_2": "Linked II",
+	&"held_1": "Held I", &"held_2": "Held II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -215,6 +216,7 @@ const STATUS_FAMILY := {
 	&"spooked_1": [&"spooked", 1], &"spooked_2": [&"spooked", 2], &"spooked_3": [&"spooked", 3],
 	&"conductive_1": [&"conductive", 1], &"conductive_2": [&"conductive", 2],
 	&"linked_1": [&"linked", 1], &"linked_2": [&"linked", 2],
+	&"held_1": [&"held", 1], &"held_2": [&"held", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
@@ -259,6 +261,12 @@ const STATUS_ARCING := &"arcing"
 const CHARGE_MAX := 3
 ## A Pulse on the timeline: Rolling Thunder moves one tile each.
 const PULSE_TICKS := 10
+## The Tidecaller's (docs/backlog/statuses.md). Held I: each tile it walks out of water costs one more; Held II: it can't leave
+## the water. Hardwater: its Magic Barrier soaks physical hits too. Tidal Focus: its next spell has Advantage against Wet I.
+## Siphon: its damage to Wet I enemies restores that much Barrier to its nearest ally.
+const STATUS_HARDWATER := &"hardwater"
+const STATUS_TIDAL_FOCUS := &"tidal_focus"
+const STATUS_SIPHON := &"siphon"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

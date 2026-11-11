@@ -149,7 +149,7 @@ func _test_props() -> void:
 func _test_magic_condition() -> void:
 	var a := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0))
 	var t := _unit("goblin", Unit.Side.ENEMY, Vector2i(0, 0))
-	var drench := SkillCatalog.by_id(&"drench")
+	var drench := SkillCatalog.by_id(&"saturate")   # a Torrent spell (Drench was cut on 2026-11-11)
 	var arc := SkillCatalog.by_id(&"flame_arc")
 	_check("magic_needs_the_ground: bare", Rules.weapon_condition(a, t, arc, [a, t]) == "")
 	t.statuses[&"wet"] = 2
@@ -181,11 +181,16 @@ func _test_battle_ground() -> void:
 	var P := Unit.Side.PLAYER
 	var a := _unit("mage", P, Vector2i(1, 5))
 	a.set_discipline_rank(&"torrent", 2)
-	a.learn(SkillCatalog.by_id(&"drench"))
+	var soak := SkillDef.new()   # leaves water on its target's tile (Drench was cut on 2026-11-11)
+	soak.ground = &"water"
+	soak.damage_dice = "1d4"
+	soak.range_tiles = 6
+	soak.damage_type = Ability.DamageType.MAGICAL
+	soak.roll = Ability.Roll.AUTO
 	var t := _unit("orc", E, Vector2i(3, 5))
 	var b := _battle([a, t])
 	b.current = a
-	b.use_ability(a, SkillCatalog.by_id(&"drench"), t.cell)
+	b.use_ability(a, soak, t.cell)
 	_check("drench_leaves_water", b.field.surface_at(t.cell) == &"water")
 	_check("units_know_their_ground", t.standing_on == &"water")
 	b.field.apply(&"fire", [Vector2i(2, 5)])

@@ -1,6 +1,6 @@
 # Backlog: Windwalker skills
 
-Ideas gathered with the owner on 2026-11-08 and 2026-11-09: Claude's proposals and two AI brainstorms run with `docs/prompts/skill_ideas_windwalker.txt`, cut to the best 15, plus the ideas the owner picked. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Windwalker skill today is Gale Lance (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-08 and 2026-11-09: Claude's proposals and two AI brainstorms run with `docs/prompts/skill_ideas_windwalker.txt`, cut to the best 15, plus the ideas the owner picked. **Built 2026-11-11, all 16,** to the tiered proposal below, which the owner approved, with five cooldowns lowered to keep the catalog's average under 2.3 (`docs/decisions/combat/2026-11-11-windwalker-skills.md`). The game's Windwalker skill today is Gale Lance (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Windwalker: utility. It moves units with wind and hides them in smoke. Unlike the Pathfinder, it moves everyone else.
 
@@ -28,6 +28,33 @@ The Windwalker: utility. It moves units with wind and hides them in smoke. Unlik
 - **Nudge, Whirl, Cinder Drive and Wind Wall's Disadvantage** are the owner's picks (2026-11-09).
 - **Wind Wall stops only enemies** (owner, 2026-11-09). It is an exception to "ground affects both sides" (`docs/combat/skill_design.md` rule 8, `docs/direction/power_budget.md` rule 3); the Disadvantage on ranged attacks still works both ways.
 - **Cinder Drive moves a surface at once,** without channeling. It doesn't make one, so the channel rule for Ground skills doesn't apply.
+
+## Tiered proposal (Claude, 2026-11-11, for the owner's check)
+
+Ranks, costs, cooldowns and tiers for the 16 ideas, to `docs/combat/skill_design.md` rule 7: a skill does what its idea says and a tier raises one number (+1 Energy a tier). Magic: INT, a DEX save unless named. **"Costs Energy on an enemy"** means one more Energy when an enemy is moved, on top of the tier's. Ground skills channel (rule 8): the tier raises the duration.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Memory | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Nudge | Displacement | 1 | 1 | 0 / 1 / 2, +1 on an enemy | 1 | 1 | 3 | Move a unit 1 tile in a chosen direction | 2 tiles | 3 tiles | Tiles |
+| Slipstream | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 3 | An ally glides up to 4 tiles in a straight line, over units and ground, to the last free tile | 6 tiles | 8 tiles | Glide |
+| Gale Haul | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 6 / 8 / 10 | Pull an ally to a free tile beside you, over units and ground | Within 8 | Within 10 | Range |
+| Gust Swap | Displacement | 2 | 1 | 1 / 2 / 3, +1 if an enemy is in it | 2 | 2 | 4 / 5 / 6 | The unit aimed at and the next unit behind it on the same straight line trade places | Within 5 | Within 6 | Range |
+| Vortex Draw | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | Every unit within 1 of a tile is pulled 1 tile toward it, allies too | Radius 2 | Radius 3 | Radius |
+| Whirl | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | Every unit next to a tile steps one place clockwise around it; facings turn with them | Two places | Three places | Places turned |
+| Cinder Drive | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | Slide the joined surface (fire, oil, water or smoke) on a tile 2 tiles in a chosen direction, keeping its ticks | 3 tiles | 4 tiles | Slide |
+| Squall | Spell, Area | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 4, 3x3 | 1d4 and 1 Fracture to every unit in a 3x3, allies too | 1d6 | 1d8 | Damage |
+| Sandblast | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | 1d8 magic that wears down Physical Armor in place of Magic Barrier | 1d10 | 1d12 | Damage |
+| Gust Front | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | 2 | A straight line | A 5-tile wall of wind beside you sweeps forward 1 tile each Pulse for 3 Pulses, pushing everyone it passes 1 tile, allies too | 4 Pulses | 5 Pulses | Pulses |
+| Fogbank | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 | Channel a 3-tile wall of thick smoke for 20 ticks: nothing can target through it | 30 ticks | 40 ticks | Duration |
+| Drift Bank | Ground | 2 | 1 | 1 / 2 / 3 | 2 | 2 | 4 | Channel smoke on a tile and the 4 around it for 20 ticks; it drifts 1 tile along the Wind Heading each Pulse | 30 ticks | 40 ticks | Duration |
+| Thermal | Ground | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 4 | Channel a tile and the 4 around it for 20 ticks: units on it count as one height higher. Both sides | 30 ticks | 40 ticks | Duration |
+| Wind Wall | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 | Channel a 3-tile wall for 20 ticks: your enemies can't walk through it, allies can. Ranged attacks through it have Disadvantage, both ways | 30 ticks | 40 ticks | Duration |
+| Counter-Gust | Guard, Instant | 1 | 1 | 1 / 2 / 3 | 2 | 1 | Allies within 4 | Until your next turn, cancel the next enemy push or pull on an ally within 4 | The next 2 | The next 3 | Cancels |
+| Redirect | Tempo, Instant | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 6 | Move the marked tile of an enemy's charged skill 2 tiles in a chosen direction; it lands there, on whoever stands there | 3 tiles | 4 tiles | Shift |
+
+- **Walls** (Fogbank, Wind Wall) lie crosswise to the line from the caster to the aimed tile, centered on it.
+- **Wind Heading** starts east on every board; nothing turns it yet (an open point).
+- **Squall's Fracture** loads stacks for another unit's payoff: the set has none of its own.
 
 ## Merged or cut
 

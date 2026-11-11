@@ -127,6 +127,10 @@ static func scaling_grade(attacker: Unit, ability: Ability) -> int:
 static var map: Object = null
 ## (user, ability, from, aim) -> bool, for Dash, Jump, Disengage and Pass, which need the fight's units. Battle sets it.
 static var move_aim := Callable()
+## (from, to) -> bool: thick smoke (Fogbank) stands between them, so nothing targets through. Battle sets it.
+static var sight_block := Callable()
+## (from, to) -> bool: a Wind Wall stands between them: ranged attacks through it have Disadvantage. Battle sets it.
+static var ranged_screen := Callable()
 
 ## How this attack works, if it is a weapon's own attack: Weapons.FORMS. {} for a skill or a spell.
 static func form_of(user: Unit, ability: Ability) -> Dictionary:
@@ -162,6 +166,8 @@ static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 	var d := Grid.distance(from, aim)
 	if d > range_of(user, ability) + WeaponVariants.aim_range_bonus(user, ability, aim):
 		return false
+	if sight_block.is_valid() and bool(sight_block.call(from, aim)):
+		return false   # Fogbank: nothing targets through thick smoke
 	var form := form_of(user, ability)
 	if form.is_empty():
 		return true
@@ -352,6 +358,8 @@ static func get_roll_mode(attacker: Unit, target: Unit, ability: Ability, all_un
 		dis = true
 	if attacker.status_in(&"suppressed") == &"suppressed_2":
 		dis = true
+	if Grid.distance(attacker.cell, target.cell) > 1 and ranged_screen.is_valid() and bool(ranged_screen.call(attacker.cell, target.cell)):
+		dis = true   # Wind Wall: a ranged attack through it, either way
 	if ability.range_tiles > 1 and not ability.reach and not WeaponVariants.ignores_adjacent_disadvantage(attacker, ability) and not WeaponVariants.set_clears_adjacent(attacker, target):
 		for u: Unit in all_units:
 			if u.is_alive() and u.side != attacker.side and Grid.distance(u.cell, attacker.cell) == 1:

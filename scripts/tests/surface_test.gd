@@ -250,7 +250,7 @@ func _test_battle_ground() -> void:
 	# Oil skill
 	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
-	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"], [&"gale_lance", &"wind"]]:
+	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"]]:
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])
 
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:

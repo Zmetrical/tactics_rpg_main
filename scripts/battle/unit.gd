@@ -844,7 +844,7 @@ func instant_fits(a: Ability, defending: bool, physical: bool) -> bool:
 		return answers(a, react_kind)   # a hit or adjacency window takes only what answers it
 	if answers_hits:
 		return false   # a retaliation never answers a stack window
-	var defensive: bool = a.get("heals") == true
+	var defensive: bool = a.get("heals") == true or a.get("defensive") == true
 	if defending:
 		return defensive
 	return not defensive and (a.damage_type == Ability.DamageType.PHYSICAL) == physical

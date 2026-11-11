@@ -158,13 +158,14 @@ func _test_turns() -> void:
 	_check("no_ability_ends_turn: turn ended", r["ended"])
 	_check("no_ability_ends_turn: closes in", Grid.distance(a.cell, foe.cell) < 14)
 	a = _unit("goblin", E, Vector2i(2, 2), &"caster")
-	a.set_discipline_rank(&"tempest", 1)
-	var lance := SkillCatalog.by_id(&"gale_lance")
+	a.set_discipline_rank(&"cinder", 2)
+	var lance := SkillCatalog.by_id(&"pyre_burst")   # a charged skill (Gale Lance was cut on 2026-11-11)
 	a.learn(lance)
 	foe = _unit("fighter", P, Vector2i(6, 2))
 	var b := _battle([a, foe])
 	b.current = a
-	a.add_energy()
+	for _pip in 3:   # Pyre Burst costs 3
+		a.add_energy()
 	b.use_ability(a, lance, foe.cell)
 	var cell := a.cell
 	r = _run_turn(b, a)
@@ -210,7 +211,7 @@ func _test_roster() -> void:
 	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("knight wears plate and a shield", knight.armor_type == 2 and Equipment.MAIN_SLOTS.any(func(s: int) -> bool: var it = knight.equipment.get_item(s); return it != null and it.off_hand_kind != &""))
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"gale_lance")))
+	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_arc")) and mage.abilities.has(SkillCatalog.by_id(&"sandblast")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("bandit can Exploit with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"exploit")))
 	_check("archer is a marksman", load("res://data/units/goblin_archer.tres").ai_role == &"marksman")

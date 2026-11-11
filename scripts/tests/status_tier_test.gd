@@ -58,7 +58,7 @@ func _test_spending() -> void:
 
 func _test_effects() -> void:
 	var u := _unit("mage", Unit.Side.PLAYER)
-	var spell := SkillCatalog.by_id(&"gale_lance")
+	var spell := SkillCatalog.by_id(&"glacial_spike")
 	var cost := spell.ap_cost_for_tier(1)
 	u.statuses[&"movement_cripple"] = Tuning.TIER2_TURNS
 	u.start_turn()
@@ -148,4 +148,4 @@ func _test_stun() -> void:
 	b2._begin_turn(boss)
 	_check("A boss keeps its turn", boss_turn[0])
 	_check("A boss loses AP instead", boss.ap < 8.0)
-	_check("Consumers are tagged", SkillCatalog.by_id(&"gale_lance").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)
+	_check("Consumers are tagged", SkillCatalog.by_id(&"glacial_spike").consumes_stacks and not SkillCatalog.by_id(&"lunge").consumes_stacks)

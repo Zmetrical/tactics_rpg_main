@@ -6,7 +6,9 @@ extends RefCounted
 const ROUND_TICKS := 10        # a "round" on the charge timeline: about one unit's turn at SPD 10
 const FOREVER := -1
 ## Surface -> how long it lasts, in rounds.
-const LASTS := {&"water": 3, &"oil": 4, &"fire": 2, &"ice": 2, &"smoke": 2, &"brambles": 3, &"rubble": FOREVER}
+const LASTS := {&"water": 3, &"oil": 4, &"fire": 2, &"ice": 2, &"smoke": 2, &"brambles": 3, &"rubble": FOREVER,
+		# The Windwalker's channeled surfaces: a channel sets their real ticks (Battle._start_channel).
+		&"thick_smoke": 2, &"thermal": 2, &"wind_wall": 2}
 ## Surfaces that cost one more movement to step on.
 const SLOW: Array[StringName] = [&"oil", &"ice", &"rubble"]
 ## Material -> rounds a prop burns before it is destroyed. Stone is absent: it doesn't burn.

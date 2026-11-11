@@ -207,6 +207,26 @@ var arcing_share := 0.0
 ## Faraday Veil: allies within the area are Insulated.
 var insulates := false
 
+## --- Windwalker batch (docs/decisions/combat/2026-11-11-windwalker-skills.md) ---
+## The wind's move (Battle._use_wind_skill): &"nudge", &"slipstream", &"haul", &"swap", &"vortex", &"whirl", &"drive",
+## &"redirect". `wind_tiles` is its number: tiles moved, glide, places turned, or the shift.
+var wind: StringName = &""
+var wind_tiles := 0
+## After the target, a second click on a tile beside it picks the direction (BattleView, Battle.use_ability's `dir`).
+var aim_direction := false
+## One more Energy when an enemy is moved (Nudge, Gust Swap).
+var enemy_energy_extra := false
+## The area is a square (3x3 at radius 1), not a diamond (Squall).
+var square := false
+## Magic that wears down Physical Armor in place of Magic Barrier (Sandblast).
+var hits_armor := false
+## A channeled wall this many tiles wide, crosswise to the line from the caster (Fogbank, Wind Wall). 0 = the area.
+var wall_width := 0
+## A defensive Instant that heals nobody: it fits the hit side's stack windows (Redirect).
+var defensive := false
+## Drift Bank: its channeled smoke drifts one tile along the Wind Heading each Pulse.
+var drifts := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

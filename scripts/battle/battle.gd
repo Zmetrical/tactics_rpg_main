@@ -151,6 +151,8 @@ func _init(p_grid: Grid, p_units: Array, p_rng: RandomNumberGenerator) -> void:
 	Rules.map = p_grid
 	WeaponVariants.current_battle = self
 	Rules.move_aim = _move_aim_legal
+	Rules.sight_block = _fog_between
+	Rules.ranged_screen = _wind_wall_between
 	units.assign(p_units)
 	for u in units:
 		u.set_fight(self)
@@ -431,6 +433,12 @@ func occupied(except: Unit = null) -> Dictionary:
 	for o: Dictionary in board_objects:
 		if o["kind"] == &"orb":
 			out[o["cell"]] = true   # Thunder Orb blocks its tile
+	if except != null:
+		for owner: Unit in channels.keys():
+			if owner.side != except.side:
+				for c: Vector2i in channels[owner]:
+					if field.surface_at(c) == &"wind_wall":
+						out[c] = true   # Wind Wall: its caster's enemies can't walk through
 	return out
 
 var _reach_key := ""
@@ -563,8 +571,10 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if u != null and u.side != user.side:
 			out.append(u)
 	elif grid.has_tile(cell):
+		var r: int = ability.area_radius + WeaponVariants.area_bonus(user, ability)
 		for u in units:
-			if u.is_alive() and Grid.distance(u.cell, cell) <= ability.area_radius + WeaponVariants.area_bonus(user, ability) and not WeaponVariants.spares(user, ability, u):
+			var d := maxi(absi(u.cell.x - cell.x), absi(u.cell.y - cell.y)) if ability.get("square") == true else Grid.distance(u.cell, cell)
+			if u.is_alive() and d <= r and not WeaponVariants.spares(user, ability, u):
 				out.append(u)
 	return out
 
@@ -1035,7 +1045,7 @@ func _ask_reaction(reactor: Unit, mover: Unit) -> bool:
 
 ## lock_on_unit only matters for charged abilities: lock onto the unit standing on `cell` (the
 ## cast follows it) instead of the tile.
-func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bool = false, plan: SpellPlan = null) -> bool:
+func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: bool = false, plan: SpellPlan = null, dir := Vector2i.ZERO) -> bool:
 	if (state != State.WAIT_INPUT and state != State.TARGETING) or input_locked():
 		return false
 	if user == null or ability == null or is_charging(user):
@@ -1083,6 +1093,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		user.item_state[&"lightning_cast"] = true   # no Charge this turn
 	if ability is SkillDef and ability.get("board_object") != &"":
 		return _use_board_skill(user, ability, cell, skill_t)
+	if ability is SkillDef and ability.get("wind") != &"":
+		return _use_wind_skill(user, ability, cell, dir, skill_t)
 	if ability is SkillDef and (ability.get("moves_user") != &"" or ability.get("tempo") != &""):
 		return _use_move_skill(user, ability, cell, skill_t)
 	if ability is Opportunities.Action:
@@ -1358,7 +1370,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			amount = mini(amount, v.physical_armor)   # Sunder Bolt: never past the Armor
 		amount = _intercept(user, v, amount)
 		var hp_before := v.hp
-		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
+		results.append(_apply_damage(user, v, amount, info, Ability.DamageType.PHYSICAL if ability.get("hits_armor") == true else ability.damage_type))
 		var hit_row: Dictionary = results[-1]
 		if v.side != user.side and (hit_row.get("died", false) or hit_row.get("downed", false)):
 			results.append_array(WeaponVariants.spill(self, user, v, ability, int(hit_row["report"].get("to_core", 0)) - hp_before))
@@ -1501,6 +1513,8 @@ func _take_ruptures() -> Array:
 ## A mace's shove: one tile straight back, onto whatever ground is there. Blocked: PUSH_BUMP_DAMAGE instead, returned as its own result. The director slides the unit
 ## across after the blow, from result["pushed_from"].
 func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
+	if _gust_cancels(user, victim):
+		return {}
 	if WeaponVariants.unpushable(victim):
 		log_message.emit("%s is Braced and holds" % victim.unit_name)
 		return {}
@@ -1589,7 +1603,7 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 			break
 		if not v.is_alive():
 			break
-	if s.pull_tiles > 0:
+	if s.pull_tiles > 0 and not _gust_cancels(user, v):
 		WeaponVariants._pull(self, user, v, s.pull_tiles, results)
 	if s.isolate_tiles > 0:
 		_isolate(v, s.isolate_tiles, results)
@@ -1672,6 +1686,257 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Windwalker (docs/decisions/combat/2026-11-11-windwalker-skills.md) -------------------------
+
+## Where the board's wind blows (Drift Bank). It starts east; nothing turns it yet.
+var wind_heading := Vector2i(1, 0)
+
+## The tiles a channel holds: a crosswise wall (Fogbank, Wind Wall), else the skill's area.
+func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
+	var width := int(ability.get("wall_width") if ability.get("wall_width") != null else 0)
+	if width <= 0:
+		return _ground_cells(ability, cell)
+	var d := cell - user.cell
+	var across := Vector2i(0, 1) if absi(d.x) >= absi(d.y) else Vector2i(1, 0)
+	var out: Array = []
+	for k in range(-(width / 2), width / 2 + 1):
+		out.append(cell + across * k)
+	return out
+
+## Fogbank: thick smoke strictly between two tiles.
+func _fog_between(from: Vector2i, to: Vector2i) -> bool:
+	return _surface_between(from, to, &"thick_smoke")
+
+## Wind Wall: its wall strictly between two tiles.
+func _wind_wall_between(from: Vector2i, to: Vector2i) -> bool:
+	return _surface_between(from, to, &"wind_wall")
+
+func _surface_between(from: Vector2i, to: Vector2i, id: StringName) -> bool:
+	if field == null or from == to:
+		return false
+	for c: Vector2i in SpellGeo.line(from, to):
+		if c != from and c != to and field.surface_at(c) == id:
+			return true
+	return false
+
+## Counter-Gust: an ally's guard within 4 cancels the next push or pull an enemy puts on `victim`.
+func _gust_cancels(attacker: Unit, victim: Unit) -> bool:
+	if attacker == null or attacker.side == victim.side:
+		return false
+	for g: Unit in units:
+		var left := int(g.guards.get(&"counter", 0))
+		if left > 0 and g.side == victim.side and g.is_alive() and not g.is_down() and Grid.distance(g.cell, victim.cell) <= 4:
+			g.guards[&"counter"] = left - 1
+			log_message.emit("%s's Counter-Gust holds %s in place" % [g.unit_name, victim.unit_name])
+			return true
+	return false
+
+## Drift Bank: its smoke moves one tile along the Wind Heading.
+func _drift(o: Dictionary) -> void:
+	var owner: Unit = o["owner"]
+	if not channels.has(owner):
+		board_objects.erase(o)
+		return
+	var moved: Array = []
+	var keep := {}
+	for c: Vector2i in channels[owner]:
+		if field.tiles.has(c):
+			keep[c] = field.tiles[c]["ticks"]
+			field.tiles.erase(c)
+	for c: Vector2i in keep.keys():
+		var to: Vector2i = c + wind_heading
+		if grid.has_tile(to) and not grid.walls.has(to):
+			field.tiles[to] = {"id": &"smoke", "ticks": keep[c]}
+			moved.append(to)
+	channels[owner] = moved
+	field.revision += 1
+	_ground_changed()
+
+## Gust Front: its wall pushes everyone on it one tile on, then moves on itself.
+func _front_pulse(o: Dictionary) -> void:
+	var dir: Vector2i = o["dir"]
+	var across := Vector2i(0, 1) if dir.x != 0 else Vector2i(1, 0)
+	for k in range(-2, 3):
+		var c: Vector2i = o["cell"] + across * k
+		var u := unit_at(c)
+		if u != null and u != o["owner"] and not WeaponVariants.unpushable(u) and not _gust_cancels(o["owner"], u) and _free_tile(c + dir):
+			u.cell = c + dir
+			u.height = grid.height_at(u.cell)
+			_sync_follow_casts(u)
+			_enter_ground(u)
+	o["cell"] = o["cell"] + dir
+	o["ticks"] -= 1
+	if o["ticks"] <= 0:
+		board_objects.erase(o)
+
+## The Windwalker's moves. `dir` is the second click's direction where the skill asks for one.
+func _use_wind_skill(user: Unit, ability: Ability, cell: Vector2i, dir: Vector2i, tier: int) -> bool:
+	if not Rules.legal_aim(user, ability, user.cell, cell):
+		log_message.emit("Out of range")
+		return false
+	if ability.get("aim_direction") == true and absi(dir.x) + absi(dir.y) != 1:
+		log_message.emit("Pick a direction: a tile beside the target")
+		return false
+	var n := int(ability.get("wind_tiles"))
+	var target := unit_at(cell)
+	var enemy_moved := false
+	var plan := Callable()
+	match ability.get("wind"):
+		&"nudge":
+			if target == null or WeaponVariants.unpushable(target):
+				log_message.emit("No unit to move there")
+				return false
+			enemy_moved = target.side != user.side
+			plan = func() -> void: _slide(target, dir, n, user)
+		&"slipstream":
+			if target == null or target.side != user.side:
+				log_message.emit("Choose an ally")
+				return false
+			plan = func() -> void:
+				var land := target.cell
+				for k in range(1, n + 1):
+					var c := target.cell + dir * k
+					if not grid.has_tile(c) or grid.walls.has(c):
+						break
+					if _free_tile(c):
+						land = c
+				if land != target.cell:
+					_leap(target, land)
+		&"haul":
+			if target == null or target.side != user.side or target == user:
+				log_message.emit("Choose an ally")
+				return false
+			plan = func() -> void:
+				var best := Vector2i(-999, -999)
+				for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+					var t := user.cell + d
+					if _free_tile(t) and (best.x == -999 or Grid.distance(t, target.cell) < Grid.distance(best, target.cell)):
+						best = t
+				if best.x != -999:
+					_leap(target, best)
+		&"swap":
+			var d := cell - user.cell
+			if target == null or target == user or (d.x != 0 and d.y != 0):
+				log_message.emit("Choose a unit in a straight line")
+				return false
+			var step := d.clampi(-1, 1)
+			var c := cell + step
+			var partner: Unit = null
+			while grid.has_tile(c) and not grid.walls.has(c):
+				partner = unit_at(c)
+				if partner != null:
+					break
+				c += step
+			if partner == null:
+				log_message.emit("Nobody behind it on the line")
+				return false
+			enemy_moved = target.side != user.side or partner.side != user.side
+			plan = func() -> void:
+				var a := target.cell
+				target.cell = partner.cell
+				partner.cell = a
+				for u: Unit in [target, partner]:
+					u.height = grid.height_at(u.cell)
+					_sync_follow_casts(u)
+					_enter_ground(u)
+		&"vortex":
+			plan = func() -> void:
+				var near: Array = units.filter(func(u: Unit) -> bool: return u.is_alive() and u != user and Grid.distance(u.cell, cell) <= ability.area_radius and u.cell != cell)
+				near.sort_custom(func(a: Unit, b: Unit) -> bool: return Grid.distance(a.cell, cell) < Grid.distance(b.cell, cell))
+				for u: Unit in near:
+					var d := cell - u.cell
+					var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+					if not WeaponVariants.unpushable(u) and not _gust_cancels(user, u) and _free_tile(u.cell + step):
+						u.cell += step
+						u.height = grid.height_at(u.cell)
+						_sync_follow_casts(u)
+						_enter_ground(u)
+		&"whirl":
+			plan = func() -> void: _whirl(user, cell, n)
+		&"drive":
+			var id := field.surface_at(cell)
+			if not (id in [&"fire", &"oil", &"water", &"smoke"]):
+				log_message.emit("No fire, oil, water or smoke there")
+				return false
+			plan = func() -> void: _drive_surface(cell, id, dir, n)
+		&"redirect":
+			var cast: PendingCast = null
+			for pc: PendingCast in pending_casts:
+				if pc.caster.side != user.side and (pc.cell == cell or (pc.target != null and pc.target.cell == cell)):
+					cast = pc
+			if cast == null:
+				log_message.emit("No enemy charge lands there")
+				return false
+			plan = func() -> void:
+				cast.target = null
+				cast.cell = cell + dir * n
+				log_message.emit("%s's charge now lands at %s" % [cast.caster.unit_name, str(cast.cell)])
+	var pay_tier := tier + (1 if enemy_moved and ability.get("enemy_energy_extra") == true else 0)
+	if not user.can_pay_energy(ability, pay_tier):
+		log_message.emit("Moving an enemy needs %d Energy" % user.energy_cost_of(ability, pay_tier))
+		return false
+	user.spend(ability, pay_tier)
+	ability_used.emit(user, ability, cell)
+	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	plan.call()
+	_ground_changed()
+	if state != State.ENDED:
+		_set_state(State.WAIT_INPUT)
+	resources_changed.emit()
+	if user.reacting:
+		_reaction_acted = true
+		_reaction_over.emit()
+	return true
+
+## Nudge: `u` slides up to `tiles` along `dir`, stopping at anything.
+func _slide(u: Unit, dir: Vector2i, tiles: int, by: Unit) -> void:
+	if _gust_cancels(by, u):
+		return
+	for _i in tiles:
+		if not _free_tile(u.cell + dir):
+			break
+		u.cell += dir
+		u.height = grid.height_at(u.cell)
+	_sync_follow_casts(u)
+	_enter_ground(u)
+
+## Whirl: the units next to `center` step `places` around it clockwise, their facings turning with them.
+func _whirl(user: Unit, center: Vector2i, places: int) -> void:
+	const RING: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	var moving: Array = []
+	for i in 4:
+		var u := unit_at(center + RING[i])
+		if u != null and not WeaponVariants.unpushable(u) and not _gust_cancels(user, u):
+			moving.append([u, i])
+	var leaving := {}
+	for row: Array in moving:
+		leaving[(row[0] as Unit).cell] = true
+	for row: Array in moving:
+		var u: Unit = row[0]
+		var to: Vector2i = center + RING[(int(row[1]) + places) % 4]
+		var blocked := not grid.has_tile(to) or grid.walls.has(to) or ((unit_at(to) != null or down_at(to) != null) and not leaving.has(to))
+		if blocked:
+			continue
+		u.cell = to
+		u.height = grid.height_at(to)
+		for _p in places:
+			u.facing = Vector2i(-u.facing.y, u.facing.x)   # a quarter turn clockwise: not the unit's own turn
+		_sync_follow_casts(u)
+	for row: Array in moving:
+		_enter_ground(row[0])
+
+## Cinder Drive: the joined surface at `cell` slides `tiles` along `dir`, keeping each tile's ticks.
+func _drive_surface(cell: Vector2i, id: StringName, dir: Vector2i, tiles: int) -> void:
+	var keep := {}
+	for c: Vector2i in field.connected(cell, id):
+		keep[c] = field.tiles[c]["ticks"]
+		field.tiles.erase(c)
+	for c: Vector2i in keep.keys():
+		var to: Vector2i = c + dir * tiles
+		if grid.has_tile(to) and not grid.walls.has(to):
+			field.tiles[to] = {"id": id, "ticks": keep[c]}
+	field.revision += 1
+
 # --- Thunderer (docs/decisions/combat/2026-11-11-thunderer-skills.md) ---------------------------
 
 ## Orbs, held charges and rolling strikes that live on the timeline: {kind, owner, cell, ticks, dice, ...}.
@@ -1830,7 +2095,7 @@ func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -
 	var d := cell - user.cell
 	var straight := d != Vector2i.ZERO and (d.x == 0 or d.y == 0)
 	match kind:
-		&"orb", &"roll":
+		&"orb", &"roll", &"front":
 			if not straight:
 				log_message.emit("Aim in a straight line")
 				return false
@@ -1878,6 +2143,10 @@ func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -
 		&"ball":
 			o["cell"] = cell
 			board_objects.append(o)
+		&"front":   # the wall starts beside the caster and sweeps on each Pulse
+			o["cell"] = user.cell + o["dir"]
+			o["next"] = Tuning.PULSE_TICKS
+			board_objects.append(o)
 	if state != State.ENDED:
 		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
@@ -1908,6 +2177,14 @@ func _tick_objects() -> void:
 				o["ticks"] -= 1
 				if o["ticks"] <= 0:
 					board_objects.erase(o)
+			&"drift", &"front":
+				o["next"] -= 1
+				if o["next"] <= 0:
+					o["next"] = Tuning.PULSE_TICKS
+					if o["kind"] == &"drift":
+						_drift(o)
+					else:
+						_front_pulse(o)
 			&"roll":
 				o["next"] -= 1
 				if o["next"] <= 0:
@@ -2142,12 +2419,14 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 	var element: StringName = ability.get("ground")
 	var ticks := int(ability.get("channel_ticks"))
 	var cells: Array = []
-	for c: Vector2i in _ground_cells(ability, cell):
-		if field.surface_at(c) == element:
-			field.tiles[c] = {"id": element, "ticks": ticks}
+	for c: Vector2i in _channel_cells(user, ability, cell):
+		if grid.has_tile(c) and not grid.walls.has(c):
+			field.tiles[c] = {"id": element, "ticks": ticks}   # the channel's own surface, whatever was there
 			cells.append(c)
 	field.revision += 1
 	channels[user] = cells
+	if ability.get("drifts") == true:
+		board_objects.append({"kind": &"drift", "owner": user, "next": Tuning.PULSE_TICKS, "ticks": ticks, "dice": ""})
 	_ground_changed()
 	log_message.emit("%s channels %s for %d ticks" % [user.unit_name, String(element).capitalize(), ticks])
 
@@ -2393,7 +2672,7 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept":
+		&"trail_runner", &"intercept", &"counter":
 			user.guards[kind] = n
 	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
 
@@ -2860,6 +3139,7 @@ func _leave_ground(user: Unit, ability: Ability, cell: Vector2i) -> void:
 func _ground_changed() -> void:
 	for u in units:
 		u.standing_on = field.surface_at(u.cell)
+		u.height = grid.height_at(u.cell) + (1 if u.standing_on == &"thermal" else 0)   # Thermal: one higher
 	ground_changed.emit()
 
 func _tick_ground() -> void:
@@ -2873,6 +3153,8 @@ func _tick_ground() -> void:
 
 ## Fire hurts; the rest set a status. `standing` = a turn starting here rather than a step onto it.
 func _enter_ground(unit: Unit, standing := false) -> void:
+	if field.surface_at(unit.cell) == &"thermal":
+		unit.height = grid.height_at(unit.cell) + 1
 	if not unit.is_alive():
 		return
 	unit.standing_on = field.surface_at(unit.cell)
@@ -2884,7 +3166,7 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 			ground_hurt.emit(rows)
 		&"water":
 			unit.add_status(Tuning.STATUS_WET, Tuning.GROUND_STATUS_TURNS)
-		&"smoke":
+		&"smoke", &"thick_smoke":
 			unit.add_status(Tuning.STATUS_OBSCURED, Tuning.GROUND_STATUS_TURNS)
 		&"brambles":
 			if not standing:

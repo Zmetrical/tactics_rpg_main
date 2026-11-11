@@ -792,6 +792,8 @@ func _spell_rows(cur: Unit, a: Ability, sess: SpellTargeting) -> Array[Dictionar
 ## Nothing reaches Battle's rules until CONFIRM; CANCEL spends nothing.
 
 var _pending_cell := Vector2i.ZERO
+var _aim_first := Vector2i(-999, -999)   # a direction skill's target, waiting for the direction click
+var _pending_dir := Vector2i.ZERO
 var _pass_index := -1   # the pip Pass Energy will hand over; -1 = the newest
 var _pending_session: SpellTargeting = null
 var _prev_battle_state: int = Battle.State.WAIT_INPUT
@@ -804,6 +806,8 @@ func _on_action_chosen(action_id: int) -> void:
 	aim_tier = 1
 	spell_session = null
 	_aim_spell = null
+	_aim_first = Vector2i(-999, -999)
+	_pending_dir = Vector2i.ZERO
 	_push_lock_mode()
 	if not battle.enter_targeting(cur.abilities[action_id]):
 		hud.aim_cancelled()
@@ -834,6 +838,21 @@ func _target_click(cell: Vector2i) -> void:
 	if sess != null:
 		_spell_click(sess, cell)
 		return
+	if a.get("aim_direction") == true:   # a second click beside the target picks the direction
+		if _aim_first.x == -999:
+			if not Rules.legal_aim(cur, a, cur.cell, cell):
+				battle.log_message.emit("Out of range")
+				return
+			_aim_first = cell
+			battle.log_message.emit("Now click a tile beside it for the direction")
+			return
+		var d := cell - _aim_first
+		if absi(d.x) + absi(d.y) != 1:
+			battle.log_message.emit("Click a tile beside the target for the direction")
+			return
+		_pending_dir = d
+		cell = _aim_first
+		_aim_first = Vector2i(-999, -999)
 	if not Rules.legal_aim(cur, a, cur.cell, cell):
 		battle.log_message.emit("Can't fire after moving" if Rules.form_of(cur, a).get("still", false) and cur.moved else "Out of range")
 		return
@@ -918,6 +937,9 @@ func _on_confirm_cancelled() -> void:
 ## aim back (Esc / right-click / B in TARGET_SELECT): undo one aim step, else drop a raised tier back to Base,
 ## else leave targeting.
 func _aim_back() -> void:
+	if _aim_first.x != -999:   # undo the direction skill's first click
+		_aim_first = Vector2i(-999, -999)
+		return
 	var sess := _session()
 	if sess != null and sess.back():
 		_update_highlights()
@@ -950,7 +972,8 @@ func _run_confirmed_attack() -> void:
 		_pending_session = null
 		_commit_spell(sess)
 	elif cur != null and a != null:
-		battle.use_ability(cur, a, _pending_cell, lock_on_unit)
+		battle.use_ability(cur, a, _pending_cell, lock_on_unit, null, _pending_dir)
+		_pending_dir = Vector2i.ZERO
 	if battle.presenting:
 		await battle.presentation_finished
 	if battle.state == Battle.State.TARGETING:

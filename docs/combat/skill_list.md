@@ -15,7 +15,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Ranger / Deadeye | Bullseye Line, Slow Draw, Unbroken Aim, Double Nock, Sunder Bolt, Snap Interrupt, Sidestep, Plant Your Feet, Spotter's Call, Sighted Shot, Suppressing Fire, Foul the Reflex |
 | Ranger / Pathfinder | Escape Route, Overtake, Tether, Trail Runner, Lend an Eye, Drive Back, Interdict Shot, Disengage Volley, Hound, Intercept, Spooking Shot |
 | Tempest / Thunderer | Arc Jump, Crowd Surge, Bridge, Thunder Orb, Thunderhead, Ground Fault, Smoke Arc, Rolling Thunder, Eyewall, Resonance, Sheet Lightning, Discharge, Ball Lightning, Borrowed Lightning, Faraday Veil, Lightning Rod, Linked Current, Spark, Storm Surge |
-| Tempest / Windwalker | Gale Lance |
+| Tempest / Windwalker | Nudge, Slipstream, Gale Haul, Gust Swap, Vortex Draw, Whirl, Cinder Drive, Squall, Sandblast, Gust Front, Fogbank, Drift Bank, Thermal, Wind Wall, Counter-Gust, Redirect |
 | Torrent / Tidecaller | Drench, Water Ward, Frost Dart |
 | Torrent / Frostbinder | Glacial Spike, Ice Shard |
 | Cinder / Firebrand | Flame Arc, Flash, Ember Lash |
@@ -175,7 +175,29 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Gale Lance | 1 Tempest | 2 | 1 | 1 | 1 | 9 | 0 | 5 ticks | Save (DEX) | 2d6 magic | Leaves wind. A long-range lance of wind for damage. |
+
+#### Tempest / Windwalker
+
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/windwalker_skills.md`, "Tiered proposal". "Direction" is a second click on a tile beside the target. Ground skills channel.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Nudge | Displacement | 1 | 1 | 0 / 1 / 2, +1 on an enemy | 1 | Move a unit 1 / 2 / 3 tiles in a chosen direction |
+| Slipstream | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | An ally glides up to 4 / 6 / 8 tiles in a chosen direction, over units |
+| Gale Haul | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | An ally within 6 / 8 / 10 to the tile beside you |
+| Gust Swap | Displacement | 2 | 1 | 1 / 2 / 3, +1 with an enemy | 2 | The unit within 4 / 5 / 6 and the next one behind it on the line trade places |
+| Vortex Draw | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | Everyone within 1 / 2 / 3 of a tile pulled 1 tile toward it |
+| Whirl | Displacement | 2 | 1 | 1 / 2 / 3 | 2 | Units next to a tile step 1 / 2 / 3 places clockwise around it |
+| Cinder Drive | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | A surface slides 2 / 3 / 4 tiles in a chosen direction, keeping its ticks |
+| Squall | Spell, Area | 1 | 2 | 1 / 2 / 3 | 2 | 1d4 / 1d6 / 1d8 and 1 Fracture to every unit in a 3x3 |
+| Sandblast | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12 magic that wears Physical Armor, not Barrier |
+| Gust Front | Spell | 2 | 2 | 1 / 2 / 3 | 3 | A 5-tile wall of wind sweeps 3 / 4 / 5 Pulses, pushing everyone it passes |
+| Fogbank | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3-tile wall of thick smoke, 20 / 30 / 40 ticks: nothing targets through it |
+| Drift Bank | Ground | 2 | 1 | 1 / 2 / 3 | 2 | Channel smoke 20 / 30 / 40 ticks; it drifts 1 tile with the wind each Pulse |
+| Thermal | Ground | 1 | 1 | 1 / 2 / 3 | 2 | Channel 20 / 30 / 40 ticks: units on it count one height higher |
+| Wind Wall | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3-tile wall 20 / 30 / 40 ticks: enemies can't cross; ranged through it at Disadvantage |
+| Counter-Gust | Guard, Instant | 1 | 1 | 1 / 2 / 3 | 2 | Cancel the next 1 / 2 / 3 enemy pushes or pulls on allies within 4 |
+| Redirect | Tempo, Instant | 2 | 1 | 1 / 2 / 3 | 3 | Move an enemy charge's landing tile 2 / 3 / 4 tiles in a chosen direction |
 
 #### Tempest / Thunderer
 

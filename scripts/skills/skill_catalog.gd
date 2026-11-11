@@ -34,7 +34,7 @@ const BOWS: Array[int] = [Weapons.Type.BOW]
 const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"gale_lance", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -370,8 +370,71 @@ static func _rows() -> Array:
 			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Spooked I at 1-2, II at 3-4, III at 5.",
 			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
 		# --- Tempest (INT) ---
-		[&"gale_lance", "Gale Lance", &"tempest", &"windwalker", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 1, 2.0,
-			{"energy": 1, "ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
+		# --- Tempest / Windwalker (INT). The owner's ideas of 2026-11-08 and 09, tiered 2026-11-11: docs/backlog/windwalker_skills.md ---
+		[&"nudge", "Nudge", &"tempest", &"windwalker", 1, AUTO, INT, DEX, M, "", 0, 3, 0, 0, 1, 1.0,
+			{"energy": 0, "mem": 1, "aims_tile": true, "wind": &"nudge", "wind_tiles": 1, "aim_direction": true, "enemy_energy_extra": true,
+			 "effect": "Move a unit in the direction you pick. Moving an enemy costs 1 more Energy.",
+			 "tiers": {"wind_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"slipstream", "Slipstream", &"tempest", &"windwalker", 1, AUTO, INT, DEX, M, "", 0, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "wind": &"slipstream", "wind_tiles": 4, "aim_direction": true,
+			 "effect": "An ally glides in the direction you pick, over units and ground, to the farthest free tile.",
+			 "tiers": {"wind_tiles": [4, 6, 8]}, "tier_text": ["Up to 4 tiles", "Up to 6", "Up to 8"]}],
+		[&"gale_haul", "Gale Haul", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 6, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "wind": &"haul",
+			 "effect": "Pull an ally to a free tile beside you, over units and ground.",
+			 "tiers": {"range_tiles": [6, 8, 10]}, "tier_text": ["Within 6", "Within 8", "Within 10"]}],
+		[&"gust_swap", "Gust Swap", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "wind": &"swap", "enemy_energy_extra": true,
+			 "effect": "The unit aimed at and the next one behind it on the line trade places. 1 more Energy with an enemy.",
+			 "tiers": {"range_tiles": [4, 5, 6]}, "tier_text": ["Within 4", "Within 5", "Within 6"]}],
+		[&"vortex_draw", "Vortex Draw", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "wind": &"vortex",
+			 "effect": "Every unit near a tile is pulled 1 tile toward it, allies too.",
+			 "tiers": {"area_radius": [1, 2, 3]}, "tier_text": ["Radius 1", "Radius 2", "Radius 3"]}],
+		[&"whirl", "Whirl", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "wind": &"whirl", "wind_tiles": 1,
+			 "effect": "Every unit next to a tile steps around it clockwise; their facings turn with them.",
+			 "tiers": {"wind_tiles": [1, 2, 3]}, "tier_text": ["One place", "Two places", "Three places"]}],
+		[&"cinder_drive", "Cinder Drive", &"tempest", &"windwalker", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "wind": &"drive", "wind_tiles": 2, "aim_direction": true,
+			 "effect": "Slide the fire, oil, water or smoke on a tile in the direction you pick. It keeps its ticks.",
+			 "tiers": {"wind_tiles": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
+		[&"squall", "Squall", &"tempest", &"windwalker", 1, SAVE, INT, DEX, M, "1d4", 3, 4, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "square": true, "adds_shred": 1,
+			 "effect": "{dmg} and 1 Fracture to every unit in a 3x3, allies too.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"sandblast", "Sandblast", &"tempest", &"windwalker", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "hits_armor": true,
+			 "effect": "{dmg} that wears down Physical Armor in place of Magic Barrier.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"gust_front", "Gust Front", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 1, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "board_object": &"front", "object_ticks": 3,
+			 "effect": "A 5-tile wall of wind beside you sweeps on 1 tile each Pulse, pushing everyone it passes 1 tile.",
+			 "tiers": {"object_ticks": [3, 4, 5]}, "tier_text": ["3 Pulses", "4 Pulses", "5 Pulses"]}],
+		[&"fogbank", "Fogbank", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"thick_smoke", "channel_ticks": 20, "wall_width": 3,
+			 "effect": "Channel a 3-tile wall of thick smoke: nothing can target through it.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"drift_bank", "Drift Bank", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"smoke", "channel_ticks": 20, "drifts": true,
+			 "effect": "Channel smoke on a tile and the 4 around it; it drifts 1 tile with the wind each Pulse.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"thermal", "Thermal", &"tempest", &"windwalker", 1, AUTO, INT, DEX, M, "", 0, 4, 1, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"thermal", "channel_ticks": 20,
+			 "effect": "Channel rising air on a tile and the 4 around it: units on it count as one height higher.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"wind_wall", "Wind Wall", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"wind_wall", "channel_ticks": 20, "wall_width": 3,
+			 "effect": "Channel a 3-tile wall: your enemies can't walk through. Ranged attacks through it have Disadvantage.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"counter_gust", "Counter-Gust", &"tempest", &"windwalker", 1, AUTO, INT, DEX, M, "", 0, 0, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 1, "heals": true, "guard": &"counter", "guard_amount": 1,
+			 "effect": "[Instant] Until your next turn, cancel the next enemy push or pull on an ally within 4.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["The next one", "The next 2", "The next 3"]}],
+		[&"redirect", "Redirect", &"tempest", &"windwalker", 2, AUTO, INT, DEX, M, "", 0, 6, 0, 0, 3, 1.0,
+			{"instant": true, "energy": 1, "mem": 2, "aims_tile": true, "wind": &"redirect", "wind_tiles": 2, "aim_direction": true, "defensive": true,
+			 "effect": "[Instant] Move where an enemy's charged skill will land, in the direction you pick.",
+			 "tiers": {"wind_tiles": [2, 3, 4]}, "tier_text": ["2 tiles", "3 tiles", "4 tiles"]}],
 		# --- Tempest / Thunderer (INT). The owner's ideas of 2026-11-08 and 09, tiered 2026-11-11: docs/backlog/thunderer_skills.md ---
 		[&"arc_jump", "Arc Jump", &"tempest", &"thunderer", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
 			{"energy": 1, "mem": 1, "arc_jumps": 3,
@@ -536,9 +599,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder and Thunderer backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer and Windwalker backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -687,6 +750,15 @@ static func _build(r: Array) -> SkillDef:
 	s.object_ticks = int(extras.get("object_ticks", 0))
 	s.arcing_share = float(extras.get("arcing_share", 0.0))
 	s.insulates = bool(extras.get("insulates", false))
+	s.wind = extras.get("wind", &"")
+	s.wind_tiles = int(extras.get("wind_tiles", 0))
+	s.aim_direction = bool(extras.get("aim_direction", false))
+	s.enemy_energy_extra = bool(extras.get("enemy_energy_extra", false))
+	s.square = bool(extras.get("square", false))
+	s.hits_armor = bool(extras.get("hits_armor", false))
+	s.wall_width = int(extras.get("wall_width", 0))
+	s.defensive = bool(extras.get("defensive", false))
+	s.drifts = bool(extras.get("drifts", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

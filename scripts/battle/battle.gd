@@ -290,6 +290,9 @@ func _begin_turn(unit: Unit) -> void:
 	if unit.has_status(Tuning.EFFECT_TIER3[Unit.StatusCategory.PHYSICAL]) and _stunned(unit):
 		_next_turn()
 		return
+	if _iced_turn(unit):
+		_next_turn()
+		return
 	_set_state(State.WAIT_INPUT)
 	turn_started.emit(unit)
 	resources_changed.emit()
@@ -432,8 +435,8 @@ func occupied(except: Unit = null) -> Dictionary:
 		if (u.is_alive() or u.is_down()) and u != except:
 			out[u.cell] = true
 	for o: Dictionary in board_objects:
-		if o["kind"] == &"orb":
-			out[o["cell"]] = true   # Thunder Orb blocks its tile
+		if o["kind"] == &"orb" or o["kind"] == &"block":
+			out[o["cell"]] = true   # Thunder Orb and Ice Block block their tile
 	if except != null and except.status_in(&"held") == &"held_2" and field.surface_at(except.cell) == &"water":
 		for c: Vector2i in field.connected(except.cell, &"water"):   # Held II: it can't leave the water
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -849,6 +852,12 @@ func _note_crossing(attacker: Unit, victim: Unit, row: Dictionary, physical: boo
 ## An enemy's hit landed on `victim`: a hit window opens once the action is over, if a unit on its side could answer it
 ## with a retaliation (SkillDef.retaliates: Counter Cut, Reprisal).
 func _note_hit(attacker: Unit, victim: Unit, ability: Ability) -> void:
+	if victim.has_status(Tuning.STATUS_WET):   # Iceshatter: the attacker's side may add a shard
+		var assist := {"kind": &"assist", "attacker": victim, "victim": attacker, "stacks": 0, "physical": false, "melee": false}
+		for u: Unit in units:
+			if u.side == attacker.side and u != attacker and _can_react(u, assist, true):
+				_windows.append(assist)
+				break
 	var window := {"kind": &"hit", "attacker": attacker, "victim": victim, "stacks": 0,
 			"physical": ability.damage_type == Ability.DamageType.PHYSICAL, "melee": Grid.distance(attacker.cell, victim.cell) == 1}
 	for u: Unit in units:
@@ -931,7 +940,7 @@ func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool)
 		if side != Unit.Side.ENEMY and not bool(reaction_decider.call(u, window["victim"])):
 			continue
 		var kind: StringName = window.get("kind", &"")
-		var plan: Dictionary = _retaliation_plan(u, window) if kind == &"hit" or kind == &"closing" else (_slip_plan(u, window) if kind == &"adjacent" else AiBrain.plan_reaction(self, u, defending, window["physical"]))
+		var plan: Dictionary = _retaliation_plan(u, window) if kind in [&"hit", &"closing", &"assist"] else (_slip_plan(u, window) if kind == &"adjacent" else AiBrain.plan_reaction(self, u, defending, window["physical"]))
 		if not plan.is_empty() and (best.is_empty() or float(plan["score"]) > float(best["plan"]["score"])):
 			best = {"unit": u, "plan": plan}
 	return best
@@ -1071,7 +1080,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
-	if user.reacting and (user.react_kind == &"hit" or user.react_kind == &"closing") and unit_at(cell) != user.react_attacker:
+	if user.reacting and user.react_kind in [&"hit", &"closing", &"assist"] and unit_at(cell) != user.react_attacker:
 		log_message.emit("%s can only answer %s" % [user.unit_name, user.react_attacker.unit_name if user.react_attacker != null else "the attacker"])
 		return false
 	if user.status_in(&"suppressed") == &"suppressed_3" and ability.damage_dice != "" and ability.get("heals") != true:
@@ -1090,13 +1099,26 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if user.reacting and user.react_kind == &"adjacent" and ability.get("moves_user") != &"to_tile":
 		return false
-	if ability.get("bound") == true and own_water(user).is_empty():
-		log_message.emit("%s needs your channeled water" % ability.display_name)
+	if ability.get("bound") == true and own_ground(user).is_empty():
+		log_message.emit("%s needs your channeled water or ice" % ability.display_name)
+		return false
+	if ability.get("needs_on_ice") == true and not own_ice(user).has(unit_at(cell).cell if unit_at(cell) != null else Vector2i(-999, -999)):
+		log_message.emit("The target must stand on your ice")
+		return false
+	if ability.get("aim_own_ice") == true and not own_ice(user).has(cell):
+		log_message.emit("Aim at a tile of your ice")
+		return false
+	if ability.get("needs_wet") == true and not ability.is_charged() and (unit_at(cell) == null or not unit_at(cell).has_status(Tuning.STATUS_WET)):
+		log_message.emit("The target must be Wet I")
 		return false
 	if ability.get("needs_in_water") == true and not _in_own_water(user, unit_at(cell)):
 		log_message.emit("The target must stand in your water")
 		return false
 	_aim_dir = dir
+	_aim_cell = cell
+	if ability.get("shatters") == true and field.surface_at(cell) != &"ice":
+		log_message.emit("Aim at an ice tile")
+		return false
 	if channels.has(user) and not (ability is Opportunities.Action) and ability.get("moves_user") in [null, &""] and ability.get("bound") != true:
 		_end_channel(user, "lets the Smoke go")   # acting lets the channel go first; moving, like walking, keeps it
 	if int(ability.get("stride_needed") if ability.get("stride_needed") != null else 0) > user.stride_walked():
@@ -1352,6 +1374,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		var aim_max := int(ability.get("quarry_max") if ability.get("quarry_max") != null else 0)
 		if aim_max > 0 and amount > 0 and v == user.item_state.get(&"quarry") and not user.moved:   # Unbroken Aim
 			amount += mini(int(user.item_state.get(&"quarry_streak", 0)) * 2, aim_max)
+		amount = _frost_mods(user, v, ability, amount)
 		var hound := int(ability.get("hound_tiles") if ability.get("hound_tiles") != null else 0)
 		if hound > 0 and amount > 0 and v.stride_walked() >= hound:   # Hound: one die step up
 			amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
@@ -1707,9 +1730,86 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Frostbinder (docs/decisions/combat/2026-11-11-frostbinder-skills.md) -----------------------
+
+## Freeze the Pool: its ice turns back to water when the channel ends.
+func _thaw(user: Unit) -> void:
+	var cells: Variant = user.item_state.get(&"thaw")
+	if cells == null:
+		return
+	user.item_state.erase(&"thaw")
+	for c: Vector2i in cells:
+		field.tiles[c] = {"id": &"water", "ticks": Battlefield.LASTS[&"water"] * Battlefield.ROUND_TICKS}
+	field.revision += 1
+	_ground_changed()
+
+## The Frostbinder's damage riders on one hit: Absolute Zero fizzles off Wet I, Flash Freeze spends Wet I for steps,
+## Cold Read reads a still target, Frostbite Mark and Brittle are spent.
+func _frost_mods(user: Unit, v: Unit, ability: Ability, amount: int) -> int:
+	if amount <= 0:
+		return amount
+	if ability.get("needs_wet") == true and not v.has_status(Tuning.STATUS_WET):
+		log_message.emit("%s isn't Wet: nothing happens" % v.unit_name)
+		return 0
+	var steps := 0
+	var wet_steps := int(ability.get("consumes_wet_steps") if ability.get("consumes_wet_steps") != null else 0)
+	if wet_steps > 0 and v.has_status(Tuning.STATUS_WET):
+		v.statuses.erase(Tuning.STATUS_WET)   # Flash Freeze: Consume Wet
+		steps += wet_steps
+	if ability.get("reads_still") == true and not v.moved:
+		steps += 1   # Cold Read
+	var mark := int(v.item_state.get(&"frostbite", 0))
+	if mark > 0:
+		v.item_state.erase(&"frostbite")   # Frostbite Mark: spent on this hit
+		steps += mark
+	for _s in steps:
+		amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
+	var brittle := v.status_in(&"brittle")
+	if brittle != &"" and ability.damage_type == Ability.DamageType.PHYSICAL:
+		amount = roundi(amount * (1.0 + float(Tuning.BRITTLE_MULT[brittle])))
+		v.statuses.erase(brittle)
+	return amount
+
+## After a Frostbinder skill: Shatterpoint thaws its area's ice, Glaze lays ice under the target, Frostbite Mark marks it.
+func _after_frost(user: Unit, ability: Ability, victims: Array) -> void:
+	if ability.get("shatters") == true:   # Shatterpoint: the ice in its area turns to water
+		for c: Vector2i in _ground_cells(ability, _aim_cell):
+			if field.surface_at(c) == &"ice":
+				field.tiles[c] = {"id": &"water", "ticks": Battlefield.LASTS[&"water"] * Battlefield.ROUND_TICKS}
+		field.revision += 1
+		_ground_changed()
+	var mark := int(ability.get("frostbite_steps") if ability.get("frostbite_steps") != null else 0)
+	if mark > 0 and not victims.is_empty():
+		(victims[0] as Unit).item_state[&"frostbite"] = mark
+		log_message.emit("%s is marked by frostbite" % (victims[0] as Unit).unit_name)
+	if ability.get("glazes") == true and not victims.is_empty() and channels.has(user):
+		var c: Vector2i = (victims[0] as Unit).cell
+		var ticks := 0
+		for o: Vector2i in own_ice(user):
+			ticks = maxi(ticks, int(field.tiles[o]["ticks"]))
+		field.tiles[c] = {"id": &"ice", "ticks": maxi(ticks, Battlefield.ROUND_TICKS)}
+		(channels[user] as Array).append(c)
+		field.revision += 1
+		_ground_changed()
+		log_message.emit("Ice spreads under %s" % (victims[0] as Unit).unit_name)
+
+## Frozen III and Encased, at the unit's turn start: it loses the turn (a boss's Frozen was made Chilled II). -> whether it did.
+func _iced_turn(unit: Unit) -> bool:
+	var frozen := unit.has_status(Tuning.STATUS_FROZEN)
+	var encased := unit.has_status(Tuning.STATUS_ENCASED)
+	if not frozen and not encased:
+		return false
+	unit.statuses.erase(Tuning.STATUS_FROZEN)
+	unit.statuses.erase(Tuning.STATUS_ENCASED)
+	unit.item_state.erase(&"encase_used")
+	unit.ct -= 100
+	log_message.emit("%s is %s and loses the turn" % [unit.unit_name, "frozen" if frozen else "encased in ice"])
+	return true
+
 # --- Tidecaller (docs/decisions/combat/2026-11-11-tidecaller-skills.md) -------------------------
 
 var _aim_dir := Vector2i.ZERO   # the use under way's second-click direction or offset (Water Tentacle reads it)
+var _aim_cell := Vector2i.ZERO   # the use under way's aimed tile (Shatterpoint reads it)
 
 ## The water tiles `user` holds by channeling.
 func own_water(user: Unit) -> Array:
@@ -1717,13 +1817,23 @@ func own_water(user: Unit) -> Array:
 		return []
 	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"water")
 
+## The ice tiles `user` holds by channeling.
+func own_ice(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return field.surface_at(c) == &"ice")
+
+## What a Bound skill starts from: the caster's channeled water or ice.
+func own_ground(user: Unit) -> Array:
+	return own_water(user) + own_ice(user)
+
 func _in_own_water(owner: Unit, u: Unit) -> bool:
 	return u != null and own_water(owner).has(u.cell)
 
 ## Rules.bound_origin: the tile of `user`'s water nearest `aim`, or (-999, -999).
 func _bound_origin(user: Unit, aim: Vector2i) -> Vector2i:
 	var best := Vector2i(-999, -999)
-	for c: Vector2i in own_water(user):
+	for c: Vector2i in own_ground(user):
 		if best.x == -999 or Grid.distance(c, aim) < Grid.distance(best, aim):
 			best = c
 	return best
@@ -1795,6 +1905,13 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
 		&"spring":   # around the caster, moving with it
 			return [user.cell, user.cell + Vector2i(1, 0), user.cell + Vector2i(-1, 0), user.cell + Vector2i(0, 1), user.cell + Vector2i(0, -1)]
+		&"freeze":   # Freeze the Pool: the water in a 3x3
+			var out: Array = []
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					if field.surface_at(cell + Vector2i(x, y)) == &"water":
+						out.append(cell + Vector2i(x, y))
+			return out
 		&"moat":   # around an ally, its tile dry
 			return [cell + Vector2i(1, 0), cell + Vector2i(-1, 0), cell + Vector2i(0, 1), cell + Vector2i(0, -1)]
 	var width := int(ability.get("wall_width") if ability.get("wall_width") != null else 0)
@@ -2215,6 +2332,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	var share := float(ability.get("arcing_share") if ability.get("arcing_share") != null else 0.0)
 	if share > 0.0 and not victims.is_empty():
 		(victims[0] as Unit).item_state[&"arcing_share"] = share
+	_after_frost(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -2275,7 +2393,7 @@ func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -
 				log_message.emit("Thunderhead needs water")
 				return false
 			o["pool"] = field.connected(cell, &"water")
-		&"ball":
+		&"ball", &"block":
 			if not _free_tile(cell):
 				log_message.emit("No free tile there")
 				return false
@@ -2313,6 +2431,17 @@ func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -
 		&"ball":
 			o["cell"] = cell
 			board_objects.append(o)
+		&"block":   # Ice Block: on the aimed tile, and more on the free tiles of your ice beside it
+			o["cell"] = cell
+			board_objects.append(o)
+			var more := int(ability.get("wind_tiles")) - 1
+			for side: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+				if more <= 0:
+					break
+				if own_ice(user).has(cell + side) and _free_tile(cell + side):
+					board_objects.append({"kind": &"block", "owner": user, "cell": cell + side, "dice": "", "ticks": 0})
+					more -= 1
+			field.revision += 1
 		&"front":   # the wall starts beside the caster and sweeps on each Pulse
 			o["cell"] = user.cell + o["dir"]
 			o["next"] = Tuning.PULSE_TICKS
@@ -2595,6 +2724,10 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 			cells.append(c)
 	field.revision += 1
 	channels[user] = cells
+	if ability.get("channel_shape") == &"freeze":
+		user.item_state[&"thaw"] = cells.duplicate()   # turns back to water when the channel ends
+	else:
+		user.item_state.erase(&"thaw")
 	if ability.get("channel_shape") == &"spring":
 		user.item_state[&"spring"] = true   # the water follows its walk
 	else:
@@ -2608,11 +2741,12 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 func _end_channel(user: Unit, why: String) -> void:
 	if not channels.has(user):
 		return
-	board_objects = board_objects.filter(func(o: Dictionary) -> bool: return not (o["kind"] == &"orb" and o["owner"] == user))   # the orb vanishes
+	board_objects = board_objects.filter(func(o: Dictionary) -> bool: return not ((o["kind"] == &"orb" or o["kind"] == &"block") and o["owner"] == user))   # the orb and the blocks go
 	for c: Vector2i in channels[user]:
 		if field.tiles.has(c) and not field.tiles[c].is_empty():
 			field.tiles.erase(c)
 	channels.erase(user)
+	_thaw(user)
 	field.revision += 1
 	_ground_changed()
 	if why != "":
@@ -2630,6 +2764,7 @@ func _check_channels() -> void:
 				left = true
 		if not left and not board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"orb" and o["owner"] == u):
 			channels.erase(u)
+			_thaw(u)
 
 ## Vanish, Shadowstep, Slip the Net, Bide and Pass the Baton: they move the user or the turn order, and hit nobody.
 func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> bool:
@@ -2639,6 +2774,22 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
+		&"glide":   # Glide: from your ice, slide along it as far as it goes
+			var d := cell - user.cell
+			if not own_ice(user).has(user.cell) or d == Vector2i.ZERO or (d.x != 0 and d.y != 0):
+				log_message.emit("Glide needs you on your ice, aimed in a straight line")
+				return false
+			var step := d.clampi(-1, 1)
+			var land := user.cell
+			for _k in int(ability.get("wind_tiles")):
+				var c := land + step
+				if not own_ice(user).has(c) or not _free_tile(c):
+					break
+				land = c
+			if land == user.cell:
+				log_message.emit("No ice to slide on")
+				return false
+			dest = land
 		&"trail":   # Escape Route: any tile of your Trail
 			if not (user.item_state.get(&"trail", []) as Array).has(cell) or not _free_tile(cell):
 				log_message.emit("Escape Route needs a free tile of your Trail")
@@ -2737,7 +2888,7 @@ func _apply_tempo(unit: Unit) -> void:
 			other.ct = ct
 
 func _free_tile(c: Vector2i) -> bool:
-	if board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"orb" and o["cell"] == c):
+	if board_objects.any(func(o: Dictionary) -> bool: return (o["kind"] == &"orb" or o["kind"] == &"block") and o["cell"] == c):
 		return false
 	return grid.has_tile(c) and not grid.walls.has(c) and unit_at(c) == null and down_at(c) == null
 
@@ -2782,13 +2933,15 @@ func _pivot(user: Unit, v: Unit) -> void:
 ## Ambush: an enemy that steps onto the tile a ready Ambusher faces draws its strike (asked, like an opportunity attack).
 func _offer_ambush(mover: Unit, step: Vector2i) -> void:
 	for u: Unit in units:
-		if u == mover or u.side == mover.side or not u.is_alive() or u.is_down() or u.reacted or channels.has(u) or u.status_in(&"flat_footed") == &"flat_footed_2":
+		if u == mover or u.side == mover.side or not u.is_alive() or u.is_down() or u.reacted or u.status_in(&"flat_footed") == &"flat_footed_2":
 			continue
-		if u.cell + u.facing != step or mover.has_status(Tuning.STATUS_CONCEALED):
+		if mover.has_status(Tuning.STATUS_CONCEALED):
 			continue
 		var ambush: Ability = null
 		for a: Ability in u.abilities:
-			if a.get("retaliates") == &"ambush" and a.instant and u.is_available(a) and u.has_weapon_for(a) and not u.on_cooldown(a) and u.can_pay_energy(a) and u.ap >= Tuning.REACTION_AP + u.ap_cost_of(a):
+			var kind: Variant = a.get("retaliates")
+			var fits: bool = (kind == &"ambush" and u.cell + u.facing == step and not channels.has(u)) or (kind == &"cold_snap" and own_ice(u).has(step))   # Ambush, Cold Snap
+			if fits and a.instant and u.is_available(a) and u.has_weapon_for(a) and not u.on_cooldown(a) and u.can_pay_energy(a) and u.ap >= Tuning.REACTION_AP + u.ap_cost_of(a):
 				ambush = a
 		if ambush == null:
 			continue
@@ -2798,7 +2951,7 @@ func _offer_ambush(mover: Unit, step: Vector2i) -> void:
 		u.ap -= Tuning.REACTION_AP
 		u.reacted = true
 		u.spend(ambush)
-		log_message.emit("%s springs an Ambush on %s" % [u.unit_name, mover.unit_name])
+		log_message.emit("%s's %s strikes %s" % [u.unit_name, ambush.display_name, mover.unit_name])
 		_resolve(u, ambush, [mover], mover.cell, "reaction")
 		if presenting:
 			await presentation_finished
@@ -2941,6 +3094,10 @@ func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user:
 		log_message.emit("%s is %s" % [victim.unit_name, Tuning.status_name(id)])
 
 func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, damage_type: int = Ability.DamageType.PHYSICAL) -> Dictionary:
+	if victim.has_status(Tuning.STATUS_ENCASED) and not victim.item_state.has(&"encase_used") and amount > 0 and attacker != null:
+		victim.item_state[&"encase_used"] = true   # Encase: this hit does nothing
+		log_message.emit("The ice around %s takes the blow" % victim.unit_name)
+		amount = 0
 	if damage_type == Ability.DamageType.PHYSICAL and victim.has_status(Tuning.STATUS_HARDWATER) and victim.magic_barrier > 0:
 		damage_type = Ability.DamageType.MAGICAL   # Hardwater: the Barrier soaks it
 	_linked_share(attacker, victim, amount, info)

@@ -17,7 +17,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Tempest / Thunderer | Arc Jump, Crowd Surge, Bridge, Thunder Orb, Thunderhead, Ground Fault, Smoke Arc, Rolling Thunder, Eyewall, Resonance, Sheet Lightning, Discharge, Ball Lightning, Borrowed Lightning, Faraday Veil, Lightning Rod, Linked Current, Spark, Storm Surge |
 | Tempest / Windwalker | Nudge, Slipstream, Gale Haul, Gust Swap, Vortex Draw, Whirl, Cinder Drive, Squall, Sandblast, Gust Front, Fogbank, Drift Bank, Thermal, Wind Wall, Counter-Gust, Redirect |
 | Torrent / Tidecaller | Tide Pool, Spring, Moat, Water Tentacle, Grasping Tide, Wave Crest, Whirlpool, Spout Lift, Brine Spit, Shell Rise, Wellspout, Hardwater, Rinse, Tidal Focus, Undertow Hold, Saturate, Siphon, Frost Dart |
-| Torrent / Frostbinder | Glacial Spike, Ice Shard |
+| Torrent / Frostbinder | Frost Field, Freeze the Pool, Icicle Burst, Deep Freeze, Cold Snap, Ice Block, Glide, Glaze, Flash Freeze, Absolute Zero, Shatterpoint, Cold Read, Needle Volley, Frostbite Mark, Freeze Solid, Brittle, Encase, Iceshatter |
 | Cinder / Firebrand | Flame Arc, Flash, Ember Lash |
 | Cinder / Pyromancer | Pyre Burst, Cinder Dart, Steam Burst |
 | Verdant / Mender | Mend, Cleanse, Battle Hymn, Soft Mend |
@@ -249,11 +249,30 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 | Saturate | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Wet I, for 2 turns at 3+ |
 | Siphon | Restore | 2 | 1 | 1 / 2 / 3 | 3 | Your damage to Wet I enemies restores that much Barrier to your nearest ally, 1 / 2 / 3 turns |
 
-#### Torrent, other
+#### Torrent / Frostbinder
 
-| Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Glacial Spike | 2 Torrent | 2 | 2 | 3 | 3 | 6 | 0 | 8 ticks | Save (DEX) | 3d8 magic | Leaves cold. Hurls a spike of ice for damage. A Wet target takes 50% more, which shatters Magic Barrier. |
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/frostbinder_skills.md`, "Tiered proposal". Bound: only while channeling ice, from a tile of it. "Your ice": the Frostbinder's channeled ice.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Frost Field | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel ice on a 2x2, 20 / 30 / 40 ticks |
+| Freeze the Pool | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel: water in a 3x3 is ice, 20 / 30 / 40 ticks, then water again |
+| Icicle Burst | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | From a tile of your ice: 1d8 / 1d10 / 1d12 to every unit on and beside it |
+| Deep Freeze | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 3 | 2d8 / 2d10 / 2d12 to an enemy on your ice that is Wet I |
+| Cold Snap | Spell, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | An enemy stepping onto your ice takes a spike, 1d6 / 1d8 / 1d10 |
+| Ice Block | Denial, Bound | 1 | 1 | 1 / 2 / 3 | 2 | 1 / 2 / 3 blocks on your ice: nobody walks through until the channel ends |
+| Glide | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | From your ice, slide along it up to 4 / 6 / 8 tiles |
+| Glaze | Spell, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Your ice spreads under an enemy within 2 / 3 / 4 of it |
+| Flash Freeze | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12; a Wet I target loses Wet I for two die steps up |
+| Absolute Zero | Spell, Charged | 2 | 2 | 2 / 3 / 4 | 4 | 8 ticks later: 3d10 / 3d12 / 4d12, only if the target is Wet I |
+| Shatterpoint | Spell | 2 | 2 | 1 / 2 / 3 | 2 | An ice tile: 1d8 / 1d10 / 1d12 on and beside it, and it turns to water |
+| Cold Read | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1d8 / 1d10 / 1d12, one step up on a target that didn't walk |
+| Needle Volley | Spell | 1 | 2 | 1 / 2 / 3 | 2 | Three hits of 1d4 / 1d6 / 1d8, each adding 1 Fracture |
+| Frostbite Mark | Spell | 2 | 1 | 1 / 2 / 3 | 2 | The next hit on the target, from anyone, is 1 / 2 / 3 die steps up |
+| Freeze Solid | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Chilled I, II at 3-4, Frozen III at 5 |
+| Brittle | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Brittle I, II at 3+ |
+| Encase | Guard, Instant | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 3 / 4 / 5 takes no damage from the next hit, and skips its turn |
+| Iceshatter | Spell, Instant | 2 | 1 | 1 / 2 / 3 | 2 | When an ally hits a Wet I enemy, a shard for 1d4 / 1d6 / 1d8 |
 
 ### Cinder (INT)
 
@@ -312,7 +331,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Spark | 1 Tempest | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A snap of lightning up to 4 tiles for damage. |
 | Flash | 1 Cinder | 2 | 1 | 2 | 1 | 4 | 0 | now | Sure hit | 1d8 magic | Instant. A burst of flame up to 4 tiles for damage. Spends Fracture on a status: consume. |
-| Ice Shard | 1 Torrent | 2 | 0 | 2 | 1 | 4 | 0 | now | Sure hit | 1d6 magic | Instant. A shard of ice up to 4 tiles for damage. |
 | Thorn Flick | 1 Verdant | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. A flick of thorns up to 3 tiles for damage. |
 | Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
 | Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |

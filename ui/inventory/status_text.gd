@@ -67,6 +67,12 @@ const INFO := {
 	&"hardwater": {"name": "Hardwater", "short": "HRDW", "text": "Its Magic Barrier soaks physical hits too."},
 	&"tidal_focus": {"name": "Tidal Focus", "short": "TDFC", "text": "Its next spell has Advantage against a Wet I target."},
 	&"siphon": {"name": "Siphon", "short": "SIPH", "text": "Its damage to Wet I enemies restores that much Barrier to its nearest ally."},
+	&"chilled_1": {"name": "Chilled I", "short": "CHL1", "text": "Its AC counts 2 lower."},
+	&"chilled_2": {"name": "Chilled II", "short": "CHL2", "text": "Its AC counts 4 lower."},
+	&"frozen_3": {"name": "Frozen III", "short": "FRZ3", "text": "Loses its next turn, and attacks against it have Advantage. A boss gets Chilled II instead."},
+	&"brittle_1": {"name": "Brittle I", "short": "BRT1", "text": "The next physical hit on it deals 25% more."},
+	&"brittle_2": {"name": "Brittle II", "short": "BRT2", "text": "The next physical hit on it deals 50% more."},
+	&"encased": {"name": "Encased", "short": "ENCS", "text": "Takes no damage from the next hit before its next turn, and skips that turn."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

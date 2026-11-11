@@ -244,6 +244,23 @@ var rinse := 0
 ## The second click may be any tile, not only one beside the target (Spout Lift). Its offset is Battle.use_ability's `dir`.
 var aim_two := false
 
+## --- Frostbinder batch (docs/decisions/combat/2026-11-11-frostbinder-skills.md) ---
+## The target must stand on the caster's own channeled ice (Deep Freeze); the aimed tile must be its ice (Icicle Burst, Ice Block).
+var needs_on_ice := false
+var aim_own_ice := false
+## The target must be Wet I: refused at use, and a charged one does nothing if it isn't when it lands (Absolute Zero).
+var needs_wet := false
+## Flash Freeze: a Wet I target loses Wet I and takes the hit this many die steps up.
+var consumes_wet_steps := 0
+## Cold Read: one die step up against a target that didn't walk on its last turn.
+var reads_still := false
+## Frostbite Mark: the next hit on the target before its next turn is this many die steps up. 0 = none.
+var frostbite_steps := 0
+## Shatterpoint: the ice in its area turns to water.
+var shatters := false
+## Glaze: the caster's ice spreads under the target.
+var glazes := false
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

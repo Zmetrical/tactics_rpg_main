@@ -231,7 +231,7 @@ static func _school_of(ability: Ability, weapon) -> StringName:
 ## Percent chance to land one strike: accuracy + DEX + position, minus the target's AC above AC_BASE. Resistances are not part of it.
 static func hit_chance(attacker: Unit, target: Unit, ability: Ability) -> int:
 	var raw := ability.accuracy + attacker.mod(Ability.Stat.DEX) * Tuning.ACCURACY_PER_DEX + attacker.gear_accuracy + WeaponVariants.accuracy(attacker, target) + status_accuracy(attacker, target)
-	raw -= maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
+	raw -= maxi(target.ac - chilled_ac(target) - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC
 	if is_behind(attacker, target):
 		raw += Tuning.HIT_BONUS_BEHIND
 	if attacker.height > target.height:
@@ -493,7 +493,11 @@ static func base_attack_bonus(attacker: Unit, ability: Ability) -> int:
 
 ## What the attack roll has to meet: the unit's AC as the fight counts it, in points of the die. Everything the player reads as AC comes from here.
 static func armor_class(target: Unit) -> int:
-	return Tuning.AC_BASE + roundi(maxi(target.ac - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC / 5.0)
+	return Tuning.AC_BASE + roundi(maxi(target.ac - chilled_ac(target) - Tuning.AC_BASE, 0) * Tuning.HIT_PENALTY_PER_AC / 5.0)
+
+## Chilled I / II: how much lower its AC counts.
+static func chilled_ac(target: Unit) -> int:
+	return int(Tuning.CHILLED_AC.get(target.status_in(&"chilled"), 0))
 
 ## The face the d20 must show. A 1 never hits and a 20 always does.
 static func need_for(attacker: Unit, target: Unit, ability: Ability) -> int:

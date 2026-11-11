@@ -34,7 +34,7 @@ const BOWS: Array[int] = [Weapons.Type.BOW]
 const CROSSBOWS: Array[int] = [Weapons.Type.CROSSBOW]
 
 ## The skills that cash in Armor Shred / Fracture for a status tier. Everything else only builds them.
-const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"glacial_spike", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
+const CONSUMERS: Array[StringName] = [&"break_open", &"skullsplitter", &"pyre_burst", &"vine_snare", &"rending_quake", &"flash"]
 
 ## id, name, discipline (primary), archetype, req_rank (rank in the primary discipline), roll, stat, save_stat, damage_type, dice, grade (Ability.Grade),
 ## range, area, charge_speed, cooldown, ap, extras{}  (extras "mem" = memory slots taken, 1..3; default 1). The grade column is ignored: damage scales with the wielded weapon's grade (Rules.scaling_bonus).
@@ -574,9 +574,79 @@ static func _rows() -> Array:
 			{"energy": 1, "mem": 2, "heals": true, "status": &"siphon", "turns": 2,
 			 "effect": "Your damage to a Wet I enemy restores that much Barrier to your nearest ally.",
 			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through your next turn", "Through 2 turns", "Through 3 turns"]}],
-		[&"glacial_spike", "Glacial Spike", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "3d8", 5, 6, 0, 14, 3, 2.0,
-			{"energy": 2, "ground": &"cold", "mem": 3, "effect": "Hurls a spike of ice for {dmg}. A Wet I target takes 50% more, which shatters Magic Barrier.",
-			 "vs": &"wet", "vs_mult": 1.5}],
+		# --- Torrent / Frostbinder (INT). The owner's ideas of 2026-11-09, tiered 2026-11-11: docs/backlog/frostbinder_skills.md ---
+		[&"frost_field", "Frost Field", &"torrent", &"frostbinder", 1, AUTO, INT, DEX, M, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"ice", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel ice on a 2x2.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"freeze_the_pool", "Freeze the Pool", &"torrent", &"frostbinder", 2, AUTO, INT, DEX, M, "", 0, 5, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"ice", "channel_ticks": 20, "channel_shape": &"freeze",
+			 "effect": "Channel: the water in a 3x3 is ice, then water again when you stop.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"icicle_burst", "Icicle Burst", &"torrent", &"frostbinder", 1, SAVE, INT, DEX, M, "1d8", 3, 12, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true, "aim_own_ice": true,
+			 "effect": "Bound. A spike from a tile of your ice: {dmg} to every unit on it and next to it, allies too.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"deep_freeze", "Deep Freeze", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "2d8", 3, 12, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "needs_on_ice": true, "needs_wet": true,
+			 "effect": "Bound. {dmg} to an enemy on your ice that is Wet I.",
+			 "tiers": {"damage_dice": ["2d8", "2d10", "2d12"]}, "tier_text": ["2d8", "2d10", "2d12"]}],
+		[&"cold_snap", "Cold Snap", &"torrent", &"frostbinder", 1, AUTO, INT, DEX, M, "1d6", 3, 12, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 1, "bound": true, "retaliates": &"cold_snap",
+			 "effect": "[Instant] Bound. When an enemy steps onto your ice, a spike hits it for {dmg}.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"ice_block", "Ice Block", &"torrent", &"frostbinder", 1, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "aim_own_ice": true, "board_object": &"block", "wind_tiles": 1,
+			 "effect": "Bound. A block on a tile of your ice: nobody walks through until your channel ends.",
+			 "tiers": {"wind_tiles": [1, 2, 3]}, "tier_text": ["1 block", "2 blocks", "3 blocks"]}],
+		[&"glide", "Glide", &"torrent", &"frostbinder", 1, AUTO, INT, DEX, M, "", 0, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "moves_user": &"glide", "wind_tiles": 4,
+			 "effect": "Bound. Standing on your ice, slide along it in a straight line, with no opportunity attacks.",
+			 "tiers": {"wind_tiles": [4, 6, 8]}, "tier_text": ["Up to 4 tiles", "Up to 6", "Up to 8"]}],
+		[&"glaze", "Glaze", &"torrent", &"frostbinder", 2, AUTO, INT, DEX, M, "", 0, 2, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "glazes": true,
+			 "effect": "Bound. Your ice spreads under an enemy near it: Torrent spells meet their condition against it.",
+			 "tiers": {"range_tiles": [2, 3, 4]}, "tier_text": ["Within 2 of your ice", "Within 3", "Within 4"]}],
+		[&"flash_freeze", "Flash Freeze", &"torrent", &"frostbinder", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "consumes_wet_steps": 2,
+			 "effect": "{dmg}. A Wet I target loses Wet I and takes it two die steps up.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"absolute_zero", "Absolute Zero", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "3d10", 3, 6, 0, 13, 4, 2.0,
+			{"energy": 2, "mem": 3, "needs_wet": true,
+			 "effect": "Lands 8 ticks later: {dmg}, only if the target is Wet I then. Else nothing.",
+			 "tiers": {"damage_dice": ["3d10", "3d12", "4d12"]}, "tier_text": ["3d10", "3d12", "4d12"]}],
+		[&"shatterpoint", "Shatterpoint", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "1d8", 3, 5, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "shatters": true,
+			 "effect": "Shatter an ice tile: {dmg} to every unit on it and next to it, and the ice turns to water.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"cold_read", "Cold Read", &"torrent", &"frostbinder", 1, SAVE, INT, DEX, M, "1d8", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "reads_still": true,
+			 "effect": "{dmg}, one die step up against a target that didn't walk on its last turn.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"needle_volley", "Needle Volley", &"torrent", &"frostbinder", 1, SAVE, INT, DEX, M, "1d4", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "shots": 3, "adds_shred": 1,
+			 "effect": "Three needles of {dmg} at one target, each adding 1 Fracture.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4 each", "1d6 each", "1d8 each"]}],
+		[&"frostbite_mark", "Frostbite Mark", &"torrent", &"frostbinder", 2, AUTO, INT, DEX, M, "", 0, 5, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "frostbite_steps": 1,
+			 "effect": "Mark a target: the next hit on it before its next turn, from anyone, is one die step up.",
+			 "tiers": {"frostbite_steps": [1, 2, 3]}, "tier_text": ["One step", "Two steps", "Three steps"]}],
+		[&"freeze_solid", "Freeze Solid", &"torrent", &"frostbinder", 2, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"chilled_1"], [3, &"chilled_2"], [5, &"frozen_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Chilled I at 1-2, Chilled II at 3-4, Frozen III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"brittle", "Brittle", &"torrent", &"frostbinder", 1, SAVE, INT, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"brittle_1"], [3, &"brittle_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Brittle I at 1-2, Brittle II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"encase", "Encase", &"torrent", &"frostbinder", 2, AUTO, INT, DEX, M, "", 0, 3, 0, 0, 3, 1.0,
+			{"instant": true, "energy": 1, "mem": 2, "heals": true, "status": &"encased", "turns": 2,
+			 "effect": "[Instant] An ally takes no damage from the next hit before its next turn, and skips that turn.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"iceshatter", "Iceshatter", &"torrent", &"frostbinder", 2, AUTO, INT, DEX, M, "1d4", 3, 5, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "mem": 2, "retaliates": &"assist",
+			 "effect": "[Instant] When an ally hits a Wet I enemy, add a shard for {dmg}.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
 		# --- Cinder (INT) ---
 		[&"flame_arc", "Flame Arc", &"cinder", &"firebrand", 1, SAVE, INT, DEX, M, "2d6", 3, 2, 1, 0, 1, 2.0,
 			{"ground": &"fire", "effect": "A sweep of flame within 2 tiles, dealing {dmg} to every unit within 1 tile of the target, and leaving fire. Allies and the caster are caught too."}],
@@ -640,8 +710,6 @@ static func _rows() -> Array:
 			{"instant": true, "energy": 1, "effect": "[Instant] A snap of lightning up to 4 tiles for {dmg}."}],
 		[&"flash", "Flash", &"cinder", &"firebrand", 1, AUTO, INT, DEX, M, "1d8", 3, 4, 0, 0, 2, 2.0,
 			{"instant": true, "energy": 1, "effect": "[Instant] A burst of flame up to 4 tiles for {dmg}. Spends Fracture on a status: [Consume]."}],
-		[&"ice_shard", "Ice Shard", &"torrent", &"frostbinder", 1, AUTO, INT, DEX, M, "1d6", 3, 4, 0, 0, 2, 2.0,
-			{"instant": true, "effect": "[Instant] A shard of ice up to 4 tiles for {dmg}."}],
 		[&"thorn_flick", "Thorn Flick", &"verdant", &"thornweaver", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
 			{"instant": true, "effect": "[Instant] A flick of thorns up to 3 tiles for {dmg}."}],
 		[&"ground_snap", "Ground Snap", &"tremor", &"quakebreaker", 1, AUTO, WIS, DEX, M, "1d6", 3, 3, 0, 0, 2, 2.0,
@@ -664,9 +732,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker and Tidecaller backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller and Frostbinder backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -832,6 +900,14 @@ static func _build(r: Array) -> SkillDef:
 	s.restore_barrier_dice = String(extras.get("restore_barrier_dice", ""))
 	s.rinse = int(extras.get("rinse", 0))
 	s.aim_two = bool(extras.get("aim_two", false))
+	s.needs_on_ice = bool(extras.get("needs_on_ice", false))
+	s.aim_own_ice = bool(extras.get("aim_own_ice", false))
+	s.needs_wet = bool(extras.get("needs_wet", false))
+	s.consumes_wet_steps = int(extras.get("consumes_wet_steps", 0))
+	s.reads_still = bool(extras.get("reads_still", false))
+	s.frostbite_steps = int(extras.get("frostbite_steps", 0))
+	s.shatters = bool(extras.get("shatters", false))
+	s.glazes = bool(extras.get("glazes", false))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

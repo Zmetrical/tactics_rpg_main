@@ -55,7 +55,7 @@ const STATUS_REFLECT := &"reflect"
 ## An item's on-hit: physical resist is down while it lasts (Unit.resistance).
 const STATUS_RUSTED := &"rusted"
 ## Attacking a target with any of these = Advantage. stun / silence come from Broken.
-const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence"]
+const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence", &"frozen_3"]
 ## Flat hit bonuses for position, in percent. Position no longer gives Advantage (weapon conditions do).
 ## The ground: fire's damage on entry and at turn start, and how long water and smoke's statuses last once you leave.
 ## What Cleanse removes.
@@ -64,7 +64,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
 	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
-	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2"]
+	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2",
+	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -197,6 +198,7 @@ const STATUS_NAMES := {
 	&"spooked_1": "Spooked I", &"spooked_2": "Spooked II", &"spooked_3": "Spooked III",
 	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"linked_1": "Linked I", &"linked_2": "Linked II",
 	&"held_1": "Held I", &"held_2": "Held II",
+	&"chilled_1": "Chilled I", &"chilled_2": "Chilled II", &"frozen_3": "Frozen III", &"brittle_1": "Brittle I", &"brittle_2": "Brittle II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -217,10 +219,12 @@ const STATUS_FAMILY := {
 	&"conductive_1": [&"conductive", 1], &"conductive_2": [&"conductive", 2],
 	&"linked_1": [&"linked", 1], &"linked_2": [&"linked", 2],
 	&"held_1": [&"held", 1], &"held_2": [&"held", 2],
+	&"chilled_1": [&"chilled", 1], &"chilled_2": [&"chilled", 2], &"frozen_3": [&"chilled", 3],
+	&"brittle_1": [&"brittle", 1], &"brittle_2": [&"brittle", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
-		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2"}
+		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -267,6 +271,13 @@ const PULSE_TICKS := 10
 const STATUS_HARDWATER := &"hardwater"
 const STATUS_TIDAL_FOCUS := &"tidal_focus"
 const STATUS_SIPHON := &"siphon"
+## The Frostbinder's (docs/backlog/statuses.md). Chilled I / II: AC this much lower. Frozen III: loses its next turn, and attacks
+## against it have Advantage. Brittle I / II: the next physical hit on it deals this much more. Encased: no damage from the next
+## hit before its next turn, and it skips that turn.
+const CHILLED_AC := {&"chilled_1": 2, &"chilled_2": 4}
+const BRITTLE_MULT := {&"brittle_1": 0.25, &"brittle_2": 0.5}
+const STATUS_FROZEN := &"frozen_3"
+const STATUS_ENCASED := &"encased"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

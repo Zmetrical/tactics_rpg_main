@@ -170,7 +170,7 @@ func _test_magic_condition() -> void:
 	var c := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0), "ember_staff")
 	c.mods.assign([0, 0, 0, 4, 0])
 	_check("staff_scales_its_own_school_at_B", Rules.scaling_bonus(c, arc) == 4)
-	var ice := SkillCatalog.by_id(&"glacial_spike")
+	var ice := SkillCatalog.by_id(&"flash_freeze")
 	_check("staff_scales_other_schools_at_its_own_grade", Rules.scaling_bonus(c, ice) == 3)
 	var d := _unit("mage", Unit.Side.PLAYER, Vector2i(1, 0), "shortsword")
 	d.mods.assign([0, 0, 0, 4, 0])
@@ -255,7 +255,7 @@ func _test_battle_ground() -> void:
 	# Oil skill
 	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
-	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"]]:
+	for pair: Array in [[&"flame_arc", &"fire"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"]]:
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])
 
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:

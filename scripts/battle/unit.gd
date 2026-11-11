@@ -879,7 +879,7 @@ static func answers(a: Ability, window_kind: StringName) -> bool:
 		return false
 	if window_kind == &"hit":
 		return kind == &"self" or kind == &"ally"
-	return kind == window_kind   # &"adjacent" (Slip the Net), &"closing" (Interdict Shot)
+	return kind == window_kind   # &"adjacent" (Slip the Net), &"closing" (Interdict Shot), &"assist" (Iceshatter)
 
 ## A retaliation (SkillDef.retaliates) that answers this hit window right now, activation cost included, or null.
 ## Counter Cut: this unit was hit in melee. Reprisal: an ally was, by an attacker within this unit's reach.
@@ -893,6 +893,8 @@ func ready_retaliation(window: Dictionary) -> Ability:
 		if kind == &"adjacent" and victim != self:
 			continue
 		if kind == &"closing" and (victim == self or victim.side != side or Grid.distance(cell, attacker.cell) > reach_of(a)):
+			continue
+		if kind == &"assist" and (victim == self or victim.side != side or Grid.distance(cell, attacker.cell) > reach_of(a)):
 			continue
 		if kind == &"self" and (victim != self or not window.get("melee", false)):
 			continue

@@ -22,7 +22,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Cinder / Pyromancer | Wildfire, Wall of Flame, Fuel Line, Flare Lash, Flame Burst, Backdraft Jet, Ember Step, Combust, Flashover, Detonate, Cinder Rain, Burnout, Contagion, Firebreak, Fireproof, Ignite, Spreading Burn, Scorch, Cinder Dart, Ember Lash, Steam Burst |
 | Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Bramble Patch, Hedge Line, Grasping Roots, Thorn Burst, Creeping Vines, Barbed Hold, Vine Lasso, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest, Lash Back, Strangling Growth, Untangle, Snare, Disarm, Vine Link, Thorn Touch |
-| Tremor / Earthshaper | Stone Skin, Stone Fist, Mudslide |
+| Tremor / Earthshaper | Stone Pillar, Earthen Wall, Raise Ground, Overhang, Spike Up, Rockslide, Stone Step, Shield Slab, Shrapnel, Boulder, Collapse, Pebble Shot, Earthen Lift, Rift, Ironhide, Granite Guard, Earth Mantle, Stoneform, Petrify, Sink, Stone Fist, Mudslide |
 | Tremor / Quakebreaker | Seismic Jolt, Rending Quake, Ground Snap |
 
 ## Where the catalog falls short today
@@ -380,6 +380,33 @@ Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `d
 | Disarm | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Disarmed I, II at 3+ |
 | Vine Link | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Tangled I, II at 3+ |
 
+#### Tremor / Earthshaper
+
+Built 2026-11-12. The outline; ranks, ranges and what each tier raises are in `docs/backlog/earthshaper_skills.md`, "Tiered proposal". Bound: only while channeling stone (a pillar, a wall, raised ground or an overhang), from a tile of it. Pillars and walls block walking and sight. Raised ground and a pillar stand one level higher, sunken ground one lower. Stone Skin is cut; Stone Fist (Garth) and Mudslide (a hybrid) stay.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Stone Pillar | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 1-tile pillar, 20 / 30 / 40 ticks |
+| Earthen Wall | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a 3-tile wall, 20 / 30 / 40 ticks |
+| Raise Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | Channel a 2x2 one level higher, 20 / 30 / 40 ticks |
+| Overhang | Ground | 2 | 1 | 1 / 2 / 3 | 3 | Channel a roof over a 2x2, 20 / 30 / 40 ticks; ranged attacks at units under it have Disadvantage |
+| Spike Up | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | A unit next to your stone: 1d8 / 1d10 / 1d12 |
+| Rockslide | Displacement, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Units on your raised ground slide 1 / 2 / 3 tiles off it |
+| Stone Step | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Move to your stone or next to it, within 4 / 6 / 8 |
+| Shield Slab | Guard, Bound, Instant | 1 | 1 | 1 / 2 / 3 | 2 | The next 1 / 2 / 3 ranged attacks at allies next to your stone have Disadvantage |
+| Shrapnel | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | Break a tile of your stone: 1d8 / 1d10 / 1d12 next to it |
+| Boulder | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | 4 ticks later, the first unit down a line: 2d6 / 2d8 / 2d10, pushed 1 |
+| Collapse | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10; its tile sinks a level for 20 ticks |
+| Pebble Shot | Spell | 1 | 2 | 0 / 1 / 2 | 1 | 1d4 / 1d6 / 1d8; its Base earns a pip |
+| Earthen Lift | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | An ally within 3 / 4 / 5 steps onto a tile beside it, raised a level |
+| Rift | Displacement | 2 | 2 | 1 / 2 / 3 | 3 | Units next to a 4-tile line are pushed 1 / 2 / 3 tiles away from it |
+| Ironhide | Buff | 1 | 1 | 1 / 2 / 3 | 2 | An ally gets +2 AC, 1 / 2 / 3 turns |
+| Granite Guard | Restore | 1 | 1 | 1 / 2 / 3 | 2 | An ally restores 1d6 / 1d8 / 1d10 Physical Armor |
+| Earth Mantle | Buff | 2 | 1 | 1 / 2 / 3 | 2 | An ally's Armor can go 50% over max; it restores 1d4 / 1d6 / 1d8 |
+| Stoneform | Guard | 2 | 1 | 1 / 2 / 3 | 3 | An ally within 4 / 5 / 6 takes half damage and can't walk, through its next turn |
+| Petrify | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Petrified I / II / III |
+| Sink | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 1d6 / 1d8 / 1d10. Spends every Fracture: Sunk I, II at 3+ |
+
 ### Tremor (WIS)
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
@@ -424,7 +451,6 @@ The Sentinel's Instants (Reprisal, Counter Cut, Brace) are in its own table abov
 | Ground Snap | 1 Tremor | 2 | 0 | 2 | 1 | 3 | 0 | now | Sure hit | 1d6 magic | Instant. The ground snaps under an enemy up to 3 tiles away for damage. |
 | Water Ward | 1 Torrent | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles restores 6 Barrier, up to its max. |
 | Battle Hymn | 1 Verdant | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn. |
-| Stone Skin | 1 Tremor | 2 | 1 | 3 | 1 | 4 | 0 | now | Sure hit |  | Instant. An ally within 4 tiles has +2 CON and WIS mods through its next turn. |
 
 ### Not in the catalog
 

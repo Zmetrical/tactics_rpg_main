@@ -256,6 +256,8 @@ func _begin_turn(unit: Unit) -> void:
 	current = unit
 	_turn_unit = unit
 	_warm_glow(unit)   # before its guards are cleared
+	if not unit.has_status(Tuning.STATUS_EARTH_MANTLE) and unit.physical_armor > unit.max_physical_armor:
+		unit.physical_armor = unit.max_physical_armor   # Earth Mantle ran out
 	if unit.has_status(Tuning.STATUS_HEALING):   # Regrowth, before the tick
 		var g := _heal_hp(unit, Rules.roll_dice(rng, String(unit.item_state.get(&"healing_dice", "1d4"))))
 		if g > 0:
@@ -449,6 +451,9 @@ func occupied(except: Unit = null) -> Dictionary:
 	for o: Dictionary in board_objects:
 		if o["kind"] == &"orb" or o["kind"] == &"block":
 			out[o["cell"]] = true   # Thunder Orb and Ice Block block their tile
+	for c: Vector2i in field.tiles.keys():
+		if field.surface_at(c) == &"stone":
+			out[c] = true   # Stone Pillar, Earthen Wall
 	if except != null and except.status_in(&"held") == &"held_2" and field.surface_at(except.cell) == &"water":
 		for c: Vector2i in field.connected(except.cell, &"water"):   # Held II: it can't leave the water
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -545,6 +550,9 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	var stony: Variant = _earth_shape(user, ability, cell)
+	if stony != null:
+		return stony
 	var thorny: Variant = _thorn_shape(user, ability, cell)
 	if thorny != null:
 		return thorny
@@ -1167,6 +1175,9 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		ability = (ability as SkillDef).at_tier(skill_t + 1)
 		user.statuses.erase(Tuning.STATUS_EMPOWERED)
 		log_message.emit("%s's %s is empowered to Tier %d" % [user.unit_name, ability.display_name, skill_t + 1])
+	if ability.get("aim_own_stone") == true and not own_stone(user).has(cell):
+		log_message.emit("Aim at a tile of your stone")
+		return false
 	if ability.get("aim_own_brambles") == true and not own_brambles(user).has(cell):
 		log_message.emit("Aim at a tile of your brambles")
 		return false
@@ -1340,6 +1351,9 @@ func _resolve_cast(cast: PendingCast) -> void:
 		_aim_cell = cast.cell
 		_after_radiance(cast.caster, cast.ability, victims)   # a charged Firebrand spell's light, as it lands
 		_after_fire(cast.caster, cast.ability, victims)
+		_after_mend(cast.caster, cast.ability, victims)
+		_after_thorn(cast.caster, cast.ability, victims)
+		_after_earth(cast.caster, cast.ability, victims)   # Boulder's push
 	resources_changed.emit()
 	check_end()
 
@@ -1448,6 +1462,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		amount = _radiant_mods(user, v, ability, amount)
 		amount = _fire_mods(user, v, ability, amount)
 		amount = _thorn_mods(user, v, ability, amount)
+		_spend_slab(user, v)
 		var pollen := int(user.item_state.get(&"pollen", 0))
 		if pollen > 0 and user.has_status(Tuning.STATUS_POLLEN) and amount > 0 and v.side != user.side:
 			user.statuses.erase(Tuning.STATUS_POLLEN)   # Pollen Lift: this hit is steps up
@@ -1813,6 +1828,129 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Earthshaper (docs/decisions/combat/2026-11-12-earthshaper-skills.md) -----------------------
+
+## `u`'s height: the map's, its surface's (thermal, raised, a pillar up; sunken down), and Sunk.
+func _height_of(u: Unit) -> int:
+	var h := grid.height_at(u.cell) + int(Tuning.SURFACE_HEIGHT.get(field.surface_at(u.cell), 0))
+	return h - int(Tuning.SUNK_LEVELS.get(u.status_in(&"sunk"), 0))
+
+## Shield Slab: a guarding Earthshaper's ally next to its stone. -> a ranged attack at it has Disadvantage.
+func _slab_covers(v: Unit) -> bool:
+	if v == null:
+		return false
+	for g: Unit in units:
+		if int(g.guards.get(&"slab", 0)) > 0 and g.side == v.side and g.is_alive() and own_stone(g).any(func(c: Vector2i) -> bool: return Grid.distance(c, v.cell) <= 1):
+			return true
+	return false
+
+## Shield Slab: a ranged attack on a covered ally uses one of its slabs.
+func _spend_slab(user: Unit, v: Unit) -> void:
+	if user.side == v.side or Grid.distance(user.cell, v.cell) <= 1:
+		return
+	for g: Unit in units:
+		var left := int(g.guards.get(&"slab", 0))
+		if left > 0 and g.side == v.side and own_stone(g).any(func(c: Vector2i) -> bool: return Grid.distance(c, v.cell) <= 1):
+			if left <= 1:
+				g.guards.erase(&"slab")
+			else:
+				g.guards[&"slab"] = left - 1
+			log_message.emit("A stone slab rises before %s" % v.unit_name)
+			return
+
+## The straight step from `from` toward `to` along its longer axis.
+func _axis_dir(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d := to - from
+	if d == Vector2i.ZERO:
+		return Vector2i.ZERO
+	return Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+
+## The victims of an Earthshaper shape, or null.
+func _earth_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
+	var out: Array = []
+	if int(ability.get("rockslide") if ability.get("rockslide") != null else 0) > 0:   # units on your raised ground
+		for u: Unit in units:
+			if u.is_alive() and own_stone(user).has(u.cell) and field.surface_at(u.cell) == &"raised":
+				out.append(u)
+		return out
+	if ability.get("boulder") == true:   # the first unit down the line
+		var dir := _axis_dir(user.cell, cell)
+		var c := user.cell
+		for _k in maxi(ability.range_tiles, 1):
+			c += dir
+			if not grid.has_tile(c) or grid.walls.has(c) or field.surface_at(c) == &"stone":
+				break
+			if unit_at(c) != null:
+				return [unit_at(c)]
+		return out
+	if int(ability.get("rift") if ability.get("rift") != null else 0) > 0:   # within 1 of the line, off it
+		var line := _rift_line(user, cell)
+		for u: Unit in units:
+			if u.is_alive() and u != user and not line.has(u.cell) and line.any(func(c: Vector2i) -> bool: return Grid.distance(c, u.cell) == 1):
+				out.append(u)
+		return out
+	return null
+
+func _rift_line(user: Unit, cell: Vector2i) -> Array:
+	var dir := _axis_dir(user.cell, cell)
+	var line: Array = []
+	for k in range(1, 5):
+		line.append(user.cell + dir * k)
+	return line
+
+## After an Earthshaper skill: slides, pushes, the shards' broken stone, sinking and lifting tiles.
+func _after_earth(user: Unit, ability: Ability, victims: Array) -> void:
+	if not ability is SkillDef:
+		return
+	var s := ability as SkillDef
+	var aim: Vector2i = _aim_cell if _aim_cell != Vector2i(-999, -999) else user.cell
+	if s.rockslide > 0:
+		var dir := _axis_dir(user.cell, aim)
+		for v: Unit in victims:
+			if dir != Vector2i.ZERO:
+				_slide(v, dir, s.rockslide, user)
+		log_message.emit("The raised ground sheds its units")
+	if s.boulder and not victims.is_empty():
+		var v: Unit = victims[0]
+		_slide(v, _axis_dir(user.cell, v.cell), 1, user)
+	if s.rift > 0:
+		var along := _axis_dir(user.cell, aim)
+		for v: Unit in victims:
+			var away := Vector2i(0, signi(v.cell.y - user.cell.y)) if along.x != 0 else Vector2i(signi(v.cell.x - user.cell.x), 0)
+			if away == Vector2i.ZERO:
+				away = along   # past the line's end: on along it
+			_slide(v, away, s.rift, user)
+		log_message.emit("The ground splits")
+	if s.aim_own_stone and channels.has(user):   # Shrapnel: that tile breaks
+		field.tiles.erase(aim)
+		channels[user] = (channels[user] as Array).filter(func(c: Vector2i) -> bool: return c != aim)
+		if (channels[user] as Array).is_empty():
+			channels.erase(user)
+		field.revision += 1
+		_ground_changed()
+	if s.sinks_tile > 0 and not victims.is_empty():   # Collapse
+		var v: Unit = victims[0]
+		if v.is_alive():
+			field.tiles[v.cell] = {"id": &"sunken", "ticks": s.sinks_tile}
+			field.revision += 1
+			_ground_changed()
+			log_message.emit("The ground gives way under %s" % v.unit_name)
+	if s.lifts > 0 and not victims.is_empty():   # Earthen Lift
+		var v: Unit = victims[0]
+		var best := Vector2i(-999, -999)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var t := v.cell + d
+			if _free_tile(t) and (best.x == -999 or grid.height_at(t) > grid.height_at(best)):
+				best = t
+		if best.x != -999:
+			v.cell = best
+			field.tiles[best] = {"id": &"raised", "ticks": s.lifts}
+			field.revision += 1
+			_sync_follow_casts(v)
+			_ground_changed()
+			_enter_ground(v)
+			log_message.emit("The ground lifts %s" % v.unit_name)
+
 # --- Thornweaver (docs/decisions/combat/2026-11-12-thornweaver-skills.md) -----------------------
 
 ## The victims of a Thornweaver shape, or null.
@@ -2451,6 +2589,11 @@ func _iced_turn(unit: Unit) -> bool:
 		unit.ct -= 100
 		log_message.emit("%s is engulfed and loses the turn" % unit.unit_name)
 		return true
+	if unit.has_status(&"petrified_3"):   # Petrified III: turned to stone, it loses the turn
+		unit.statuses.erase(&"petrified_3")
+		unit.ct -= 100
+		log_message.emit("%s is stone and loses the turn" % unit.unit_name)
+		return true
 	if unit.has_status(&"snared_3"):   # Snared III: bound fast, it loses the turn
 		unit.statuses.erase(&"snared_3")
 		unit.ct -= 100
@@ -2491,7 +2634,13 @@ func own_ice(user: Unit) -> Array:
 
 ## What a Bound skill starts from: the caster's channeled water or ice.
 func own_ground(user: Unit) -> Array:
-	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user) + own_brambles(user)
+	return own_water(user) + own_ice(user) + own_light(user) + own_fire(user) + own_grove(user) + own_brambles(user) + own_stone(user)
+
+## The stone tiles `user` holds by channeling: pillar and wall, raised ground, overhang.
+func own_stone(user: Unit) -> Array:
+	if not channels.has(user):
+		return []
+	return (channels[user] as Array).filter(func(c: Vector2i) -> bool: return Tuning.STONE_GROUND.has(field.surface_at(c)))
 
 ## The bramble tiles `user` holds by channeling (Bramble Patch, Hedge Line).
 func own_brambles(user: Unit) -> Array:
@@ -2637,11 +2786,11 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 
 ## Fogbank: thick smoke strictly between two tiles.
 func _fog_between(from: Vector2i, to: Vector2i) -> bool:
-	return _surface_between(from, to, &"thick_smoke")
+	return _surface_between(from, to, &"thick_smoke") or _surface_between(from, to, &"stone")   # and stone (Pillar, Wall)
 
 ## Wind Wall: its wall strictly between two tiles.
 func _wind_wall_between(from: Vector2i, to: Vector2i) -> bool:
-	return _surface_between(from, to, &"wind_wall")
+	return _surface_between(from, to, &"wind_wall") or (field != null and field.surface_at(to) == &"overhang") or _slab_covers(unit_at(to))   # Overhang, Shield Slab
 
 func _surface_between(from: Vector2i, to: Vector2i, id: StringName) -> bool:
 	if field == null or from == to:
@@ -3048,6 +3197,7 @@ func _after_thunder(user: Unit, ability: Ability, victims: Array) -> void:
 	_after_fire(user, ability, victims)
 	_after_mend(user, ability, victims)
 	_after_thorn(user, ability, victims)
+	_after_earth(user, ability, victims)
 	var wash := int(ability.get("rinse") if ability.get("rinse") != null else 0)
 	if wash > 0 and not victims.is_empty():   # Rinse: the larger pile first
 		var v: Unit = victims[0]
@@ -3436,6 +3586,8 @@ func _start_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 	var ticks := int(ability.get("channel_ticks"))
 	var cells: Array = []
 	for c: Vector2i in _channel_cells(user, ability, cell):
+		if element == &"stone" and (unit_at(c) != null or down_at(c) != null):
+			continue   # a pillar or wall doesn't rise under a unit
 		if grid.has_tile(c) and not grid.walls.has(c):
 			field.tiles[c] = {"id": element, "ticks": ticks}   # the channel's own surface, whatever was there
 			cells.append(c)
@@ -3497,6 +3649,13 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
+		&"to_own_stone":   # Stone Step: a free tile of your stone (up on a pillar) or next to it
+			var near := own_stone(user).any(func(c: Vector2i) -> bool: return Grid.distance(c, cell) <= 1)
+			if not near or unit_at(cell) != null or down_at(cell) != null or not grid.has_tile(cell) or grid.walls.has(cell) \
+					or (field.surface_at(cell) == &"stone" and not own_stone(user).has(cell)):
+				log_message.emit("Stone Step needs a free tile of your stone or next to it")
+				return false
+			dest = cell
 		&"to_own_fire":   # Ember Step
 			if not own_fire(user).has(cell) or not _free_tile(cell):
 				log_message.emit("Ember Step needs a free tile of your fire")
@@ -3618,7 +3777,7 @@ func _apply_tempo(unit: Unit) -> void:
 func _free_tile(c: Vector2i) -> bool:
 	if board_objects.any(func(o: Dictionary) -> bool: return (o["kind"] == &"orb" or o["kind"] == &"block") and o["cell"] == c):
 		return false
-	return grid.has_tile(c) and not grid.walls.has(c) and unit_at(c) == null and down_at(c) == null
+	return grid.has_tile(c) and not grid.walls.has(c) and unit_at(c) == null and down_at(c) == null and field.surface_at(c) != &"stone"
 
 ## Isolate: `v` slides up to `tiles` straight away from its nearest ally, stopping at anything in the way.
 func _isolate(v: Unit, tiles: int, results: Array) -> void:
@@ -3730,7 +3889,7 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
-		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf", &"hold", &"barbed":
+		&"trail_runner", &"intercept", &"counter", &"shell", &"ward", &"pincer", &"glow", &"rootmend", &"leaf", &"hold", &"barbed", &"slab":
 			user.guards[kind] = n
 		&"grapple":   # Grapple: the enemy next to it, held
 			if ally != null and ally != user and ally.side != user.side:
@@ -3817,6 +3976,8 @@ func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
 			if u != victim and u.is_alive() and u.side == victim.side and (tie == null or Grid.distance(u.cell, victim.cell) < Grid.distance(tie.cell, victim.cell)):
 				tie = u
 		victim.item_state[&"linked_to"] = tie
+	if Tuning.status_family(id) == &"sunk":
+		victim.height = _height_of(victim)
 	if Tuning.status_family(id) == &"tangled":   # tied to the nearest other unit of its side
 		var knot: Unit = null
 		for u: Unit in units:
@@ -3849,6 +4010,8 @@ func _apply_damage(attacker: Unit, victim: Unit, amount: int, info: Dictionary, 
 		amount -= int(burden[1])
 		log_message.emit("%s takes %d of it for %s (Shared Burden)" % [burden[0].unit_name, int(burden[1]), victim.unit_name])
 		_apply_damage(attacker, burden[0], int(burden[1]), {"burden": true}, damage_type)
+	if amount > 0 and (victim.has_status(Tuning.STATUS_STONEFORM) or victim.has_status(&"petrified_3")):
+		amount = ceili(amount / 2.0)   # Stoneform, Petrified III: half damage
 	var taken := ItemEffects.before_hit(attacker, victim, amount, damage_type)
 	amount = taken["amount"]
 	var report := victim.take_damage(amount, damage_type, attacker, taken["no_stacks"])
@@ -4079,7 +4242,9 @@ func _heal(user: Unit, v: Unit, ability: Ability, amount: int) -> Dictionary:
 	var armor_dice: Variant = ability.get("restore_armor_dice")
 	if armor_dice != null and armor_dice != "":
 		armor_amount += Rules.roll_dice(rng, armor_dice)   # Hold Fast
-	var armor := mini(armor_amount, v.max_physical_armor - v.physical_armor)
+	var mantle: bool = v.has_status(Tuning.STATUS_EARTH_MANTLE) or ability.get("apply_status") == Tuning.STATUS_EARTH_MANTLE
+	var cap_pa := floori(v.max_physical_armor * Tuning.EARTH_MANTLE_CAP) if mantle else v.max_physical_armor   # Earth Mantle: 50% over
+	var armor := maxi(mini(armor_amount, cap_pa - v.physical_armor), 0)
 	var barrier_amount := int(ability.get("restores_barrier") if ability.get("restores_barrier") != null else 0)
 	var barrier_dice: Variant = ability.get("restore_barrier_dice")
 	if barrier_dice != null and barrier_dice != "":
@@ -4227,7 +4392,7 @@ func _leave_ground(user: Unit, ability: Ability, cell: Vector2i) -> void:
 func _ground_changed() -> void:
 	for u in units:
 		u.standing_on = field.surface_at(u.cell)
-		u.height = grid.height_at(u.cell) + (1 if u.standing_on == &"thermal" else 0)   # Thermal: one higher
+		u.height = _height_of(u)   # Thermal, raised ground, a pillar: one higher; sunken ground and Sunk lower
 	ground_changed.emit()
 
 func _tick_ground() -> void:
@@ -4244,8 +4409,7 @@ func _enter_ground(unit: Unit, standing := false) -> void:
 	if field.surface_at(unit.cell) == &"light":   # nobody in light is Obscured or Concealed
 		unit.statuses.erase(Tuning.STATUS_OBSCURED)
 		unit.statuses.erase(Tuning.STATUS_CONCEALED)
-	if field.surface_at(unit.cell) == &"thermal":
-		unit.height = grid.height_at(unit.cell) + 1
+	unit.height = _height_of(unit)
 	if not unit.is_alive():
 		return
 	unit.standing_on = field.surface_at(unit.cell)

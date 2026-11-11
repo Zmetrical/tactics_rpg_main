@@ -507,7 +507,8 @@ static func armor_class(target: Unit) -> int:
 
 ## Chilled I / II: how much lower its AC counts.
 static func chilled_ac(target: Unit) -> int:
-	return int(Tuning.CHILLED_AC.get(target.status_in(&"chilled"), 0))
+	var ironhide := Tuning.IRONHIDE_AC if target.has_status(Tuning.STATUS_IRONHIDE) else 0   # Ironhide counts as a negative chill
+	return int(Tuning.CHILLED_AC.get(target.status_in(&"chilled"), 0)) - ironhide
 
 ## The face the d20 must show. A 1 never hits and a 20 always does.
 static func need_for(attacker: Unit, target: Unit, ability: Ability) -> int:

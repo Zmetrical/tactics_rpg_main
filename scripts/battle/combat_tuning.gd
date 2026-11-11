@@ -68,7 +68,8 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
 	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded",
 	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2",
-	&"wilted_1", &"wilted_2", &"snared_1", &"snared_2", &"snared_3", &"disarmed_1", &"disarmed_2", &"tangled_1", &"tangled_2"]
+	&"wilted_1", &"wilted_2", &"snared_1", &"snared_2", &"snared_3", &"disarmed_1", &"disarmed_2", &"tangled_1", &"tangled_2",
+	&"petrified_1", &"petrified_2", &"petrified_3", &"sunk_1", &"sunk_2"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -209,6 +210,7 @@ const STATUS_NAMES := {
 	&"wilted_1": "Wilted I", &"wilted_2": "Wilted II",
 	&"snared_1": "Snared I", &"snared_2": "Snared II", &"snared_3": "Snared III", &"disarmed_1": "Disarmed I", &"disarmed_2": "Disarmed II",
 	&"tangled_1": "Tangled I", &"tangled_2": "Tangled II",
+	&"petrified_1": "Petrified I", &"petrified_2": "Petrified II", &"petrified_3": "Petrified III", &"sunk_1": "Sunk I", &"sunk_2": "Sunk II",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -239,11 +241,13 @@ const STATUS_FAMILY := {
 	&"wilted_1": [&"wilted", 1], &"wilted_2": [&"wilted", 2],
 	&"snared_1": [&"snared", 1], &"snared_2": [&"snared", 2], &"snared_3": [&"snared", 3],
 	&"disarmed_1": [&"disarmed", 1], &"disarmed_2": [&"disarmed", 2], &"tangled_1": [&"tangled", 1], &"tangled_2": [&"tangled", 2],
+	&"petrified_1": [&"petrified", 1], &"petrified_2": [&"petrified", 2], &"petrified_3": [&"petrified", 3],
+	&"sunk_1": [&"sunk", 1], &"sunk_2": [&"sunk", 2],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
 		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2", &"frozen_3": &"chilled_2",
-		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2", &"snared_3": &"snared_2"}
+		&"transfixed_3": &"transfixed_2", &"engulfed_3": &"burning_2", &"snared_3": &"snared_2", &"petrified_3": &"petrified_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -325,6 +329,18 @@ const GROVE_DICE := "1d4"
 ## is tied to is dragged 1 / 2 tiles after it. Briar Ward: brambles don't Restrain it or stop its walk.
 const STATUS_BRIAR_WARD := &"briar_ward"
 const TANGLE_DRAG := {&"tangled_1": 1, &"tangled_2": 2}
+## The Earthshaper's (docs/backlog/statuses.md). Petrified I: each AP walks 1 tile less. II: it can't walk. III: it loses its next
+## turn and takes half damage until then. Sunk I / II: it counts 1 / 2 height levels lower. Ironhide: +2 AC. Earth Mantle: its
+## Physical Armor can go 50% over its max. Stoneform: half damage, and it can't walk.
+const SUNK_LEVELS := {&"sunk_1": 1, &"sunk_2": 2}
+const STATUS_IRONHIDE := &"ironhide"
+const IRONHIDE_AC := 2
+const STATUS_EARTH_MANTLE := &"earth_mantle"
+const EARTH_MANTLE_CAP := 1.5
+const STATUS_STONEFORM := &"stoneform"
+## Stone ground: pillars and walls block walking and sight; raised ground and a pillar stand one level higher; sunken ground one lower.
+const STONE_GROUND: Array[StringName] = [&"stone", &"raised", &"overhang"]
+const SURFACE_HEIGHT := {&"thermal": 1, &"raised": 1, &"stone": 1, &"sunken": -1}
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

@@ -1011,8 +1011,87 @@ static func _rows() -> Array:
 			{"instant": true, "energy": 1, "weapons": MELEE, "heals": true, "restore_armor": 6, "effect": "[Instant] An ally within 2 tiles restores 6 Armor, up to its max."}],
 		[&"battle_hymn", "Battle Hymn", &"verdant", &"mender", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
 			{"instant": true, "energy": 1, "heals": true, "status": &"battle_hymn", "turns": 2, "effect": "[Instant] An ally within 4 tiles has +2 STR, DEX and INT mods through its next turn."}],
-		[&"stone_skin", "Stone Skin", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 0, 4, 0, 0, 3, 2.0,
-			{"instant": true, "energy": 1, "heals": true, "status": &"stone_skin", "turns": 2, "effect": "[Instant] An ally within 4 tiles has +2 CON and WIS mods through its next turn."}],
+		# --- Tremor / Earthshaper (WIS). The owner's ideas of 2026-11-09, tiered 2026-11-12: docs/backlog/earthshaper_skills.md ---
+		[&"stone_pillar", "Stone Pillar", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"stone", "channel_ticks": 20,
+			 "effect": "Channel a 1-tile pillar: nothing walks or sees through it. A unit put on it stands one level higher.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"earthen_wall", "Earthen Wall", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"stone", "channel_ticks": 20, "wall_width": 3,
+			 "effect": "Channel a 3-tile wall: nothing walks or sees through it.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"raise_ground", "Raise Ground", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 1, "aims_tile": true, "ground": &"raised", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel a 2x2 one height level higher.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"overhang", "Overhang", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "aims_tile": true, "ground": &"overhang", "channel_ticks": 20, "channel_shape": &"square2",
+			 "effect": "Channel a stone roof over a 2x2: ranged attacks at units under it have Disadvantage, both sides.",
+			 "tiers": {"channel_ticks": [20, 30, 40]}, "tier_text": ["20 ticks", "30 ticks", "40 ticks"]}],
+		[&"spike_up", "Spike Up", &"tremor", &"earthshaper", 1, SAVE, WIS, DEX, M, "1d8", 3, 1, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "bound": true,
+			 "effect": "Bound. A spike juts from your stone into a unit next to it for {dmg}.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"rockslide", "Rockslide", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 12, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "bound": true, "rockslide": 1,
+			 "effect": "Bound. Every unit on your raised ground slides off it, toward the side you aim at.",
+			 "tiers": {"rockslide": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"stone_step", "Stone Step", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "bound": true, "aims_tile": true, "moves_user": &"to_own_stone",
+			 "effect": "Bound. Move to a free tile of your stone (up on a pillar) or next to it, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [4, 6, 8]}, "tier_text": ["Within 4", "Within 6", "Within 8"]}],
+		[&"shield_slab", "Shield Slab", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "instant": true, "bound": true, "heals": true, "guard": &"slab", "guard_amount": 1,
+			 "effect": "[Instant] Bound. Until your next turn, ranged attacks at an ally next to your stone have Disadvantage.",
+			 "tiers": {"guard_amount": [1, 2, 3]}, "tier_text": ["The next one", "The next 2", "The next 3"]}],
+		[&"shrapnel", "Shrapnel", &"tremor", &"earthshaper", 2, SAVE, WIS, DEX, M, "1d8", 3, 12, 1, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "bound": true, "aim_own_stone": true,
+			 "effect": "Bound. Break a tile of your stone: {dmg} to every unit next to it, allies too.",
+			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
+		[&"boulder", "Boulder", &"tremor", &"earthshaper", 1, SAVE, WIS, DEX, M, "2d6", 3, 6, 0, 4, 2, 2.0,
+			{"energy": 1, "mem": 1, "boulder": true,
+			 "effect": "Lands 4 ticks later: a boulder rolls down the line and hits the first unit for {dmg}, pushing it 1 tile.",
+			 "tiers": {"damage_dice": ["2d6", "2d8", "2d10"]}, "tier_text": ["2d6", "2d8", "2d10"]}],
+		[&"collapse", "Collapse", &"tremor", &"earthshaper", 2, SAVE, WIS, DEX, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "sinks_tile": 20,
+			 "effect": "{dmg}, and the tile under it sinks one level for 20 ticks.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"pebble_shot", "Pebble Shot", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "1d4", 3, 5, 0, 0, 1, 2.0,
+			{"energy": 0, "mem": 1,
+			 "effect": "A flung pebble for {dmg}. Its Base earns a pip of Energy, like a weapon strike.",
+			 "tiers": {"damage_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4", "1d6", "1d8"]}],
+		[&"earthen_lift", "Earthen Lift", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "lifts": 20,
+			 "effect": "An ally steps onto a free tile next to it, which rises one level for 20 ticks.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Within 3", "Within 4", "Within 5"]}],
+		[&"rift", "Rift", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 2.0,
+			{"energy": 1, "mem": 2, "rift": 1,
+			 "effect": "The ground splits along a 4-tile line from you: every unit next to it is pushed away from it.",
+			 "tiers": {"rift": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"ironhide", "Ironhide", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "status": &"ironhide", "turns": 2,
+			 "effect": "An ally gets +2 AC.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"granite_guard", "Granite Guard", &"tremor", &"earthshaper", 1, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 1, "heals": true, "restore_armor_dice": "1d6",
+			 "effect": "An ally restores Physical Armor, up to max.",
+			 "tiers": {"restore_armor_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6 Armor", "1d8 Armor", "1d10 Armor"]}],
+		[&"earth_mantle", "Earth Mantle", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 2, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "status": &"earth_mantle", "turns": 2, "restore_armor_dice": "1d4",
+			 "effect": "Through its next turn, an ally's Physical Armor can go 50% over its max, and it restores some now.",
+			 "tiers": {"restore_armor_dice": ["1d4", "1d6", "1d8"]}, "tier_text": ["1d4 Armor", "1d6 Armor", "1d8 Armor"]}],
+		[&"stoneform", "Stoneform", &"tremor", &"earthshaper", 2, AUTO, WIS, DEX, M, "", 3, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "mem": 2, "heals": true, "status": &"stoneform", "turns": 2,
+			 "effect": "An ally takes half damage until its next turn, but can't walk on that turn.",
+			 "tiers": {"range_tiles": [4, 5, 6]}, "tier_text": ["Within 4", "Within 5", "Within 6"]}],
+		[&"petrify", "Petrify", &"tremor", &"earthshaper", 1, SAVE, WIS, CON, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 1, "stacks": [[1, &"petrified_1"], [3, &"petrified_2"], [5, &"petrified_3"]],
+			 "effect": "{dmg}. Spends every Fracture: Petrified I at 1-2, Petrified II at 3-4, Petrified III at 5.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
+		[&"sink", "Sink", &"tremor", &"earthshaper", 2, SAVE, WIS, CON, M, "1d6", 3, 5, 0, 0, 2, 2.0,
+			{"energy": 1, "mem": 2, "stacks": [[1, &"sunk_1"], [3, &"sunk_2"]],
+			 "effect": "{dmg}. Spends every Fracture: Sunk I at 1-2, Sunk II at 3 or more.",
+			 "tiers": {"damage_dice": ["1d6", "1d8", "1d10"]}, "tier_text": ["1d6", "1d8", "1d10"]}],
 	]
 
 static var _cache: Array[SkillDef] = []
@@ -1025,9 +1104,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender and Thornweaver backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender, Thornweaver and Earthshaper backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick", &"stone_skin"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -1241,6 +1320,12 @@ static func _build(r: Array) -> SkillDef:
 	s.needs_restrained = bool(extras.get("needs_restrained", false))
 	s.restrained_steps = int(extras.get("restrained_steps", 0))
 	s.shreds_armor = bool(extras.get("shreds_armor", false))
+	s.aim_own_stone = bool(extras.get("aim_own_stone", false))
+	s.rockslide = int(extras.get("rockslide", 0))
+	s.boulder = bool(extras.get("boulder", false))
+	s.sinks_tile = int(extras.get("sinks_tile", 0))
+	s.lifts = int(extras.get("lifts", 0))
+	s.rift = int(extras.get("rift", 0))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

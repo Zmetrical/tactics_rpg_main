@@ -1,6 +1,6 @@
 # Backlog: Earthshaper skills
 
-Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_earthshaper.txt`, cut to the best 20. **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Earthshaper skills today are Stone Skin, Stone Fist and Mudslide (`docs/combat/skill_list.md`). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/prompts/skill_ideas_earthshaper.txt`, cut to the best 20. **Built 2026-11-12** to the tiered proposal below (`docs/decisions/combat/2026-11-12-earthshaper-skills.md`). Stone Skin is cut; Stone Fist (Garth) and Mudslide stay. The game's skills are in `docs/combat/skill_list.md`. New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Earthshaper: terrain and disengage. It raises stone to block paths and give high ground, and hardens allies. Unlike the Quakebreaker, it builds the ground.
 

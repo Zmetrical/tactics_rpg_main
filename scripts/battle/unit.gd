@@ -741,6 +741,10 @@ func tiles_per_ap() -> float:
 		return 0.0
 	if status_tier_in(&"snared") >= 2 or guards.has(&"grapple") or grappled_by() != null:   # Snared II, Grapple: no walking
 		return 0.0
+	if status_tier_in(&"petrified") >= 2 or has_status(Tuning.STATUS_STONEFORM):   # Petrified II, Stoneform: no walking
+		return 0.0
+	if status_in(&"petrified") == &"petrified_1":
+		rate = maxf(rate - 1.0, minf(rate, 1.0))   # Petrified I: each AP walks 1 tile less
 	match status_tier_in(&"slow"):
 		1:
 			return maxf(rate - Tuning.SLOW1_TILES, minf(rate, 1.0))

@@ -342,6 +342,20 @@ var restrained_steps := 0
 ## Barbs: a magic skill whose stacks are Armor Shred, not Fracture.
 var shreds_armor := false
 
+## --- Earthshaper batch (docs/decisions/combat/2026-11-12-earthshaper-skills.md) ---
+## Shrapnel: aimed at a tile of the caster's stone, which breaks.
+var aim_own_stone := false
+## Rockslide: units on the caster's raised ground slide this many tiles, toward the aimed tile's side.
+var rockslide := 0
+## Boulder: the first unit on the line toward the aim is hit and pushed 1 tile.
+var boulder := false
+## Collapse: the target's tile sinks one level for this many ticks.
+var sinks_tile := 0
+## Earthen Lift: the ally steps to a free tile beside it, which rises one level for this many ticks.
+var lifts := 0
+## Rift: units within 1 of a 4-tile line from the caster are pushed this many tiles away from it.
+var rift := 0
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

@@ -323,14 +323,52 @@ static func _rows() -> Array:
 			 "stacks": [[1, &"rattled_1"], [3, &"rattled_2"], [5, &"rattled_3"]],
 			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Rattled I at 1-2, II at 3-4, III at 5.",
 			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
-		# --- Ranger / Pathfinder (DEX) ---
-		[&"snare_shot", "Snare Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d4", 2, 6, 0, 0, 2, 2.0,
-			{"weapons": SHOTS, "effect": "A pinning shot for {dmg}. The target is Restrained I for 1 turn.", "status": &"restrained", "turns": 1}],
-		[&"briar_trap", "Briar Trap", &"ranger", &"pathfinder", 2, SAVE, DEX, DEX, P, "1d8", 3, 5, 1, 25, 3, 2.0,
-			{"energy": 1, "weapons": LIGHT, "mem": 2, "effect": "Lay a trap on a tile. It springs after a short delay, dealing {dmg} to every unit within 1 tile, who are then Restrained I for 1 turn.",
-			 "status": &"restrained", "turns": 1}],
-		[&"oil_flask", "Oil Flask", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "1d4", 2, 5, 1, 0, 2, 1.0,
-			{"weapons": LIGHT, "ground": &"oil", "effect": "Throws oil over every tile within 1 of the target for {dmg}. Oil slows, and fire races through it."}],
+		# --- Ranger / Pathfinder (DEX). The owner's ideas of 2026-11-08, tiered 2026-11-11: docs/backlog/pathfinder_skills.md ---
+		[&"escape_route", "Escape Route", &"ranger", &"pathfinder", 2, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "moves_user": &"trail", "aims_tile": true,
+			 "effect": "Dart to a free tile you walked this turn, with no opportunity attacks.",
+			 "tiers": {"range_tiles": [4, 6, 8]}, "tier_text": ["Within 4", "Within 6", "Within 8"]}],
+		[&"overtake", "Overtake", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "", 0, 3, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "moves_user": &"overtake",
+			 "effect": "Dart between an enemy Closing In and its ally, with no opportunity attack from it.",
+			 "tiers": {"range_tiles": [3, 4, 5]}, "tier_text": ["Enemy within 3", "Within 4", "Within 5"]}],
+		[&"tether", "Tether", &"ranger", &"pathfinder", 2, AUTO, DEX, DEX, P, "", 0, 3, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "heals": true, "guard": &"tether", "guard_amount": 3,
+			 "effect": "Until your next turn, when the ally walks, you follow it as far, free.",
+			 "tiers": {"guard_amount": [3, 4, 5]}, "tier_text": ["Up to 3 tiles", "Up to 4", "Up to 5"]}],
+		[&"trail_runner", "Trail Runner", &"ranger", &"pathfinder", 1, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "heals": true, "guard": &"trail_runner", "guard_amount": 50,
+			 "effect": "Until your next turn, allies walking on the tiles you walked pay for only part of them.",
+			 "tiers": {"guard_amount": [50, 75, 100]}, "tier_text": ["Half free", "Three quarters free", "All free"]}],
+		[&"lend_an_eye", "Lend an Eye", &"ranger", &"pathfinder", 2, AUTO, DEX, DEX, P, "", 0, 4, 0, 0, 3, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 2, "heals": true, "status": &"long_eye", "turns": 2,
+			 "effect": "An ally within 4 has Long Eye: its Crossbow uses the Bow's maximum-range condition.",
+			 "tiers": {"apply_status_turns": [2, 3, 4]}, "tier_text": ["Through its next turn", "Through 2 turns", "Through 3 turns"]}],
+		[&"drive_back", "Drive Back", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "", 0, 0, 0, 0, 2, 1.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "weapon_dice": true, "drive_tiles": 1,   # weapon_dice for the weapon's range; no dice, so no damage
+			 "effect": "Shoot an enemy next to an ally: it is pushed straight away from that ally. No damage.",
+			 "tiers": {"drive_tiles": [1, 2, 3]}, "tier_text": ["1 tile", "2 tiles", "3 tiles"]}],
+		[&"interdict_shot", "Interdict Shot", &"ranger", &"pathfinder", 2, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 3, 2.0,
+			{"instant": true, "weapons": SHOTS, "mem": 2, "weapon_dice": true, "retaliates": &"closing",
+			 "effect": "[Instant] When an enemy ends a walk Closing In on an ally, shoot it for {dmg}.",
+			 "tiers": {"die_steps": [0, 1, 2]}, "tier_text": ["Weapon dice", "One step up", "Two steps up"]}],
+		[&"disengage_volley", "Disengage Volley", &"ranger", &"pathfinder", 2, ATK, DEX, DEX, P, "1d6", 4, 6, 0, 0, 2, 2.0,
+			{"weapons": SHOTS, "mem": 2, "weapon_dice": true, "around_ally": true, "damage_scale": 0.5,
+			 "effect": "Aimed at an ally: shoots every enemy next to it, each for part of {dmg}.",
+			 "tiers": {"damage_scale": [0.5, 0.6, 0.7]}, "tier_text": ["50% each", "60% each", "70% each"]}],
+		[&"hound", "Hound", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"weapons": SHOTS, "mem": 1, "weapon_dice": true, "hound_tiles": 3,
+			 "effect": "Shoots for {dmg}, one die step up against an enemy that walked far on its last turn.",
+			 "tiers": {"hound_tiles": [3, 2, 1]}, "tier_text": ["Walked 3 tiles", "Walked 2", "Walked 1"]}],
+		[&"intercept", "Intercept", &"ranger", &"pathfinder", 2, AUTO, DEX, DEX, P, "", 0, 0, 0, 0, 2, 1.0,
+			{"instant": true, "energy": 1, "weapons": SHOTS, "mem": 2, "heals": true, "guard": &"intercept", "guard_amount": 20,
+			 "effect": "[Instant] Until your next turn, the next ranged attack on an ally within 5 of you deals less.",
+			 "tiers": {"guard_amount": [20, 30, 40]}, "tier_text": ["20% less", "30% less", "40% less"]}],
+		[&"spooking_shot", "Spooking Shot", &"ranger", &"pathfinder", 1, ATK, DEX, DEX, P, "1d6", 4, 0, 0, 0, 2, 2.0,
+			{"energy": 1, "weapons": SHOTS, "mem": 1, "weapon_dice": true, "die_steps": -1,
+			 "stacks": [[1, &"spooked_1"], [3, &"spooked_2"], [5, &"spooked_3"]],
+			 "effect": "Shoots for {dmg}. Spends every Armor Shred: Spooked I at 1-2, II at 3-4, III at 5.",
+			 "tiers": {"die_steps": [-1, 0, 1]}, "tier_text": ["Weapon dice, one step down", "Weapon dice", "One step up"]}],
 		# --- Tempest (INT) ---
 		[&"gale_lance", "Gale Lance", &"tempest", &"windwalker", 1, SAVE, INT, DEX, M, "2d6", 4, 9, 0, 20, 1, 2.0,
 			{"energy": 1, "ground": &"wind", "effect": "A long-range lance of wind for {dmg}."}],
@@ -431,9 +469,9 @@ static func all() -> Array[SkillDef]:
 
 ## Old ids kept working for saves and unit data: Leaping Strike became Lunge (2026-11-07). Iron Rebuke was cut, so by_id gives null.
 const RENAMED := {&"leaping_strike": &"lunge"}
-## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher and Deadeye backlogs): by_id gives null, so saves and unit data drop them.
+## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye and Pathfinder backlogs): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)
@@ -564,6 +602,9 @@ static func _build(r: Array) -> SkillDef:
 	s.delays_charge = int(extras.get("delays_charge", 0))
 	s.planted_range = int(extras.get("planted_range", 0))
 	s.spotter_bonus = int(extras.get("spotter_bonus", 0))
+	s.drive_tiles = int(extras.get("drive_tiles", 0))
+	s.around_ally = bool(extras.get("around_ally", false))
+	s.hound_tiles = int(extras.get("hound_tiles", 0))
 	for key: String in s.tier_values.keys():   # again: these fields were set after the first pass
 		s.set(key, s.tier_values[key][0])
 	s.needs_stacks = int(extras.get("needs", 0))

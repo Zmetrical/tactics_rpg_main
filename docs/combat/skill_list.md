@@ -13,7 +13,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Rogue / Assassin | Smokescreen, Vanish, Lurk, Shadowstep, Slip the Net, Evade, Exploit, Isolate, Seam Strike, Ambush, Bide, Pass the Baton, Clipped Tendon, Spoil the Guard, Slip the Reflex, Pendulum, Pivot Throw |
 | Rogue / Skirmisher | Flowing Cut, Tumble, Nick, Pinwheel, Needle Rain, Ricochet Shot, Running Shot, Build Speed, Moving Target, Change of Prey, Keep the Beat, Call the Cue, Harry, Knock the Wind Out, Scatter Kick |
 | Ranger / Deadeye | Bullseye Line, Slow Draw, Unbroken Aim, Double Nock, Sunder Bolt, Snap Interrupt, Sidestep, Plant Your Feet, Spotter's Call, Sighted Shot, Suppressing Fire, Foul the Reflex |
-| Ranger / Pathfinder | Snare Shot, Briar Trap, Oil Flask |
+| Ranger / Pathfinder | Escape Route, Overtake, Tether, Trail Runner, Lend an Eye, Drive Back, Interdict Shot, Disengage Volley, Hound, Intercept, Spooking Shot |
 | Tempest / Thunderer | Static Field, Spark, Storm Surge |
 | Tempest / Windwalker | Gale Lance |
 | Torrent / Tidecaller | Drench, Water Ward, Frost Dart |
@@ -29,7 +29,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 
 Read against `docs/combat/skill_design.md` on 2026-11-07, to fix when skills are next tuned:
 - **Only damage, with no question:** Skirmish Cut, Sidearm Shot, Headshot, Quick Shot, Low Stab, Snap Shot, Cinder Dart, and the damage instants (Pin Shot, Spark, Counter Cut, Ice Shard, Thorn Flick, Ground Snap). Haymaker is a plain big hit on purpose: its question is "do I have Advantage?" They read the weapon's condition, but nothing else asks a question.
-- **Traps (owner, 2026-11-08: no traps as a mechanic):** Briar Trap goes when the Pathfinder is redone. Today's Pathfinder skills (Snare Shot, Briar Trap, Oil Flask) also don't do its new job, mobility and peeling.
+- **Traps (owner, 2026-11-08: no traps as a mechanic):** Briar Trap was cut with the Pathfinder's old set on 2026-11-11.
 - **Put a status on without being a stack payoff (rule 7, 2026-11-08):** Hamstring, Shockwave Slam, Pin Down, Shield Bash (Restrained or Exposed); Death Mark (Exposed); Snare Shot, Briar Trap, Thorn Volley (Restrained); Drench, Frost Dart, Steam Burst (Wet); Thorn Lash, Mudslide (Restrained). Each becomes a stack payoff, lays ground that gives the status (Drench making water, as the ground already makes Wet), or loses the status. Anchor Smash and Vine Snare already spend stacks.
 - **Fixed in the Warrior rework (2026-11-07):** Leaping Strike became Lunge (a Restrained payoff), Iron Rebuke was cut, Pounce really leaps, and the Sentinel got Challenge and Take the Place as protector skills.
 
@@ -155,9 +155,21 @@ Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `d
 
 | Skill | Needs | AP | Energy | Cooldown | Memory | Range | Area | Lands | Roll | Damage | Effect |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Snare Shot | 1 Ranger, SHOTS | 2 | 0 | 2 | 1 | 6 | 0 | now | Attack (DEX) | 1d4 phys | A pinning shot for damage. The target is Restrained for 1 turn. |
-| Briar Trap | 2 Ranger, LIGHT | 2 | 1 | 3 | 2 | 5 | 1 | 4 ticks | Save (DEX) | 1d8 phys | Lay a trap on a tile. It springs after a short delay, dealing damage to every unit within 1 tile, who are then Restrained for 1 turn. |
-| Oil Flask | 1 Ranger, LIGHT | 1 | 0 | 2 | 1 | 5 | 1 | now | Sure hit | 1d4 phys | Leaves oil. Throws oil over every tile within 1 of the target for damage. Oil slows, and fire races through it. |
+Built 2026-11-11. The outline; ranks, ranges and what each tier raises are in `docs/backlog/pathfinder_skills.md`, "Tiered proposal". Bow or Crossbow. Trail: the tiles it walked this turn, kept until its next. Closing In: an enemy that ended a walk within 2 of an ally, nearer than it started.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Effect |
+|---|---|---|---|---|---|---|
+| Escape Route | Mobility | 2 | 1 | 1 / 2 / 3 | 3 | Dart to a tile of your Trail within 4 / 6 / 8, no opportunity attacks |
+| Overtake | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | Dart between an enemy within 3 / 4 / 5 that is Closing In and its ally |
+| Tether | Mobility | 2 | 1 | 1 / 2 / 3 | 3 | Until your next turn, follow the ally as far as it walks, up to 3 / 4 / 5, free |
+| Trail Runner | Buff | 1 | 1 | 1 / 2 / 3 | 3 | Until your next turn, allies on your Trail pay for half / a quarter / none of those tiles |
+| Lend an Eye | Buff | 2 | 1 | 1 / 2 / 3 | 3 | Long Eye for 1 / 2 / 3 turns: an ally's Crossbow uses the Bow's maximum-range condition |
+| Drive Back | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | Shoot an enemy next to an ally: pushed 1 / 2 / 3 tiles away from it. No damage |
+| Interdict Shot | Weapon strike, Instant | 2 | 2 | 0 / 1 / 2 | 3 | When an enemy ends a walk Closing In on an ally, shoot it; +0 / 1 / 2 steps |
+| Disengage Volley | Weapon strike | 2 | 2 | 0 / 1 / 2 | 2 | Every enemy next to an ally, each 50 / 60 / 70% of weapon dice |
+| Hound | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | One die step up against an enemy that walked 3 / 2 / 1 tiles on its last turn |
+| Intercept | Guard, Instant | 2 | 1 | 1 / 2 / 3 | 2 | The next ranged attack on an ally within 5 of you deals 20 / 30 / 40% less |
+| Spooking Shot | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | Weapon dice -1 / 0 / +1 step. Spends every Shred: Spooked I / II / III |
 
 ### Tempest (INT)
 

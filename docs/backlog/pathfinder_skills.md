@@ -1,6 +1,6 @@
 # Backlog: Pathfinder skills
 
-Ideas gathered with the owner on 2026-11-08: Claude's proposals the owner kept, an AI brainstorm run with `docs/prompts/skill_ideas_pathfinder.txt`, and the Deadeye ideas that fit the Pathfinder better (`docs/backlog/deadeye_skills.md`). **Not built, and not tiered yet:** each idea still needs its rank, costs and tiers, as in `docs/backlog/vanguard_skills.md`. The game's Pathfinder skills today are in `docs/combat/skill_list.md`; they are being replaced, and Briar Trap goes (no traps). New statuses and mechanics are in `docs/backlog/statuses.md`.
+Ideas gathered with the owner on 2026-11-08: Claude's proposals the owner kept, an AI brainstorm run with `docs/prompts/skill_ideas_pathfinder.txt`, and the Deadeye ideas that fit the Pathfinder better (`docs/backlog/deadeye_skills.md`). **Built 2026-11-11, all 11,** to the tiered proposal below, which the owner approved (`docs/decisions/combat/2026-11-11-pathfinder-skills.md`). The game's Pathfinder skills today are in `docs/combat/skill_list.md`; they are being replaced, and Briar Trap goes (no traps). New statuses and mechanics are in `docs/backlog/statuses.md`.
 
 The Pathfinder: mobility and peeling. It never stays in one place, and keeps enemies off its allies. Unlike the Windwalker, it moves itself and shoots enemies off its allies.
 
@@ -21,6 +21,30 @@ The Pathfinder: mobility and peeling. It never stays in one place, and keeps ene
 | Spooking Shot | Stack payoff | Spends Armor Shred: 1-2 stacks Spooked I, 3-4 Spooked II, 5 Spooked III |
 
 - **Trail** is the tiles the Pathfinder walked this turn, until its next turn. It does nothing on its own; Escape Route and Trail Runner read it.
+
+## Tiered proposal (Claude, 2026-11-11, for the owner's check)
+
+Ranks, costs, cooldowns and tiers for the 11 ideas, to `docs/combat/skill_design.md` rule 7: only stack payoffs put a status on, a skill does what its idea says, and a tier raises one number (+1 Energy a tier; a weapon strike's Base costs 0 and earns a pip). "Weapon" dice and range are the wielded weapon's. Every skill needs a Bow or Crossbow.
+
+**Closing In:** an enemy that ended a walk within 2 tiles of one of your allies, nearer to it than it started. It stays Closing In until its next turn.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Memory | Range | Roll | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Escape Route | Mobility | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4 / 6 / 8 | None | Dart to a tile of your Trail within 4, with no opportunity attacks | Within 6 | Within 8 | Range |
+| Overtake | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | 1 | 3 / 4 / 5 | None | Dart to the free tile between an enemy Closing In and its ally, with no opportunity attack from it | Within 4 | Within 5 | Range |
+| Tether | Mobility | 2 | 1 | 1 / 2 / 3 | 3 | 2 | An ally within 3 | None | Until your next turn, when the ally walks, you follow it the same number of tiles, up to 3, free | Up to 4 | Up to 5 | Tiles |
+| Trail Runner | Buff | 1 | 1 | 1 / 2 / 3 | 3 | 1 | Self | None | Until your next turn, allies walking on your Trail pay for half those tiles | Three quarters | All of them | The share free |
+| Lend an Eye | Buff | 2 | 1 | 1 / 2 / 3 | 3 | 2 | An ally within 4 | None | Long Eye through its next turn: its Crossbow uses the Bow's maximum-range condition in place of its own | Through 2 turns | Through 3 turns | Turns |
+| Drive Back | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | 1 | Weapon | Attack | Shoot an enemy next to an ally: it is pushed 1 tile straight away from that ally. No damage | 2 tiles | 3 tiles | Push |
+| Interdict Shot | Weapon strike, Instant | 2 | 2 (3 as a reaction) | 0 / 1 / 2 | 3 | 2 | Weapon | Attack | When an enemy ends a walk Closing In on an ally, shoot it with weapon dice | One step up | Two steps up | Damage |
+| Disengage Volley | Weapon strike | 2 | 2 | 0 / 1 / 2 | 2 | 2 | An ally within weapon range | Attack, each | Shoot every enemy next to the ally, each for 50% of weapon dice | 60% | 70% | Share |
+| Hound | Weapon strike | 1 | 2 | 0 / 1 / 2 | 2 | 1 | Weapon | Attack | Weapon dice, one step up against an enemy that walked 3 or more tiles on its last turn | 2 tiles | 1 tile | Tiles needed (lower) |
+| Intercept | Guard, Instant | 2 | 1 (2 as a reaction) | 1 / 2 / 3 | 2 | 2 | Allies within 5 | None | Until your next turn, the next ranged attack on an ally within 5 of you deals 20% less | 30% | 40% | The cut |
+| Spooking Shot | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1 | Weapon | Attack | Weapon dice one step down. Spends every Armor Shred: Spooked I / II / III at 1-2 / 3-4 / 5 | Weapon dice | One step up | Damage |
+
+- **Spooked** (`docs/backlog/statuses.md`): I / II: at the start of its next turn it steps 1 / 2 tiles away from the Pathfinder, free. III: it spends its whole walk going away, but can still act. A boss gets II.
+- **Long Eye** and **Trail** are from the status backlog. Trail is the tiles the Pathfinder walked this turn, kept until its next turn.
+- **Intercept's cut** counts toward the 40% damage-cut ceiling (`DAMAGE_CUT_MAX`): its Tier 3 reaches it alone.
 
 ## Balanced before adding (2026-11-08)
 

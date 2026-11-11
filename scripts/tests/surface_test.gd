@@ -244,8 +244,7 @@ func _test_battle_ground() -> void:
 	b._resolve_cast(b.pending_casts[0])
 	_check("charged_skill_on_an_empty_tile_leaves_its_ground", b.field.surface_at(Vector2i(3, 2)) == &"fire")
 	# Oil skill
-	var oil := SkillCatalog.by_id(&"oil_flask")
-	_check("oil_flask_exists_for_rank_1_ranger", oil != null and oil.requirements.get(&"ranger") == 1 and oil.ground == &"oil")
+	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
 	for pair: Array in [[&"flame_arc", &"fire"], [&"glacial_spike", &"cold"], [&"static_field", &"lightning"], [&"vine_snare", &"brambles"], [&"rending_quake", &"rubble"], [&"gale_lance", &"wind"]]:
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])

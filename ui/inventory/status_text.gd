@@ -52,6 +52,10 @@ const INFO := {
 	&"rattled_3": {"name": "Rattled III", "short": "RTL3", "text": "It can't use Instants until its next turn. A boss gets Rattled II instead."},
 	&"planted": {"name": "Planted", "short": "PLNT", "text": "Its shots reach farther until it walks."},
 	&"spotter": {"name": "Spotter", "short": "SPOT", "text": "A Deadeye's shots at enemies near it hit more often."},
+	&"spooked_1": {"name": "Spooked I", "short": "SPK1", "text": "At its next turn start it steps 1 tile away from the one that spooked it."},
+	&"spooked_2": {"name": "Spooked II", "short": "SPK2", "text": "At its next turn start it steps 2 tiles away from the one that spooked it."},
+	&"spooked_3": {"name": "Spooked III", "short": "SPK3", "text": "It spends its whole walk going away on its next turn, but can still act. A boss gets Spooked II instead."},
+	&"long_eye": {"name": "Long Eye", "short": "LEYE", "text": "Its Crossbow uses the Bow's maximum-range condition in place of its own."},
 	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
 	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
 }

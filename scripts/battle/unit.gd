@@ -83,7 +83,9 @@ const TURN_STATE: Array[StringName] = [&"rally_ap", &"haste", &"lifesteal_mult",
 		&"windstep", &"windstep_used", &"torment_first", &"overflow_move", &"schools_used",
 		&"horn_first", &"sand_first", &"lantern_used", &"courier_move_now", &"ap_given", &"no_walk", &"turned", &"exploit_used",
 		# The Skirmisher: Stride (tiles walked), Spread (enemies hit), a refund used, ticks gained from tempo skills
-		&"stride", &"spread", &"prey_used", &"ticks_gained"]
+		&"stride", &"spread", &"prey_used", &"ticks_gained",
+		# The Pathfinder: its Trail (tiles walked this turn, kept until its next) and the ally it is Closing In on
+		&"trail", &"closing_in"]
 ## The passives of what it wears in Primary and Main (ItemEffects.passive). Kept here because the AI asks thousands of times a turn.
 var item_passives: Array = []
 var _fight: WeakRef = null   # Battle, for the auras around it. Weak: a Battle holds its Units.
@@ -875,7 +877,7 @@ static func answers(a: Ability, window_kind: StringName) -> bool:
 		return false
 	if window_kind == &"hit":
 		return kind == &"self" or kind == &"ally"
-	return kind == window_kind
+	return kind == window_kind   # &"adjacent" (Slip the Net), &"closing" (Interdict Shot)
 
 ## A retaliation (SkillDef.retaliates) that answers this hit window right now, activation cost included, or null.
 ## Counter Cut: this unit was hit in melee. Reprisal: an ally was, by an attacker within this unit's reach.
@@ -887,6 +889,8 @@ func ready_retaliation(window: Dictionary) -> Ability:
 		if not a.instant or not answers(a, window.get("kind", &"hit")):
 			continue
 		if kind == &"adjacent" and victim != self:
+			continue
+		if kind == &"closing" and (victim == self or victim.side != side or Grid.distance(cell, attacker.cell) > reach_of(a)):
 			continue
 		if kind == &"self" and (victim != self or not window.get("melee", false)):
 			continue

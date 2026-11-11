@@ -168,6 +168,14 @@ var planted_range := 0
 ## Spotter's Call: the ally becomes your Spotter: your shots at enemies within 2 of it get this much more to hit.
 var spotter_bonus := 0
 
+## --- Pathfinder batch (docs/decisions/combat/2026-11-11-pathfinder-skills.md) ---
+## Drive Back: the target is pushed this many tiles straight away from the ally next to it.
+var drive_tiles := 0
+## Disengage Volley: aimed at an ally, it hits every enemy next to that ally.
+var around_ally := false
+## Hound: one die step up against an enemy whose Stride on its last turn was at least this. 0 = none.
+var hound_tiles := 0
+
 ## The skill as used at `t` (1 = Base): this skill itself at Base, else a copy with that tier's numbers in place.
 func at_tier(t: int) -> AbilityBase:
 	var src = tier_source if tier_source != null else self   # untyped: this script can't name its own class

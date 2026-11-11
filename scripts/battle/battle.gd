@@ -266,6 +266,7 @@ func _begin_turn(unit: Unit) -> void:
 	if not burned.is_empty():
 		burned.append_array(_take_ruptures())
 		ground_hurt.emit(burned)
+	_spooked_step(unit)
 	var winded := unit.status_in(&"winded")
 	if winded != &"":
 		unit.ap = maxf(unit.ap - float(Tuning.WINDED_AP[winded]), 0.0)
@@ -498,6 +499,14 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		if mate != null and mate != user and mate.side == user.side and _clear_line(user.cell, cell):
 			out.append(mate)
 		return out
+	if ability.get("around_ally") == true:   # Disengage Volley: every enemy next to the ally aimed at
+		var ally := unit_at(cell)
+		if ally == null or ally.side != user.side or ally == user:
+			return out
+		for u in units:
+			if u.is_alive() and u.side != user.side and Grid.distance(u.cell, ally.cell) == 1:
+				out.append(u)
+		return out
 	if ability.get("sightline") == true:   # Bullseye Line: every unit on the line toward the aim, to the first wall
 		var d := cell - user.cell
 		if d == Vector2i.ZERO or (d.x != 0 and d.y != 0):
@@ -622,7 +631,7 @@ func move_unit(unit: Unit, dest: Vector2i) -> bool:
 	var path := grid.path_to(info["prev"], unit.cell, dest)
 	_keep_undo(unit)
 	# The whole walk is paid on the click (the HUD already previewed the cost on hover), not step by step.
-	unit.pay_walk(maxi(int(dist[dest]) - WeaponVariants.free_walk_tiles(self, unit, dest), 0))
+	unit.pay_walk(maxi(int(dist[dest]) - WeaponVariants.free_walk_tiles(self, unit, dest) - _trail_free(unit, path), 0))
 	await _walk(unit, path)
 	return true
 
@@ -635,6 +644,7 @@ func _keep_undo(unit: Unit) -> void:
 func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 	resources_changed.emit()
 	_set_state(State.MOVING)
+	var start := unit.cell
 	for step: Vector2i in path:
 		unit_left_tile.emit(unit, unit.cell, step)
 		await _offer_opportunity_attacks(unit, unit.cell, step)   # called, not signalled: a reacting unit can walk inside another walk's reaction
@@ -643,6 +653,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		unit.turn_to(step - unit.cell)
 		unit.cell = step
 		unit.item_state[&"stride"] = unit.stride_walked() + 1   # Stride
+		(unit.item_state.get_or_add(&"trail", []) as Array).append(step)   # Trail
 		unit.height = grid.height_at(step)
 		_sync_follow_casts(unit)
 		unit_stepped.emit(unit, step)
@@ -658,6 +669,8 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		_set_state(State.WAIT_INPUT)
 	resources_changed.emit()
 	_note_adjacent(unit)
+	_note_closing(unit, start)
+	_follow_tether(unit, path.size())
 	if not _windows.is_empty() and not windows_active and state != State.ENDED:
 		_run_windows()
 		await reactions_done
@@ -886,7 +899,7 @@ func _pick_reactor(candidates: Array[Unit], window: Dictionary, defending: bool)
 		if side != Unit.Side.ENEMY and not bool(reaction_decider.call(u, window["victim"])):
 			continue
 		var kind: StringName = window.get("kind", &"")
-		var plan: Dictionary = _retaliation_plan(u, window) if kind == &"hit" else (_slip_plan(u, window) if kind == &"adjacent" else AiBrain.plan_reaction(self, u, defending, window["physical"]))
+		var plan: Dictionary = _retaliation_plan(u, window) if kind == &"hit" or kind == &"closing" else (_slip_plan(u, window) if kind == &"adjacent" else AiBrain.plan_reaction(self, u, defending, window["physical"]))
 		if not plan.is_empty() and (best.is_empty() or float(plan["score"]) > float(best["plan"]["score"])):
 			best = {"unit": u, "plan": plan}
 	return best
@@ -1026,7 +1039,7 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 		return false
 	if ability is SpellDef:
 		return _use_spell(user, ability, plan)
-	if user.reacting and user.react_kind == &"hit" and unit_at(cell) != user.react_attacker:
+	if user.reacting and (user.react_kind == &"hit" or user.react_kind == &"closing") and unit_at(cell) != user.react_attacker:
 		log_message.emit("%s can only answer %s" % [user.unit_name, user.react_attacker.unit_name if user.react_attacker != null else "the attacker"])
 		return false
 	if user.status_in(&"suppressed") == &"suppressed_3" and ability.damage_dice != "" and ability.get("heals") != true:
@@ -1288,6 +1301,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 		var aim_max := int(ability.get("quarry_max") if ability.get("quarry_max") != null else 0)
 		if aim_max > 0 and amount > 0 and v == user.item_state.get(&"quarry") and not user.moved:   # Unbroken Aim
 			amount += mini(int(user.item_state.get(&"quarry_streak", 0)) * 2, aim_max)
+		var hound := int(ability.get("hound_tiles") if ability.get("hound_tiles") != null else 0)
+		if hound > 0 and amount > 0 and v.stride_walked() >= hound:   # Hound: one die step up
+			amount += Rules.step_gain(rng, ability, Rules.dice_of(user, ability))
 		var part := float(ability.get("damage_scale") if ability.get("damage_scale") != null else 1.0)
 		if part < 1.0:
 			amount = roundi(amount * part)   # Nick, Pinwheel
@@ -1315,6 +1331,7 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 			results.append_array(WeaponVariants.guard_push(self, cover[0], user))
 		if ability.get("armor_only") == true:
 			amount = mini(amount, v.physical_armor)   # Sunder Bolt: never past the Armor
+		amount = _intercept(user, v, amount)
 		var hp_before := v.hp
 		results.append(_apply_damage(user, v, amount, info, ability.damage_type))
 		var hit_row: Dictionary = results[-1]
@@ -1547,6 +1564,8 @@ func _skill_riders(user: Unit, ability: Ability, v: Unit, info: Dictionary, hit_
 		WeaponVariants._pull(self, user, v, s.pull_tiles, results)
 	if s.isolate_tiles > 0:
 		_isolate(v, s.isolate_tiles, results)
+	if s.drive_tiles > 0:
+		_drive_back(v, s.drive_tiles, results)
 	if s.scatter and v.cell != left_from and _free_tile(left_from):
 		_leap(user, left_from)   # Scatter Kick: into the tile it left
 		log_message.emit("%s steps in" % user.unit_name)
@@ -1624,6 +1643,112 @@ func _leap(user: Unit, to: Vector2i) -> void:
 	log_message.emit("%s leaps in" % user.unit_name)
 
 ## SkillDef.apply_status: put the status on a victim that survived and was not missed / did not save.
+# --- Pathfinder (docs/decisions/combat/2026-11-11-pathfinder-skills.md) -------------------------
+
+## Closing In: `mover` ended its walk within 2 of an enemy of its, nearer than it started. It stays so until its next turn,
+## and an Interdict Shot window opens for that unit's side.
+func _note_closing(mover: Unit, start: Vector2i) -> void:
+	if not mover.is_alive():
+		return
+	for a: Unit in units:
+		if a.side == mover.side or not a.is_alive() or a.is_down():
+			continue
+		var d := Grid.distance(mover.cell, a.cell)
+		if d <= 2 and d < Grid.distance(start, a.cell):
+			mover.item_state[&"closing_in"] = a
+			for u: Unit in units:
+				if u.side != a.side or u == a:
+					continue
+				var window := {"kind": &"closing", "attacker": mover, "victim": a, "stacks": 0, "physical": true, "melee": false}
+				if _can_react(u, window, true):
+					_windows.append(window)
+					return
+			return
+
+## Tether: `mover` walked `tiles`; a Pathfinder tethered to it darts after it, as far as it walked, up to its cap.
+func _follow_tether(mover: Unit, tiles: int) -> void:
+	for g: Unit in units:
+		var tether: Variant = g.guards.get(&"tether")
+		if tether == null or tether[0] != mover or not _can_guard(g, mover) or tiles <= 0:
+			continue
+		var budget := mini(tiles, int(tether[1]))
+		var info := grid.reach(g.cell, budget, g.jump, occupied(g), field.move_costs())
+		var best := g.cell
+		for c: Vector2i in info["dist"].keys():
+			if _free_tile(c) and Grid.distance(c, mover.cell) < Grid.distance(best, mover.cell):
+				best = c
+		if best != g.cell:
+			_leap(g, best)
+			log_message.emit("%s follows %s (Tether)" % [g.unit_name, mover.unit_name])
+
+## Trail Runner: tiles of `path` on the Trail of an ally with Trail Runner, the guard's share of them free.
+func _trail_free(walker: Unit, path: Array) -> int:
+	var best := 0
+	for g: Unit in units:
+		var share := int(g.guards.get(&"trail_runner", 0))
+		if share <= 0 or g == walker or g.side != walker.side:
+			continue
+		var trail: Array = g.item_state.get(&"trail", [])
+		var on := 0
+		for c in path:
+			if trail.has(c):
+				on += 1
+		best = maxi(best, floori(on * share / 100.0))
+	return best
+
+## Intercept: a ranged attack on an ally within INTERCEPT_RANGE of a guarding Pathfinder deals its cut less, once.
+func _intercept(user: Unit, v: Unit, amount: int) -> int:
+	if amount <= 0 or user.side == v.side or Grid.distance(user.cell, v.cell) <= 1:
+		return amount
+	for g: Unit in units:
+		var cut := int(g.guards.get(&"intercept", 0))
+		if cut <= 0 or g == v or not _can_guard(g, v) or Grid.distance(g.cell, v.cell) > Tuning.INTERCEPT_RANGE:
+			continue
+		g.guards.erase(&"intercept")
+		log_message.emit("%s shoots the shot down: %d%% less" % [g.unit_name, cut])
+		return roundi(amount * (1.0 - minf(cut / 100.0, Tuning.DAMAGE_CUT_MAX)))
+	return amount
+
+## Drive Back: `v` slides up to `tiles` straight away from the ally of the shooter's next to it, stopping at anything.
+func _drive_back(v: Unit, tiles: int, results: Array) -> void:
+	var ally: Unit = null
+	for u: Unit in units:
+		if u.side != v.side and u.is_alive() and Grid.distance(u.cell, v.cell) == 1:
+			ally = u
+	if ally == null or WeaponVariants.unpushable(v):
+		return
+	var step := v.cell - ally.cell
+	var from := v.cell
+	for _i in tiles:
+		if not _free_tile(v.cell + step):
+			break
+		v.cell += step
+		v.height = grid.height_at(v.cell)
+	if v.cell != from:
+		_sync_follow_casts(v)
+		_enter_ground(v)
+		log_message.emit("%s is driven back from %s" % [v.unit_name, ally.unit_name])
+		results.append({"unit": v, "amount": 0, "effect": true, "info": {}, "died": false, "hp_after": v.hp, "report": {}, "pushed_from": from, "pushed_height": grid.height_at(from)})
+
+## Spooked, at its turn start: I / II step 1 / 2 tiles away from the one that spooked it, free; III spends its whole walk going away.
+func _spooked_step(unit: Unit) -> void:
+	var id := unit.status_in(&"spooked")
+	var by: Variant = unit.item_state.get(&"spooked_by")
+	if id == &"" or not (by is Unit) or not is_instance_valid(by):
+		return
+	var tiles: int = Tuning.SPOOKED_TILES.get(id, unit.walk_budget())
+	var info := grid.reach(unit.cell, tiles, unit.jump, occupied(unit), field.move_costs())
+	var best := unit.cell
+	for c: Vector2i in info["dist"].keys():
+		if _free_tile(c) and Grid.distance(c, (by as Unit).cell) > Grid.distance(best, (by as Unit).cell):
+			best = c
+	if best == unit.cell:
+		return
+	if id == &"spooked_3":
+		unit.pay_walk(int(info["dist"][best]))
+	_leap(unit, best)
+	log_message.emit("%s is %s and backs away" % [unit.unit_name, Tuning.status_name(id)])
+
 # --- Skirmisher (docs/decisions/combat/2026-11-11-skirmisher-skills.md) -------------------------
 
 ## After a Skirmisher skill: free walking (Flowing Cut, Tumble) and a sooner turn (Keep the Beat, Call the Cue).
@@ -1738,6 +1863,25 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 	var dest := Vector2i(-999, -999)
 	var other := unit_at(cell)
 	match ability.get("moves_user"):
+		&"trail":   # Escape Route: any tile of your Trail
+			if not (user.item_state.get(&"trail", []) as Array).has(cell) or not _free_tile(cell):
+				log_message.emit("Escape Route needs a free tile of your Trail")
+				return false
+			dest = cell
+		&"overtake":   # between an enemy Closing In and its ally
+			var ally: Variant = other.item_state.get(&"closing_in") if other != null and other.side != user.side else null
+			if ally == null:
+				log_message.emit("That enemy isn't Closing In on an ally")
+				return false
+			var best := Vector2i(-999, -999)
+			for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+				var t := other.cell + d
+				if _free_tile(t) and Grid.distance(t, user.cell) <= int(ability.range_tiles) + 1 and (best.x == -999 or Grid.distance(t, (ally as Unit).cell) < Grid.distance(best, (ally as Unit).cell)):
+					best = t
+			if best.x == -999:
+				log_message.emit("No free tile between them")
+				return false
+			dest = best
 		&"sidestep":   # not walking: Settled stays, but leaving an enemy's side still draws its attack
 			if not _free_tile(cell):
 				log_message.emit("No free tile there")
@@ -1921,9 +2065,11 @@ func _set_guard(user: Unit, ability: Ability, victims: Array) -> void:
 	match kind:
 		&"wall", &"watch", &"evade":
 			user.guards[kind] = n
-		&"vigil", &"burden":
+		&"vigil", &"burden", &"tether":
 			if ally != null and ally != user:
 				user.guards[kind] = [ally, n]
+		&"trail_runner", &"intercept":
+			user.guards[kind] = n
 	log_message.emit("%s: %s until its next turn" % [user.unit_name, ability.display_name])
 
 ## An attack aimed at a guarded ally: a Vigil holder steps next to it, then a Shield Wall next to it swaps in and takes
@@ -1992,7 +2138,11 @@ func _challenged_only(u: Unit) -> Unit:
 func _land_status(user: Unit, victim: Unit, id: StringName, turns: int) -> bool:
 	if Tuning.status_family(id) == &"challenged" and user != null:
 		return WeaponVariants.challenge_tier(user, victim, id, turns)
-	return victim.add_status(id, turns)
+	if not victim.add_status(id, turns):
+		return false
+	if Tuning.status_family(id) == &"spooked" and user != null:
+		victim.item_state[&"spooked_by"] = user
+	return true
 
 func _apply_skill_status(ability: Ability, victim: Unit, info: Dictionary, user: Unit = null) -> void:
 	var id: Variant = ability.get("apply_status")

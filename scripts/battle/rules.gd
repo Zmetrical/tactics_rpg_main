@@ -96,8 +96,8 @@ static func step_bonus(dice: String) -> int:
 	return Tuning.STEP_BONUS_D12 if dice.to_lower().split("d")[1].to_int() >= 12 else 0
 
 ## What one damage step adds to an already rolled shared damage (SAVE and AUTO roll once for everyone).
-static func step_gain(rng: RandomNumberGenerator, ability: Ability) -> int:
-	var dice := ability.damage_dice
+static func step_gain(rng: RandomNumberGenerator, ability: Ability, dice_override := "") -> int:
+	var dice := ability.damage_dice if dice_override == "" else dice_override
 	if dice == "":
 		return 0
 	var parts := dice.to_lower().split("d")
@@ -298,6 +298,10 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 			if Grid.distance(attacker.cell, target.cell) >= range_of(attacker, ability):
 				return "at maximum range"
 		Weapons.Type.CROSSBOW:
+			if attacker.has_status(Tuning.STATUS_LONG_EYE):   # Lend an Eye: the Bow's condition in place of its own
+				if Grid.distance(attacker.cell, target.cell) >= range_of(attacker, ability):
+					return "at maximum range (Long Eye)"
+				return ""
 			if attacker.height > target.height:
 				return "higher ground"
 		Weapons.Type.DAGGER:

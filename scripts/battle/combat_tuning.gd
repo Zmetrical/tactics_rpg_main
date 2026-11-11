@@ -63,7 +63,7 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"slow_1", &"slow_3", &"vulnerable_1", &"vulnerable_2", &"vulnerable_3", &"challenged_2", &"challenged_3",
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
-	&"rattled_1", &"rattled_2", &"rattled_3"]
+	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -193,6 +193,7 @@ const STATUS_NAMES := {
 	&"sighted_1": "Sighted I", &"sighted_2": "Sighted II", &"sighted_3": "Sighted III",
 	&"suppressed_1": "Suppressed I", &"suppressed_2": "Suppressed II", &"suppressed_3": "Suppressed III",
 	&"rattled_1": "Rattled I", &"rattled_2": "Rattled II", &"rattled_3": "Rattled III",
+	&"spooked_1": "Spooked I", &"spooked_2": "Spooked II", &"spooked_3": "Spooked III",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -209,10 +210,11 @@ const STATUS_FAMILY := {
 	&"sighted_1": [&"sighted", 1], &"sighted_2": [&"sighted", 2], &"sighted_3": [&"sighted", 3],
 	&"suppressed_1": [&"suppressed", 1], &"suppressed_2": [&"suppressed", 2], &"suppressed_3": [&"suppressed", 3],
 	&"rattled_1": [&"rattled", 1], &"rattled_2": [&"rattled", 2], &"rattled_3": [&"rattled", 3],
+	&"spooked_1": [&"spooked", 1], &"spooked_2": [&"spooked", 2], &"spooked_3": [&"spooked", 3],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
-		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2"}
+		&"suppressed_3": &"suppressed_2", &"rattled_3": &"rattled_2", &"spooked_3": &"spooked_2"}
 ## Dragging I / II / III: its next turn comes this many ticks later (CT is pushed back at once).
 const DRAG_TICKS := {&"dragging_1": 10, &"dragging_2": 20, &"dragging_3": 40}
 ## The Assassin's statuses (docs/backlog/statuses.md). Concealed: a unit that starts its turn in Smoke walks without drawing
@@ -236,6 +238,12 @@ const STATUS_SPOTTER := &"spotter"
 const SPOTTER_RANGE := 2
 ## Planted lasts until its holder walks: this many of its turns stand in for "until".
 const UNTIL_WALKS := 99
+## The Pathfinder's (docs/backlog/statuses.md). Spooked I / II: at its turn start it steps this many tiles away from the one that
+## spooked it, free; III: it spends its whole walk going away. Long Eye: its Crossbow uses the Bow's maximum-range condition.
+const SPOOKED_TILES := {&"spooked_1": 1, &"spooked_2": 2}
+const STATUS_LONG_EYE := &"long_eye"
+## Intercept guards allies within this many tiles of the Pathfinder.
+const INTERCEPT_RANGE := 5
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
 ## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.

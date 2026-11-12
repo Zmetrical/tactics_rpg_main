@@ -40,6 +40,9 @@ var profile_pair := Callable()
 
 ## Emitted once the queue is empty and the camera is released.
 signal finished
+## The action being played reached its impact: a hit lands, or a cast's ring strikes its aim. Moves the rules made during the
+## action (a Shove's push, a pull) are held back by the view until now.
+signal impact
 ## A victim's HP has just visibly changed (hit landed or miss resolved): the HUD refreshes its panel.
 signal unit_hit(unit: Unit)
 ## A blow reached `victim`, on the frame its hit-stop starts: the HUD reacts in step. strength 0 miss, 1 hit, 2 crit, 3 kill.
@@ -350,6 +353,7 @@ func _run_queue() -> void:
 	_running = false
 	busy = false
 	battle.presenting = false
+	impact.emit()   # nothing held back outlives the action
 	finished.emit()
 
 # =============================================================================
@@ -367,7 +371,7 @@ func _play_action(ev: Dictionary) -> void:
 		return
 
 	var kind := classify(ability)
-	var color := ability_color(ability)
+	var color := TREMOR_COLOR if ability.get("fracture_physical") == true else ability_color(ability)   # Tremor casts in earth colour
 	for u in _participants(user, results):
 		stage.settle_unit(u)
 
@@ -387,6 +391,9 @@ func _play_action(ev: Dictionary) -> void:
 
 	var dir := _flat_dir(origin, center)
 	sound_cue.emit(windup_cue(ability, sound_weapon(user, ability)))
+	if results.is_empty():   # a cast that hits nobody now: ground, a wall, a tick sequence, a boulder, a tunnel
+		await _stage_cast(user, origin, cell, ability, color)
+		kind = -1
 	match kind:
 		Kind.MELEE:
 			await _stage_melee(user, origin, center, dir, cell)
@@ -398,6 +405,7 @@ func _play_action(ev: Dictionary) -> void:
 			await _stage_burst(user, origin, center, cell, ability, color)
 
 	_land_rolls()
+	impact.emit()
 	await _run_impacts(results, ctx)
 	await _recover(user, origin)
 	await _wait(AFTER_IMPACT_LINGER + (ROLL_HOLD if rolling else 0.0))
@@ -484,6 +492,24 @@ func _stage_burst(user: Unit, origin: Vector3, center: Vector3, cell: Vector2i, 
 		stage.camera_shake(SHAKE_BURST, 0.3)
 	for q in telegraph:
 		_fade_out_free(q, 0.25, &"quad")
+
+## A cast with no hit of its own (yet): the rune circle under the caster, its pose, and the tiles it will cover lighting up,
+## then a small ring on the aim. Whatever it does later (a sequence landing, a wall rising) shows when it happens.
+func _stage_cast(user: Unit, origin: Vector3, cell: Vector2i, ability: Ability, color: Color) -> void:
+	var cells: Array[Vector2i] = battle.aim_cells(user, ability, cell) if battle != null else []
+	if cells.is_empty():
+		cells = _area_cells(cell, ability.area_radius)
+	var telegraph := _telegraph(cells, color, SPELL_WINDUP)
+	var circle := _magic_circle(origin, color, SPELL_WINDUP + 0.3)
+	_cast_pose(user, color)
+	await _wait(SPELL_WINDUP)
+	_fade_out_free(circle, 0.15, &"circle")
+	if battle != null and battle.grid.has_tile(cell):
+		_ring(stage.cell_top(cell), color, 0.2, 1.0, 0.4)
+	impact.emit()   # the ring strikes: what the cast moved moves now
+	for q in telegraph:
+		_fade_out_free(q, 0.3, &"quad")
+	await _wait(0.2)
 
 func _play_fizzle(ev: Dictionary) -> void:
 	var ability: Ability = ev["ability"]
@@ -708,7 +734,9 @@ func _recover(u: Unit, origin: Vector3) -> void:
 		return
 	var sprite := stage.sprite_of(u)
 	var t := _tween().set_parallel(true)
-	t.tween_property(stage.holder_of(u), "position", origin, RECOVER_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not stage.is_moving(u):   # a unit the action moved (Heavy Tread, a push) is hopping to its new tile: leave it be
+		var home := stage.unit_rest(u) if stage.unit_rest(u).distance_to(origin) > 0.01 else origin
+		t.tween_property(stage.holder_of(u), "position", home, RECOVER_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(sprite, "position:y", stage.sprite_rest_y(u), RECOVER_TIME)
 	t.tween_property(sprite, "modulate", Color.WHITE, RECOVER_TIME)
 	await t.finished
@@ -813,6 +841,7 @@ func _fly(from: Vector3, to: Vector3, time: float, arc: float, color: Color, arr
 	var kind: StringName = &"arrow" if arrow else &"orb"
 	var p := _take(kind, _make_projectile.bind(arrow))
 	var body: MeshInstance3D = p.get_child(0)
+	body.scale = Vector3.ONE   # a boulder may have used this orb, bigger
 	body.material_override = _glow_material(color, false)
 	if not arrow:
 		var trail: CPUParticles3D = p.get_child(1)
@@ -1327,6 +1356,8 @@ const TREMOR_COLOR := Color(0.85, 0.55, 0.25)
 var _tremor_circles: Array[MeshInstance3D] = []
 var _tremor_shown: Array = []
 
+var _boulders := {}   # boulder id -> its orb
+
 func show_tremor(props: Array) -> void:
 	if stage == null or props == _tremor_shown:
 		return
@@ -1334,8 +1365,41 @@ func show_tremor(props: Array) -> void:
 	for mi: MeshInstance3D in _tremor_circles:
 		_fade_out_free(mi, 0.15, &"circle")
 	_tremor_circles.clear()
+	var rolling := {}
 	for p: Dictionary in props:
+		if p["kind"] == &"boulder":   # a boulder is an orb, like a spell's, rolling from tile to tile
+			rolling[p["id"]] = true
+			_roll_boulder(p["id"], p["cell"])
+			continue
 		_tremor_circles.append(_magic_circle(stage.cell_top(p["cell"]), TREMOR_COLOR, 0.5))
+	for id: int in _boulders.keys():
+		if not rolling.has(id):   # it burst (tremor_hit shows the blast)
+			_give(&"orb", _boulders[id])
+			_boulders.erase(id)
+
+func _roll_boulder(id: int, cell: Vector2i) -> void:
+	var to := stage.cell_top(cell) + Vector3(0.0, 0.25, 0.0)
+	if not _boulders.has(id):
+		var p := _take(&"orb", _make_projectile.bind(false))
+		var body: MeshInstance3D = p.get_child(0)
+		body.material_override = _glow_material(TREMOR_COLOR, false)
+		body.scale = Vector3.ONE * 1.6   # a boulder, bigger than a spell's orb
+		var trail: CPUParticles3D = p.get_child(1)
+		trail.color_ramp = _fade_ramp(TREMOR_COLOR)
+		trail.restart()
+		trail.emitting = true
+		p.position = to
+		_boulders[id] = p
+		return
+	var orb: Node3D = _boulders[id]
+	_tween().tween_property(orb, "position", to, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+## Pull / Push Wall: the broken stone flies like a spell's orb and bursts where it stops.
+func tremor_shot(from: Vector2i, to: Vector2i) -> void:
+	if stage == null:
+		return
+	await _fly(stage.cell_top(from) + Vector3(0.0, 0.4, 0.0), stage.cell_top(to) + Vector3(0.0, 0.4, 0.0), 0.3, 0.15, TREMOR_COLOR, false)
+	_burst(stage.cell_top(to) + Vector3(0.0, 0.3, 0.0), TREMOR_COLOR, true)
 
 func tremor_hit(cells: Array) -> void:
 	if stage == null or battle == null or cells.is_empty():

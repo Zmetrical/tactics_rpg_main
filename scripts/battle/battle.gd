@@ -99,6 +99,9 @@ signal log_message(text: String)
 signal battle_ended(player_won: bool)
 ## A Tremor tick-sequence hit or a boulder's blast landed on these tiles (the view flashes them).
 signal tremor_landed(cells: Array)
+## A Pull / Push Wall's stone flew from one tile to another (the view throws it like a spell's orb).
+signal tremor_shot(from: Vector2i, to: Vector2i)
+var _boulder_ids := 0
 
 var grid: Grid
 var units: Array[Unit] = []
@@ -1630,6 +1633,9 @@ func _resolve(user: Unit, ability: Ability, victims: Array, cell: Vector2i, tag:
 	if not results.is_empty():
 		_undo = {}
 		action_executed.emit(user, ability, cell, results, tag)
+	elif tag == "":
+		_undo = {}
+		action_executed.emit(user, ability, cell, [], tag)   # a cast that hits nobody now (a channel, a wall): the cast still plays
 	_leave_ground(user, ability, cell)
 	ItemEffects.leave_spell_surface(self, user, ability, cell)
 	if tag == "" or tag == "cast":   # a reaction, a cleave or an echo starts no more of them
@@ -2004,7 +2010,7 @@ func tremor_props() -> Array:
 						shown_moving = true
 					out.append({"kind": st["prop"], "cell": st["prop_cell"]})
 			&"boulder":
-				out.append({"kind": &"boulder", "cell": o["cell"]})
+				out.append({"kind": &"boulder", "cell": o["cell"], "id": o["id"]})
 			&"dive":
 				out.append({"kind": &"mound", "cell": o["cell"]})
 	return out
@@ -2205,6 +2211,8 @@ func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> boo
 	user.spend(ability, tier)
 	ability_used.emit(user, ability, cell)
 	log_message.emit("%s uses %s" % [user.unit_name, ability.display_name])
+	_undo = {}
+	action_executed.emit(user, ability, cell, [], "")   # the cast plays: name, camera, rune circle; its hits come as they land
 	if TICK_KINDS.has(kind):
 		_start_sequence(user, ability, _tremor_stages(user, s, cell), WAVE_KINDS.has(kind), kind != &"echo")
 	match kind:
@@ -2222,8 +2230,9 @@ func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> boo
 			field.revision += 1
 			_ground_changed()
 		&"boulder":
+			_boulder_ids += 1
 			board_objects.append({"kind": &"boulder", "owner": user, "ability": ability, "cell": cell, "dir": dir, "rolled": 0,
-					"next": Tuning.PULSE_TICKS, "dice": dice})
+					"next": Tuning.PULSE_TICKS, "dice": dice, "id": _boulder_ids})
 			user.cooldowns.erase(Unit.root_of(ability))   # its cooldown starts when it explodes
 		&"rockslide":
 			var from: Vector2i = own_stone(user)[0]
@@ -2238,10 +2247,12 @@ func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> boo
 			var step := _axis_dir(cell, user.cell) if kind == &"pull_wall" else _axis_dir(user.cell, cell)
 			_break_stone(user, cell)
 			var c := cell
+			var flew_to := cell
 			for _k in 8:
 				c += step
 				if not _open(c) or c == user.cell:
 					break
+				flew_to = c
 				var u := unit_at(c)
 				if u != null and u.side != user.side:
 					var rows: Array = [_tremor_hit(user, u, Rules.roll_dice(rng, dice))]
@@ -2249,6 +2260,7 @@ func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> boo
 					ground_hurt.emit(rows)
 					log_message.emit("The stone strikes %s" % u.unit_name)
 					break
+			tremor_shot.emit(cell, flew_to)
 		&"seesaw":
 			if not _free_tile(cell):
 				log_message.emit("No room for the second stone")
@@ -2273,6 +2285,7 @@ func _use_tremor(user: Unit, ability: Ability, cell: Vector2i, tier: int) -> boo
 				c += dt
 				user.cell = c
 				user.height = grid.height_at(c)
+				unit_stepped.emit(user, c)   # Heavy Tread: a step at a time
 				var rows: Array = []
 				for t: Vector2i in [c + dt, c + dt + side, c + dt - side]:
 					var u := unit_at(t)
@@ -2499,8 +2512,8 @@ func _hourglass(attacker: Unit, victim: Unit, amount: int) -> int:
 
 ## Tremor sequence skills: the kinds that are a tick sequence, and those that are waves (they fire the wave Instants).
 const TICK_KINDS: Array[StringName] = [&"rock_fall", &"barrage", &"cairns", &"millrace", &"slab", &"ripple", &"knock", &"counter_tide",
-		&"funnel", &"fan", &"wavefront", &"closing", &"resonance", &"creep", &"collision", &"echo"]
-const WAVE_KINDS: Array[StringName] = [&"knock", &"counter_tide", &"funnel", &"fan", &"wavefront", &"closing", &"resonance", &"creep",
+		&"fan", &"wavefront", &"closing", &"resonance", &"creep", &"collision", &"echo"]
+const WAVE_KINDS: Array[StringName] = [&"knock", &"counter_tide", &"fan", &"wavefront", &"closing", &"resonance", &"creep",
 		&"collision", &"echo"]
 
 ## The stages of a Tremor tick sequence aimed at `cell`: what it hits, where and when. The aim highlight draws the same tiles.
@@ -2547,21 +2560,6 @@ func _tremor_stages(user: Unit, s: SkillDef, cell: Vector2i) -> Array:
 				c = nx
 				back.append(c)
 				st.append(_stage(k + 1, [c], dice))
-		&"funnel":
-			var open: Array = []
-			var hidden: Array = []
-			for l: int in [-1, 0, 1]:
-				var blocked := false
-				for k in range(1, 6):
-					var c: Vector2i = user.cell + dfw * k + side * l
-					if not grid.has_tile(c):
-						break
-					if grid.walls.has(c) or field.surface_at(c) == &"stone":
-						blocked = true   # behind it, the wave wraps round and comes 2 ticks later
-						continue
-					(hidden if blocked else open).append(c)
-			st.append(_stage(2, open, dice))
-			st.append(_stage(4, hidden, dice))
 		&"fan":
 			var df := _axis_dir(user.cell, cell) if cell != user.cell else user.facing
 			if df == Vector2i.ZERO:
@@ -2854,6 +2852,7 @@ func _step_toward(v: Unit, to: Vector2i) -> bool:
 		if st != Vector2i.ZERO and _free_tile(v.cell + st):
 			v.cell += st
 			v.height = grid.height_at(v.cell)
+			unit_stepped.emit(v, v.cell)   # pulled a tile: the view moves it there
 			_sync_follow_casts(v)
 			_enter_ground(v)
 			return true
@@ -3826,6 +3825,7 @@ func _slide(u: Unit, dir: Vector2i, tiles: int, by: Unit) -> void:
 			break
 		u.cell += dir
 		u.height = grid.height_at(u.cell)
+		unit_stepped.emit(u, u.cell)   # the view slides it tile by tile, not a jump
 	_sync_follow_casts(u)
 	_enter_ground(u)
 

@@ -23,7 +23,7 @@ The full list of each archetype's skills in the catalog. What each archetype is 
 | Verdant / Mender | Grove, Bloom Burst, Root Mend, Pollen Lift, Triage, Mend Chain, Bud, Regrowth, Graft, Purge, Absorb Affliction, Ward Seed, Rescue Bloom, Last Leaf, Quickening, Empower, Extend, Lifebond, Wilt, Thorn Prick, Battle Hymn, Soft Mend |
 | Verdant / Thornweaver | Bramble Patch, Hedge Line, Grasping Roots, Thorn Burst, Creeping Vines, Barbed Hold, Vine Lasso, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest, Lash Back, Strangling Growth, Untangle, Snare, Disarm, Vine Link, Thorn Touch |
 | Tremor / Earthshaper | Pebble Shot, Rock Fall, Stone Stomp, Fault Spike, Crag Toss, Boulder, Rock Barrage, Countdown Cairns, Millrace, Rolling Slab, Ripple Spike, Raise Ground, Stone Wall, Shove, Rockslide, Earthen Wall, Shrapnel, Pull Wall, Push Wall, Seesaw, Granite Guard, Earth Mantle, Stoneform, Ironhide, Petrify, Sink, Pebble Toss |
-| Tremor / Quakebreaker | Rattle, Dive, Heavy Tread, Slide, Bedrock Knock, Counter-Tide, Funnel Wave, Fan Quake, Wavefront, Closing Fault, Resonance Trap, Creeping Fault, Collision Waves, Tremor Pulse, Excavation, Shaft, Skew, Cut Short, Late Bell, Echo Quake, Grab, Pillar, Calcify, Settle Down, Hourglass Armor |
+| Tremor / Quakebreaker | Rattle, Dive, Heavy Tread, Slide, Bedrock Knock, Counter-Tide, Fan Quake, Wavefront, Closing Fault, Resonance Trap, Creeping Fault, Collision Waves, Tremor Pulse, Excavation, Shaft, Skew, Cut Short, Late Bell, Echo Quake, Grab, Pillar, Calcify, Settle Down, Hourglass Armor |
 
 ## Where the catalog falls short today
 
@@ -429,7 +429,6 @@ Big areas that hit every unit on their tiles; waves and Instants that fire off t
 | Slide | Displacement, Tick | 3 | A unit slides 2 / 3 / 4 tiles away, a tile a tick |
 | Bedrock Knock | Tick | 3 | A ring 3 from you for 6 ticks; the centre is safe |
 | Counter-Tide | Wave | 3 | A wave runs 6 tiles; off a wall or stone it runs back for half |
-| Funnel Wave | Wave | 4 | A 3-wide wave; behind a wall is hit 2 ticks later, not safe |
 | Fan Quake | Wave | 4 | A cone grows 1 / 2 / 3 out at +2 / +4 / +6 |
 | Wavefront | Wave | 3 | A ring spreads 1 / 2 / 3 out at +2 / +4 / +6 |
 | Closing Fault | Wave | 4 | A ring 4 out closes in; the centre is hit hardest at +6 |

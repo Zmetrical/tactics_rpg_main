@@ -45,7 +45,6 @@ The Quakebreaker: the caster-breaker. Quakes that tear the ground and build Frac
 | Slide | Displacement, Tick | 1 | 1 | 1 / 2 / 3 | 3 | 4 | A unit slides 2 tiles away from you, one tile a tick | 3 tiles | 4 tiles | Tiles |
 | Bedrock Knock | Spell, Tick | 2 | 2 | 1 / 2 / 3 | 3 | Self | A ring 3 from you rises for 6 ticks: 1d4 to a unit on it now or stepping on it. The centre is safe | 1d6 | 1d8 | Damage |
 | Counter-Tide | Spell, Wave | 2 | 2 | 1 / 2 / 3 | 3 | A line of 6 | A wave runs down the line, a tile a tick: 1d8 to each unit it passes. If it reaches a wall or stone, it runs back for half | 1d10 | 1d12 | Damage |
-| Funnel Wave | Spell, Wave | 2 | 2 | 1 / 2 / 3 | 4 | A 3-wide band of 5 | A wave 3 wide runs out from you: 1d8 to each unit in it at +2 ticks. A unit behind a wall or stone is hit at +4 instead of being safe | 1d10 | 1d12 | Damage |
 | Fan Quake | Spell, Wave | 2 | 2 | 2 / 3 / 4 | 4 | Self | A cone grows the way you face: radius 1 at +2, 2 at +4, 3 at +6 ticks, 1d8 to each unit as it reaches them | 1d10 | 1d12 | Damage |
 | Wavefront | Spell, Wave | 1 | 2 | 1 / 2 / 3 | 3 | 5 | A ring spreads from a tile: radius 1 at +2, 2 at +4, 3 at +6 ticks, 1d8 to each unit it passes over | 1d10 | 1d12 | Damage |
 | Closing Fault | Spell, Wave | 2 | 2 | 2 / 3 / 4 | 4 | 5 | A ring 4 from a tile closes in, one radius every tick from +2: 1d6 on each ring, 3d6 on the centre at +6 | 1d8 / 3d8 | 1d10 / 3d10 | Damage |

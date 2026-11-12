@@ -79,8 +79,8 @@ func _test_catalog() -> void:
 		if s.archetype == &"quakebreaker" and s.personal_to == "" and not s.is_hybrid():
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
-	_check("the Quakebreaker has its 25", count == 25)
-	for id: StringName in [&"fissure", &"quake_zone", &"fault_line", &"epicenter", &"aftershock", &"grind", &"disrupt", &"groundbreaker", &"shatter_focus", &"faultfinder"]:
+	_check("the Quakebreaker has its 24", count == 24)
+	for id: StringName in [&"fissure", &"quake_zone", &"fault_line", &"epicenter", &"aftershock", &"grind", &"disrupt", &"groundbreaker", &"shatter_focus", &"faultfinder", &"funnel_wave"]:
 		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
 	for id: StringName in [&"unsteady_1", &"shaken_2", &"cracked_1"]:
 		_check("%s is gone from the statuses" % id, not Tuning.STATUS_FAMILY.has(id))
@@ -112,7 +112,7 @@ func _test_moves() -> void:
 	_check("slide: 2 tiles over 2 ticks", pushed.cell == Vector2i(5, 8))
 
 func _test_waves() -> void:
-	var u := _breaker([&"wavefront", &"closing_fault", &"fan_quake", &"resonance_trap", &"creeping_fault", &"collision_waves", &"bedrock_knock", &"counter_tide", &"funnel_wave", &"echo_quake"], Vector2i(1, 4))
+	var u := _breaker([&"wavefront", &"closing_fault", &"fan_quake", &"resonance_trap", &"creeping_fault", &"collision_waves", &"bedrock_knock", &"counter_tide", &"echo_quake"], Vector2i(1, 4))
 	var ring := _bare(Unit.Side.ENEMY, Vector2i(6, 4))
 	var b := _arena([u, ring])
 	_use(b, u, &"wavefront", Vector2i(4, 4))
@@ -137,7 +137,7 @@ func _test_waves() -> void:
 	_use(b, u, &"collision_waves", Vector2i(5, 4))
 	_ticks(b, 2)
 	_check("collision waves: the eruption at +2", ring.hp < 400)
-	var f := _breaker([&"fan_quake", &"resonance_trap", &"creeping_fault", &"bedrock_knock", &"counter_tide", &"funnel_wave"], Vector2i(2, 2))
+	var f := _breaker([&"fan_quake", &"resonance_trap", &"creeping_fault", &"bedrock_knock", &"counter_tide"], Vector2i(2, 2))
 	var cone := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
 	var b2 := _arena([f, cone])
 	_use(b2, f, &"fan_quake", Vector2i(3, 2))
@@ -148,7 +148,7 @@ func _test_waves() -> void:
 	_check("bedrock knock: a ring 3 from you", _use(b2, f, &"bedrock_knock", f.cell) and b2.field.surface_at(Vector2i(5, 2)) == &"knock")
 	_ticks(b2, 1)
 	_check("bedrock knock: a unit on the ring is hit", cone.hp < 400)
-	var c := _breaker([&"counter_tide", &"funnel_wave", &"creeping_fault", &"resonance_trap"], Vector2i(1, 7))
+	var c := _breaker([&"counter_tide", &"creeping_fault", &"resonance_trap"], Vector2i(1, 7))
 	var first := _bare(Unit.Side.ENEMY, Vector2i(3, 7))
 	var b3 := _arena([c, first])
 	b3.grid.walls[Vector2i(5, 7)] = true
@@ -157,14 +157,6 @@ func _test_waves() -> void:
 	var once := first.hp
 	_ticks(b3, 6)
 	_check("counter-tide: it runs back off the wall and hits again", once < 400 and first.hp < once)
-	var hiding := _bare(Unit.Side.ENEMY, Vector2i(6, 7))
-	b3.units.append(hiding)
-	first.hp = 400
-	_use(b3, c, &"funnel_wave", Vector2i(4, 7))
-	_ticks(b3, 2)
-	_check("funnel wave: the open lane at +2, the one behind the wall waits", first.hp < 400 and hiding.hp == 400)
-	_ticks(b3, 2)
-	_check("funnel wave: behind the wall at +4", hiding.hp < 400)
 	var lone := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
 	var b4 := _arena([_breaker([&"creeping_fault", &"resonance_trap"], Vector2i(1, 3)), lone])
 	var cu: Unit = b4.units[0]

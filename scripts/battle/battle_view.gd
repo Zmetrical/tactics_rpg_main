@@ -284,6 +284,8 @@ func _start_battle(units: Array[Unit], add_to_stage: bool) -> void:
 	battle.prop_destroyed.connect(func(cells: Array) -> void: stage.hide_props_at(cells))
 	battle.ground_hurt.connect(director.apply_results)
 	battle.tremor_landed.connect(director.tremor_hit)
+	director.impact.connect(_release_steps)
+	battle.tremor_shot.connect(director.tremor_shot)
 	battle.unit_downed.connect(func(u: Unit) -> void:
 		stage.set_unit_down(u, true)
 		hud.unit_stats_changed.emit(u))
@@ -488,8 +490,24 @@ func _face_opponents(units: Array[Unit]) -> void:
 		if nearest != null:
 			stage.face_toward(u, stage.unit_rest(nearest))
 
-func _on_unit_stepped(u: Unit, _cell: Vector2i) -> void:
+## Steps the rules took while an action plays (a Shove's push, a pull) wait for its impact, so the unit moves when the
+## hit or the cast's ring lands, not before the cast is shown. A walk's steps play at once.
+var _held_steps: Array = []
+
+func _on_unit_stepped(u: Unit, cell: Vector2i) -> void:
+	if director != null and director.busy:
+		stage.hold_where_drawn(u)   # the cast's animation must not settle it on its new tile first (Heavy Tread, a push)
+		_held_steps.append([u, cell, u.height])
+		return
 	stage.move_unit(u)
+	_update_highlights()
+
+func _release_steps() -> void:
+	for row: Array in _held_steps:
+		if stage.has_unit(row[0]):
+			stage.release_rest(row[0])
+			stage.move_unit(row[0], row[1], row[2])
+	_held_steps.clear()
 	_update_highlights()
 
 ## HP labels, hit reactions and the death fade are timed by the director (it receives the same
@@ -1251,8 +1269,13 @@ func _rebuild_highlights() -> void:
 	_highlights_queued = false
 	if stage == null or grid == null:
 		return
-	if _busy():
-		stage.set_highlights({})
+	if _busy():   # an animation is playing: only what is about to land stays painted (charges, Tremor sequences)
+		var pending := {}
+		if battle != null:
+			_charge_highlights(pending)
+			director.show_tremor(battle.tremor_props())
+			stage.set_cast_labels(battle.tremor_marks())
+		stage.set_highlights(pending)
 		return
 	var colors := {}
 	if battle != null:

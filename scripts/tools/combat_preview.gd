@@ -204,6 +204,7 @@ var page_label: Label
 var sandbox_kit: Array = []
 var sandbox_page := 0
 var sandbox_caster: Unit = null
+var held_steps: Array = []   # bench: steps made during an action, played at its impact
 var tool_panel: PanelContainer        # the Sandbox's tools: units, HP, Armor, stacks, statuses
 var tool_target: Label
 var status_pick: OptionButton
@@ -603,9 +604,17 @@ func _setup_arena() -> void:
 	battle = Battle.new(grid, units, rng)
 	battle.log_message.connect(_log)
 	battle.ground_changed.connect(_draw_ground)
+	battle.unit_stepped.connect(func(u: Unit, c: Vector2i) -> void:   # pushes, pulls and slides move on the bench too, at the cast's impact
+		if director != null and director.busy:
+			stage.hold_where_drawn(u)
+			held_steps.append([u, c, u.height])
+		else:
+			stage.move_unit(u))
 	battle.tremor_landed.connect(func(cells: Array) -> void: director.tremor_hit(cells))
+	battle.tremor_shot.connect(func(a: Vector2i, b: Vector2i) -> void: director.tremor_shot(a, b))
 	_put_ground()
 	director = CombatDirector.new()
+	held_steps.clear()
 	director.name = "CombatDirector"
 	add_child(director)
 	director.setup(stage, battle)
@@ -632,6 +641,15 @@ func _setup_arena() -> void:
 	attacker_panel.show_panel()
 	target_panel.show_panel()
 	director.finished.connect(_on_finished)
+	director.impact.connect(func() -> void:
+		for row: Array in held_steps:
+			stage.release_rest(row[0])
+			stage.move_unit(row[0], row[1], row[2])
+		held_steps.clear())
+	if ab.item_effect == &"":   # lay what the skill needs now (its wall, ground, rubble), so picking it shows it, not only Use
+		_prep_tremor(ab)
+		_prep_ground(ab)
+		_draw_ground()
 	_show_card()
 	_show_log()
 	use_button.disabled = false
@@ -1835,6 +1853,8 @@ func _sandbox_check() -> void:
 	var ground := caster.abilities.filter(func(a: Ability) -> bool: return a != skill and a.get("channel_ticks") != null and int(a.get("channel_ticks")) > 0)
 	if not ground.is_empty():
 		print("sandbox: lays ground first: ", b.use_ability(caster, ground[0], SANDBOX_ENEMIES[0] - Vector2i(1, 0)))
+		print("sandbox: right after the cast: presenting %s, field tiles %d, stage surfaces shown %d" % [b.presenting, b.field.tiles.size(),
+				view.stage._surface_pool.filter(func(q: MeshInstance3D) -> bool: return q.visible).size()])
 		caster.ap = caster.max_ap
 		caster.cooldowns.clear()
 		while caster.battery.size() < Tuning.BATTERY_SLOTS:

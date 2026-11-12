@@ -23,3 +23,4 @@ The owner replaced both Tremor kits on 2026-11-12 with new lists (`docs/backlog/
 | Calcify | Rooted: no walking through its next turn | "The root breaks after their turn starts" | |
 | Hourglass Armor | Its next physical hit of 10 (8, 6) or more lands as three parts at +2, +4, +6 ticks | "Massive" | |
 | Stone | Stone Wall's stone and Raise Ground's raised ground are the Earthshaper's stone; stone blocks walking and sight and stands one level up | | |
+| Funnel Wave (owner) | Cut on 2026-11-12: it felt redundant beside the other waves. The Quakebreaker has 24 | | |

@@ -1132,10 +1132,6 @@ static func _rows() -> Array:
 			{"energy": 1, "mem": 2, "aims_tile": true, "tremor_kind": &"counter_tide",
 			 "effect": "A wave runs 6 tiles toward the aim, a tile a tick: {dmg} to each unit it passes. If it meets a wall or stone it runs back for half.",
 			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
-		[&"funnel_wave", "Funnel Wave", &"tremor", &"quakebreaker", 2, AUTO, WIS, DEX, P, "1d8", 3, 5, 0, 0, 4, 2.0,
-			{"energy": 1, "mem": 2, "aims_tile": true, "tremor_kind": &"funnel",
-			 "effect": "A wave 3 wide runs 5 tiles toward the aim: {dmg} to each unit in it at +2 ticks. A unit behind a wall or stone is hit at +4 instead.",
-			 "tiers": {"damage_dice": ["1d8", "1d10", "1d12"]}, "tier_text": ["1d8", "1d10", "1d12"]}],
 		[&"fan_quake", "Fan Quake", &"tremor", &"quakebreaker", 2, AUTO, WIS, DEX, P, "1d8", 3, 1, 0, 0, 4, 2.0,
 			{"energy": 2, "mem": 2, "aims_tile": true, "tremor_kind": &"fan",
 			 "effect": "A cone grows toward the aim: 1 out at +2, 2 at +4, 3 at +6 ticks, {dmg} to each unit as it reaches them.",
@@ -1222,7 +1218,7 @@ static func all() -> Array[SkillDef]:
 const RENAMED := {&"leaping_strike": &"lunge"}
 ## Cut by the owner on 2026-11-11 (the Sentinel, Assassin, Skirmisher, Deadeye, Pathfinder, Thunderer, Windwalker, Tidecaller, Frostbinder, Firebrand, Pyromancer, Mender and Thornweaver backlogs, and the Tremor rework): by_id gives null, so saves and unit data drop them.
 const CUT: Array[StringName] = [&"shove", &"anchor_smash", &"stagger", &"punish", &"take_the_place", &"iron_rebuke", &"backstab", &"death_mark", &"skirmish_cut", &"sidearm_shot", &"opening_slash",
-		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick", &"stone_skin", &"seismic_jolt", &"rending_quake", &"ground_snap", &"fissure", &"quake_zone", &"edge_collapse", &"fault_line", &"epicenter", &"aftershock", &"grind", &"caster_hunter", &"barrier_breaker", &"disrupt", &"groundbreaker", &"upend", &"burrow", &"seismic_lag", &"shared_tremor", &"shatter_focus", &"faultfinder", &"stone_fist", &"mudslide", &"stone_pillar", &"overhang", &"spike_up", &"stone_step", &"shield_slab", &"collapse", &"earthen_lift", &"rift"]
+		&"aimed_shot", &"headshot", &"pin_shot", &"snare_shot", &"briar_trap", &"oil_flask", &"static_field", &"gale_lance", &"drench", &"water_ward", &"glacial_spike", &"ice_shard", &"flame_arc", &"pyre_burst", &"mend", &"cleanse", &"thorn_lash", &"vine_snare", &"thorn_flick", &"stone_skin", &"seismic_jolt", &"rending_quake", &"ground_snap", &"fissure", &"quake_zone", &"edge_collapse", &"fault_line", &"epicenter", &"aftershock", &"grind", &"caster_hunter", &"barrier_breaker", &"disrupt", &"groundbreaker", &"upend", &"burrow", &"seismic_lag", &"shared_tremor", &"shatter_focus", &"faultfinder", &"stone_fist", &"mudslide", &"stone_pillar", &"overhang", &"spike_up", &"stone_step", &"shield_slab", &"collapse", &"earthen_lift", &"rift", &"funnel_wave"]
 
 static func by_id(id: StringName) -> SkillDef:
 	id = RENAMED.get(id, id)

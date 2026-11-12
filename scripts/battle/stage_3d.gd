@@ -233,7 +233,8 @@ const DOWN_TINT := Color(0.45, 0.45, 0.55)
 var _down := {}
 var _surface_root: Node3D
 var _surface_pool: Array[MeshInstance3D] = []
-var _column_pool: Array[MeshInstance3D] = []
+var _columns := {}   # cell -> the earth column standing there (raised ground, stone)
+const COLUMN_TIME := 0.3   # a column rises, slides one tile or sinks in this long
 var _surface_materials := {}
 var _ground_label: Label3D
 var _highlight_mesh: PlaneMesh
@@ -528,11 +529,12 @@ func update_hp(u: Unit, hp_override: int = -1) -> void:
 	label.text = "%d/%d" % [u.hp if hp_override < 0 else hp_override, u.max_hp]
 
 ## Hop to u.cell / u.height in HOP_TIME. Steps queue up and play one after the other.
-func move_unit(u: Unit) -> void:
+func move_unit(u: Unit, cell := Vector2i(-999, -999), height := 0) -> void:
 	# One hop per step the game takes, queued. They play strictly one after the other, so every tile of a walk is
-	# visited even when the game takes steps faster than frames are drawn.
+	# visited even when the game takes steps faster than frames are drawn. `cell` / `height`: a step the view held back
+	# (a push during a cast), played later from where it was then rather than where the unit is now.
 	var queue: Array = _hop_queue.get(u, [])
-	queue.append(cell_to_world(u.cell, u.height))
+	queue.append(cell_to_world(u.cell, u.height) if cell.x == -999 else cell_to_world(cell, height))
 	_hop_queue[u] = queue
 	_stand_in.erase(u)
 	if not _hop.has(u):
@@ -688,6 +690,16 @@ func hold_rest(u: Unit, cell: Vector2i, height: int) -> void:
 
 func release_rest(u: Unit) -> void:
 	_held_rest.erase(u)
+
+## True while `u` has hops playing or waiting.
+func is_moving(u: Unit) -> bool:
+	return _hop.has(u) or not (_hop_queue.get(u, []) as Array).is_empty()
+
+## Holds `u` where it is drawn right now (its steps are waiting to play), whatever its rules tile is: settle_unit and the
+## height sync leave it there until release_rest().
+func hold_where_drawn(u: Unit) -> void:
+	if _holders.has(u) and not _held_rest.has(u):
+		_held_rest[u] = (_holders[u] as Node3D).position
 
 ## Local y of the sprite node while the unit is standing still.
 func sprite_rest_y(u: Unit) -> float:
@@ -904,7 +916,7 @@ func set_surfaces(surfaces: Dictionary) -> void:
 		_surface_root.name = "Surfaces"
 		add_child(_surface_root)
 	var used := 0
-	var columns := 0
+	var want := {}
 	for cell: Vector2i in surfaces.keys():
 		if _grid == null or not _grid.has_tile(cell):
 			continue
@@ -917,31 +929,64 @@ func set_surfaces(surfaces: Dictionary) -> void:
 		var quad := _surface_pool[used]
 		var lift := maxi(int(Tuning.SURFACE_HEIGHT.get(surfaces[cell], 0)), 0)   # raised ground, a pillar: one level up
 		if lift > 0:
-			_raise_column(columns, cell, lift)
-			columns += 1
+			want[cell] = lift
 		used += 1
 		quad.material_override = _surface_material(surfaces[cell])
 		quad.position = cell_to_world(cell, surface_level(_grid, cell) + lift) + Vector3(0.0, HIGHLIGHT_LIFT * 0.5, 0.0)
 		quad.visible = true
 	for i in range(used, _surface_pool.size()):
 		_surface_pool[i].visible = false
-	for i in range(columns, _column_pool.size()):
-		_column_pool[i].visible = false
+	_update_columns(want)
 
-## An earth column `lift` levels tall on `cell`, from the pool at `index`.
-func _raise_column(index: int, cell: Vector2i, lift: int) -> void:
-	if index >= _column_pool.size():
-		var box := MeshInstance3D.new()
-		box.mesh = BoxMesh.new()
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = COLUMN_COLOR
-		box.material_override = mat
-		_surface_root.add_child(box)
-		_column_pool.append(box)
-	var col := _column_pool[index]
+## Earth columns follow the ground: a new one rises, one whose stone moved a tile slides there (Rockslide, Earthen Wall,
+## Seesaw), one whose stone went sinks (Shrapnel, Pull / Push Wall, a channel ending).
+func _update_columns(want: Dictionary) -> void:
+	var gone: Array = _columns.keys().filter(func(c: Vector2i) -> bool: return not want.has(c))
+	var fresh: Array = want.keys().filter(func(c: Vector2i) -> bool: return not _columns.has(c))
+	for c: Vector2i in fresh:
+		var from := Vector2i(-999, -999)
+		for g: Vector2i in gone:
+			if absi(g.x - c.x) + absi(g.y - c.y) == 1:
+				from = g
+				break
+		if from.x != -999:   # the stone moved one tile: slide its column over
+			gone.erase(from)
+			var col: MeshInstance3D = _columns[from]
+			_columns.erase(from)
+			_columns[c] = col
+			_column_size(col, c, int(want[c]))
+			var to := col.position
+			col.position = cell_to_world(from, surface_level(_grid, from)) + Vector3(0.0, STEP * int(want[c]) * 0.5, 0.0)
+			create_tween().tween_property(col, "position", to, COLUMN_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		else:   # a new stone: it rises out of the ground
+			var box := MeshInstance3D.new()
+			box.mesh = BoxMesh.new()
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = COLUMN_COLOR
+			box.material_override = mat
+			_surface_root.add_child(box)
+			_columns[c] = box
+			_column_size(box, c, int(want[c]))
+			box.scale = Vector3(1.0, 0.05, 1.0)
+			var top := box.position
+			box.position = top - Vector3(0.0, STEP * int(want[c]) * 0.5, 0.0)
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(box, "scale:y", 1.0, COLUMN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(box, "position", top, COLUMN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for c: Vector2i in gone:   # the stone went: its column sinks away
+		var col: MeshInstance3D = _columns[c]
+		_columns.erase(c)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(col, "scale:y", 0.05, COLUMN_TIME)
+		tw.tween_property(col, "position:y", col.position.y - col.scale.y * (col.mesh as BoxMesh).size.y * 0.5, COLUMN_TIME)
+		tw.chain().tween_callback(col.queue_free)
+	for c: Vector2i in want.keys():   # a column whose height changed (raised ground under stone)
+		if not fresh.has(c):
+			_column_size(_columns[c], c, int(want[c]))
+
+func _column_size(col: MeshInstance3D, cell: Vector2i, lift: int) -> void:
 	(col.mesh as BoxMesh).size = Vector3(0.98, STEP * lift, 0.98)
 	col.position = cell_to_world(cell, surface_level(_grid, cell)) + Vector3(0.0, STEP * lift * 0.5, 0.0)
-	col.visible = true
 
 ## After the ground changes: a standing unit whose height the ground changed (raised, sunken, a pillar) moves up or down to it.
 func sync_heights() -> void:
@@ -949,8 +994,11 @@ func sync_heights() -> void:
 		if _hop.has(u) or not (_hop_queue.get(u, []) as Array).is_empty() or _held_rest.has(u):
 			continue
 		var rest := unit_rest(u)
-		if not (_holders[u] as Node3D).position.is_equal_approx(rest):
-			(_holders[u] as Node3D).position = rest
+		var at := (_holders[u] as Node3D).position
+		# Height only, on the tile the unit is drawn on: a unit the rules moved elsewhere (a push still to play) keeps its place
+		# until its hop plays, or it would jump there before the animation.
+		if is_equal_approx(at.x, rest.x) and is_equal_approx(at.z, rest.z) and not is_equal_approx(at.y, rest.y):
+			(_holders[u] as Node3D).position.y = rest.y
 
 ## One 16 px pattern per surface, generated: no art file needed.
 func _surface_material(id: StringName) -> StandardMaterial3D:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """E1 (docs/exploration/exploration_mode.md 6): writes the exploration location scenes and their prop scenes.
-Run from the project root: python tools/make_scenes.py            (ONLY=path|room|castle|props to narrow it)
+Run from the project root: python tools/make_scenes.py            (ONLY=path|room|castle|props to narrow it; ONLY=stamps writes
+data/explore/stamps/stories.json for the scene editor and nothing else)
 
 Output:
   scenes/explore/props/syn_<kind>.tscn        scenery: the owner's models (scripts/explore/synty_prop.gd, tools/synty_resolved.json)
@@ -2036,11 +2037,11 @@ def xform(cell, level, yaw_steps=0):
 
 
 def is_hand_edited(path):
+    # The whole file: a scene's root metadata follows its ext_resource list, which runs past the first few kilobytes.
     if not os.path.exists(path):
         return False
     with open(path, encoding="utf-8") as f:
-        head = f.read(4000)
-    return "metadata/hand_edited = true" in head
+        return "metadata/hand_edited = true" in f.read()
 
 
 def write_scene(s, path):
@@ -2199,10 +2200,46 @@ def check_regions():
     return bad
 
 
+STAMPS_OUT = os.path.join(ROOT, "data", "explore", "stamps", "stories.json")
+
+
+def export_stamps():
+    """Every story layout (st_*, rm_*, cs_*) as data for the scene editor (scripts/tools/scene_editor/): run on an empty level board, unturned,
+    and recorded relative to its centre. Props {scene, x, z, yaw (degrees)}; pad = the cells the story levels."""
+    import json
+    sets = []
+    for region, rows in STORIES.items():
+        for name, fn, _mood, titles in rows:
+            sets.append(("Road stories", region, name, fn, titles[0]))
+    for name, (fn, _mood, titles) in ROOM_STORIES.items():
+        sets.append(("Room stories", "", name, fn, titles[0]))
+    for name, fn, _mood, titles in CASTLE_STORIES:
+        sets.append(("Castle stories", "castle", name, fn, titles[0]))
+    out = []
+    for group, region, name, fn, title in sets:
+        s = Scene("stamp", 61, 61, region or "stamp", "path", "stamp", "none")
+        for z in range(s.d):
+            for x in range(s.w):
+                s.h[(x, z)] = BASE
+        s.planting = True   # no clearance to a road: there is none
+        c = (30, 30)
+        fn(Stamp(s, hsh(name), c))
+        out.append({"name": name, "group": group, "region": region, "title": title,
+                    "props": [{"scene": res, "x": cell[0] - c[0], "z": cell[1] - c[1], "yaw": (yaw % 4) * 90} for res, cell, yaw, _n in s.props],
+                    "pad": sorted([cell[0] - c[0], cell[1] - c[1]] for cell in s.story)})
+    os.makedirs(os.path.dirname(STAMPS_OUT), exist_ok=True)
+    with open(STAMPS_OUT, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"stamps": out}, f, indent=1)
+    print("stamps: %d stories -> %s" % (len(out), os.path.relpath(STAMPS_OUT, ROOT)))
+
+
 def main():
     if check_regions():
         return 1
     only = os.environ.get("ONLY", "")
+    if only == "stamps":
+        export_stamps()
+        return 0
     stats = {"written": 0, "failed": 0}
     if only in ("", "props"):
         make_props()

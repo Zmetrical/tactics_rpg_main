@@ -74,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	var close: bool = event.is_action_pressed("ui_cancel") \
-			or (key != null and key.pressed and not key.echo and key.keycode in [KEY_ESCAPE, KEY_I])
+			or (key != null and key.pressed and not key.echo and key.keycode in [KEY_ESCAPE, KEY_B])
 	if close:
 		_window.close()
 		get_viewport().set_input_as_handled()

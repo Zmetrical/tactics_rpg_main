@@ -377,6 +377,10 @@ func _on_action_executed(user: Unit, ability: Ability, cell: Vector2i, results: 
 	if _orb_strike(ability) or ability.get("skill_id") == &"light_step":
 		_orb_hold += 1   # the orb stays where it was until its own hit plays (_stage_orb), or Light Step swaps it (_ember_dissolve)
 	var ev := {"type": "action", "user": user, "ability": ability, "cell": cell, "results": results, "tag": tag}
+	var stopped := battle.blocked_shot(user, ability, cell)
+	if results.is_empty() and stopped != Battle.NO_STOP:
+		ev["blocked"] = stopped
+		battle.log_message.emit("%s's %s hits what is in the way" % [user.unit_name, ability.display_name])
 	if ability.get("storm_mod") not in [null, &""]:
 		_storm_hold += 1   # the storm keeps its old form until this cast reaches it (_stage_wind), then is remade
 	if ability.get("skill_id") in [&"thunder_orb", &"rolling_thunder"]:
@@ -582,7 +586,9 @@ func _play_action(ev: Dictionary) -> void:
 	# A cast that hits nobody now (ground, a wall, a tick sequence, a boulder, a tunnel), or one that rises from the caster's
 	# water rather than leaving its hand (Water Tentacle): the rune circle, its tiles lighting up, a ring on the aim.
 	var from_water: bool = ability.get("tentacle") != null and int(ability.get("tentacle")) > 0
-	if ability.get("skill_id") in [&"flame_veil", &"decoy_orb"]:   # a veil of fire round you, or round the orb that takes the hit (fault K)
+	if ev.has("blocked"):   # something stands in the way: the shot flies into it
+		await _stage_blocked(user, ev["blocked"], ability, color)
+	elif ability.get("skill_id") in [&"flame_veil", &"decoy_orb"]:   # a veil of fire round you, or round the orb that takes the hit (fault K)
 		await _stage_veil(user, origin, cell, ability)
 		kind = -1
 	elif ev.has("conjure"):   # an orb is conjured: fire gathers on its tile, then it rises
@@ -1197,6 +1203,16 @@ func _mesh(key: String, build: Callable) -> Mesh:
 	return _shared_meshes[key]
 
 ## Projectile along a (lobbed) arc. Arrows are slim and point along their path; orbs trail sparks.
+## A blocked shot: the arrow or bolt flies to the obstacle and its tile flashes.
+func _stage_blocked(user: Unit, at: Vector2i, ability: Ability, color: Color) -> void:
+	var from := stage.unit_chest(user)
+	var to := stage.cell_top(at) + Vector3(0.0, 0.6, 0.0)
+	var arrow := classify(ability) == Kind.ARROW
+	_squash(user, SQUASH_STRETCH, 0.05, RECOVER_TIME)
+	await _fly(from, to, clampf(from.distance_to(to) * 0.045, 0.16, 0.45), 0.25 if arrow else 0.0, color, arrow)
+	_flash_tile(at, COLOR_TARGET_TILE, 0.35, 0.45)
+
+
 func _fly(from: Vector3, to: Vector3, time: float, arc: float, color: Color, arrow: bool) -> void:
 	var kind: StringName = &"arrow" if arrow else &"orb"
 	var p := _take(kind, _make_projectile.bind(arrow))
@@ -5905,6 +5921,7 @@ func _afterimage_at(u: Unit, at: Vector3, alpha: float, life: float) -> void:
 	g.region_rect = src.region_rect
 	g.pixel_size = src.pixel_size
 	g.billboard = src.billboard
+	var pose := src.get_parent() as Node3D   # leaned, slid and grown (Stage3D._pose_units)
 	g.flip_h = src.flip_h
 	g.offset = src.offset
 	g.centered = src.centered
@@ -5914,8 +5931,8 @@ func _afterimage_at(u: Unit, at: Vector3, alpha: float, life: float) -> void:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.modulate = Color(NIGHTSHADE.r, NIGHTSHADE.g, NIGHTSHADE.b, alpha)
 	_fx_root.add_child(g)
-	g.position = at + Vector3(0.0, src.position.y, 0.0)
-	g.scale = src.scale
+	g.basis = pose.basis.scaled_local(src.scale)
+	g.position = at + pose.position + pose.basis * Vector3(0.0, src.position.y, 0.0)
 	var t := g.create_tween()
 	t.set_speed_scale(_spd())
 	t.tween_property(g, "modulate:a", 0.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

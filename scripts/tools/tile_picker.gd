@@ -7,7 +7,7 @@ extends VBoxContainer
 
 signal saved
 
-const CFG := "res://scripts/tools/tile_picks.cfg"
+const CFG := "res://data/run/tile_picks.cfg"
 const SHEETS_DIR := "res://art/tilesets"
 ## Every surface the exploration maps paint (ground_paint.gd): section name in the file, label, auto-tiled or a side.
 const SURFACES: Array[Dictionary] = [

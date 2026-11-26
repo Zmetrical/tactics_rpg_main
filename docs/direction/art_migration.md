@@ -5,7 +5,7 @@ textured in Blockbench, 16 texels per tile, light painted in, the house palette,
 props take the scene's sun and the full wash like the world today; units get their own readable treatment. Decisions:
 `docs/decisions/direction/2026-11-26-art-migration.md`. Status: phase 2 in progress (2026-11-26). Every prop in the prop preview (327, 144 families, castle and church pieces
 included) now has a Blockbench kit model: 13 hand-built families plus `art/kit/props/auto/`, one per Synty model, built
-by `workflow/art/sources/props/kit_builder.js` from measured sizes. Swapped by `scripts/tools/kit_props.gd` in the preview
+by `workflow/art/sources/props/kit_builder.js` from measured sizes. Swapped by `scripts/explore/kit_props.gd` in the preview
 tools only; the game still draws Synty. One unit tried (`art/models/fox_kit/`). Left: the owner's read, then phase 3.
 
 ## What moves

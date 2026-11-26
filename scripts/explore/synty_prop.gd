@@ -6,6 +6,9 @@ extends "res://scripts/battle/grid_prop.gd"
 ## its Unity material used (`surfaces`, read from the model's Unity prefab: FBX materials carry none). A GridProp: blocking comes from
 ## `kind` and `footprint`. One .tscn per model (scenes/explore/props/syn_<kind>.tscn, made by tools/make_scenes.py).
 
+const KitProps = preload("res://scripts/explore/kit_props.gd")
+const MASK_LAYER := 2   # Stage3D.MASK_LAYER_BIT: seen by the unit-mask camera only
+
 @export_file("*.fbx", "*.glb", "*.gltf") var model := ""
 ## Height above the ground in battle tiles after scaling (a unit is about 1 tile tall).
 @export var height := 2.5
@@ -29,6 +32,31 @@ static var _materials := {}   # "texture|alpha" -> StandardMaterial3D, shared by
 func _ready() -> void:
 	super._ready()
 	_build()
+	if not Engine.is_editor_hint():
+		KitProps.swap(self)
+		_mark_for_ink()
+
+
+static var _mark: StandardMaterial3D
+
+## A green copy of every mesh drawn, on the mask layer: the ink pass outlines scenery in its own width (stage_3d.gd).
+func _mark_for_ink() -> void:
+	if _model_root == null:
+		return
+	if _mark == null:
+		_mark = StandardMaterial3D.new()
+		_mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mark.albedo_color = Color.GREEN
+		_mark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for mi: MeshInstance3D in _model_root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.visible:
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = mi.mesh
+		copy.material_override = _mark
+		copy.layers = MASK_LAYER
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(copy)
 
 
 func _build() -> void:

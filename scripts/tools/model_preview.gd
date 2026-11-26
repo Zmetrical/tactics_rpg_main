@@ -8,7 +8,8 @@ extends Node3D
 ## battle's own timings (combat_director.gd, stage_3d.gd). Decisions: docs/decisions/2026-11-26-model-preview-motion.md.
 ##   Pickers, [ / ]: switch model, , / .: switch scene.   1-6: walk, melee, shoot, cast, hit, idle.
 ##   Left / Right: turn the model a quarter.   Q / E: turn the camera a quarter.   Wheel: zoom.
-## The view is square to the grid and looks down at 40 degrees; W / S tilt it (hold to glide).
+## The view, the sprites, the pack tiles and the outlines are the game's (stage_3d.gd, kit_ground.gd, owner 2026-11-27);
+## this preview adds the 3D models and the switches to compare. W / S tilt (stage).
 ## The "effects room" scene is a lawn with a patch of every ground effect the battle draws, named (`MODEL_SCENE=effects`).
 ## Run scenes/run/model_preview.tscn (F6). `MODEL_PREVIEW=res://art/models/<name>/<name>.gltf` picks the first model,
 ## `MODEL_SCENE=res://scenes/explore/...` the first scene (`lawn` = the lawn). Writes nothing.
@@ -24,7 +25,7 @@ const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
 const ScenePreview = preload("res://scripts/tools/explore_scene_preview.gd")
 const TerrainTiles = preload("res://scripts/battle/terrain_tiles.gd")
 const TilePicker = preload("res://scripts/tools/tile_picker.gd")
-const KitProps = preload("res://scripts/tools/kit_props.gd")
+const KitProps = preload("res://scripts/explore/kit_props.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const UnitSprites = preload("res://scripts/battle/unit_sprites.gd")
 
@@ -51,15 +52,20 @@ var home_cell := LAWN / 2
 var figure: Node3D   # moves and turns: the battle's unit holder
 var model: Node3D    # squashes and stretches from its feet, inside `figure`
 var facing := 2      # quarter turns; 0 = the model's front (-Z) looks down the lawn, 2 = toward the opening camera
-var camera_tilt := 40   # degrees down from level, the battle's (owner: better than the 50 tried first)
-const TILT_KEY_STEP := 2
-const TILT_MIN := 30
-const TILT_MAX := 75
 var paths: PackedStringArray
 var picker: OptionButton
 var scenes: Array[Dictionary] = []   # {path, region, shape, theme, label}; the lawn is item 0 of the scene picker
 var scene_picker: OptionButton
 var motion: Tween
+const EFFECTS_ROOM := "effects"
+## Every ground effect stage_3d.gd draws (SURFACE_LOOK), in rows of EFFECT_COLUMNS, each a 2x2 patch a tile apart.
+const EFFECTS: Array[StringName] = [&"water", &"fire", &"oil", &"ice", &"smoke", &"brambles",
+	&"rubble", &"crystal", &"grove", &"light", &"stone", &"raised",
+	&"tremor", &"fault", &"worked", &"knock", &"tunnel", &"shove"]
+const EFFECT_COLUMNS := 6
+const EFFECTS_ROOM_DIST := 32.0
+var _effect_names: Control                # the name tags, on the UI so the low-res pass leaves them readable
+var _effect_tags: Array[Dictionary] = []  # {label, at: the world point it hangs over}
 ## 2D sprite units instead of the 3D models; `unit` is the sprite one on the stage now, and `_last_pick` the other list's choice.
 var units_2d := false
 var unit: Unit
@@ -83,8 +89,6 @@ var line_units := 3
 ## chunky pixel breaks up, because the pass keeps one sample per chunky pixel. `MODEL_PIXEL` sets it for renders.
 var pixel_size := 0
 const SIZE_MAX := 8
-## The camera is square to the grid, not the battle's diagonal (owner, 2026-11-26: the sprites are drawn top-down, four ways).
-const CAM_YAW := 0.0
 ## The figure grows as the camera zooms out, so it keeps more pixels (owner, 2026-11-26: "the scale kinda follows").
 ## The preview opens at the closest zoom (owner: "this zoom is the default"), where the figure is its normal size.
 ## grow_size: its size at the farthest zoom, percent of normal. It grows evenly from the opening zoom to there.
@@ -110,12 +114,11 @@ func _ready() -> void:
 	if not paths.has(model_path):
 		paths.insert(0, model_path)
 	units_2d = OS.get_environment("MODEL_UNITS") != "3d" and env_path.is_empty()
-	RenderingServer.frame_pre_draw.connect(_frame_outlined_sprite)   # before the stage's own, which copies the frame to the mask
 	_scan_scenes(SCENES_DIR)
 	scenes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["label"]) < String(b["label"]))
 	scenes.push_front({"path": EFFECTS_ROOM, "region": "", "shape": "", "theme": "", "label": "effects room"})
 	_build_ui()
-	Stage3D._kept_yaw = CAM_YAW
+	Stage3D._kept_yaw = Stage3D.VIEW_YAW
 	Stage3D._kept_distance = Stage3D.CAM_MIN_DIST   # the opening zoom; the wheel's zoom is then kept across scenes
 	var first := OS.get_environment("MODEL_SCENE")
 	if first.is_empty():
@@ -130,7 +133,7 @@ func _process(_delta: float) -> void:
 		_place_effect_names()
 	if stage != null and is_instance_valid(figure):
 		var t := clampf(inverse_lerp(Stage3D.CAM_MIN_DIST, Stage3D.CAM_MAX_DIST, stage.cam_dist), 0.0, 1.0)
-		figure.scale = Vector3.ONE * lerpf(1.0, grow_size / 100.0, t)
+		figure.scale = Vector3.ONE * (1.0 if units_2d else lerpf(1.0, grow_size / 100.0, t))   # a sprite grows by the stage's rule
 
 
 # --- The ground: the lawn, or an exploration scene -------------------------------------------------------------------
@@ -158,6 +161,7 @@ func _set_scene(i: int) -> void:
 	_clear_effect_names()
 	if stage != null:
 		stage.free()
+	KitProps.enabled = use_kit   # the game's pack tiles and props; off to compare
 	stage = Stage3D.new()
 	stage.name = "Stage"
 	add_child(stage)
@@ -251,10 +255,6 @@ func _build_scene(e: Dictionary) -> String:
 	stage.add_child(fade)
 	fade.setup(stage, grid)
 	paint.dither_props(stage, grid, size)
-	if use_kit:
-		_apply_kit(paint)
-		_apply_picks(paint, used)
-		KitProps.swap(stage)
 	home_cell = _pick_home(size)
 	return ""
 
@@ -296,148 +296,6 @@ func _place_effect_names() -> void:
 		label.position = stage.camera.unproject_position(tag["at"]) - Vector2(label.size.x * 0.5, 0.0)
 
 
-## The test kit (owner: "keep the colour of the first, and for the texture use the sprite"): every surface keeps the colour
-## ground paint gives it, and takes only the light and dark of the Adventure Begins tiles that terrain_tiles.gd TILES maps
-## to it. Tops: the painted ground (its grass, road and patch colours) patterned by height 0's grass tiles, roads by height
-## 2's sand. Sides: the region's earth or stone, patterned by each block's side tiles. Water and light stay ground paint's.
-func _apply_kit(paint: Node) -> void:
-	var sheet := TerrainTiles._load_sheet()
-	if sheet == null:
-		return
-	var img := sheet.get_image()
-	var lib: MeshLibrary = stage.terrain.mesh_library
-	var kit := TerrainTiles.build_library(Stage3D.STEP, Stage3D.BASE_DEPTH, Stage3D.WALL_LEVEL, true)
-	for id in kit.get_item_list():
-		var old := (lib.get_item_mesh(id) as Mesh).surface_get_material(0) as BaseMaterial3D
-		var mat := (kit.get_item_mesh(id) as Mesh).surface_get_material(0) as ShaderMaterial
-		mat.set_shader_parameter("detail_only", true)
-		mat.set_shader_parameter("detail_color", old.albedo_color if old != null else Color(0.5, 0.45, 0.4))
-		mat.set_shader_parameter("detail_mean", _mean_luma(img, TerrainTiles.TILES[id]["side"]))
-		mat.set_shader_parameter("tint", Color.WHITE)
-	stage.terrain.mesh_library = kit
-	var wash: ShaderMaterial = paint._wash
-	var grass: Rect2i = TerrainTiles.TILES[0]["top"]
-	var road: Rect2i = TerrainTiles.TILES[2]["top"]
-	wash.set_shader_parameter("detail_on", true)
-	wash.set_shader_parameter("detail_atlas", sheet)
-	wash.set_shader_parameter("detail_grass_rect", Vector4i(grass.position.x, grass.position.y, grass.size.x, grass.size.y))
-	wash.set_shader_parameter("detail_road_rect", Vector4i(road.position.x, road.position.y, road.size.x, road.size.y))
-	wash.set_shader_parameter("detail_grass_mean", _mean_luma(img, grass))
-	wash.set_shader_parameter("detail_road_mean", _mean_luma(img, road))
-
-
-## The tiles picked in the "Tile picker" tool over the pack's defaults: auto-tiled ground and road, and the cliff sides.
-## A surface not picked keeps the plain pattern. `TILE_PICKS` reads another file (tests).
-func _apply_picks(paint: Node, road_cells: Array) -> void:
-	var path := OS.get_environment("TILE_PICKS")
-	var cfg := ConfigFile.new()
-	if cfg.load(TilePicker.CFG if path.is_empty() else path) != OK:
-		return
-	var wash: ShaderMaterial = paint._wash
-	var tone: Color = wash.get_shader_parameter("ground_color")
-	var ground := "grass" if tone.is_equal_approx(GroundPaint.WASH_GRASS) else ("stone" if tone.is_equal_approx(GroundPaint.WASH_STONE) else "dry")
-	var tiles: Array = []
-	var extras: Array = []
-	tiles.resize(26)
-	tiles.fill(Vector2i.ZERO)
-	extras.resize(16)
-	extras.fill(Vector2i.ZERO)
-	var counts := Vector2i.ZERO
-	var means := Vector2(0.5, 0.5)
-	for set_index in 2:
-		var id: String = [ground, "road"][set_index]
-		var picked: Array = cfg.get_value(id, "tiles", [])
-		var sheet := _picked_sheet(cfg, id)
-		if picked.size() != 13 or sheet == null:
-			continue
-		var extra: Array = cfg.get_value(id, "extra", [])
-		extra = extra.slice(0, 8)
-		for i in 13:
-			tiles[set_index * 13 + i] = picked[i]
-		for i in extra.size():
-			extras[set_index * 8 + i] = extra[i]
-		counts[set_index] = extra.size()
-		means[set_index] = _mean_luma(sheet.get_image(), Rect2i(picked[0], Vector2i.ONE))
-		wash.set_shader_parameter("auto_%s_atlas" % ["ground", "road"][set_index], sheet)
-		wash.set_shader_parameter("auto_%s_on" % ["ground", "road"][set_index], true)
-	wash.set_shader_parameter("auto_tiles", tiles)
-	wash.set_shader_parameter("auto_extra", extras)
-	wash.set_shader_parameter("auto_extra_count", counts)
-	wash.set_shader_parameter("auto_mean", means)
-	wash.set_shader_parameter("auto_mask", ImageTexture.create_from_image(ground_mask(grid, road_cells)))
-	var lib: MeshLibrary = stage.terrain.mesh_library
-	for item in lib.get_item_list():
-		var mat := (lib.get_item_mesh(item) as Mesh).surface_get_material(0) as ShaderMaterial
-		if mat == null:
-			continue
-		var stone := (mat.get_shader_parameter("detail_color") as Color).is_equal_approx(GroundPaint.WASH_SIDE_STONE)
-		var id := "stone_side" if stone else "earth_side"
-		var rect: Rect2i = cfg.get_value(id, "rect", Rect2i())
-		var sheet := _picked_sheet(cfg, id)
-		if rect.size == Vector2i.ZERO or sheet == null:
-			continue
-		mat.set_shader_parameter("side_atlas", sheet)
-		mat.set_shader_parameter("side_rect", Vector4i(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
-		mat.set_shader_parameter("side_mean", _mean_luma(sheet.get_image(), rect))
-		mat.set_shader_parameter("side_own_atlas", true)
-
-
-func _picked_sheet(cfg: ConfigFile, id: String) -> Texture2D:
-	var path := String(cfg.get_value(id, "sheet", ""))
-	if path.is_empty():
-		return null
-	if not ResourceLoader.exists(path):
-		push_error("model preview: the picked sheet is gone: %s; pick %s again" % [path, id])
-		return null
-	return load(path) as Texture2D
-
-
-## One byte per map cell: which of the eight neighbours is the same surface (on the map, not a wall, road beside road or
-## ground beside ground, the same height).
-static func ground_mask(map_grid: Grid, road_cells: Array) -> Image:
-	var size := Vector2i.ONE
-	for c: Vector2i in map_grid.heights:
-		size = size.max(c + Vector2i.ONE)
-	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
-	var around: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0),
-		Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
-	for c: Vector2i in map_grid.heights:
-		if c.x < 0 or c.y < 0:
-			continue
-		var bits := 0
-		for i in around.size():
-			var n := c + around[i]
-			if map_grid.heights.has(n) and not map_grid.walls.has(n) and road_cells.has(n) == road_cells.has(c) and map_grid.height_at(n) == map_grid.height_at(c):
-				bits |= 1 << i
-		img.set_pixel(c.x, c.y, Color8(bits, 0, 0))
-	return img
-
-
-## Green copies of every prop's drawn meshes in the stage's unit mask, so the ink pass can tell props from terrain (units
-## are already marked, by their red copy). The watercolor pass reads only the mask's red, so green changes nothing there.
-var _green: StandardMaterial3D
-
-func _mark_props() -> void:
-	if _green == null:
-		_green = StandardMaterial3D.new()
-		_green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_green.albedo_color = Color.GREEN
-		_green.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for prop in stage.find_children("*", "Node3D", true, false):
-		if not (prop.get("_model_root") is Node3D):
-			continue
-		for mi: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh == null or mi.layers == Stage3D.MASK_LAYER_BIT or mi.has_meta(&"marked") or not mi.is_visible_in_tree():
-				continue
-			mi.set_meta(&"marked", true)
-			var copy := MeshInstance3D.new()
-			copy.mesh = mi.mesh
-			copy.material_override = _green
-			copy.layers = Stage3D.MASK_LAYER_BIT
-			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.add_child(copy)
-
-
 ## A labelled slider; `text` makes the label from the value, `store` keeps it.
 func _slider(box: Control, value: int, lo: int, hi: int, step: int, text: Callable, store: Callable) -> void:
 	var label := _plain("")
@@ -465,8 +323,6 @@ func _size_slider(box: Control, title: String, value: int, store: Callable, zero
 func _apply_shader_parts() -> void:
 	if stage == null or stage._ps1_mat == null:
 		return
-	stage._rig.rotation_degrees.x = -camera_tilt
-	stage._snap_camera()
 	var mat: ShaderMaterial = stage._ps1_mat
 	var dither := not shader_off.has("dither")
 	mat.set_shader_parameter("palette_on", not shader_off.has("palette"))
@@ -493,27 +349,12 @@ func _apply_shader_parts() -> void:
 		var mat_ink := ink.material_override as ShaderMaterial
 		var by_kind := stage._mask_vp != null
 		if by_kind:
-			_mark_props()
 			mat_ink.set_shader_parameter("unit_mask", stage._mask_vp.get_texture())
 			mat_ink.set_shader_parameter("tile_px", float(line_tiles))
 			mat_ink.set_shader_parameter("prop_px", float(line_props))
 			mat_ink.set_shader_parameter("unit_px", float(line_units))
 		mat_ink.set_shader_parameter("by_kind", by_kind)
-		# Tile effects carry no outline (owner): in their room, nothing above the flat ground takes the ground's lines.
-		mat_ink.set_shader_parameter("effect_floor", Stage3D.cell_to_world(Vector2i.ZERO, 0).y + 0.04 if not _effect_tags.is_empty() else 1000000.0)
 
-
-## Mean linear luminance of a rect of 16 px tiles: the shaders scale each texel by its luminance over this, so the
-## painted colour stays the average and the tile adds only its light and dark.
-static func _mean_luma(img: Image, r: Rect2i) -> float:
-	var sum := 0.0
-	var n := 0
-	for y in range(r.position.y * 16, r.end.y * 16):
-		for x in range(r.position.x * 16, r.end.x * 16):
-			var c := img.get_pixel(x, y).srgb_to_linear()
-			sum += c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
-			n += 1
-	return maxf(sum / maxi(n, 1), 0.001)
 
 
 ## The walkable tile nearest the middle with room round it for the walk's square, whichever way the model faces;
@@ -773,166 +614,33 @@ func _show(path: String) -> void:
 	_rest()
 
 
-## A battle unit made by the stage (its sheet, frames and mask copy, as in battle), then moved into `model`, so the preview's
-## motions carry it as they carry a 3D model. The stage's own holder and blob stay behind, hidden.
+## A battle unit made by the stage (its outlined sheet, lean and mask copy, as in a fight), its pose node moved into `model`,
+## so the preview's motions carry it as they carry a 3D model. The stage's own holder and blob stay behind, hidden.
 func _show_sprite(unit_name: String) -> void:
 	var data := load("res://data/units/%s.tres" % unit_name)
 	if data == null:
 		push_error("model preview: no unit data for " + unit_name)
 		return
-	_sheet_name = ""
 	unit = Unit.new(data, Unit.Side.PLAYER, home_cell)
 	unit.height = grid.height_at(home_cell)
 	stage.add_unit(unit)
-	var holder: Node3D = stage._holders[unit]
+	var holder: Node3D = stage.holder_of(unit)
 	holder.visible = false
 	model = Node3D.new()
 	figure.add_child(model)
-	var sprite := stage.sprite_of(unit)
-	var parts: Array = [sprite]
-	var textures: Array = []
-	if sprite.region_enabled:   # a unit with a sheet (the others are a plain placeholder blob)
-		textures = _outlined(sprite.texture)
-		sprite.texture = textures[0]
-		# Only the preview sets the frame. With the stage writing its own too (the 32 px grid, on this 34 px sheet), a wrong
-		# slice of the sheet showed for one drawn frame at every switch: a flicker. Without its sheet name it leaves it alone.
-		_sheet_name = String(stage._file_names[unit])
-		stage._file_names[unit] = ""
-		_rim = sprite.duplicate(0) as Sprite3D   # same size, billboard and layer
-		for child in _rim.get_children():
-			_rim.remove_child(child)
-			child.free()
-		_rim.texture = textures[1]
-		_rim.shaded = false
-		parts.append(_rim)
-	if stage._proxies.has(unit):
-		if sprite.region_enabled:
-			(stage._proxies[unit] as Sprite3D).texture = stage._silhouette(textures[2])
-		parts.append(stage._proxies[unit])
-	for part: Node3D in parts:
-		if part.get_parent() != null:
-			part.get_parent().remove_child(part)
-		model.add_child(part)
+	var pose: Node3D = stage._poses[unit]
+	holder.remove_child(pose)
+	model.add_child(pose)
 	_rest()
 
 
-const OUTLINED_FRAME := UnitSprites.FRAME + 2   # a frame with room for the outline on every side
-var _outlined_sheets := {}   # the game's sheet -> [the art in 34 px frames, the outline alone, both (for the mask)]
-var _rim: Sprite3D           # the outline of the sprite on show, drawn beside it
-const EFFECTS_ROOM := "effects"
-## Every ground effect stage_3d.gd draws (SURFACE_LOOK), in rows of EFFECT_COLUMNS, each a 2x2 patch a tile apart.
-const EFFECTS: Array[StringName] = [&"water", &"fire", &"oil", &"ice", &"smoke", &"brambles",
-	&"rubble", &"crystal", &"grove", &"light", &"stone", &"raised",
-	&"tremor", &"fault", &"worked", &"knock", &"tunnel", &"shove"]
-const EFFECT_COLUMNS := 6
-const EFFECTS_ROOM_DIST := 32.0
-var _effect_names: Control                # the name tags, on the UI so the low-res pass leaves them readable
-var _effect_tags: Array[Dictionary] = []  # {label, at: the world point it hangs over}
-var _sheet_name := ""        # the unit whose sheet frames the preview picks; "" = no sheet
-
-
-## A white line one art pixel wide round every figure, as thick as its own line art (owner, 2026-11-26). It is a picture of
-## its own, drawn unlit by a second sprite, so it stays full white while the art takes the light. The two share no pixel.
-func _outlined(sheet: Texture2D) -> Array:
-	if _outlined_sheets.has(sheet):
-		return _outlined_sheets[sheet]
-	var src := sheet.get_image()
-	if src.is_compressed():
-		src.decompress()
-	src.convert(Image.FORMAT_RGBA8)
-	var parts := outline_sheet(src)
-	var both: Image = parts[1].duplicate()
-	both.blend_rect(parts[0], Rect2i(Vector2i.ZERO, both.get_size()), Vector2i.ZERO)
-	var textures := [ImageTexture.create_from_image(parts[0]), ImageTexture.create_from_image(parts[1]), ImageTexture.create_from_image(both)]
-	_outlined_sheets[sheet] = textures
-	return textures
-
-
-## [art, outline]: each 32 px frame of `src` in a 34 px one, and apart from it every clear pixel beside a drawn one (not
-## diagonally) in white.
-static func outline_sheet(src: Image) -> Array[Image]:
-	var f := UnitSprites.FRAME
-	var count := src.get_size() / f
-	var art := Image.create_empty(count.x * OUTLINED_FRAME, count.y * OUTLINED_FRAME, false, Image.FORMAT_RGBA8)
-	var rim := Image.create_empty(art.get_width(), art.get_height(), false, Image.FORMAT_RGBA8)
-	for fy in count.y:
-		for fx in count.x:
-			var frame := src.get_region(Rect2i(fx * f, fy * f, f, f))   # on its own: a neighbour frame must not outline into this one
-			var at := Vector2i(fx, fy) * OUTLINED_FRAME + Vector2i.ONE
-			art.blit_rect(frame, Rect2i(0, 0, f, f), at)
-			for y in range(-1, f + 1):
-				for x in range(-1, f + 1):
-					if _drawn(frame, x, y):
-						continue
-					if _drawn(frame, x - 1, y) or _drawn(frame, x + 1, y) or _drawn(frame, x, y - 1) or _drawn(frame, x, y + 1):
-						rim.set_pixel(at.x + x, at.y + y, Color.WHITE)
-	return [art, rim]
-
-
-static func _drawn(frame: Image, x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < frame.get_width() and y < frame.get_height() and frame.get_pixel(x, y).a > 0.5
-
-
-## Which of the sheet's four rows shows a unit heading `facing` to a camera looking along `cam_forward` (both world x/z). The
-## battle only shows front and back (unit_sprites.gd row_for); the camera here is square to the grid, so all four match.
-static func row_of(facing: Vector2, cam_forward: Vector2) -> int:
-	var right := Vector2(-cam_forward.y, cam_forward.x)   # screen right
-	var degrees := rad_to_deg(atan2(facing.dot(right), facing.dot(-cam_forward)))   # 0 = toward the camera, 90 = screen right
-	return [UnitSprites.Row.FRONT, UnitSprites.Row.RIGHT, UnitSprites.Row.BACK, UnitSprites.Row.LEFT][posmod(roundi(degrees / 90.0), 4)]
-
-
-## Picked each frame, in place of the stage's choice: the row above and the walk frame, on the outlined sheet's 34 px grid.
-func _frame_outlined_sprite() -> void:
-	if unit == null or stage == null or _sheet_name.is_empty() or not stage._facing.has(unit):
-		return
-	var sprite := stage.sprite_of(unit)
-	_lean([sprite, _rim, stage._proxies.get(unit)])
-	var cam := stage.camera.global_transform.basis
-	var row := row_of(stage._facing[unit], Vector2(-cam.z.x, -cam.z.z).normalized())
-	var picked := UnitSprites.frame_rect(_sheet_name, row, stage._step_frame[unit])
-	var region := Rect2(picked.position / UnitSprites.FRAME * OUTLINED_FRAME, Vector2.ONE * OUTLINED_FRAME)
-	for part: Sprite3D in [sprite, _rim, stage._proxies.get(unit)]:
-		if is_instance_valid(part):
-			part.region_rect = region
-
-
-## How far a sprite leans back, in degrees, for a camera `tilt`: upright at the lowest view, only a slight lean at the usual
-## one so the shadow shows, and facing the camera at the full tilt, as a top-down view. It is the tilt times the way from the
-## lowest tilt to the highest.
-static func lean_of(tilt: float) -> float:
-	return tilt * clampf(inverse_lerp(TILT_MIN, TILT_MAX, tilt), 0.0, 1.0)
-
-
-## How far forward, toward the camera, a sprite's picture (not its shadow, owner) is drawn from the tile's middle, in tiles: none at the lowest
-## view, up to SLIDE_MAX (just inside the front edge) at the full tilt, so a tall figure reaches less over the tile behind
-## (owner, 2026-11-27). The picture only: the unit stands where it did.
-const SLIDE_MAX := 0.45
-static func slide_of(tilt: float) -> float:
-	return SLIDE_MAX * clampf(inverse_lerp(TILT_MIN, TILT_MAX, tilt), 0.0, 1.0)
-
-
-## The sprite, its outline and its mask turned to the camera's side, leaned by lean_of about the feet and slid by slide_of.
-func _lean(parts: Array) -> void:
-	var lean := deg_to_rad(lean_of(camera_tilt))
-	var yaw := deg_to_rad(stage.yaw_degrees) - figure.rotation.y   # local to the figure, which turns with the unit's facing
-	# Toward the camera, in the figure's space, which the zoom also scales.
-	var slide := Vector3(sin(yaw), 0.0, cos(yaw)) * (slide_of(camera_tilt) / figure.scale.x)
-	for part: Sprite3D in parts:
-		if is_instance_valid(part):
-			part.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-			# Just over the blob shadow: from the ground itself, the leaning art's lowest rows lay under it and showed through.
-			part.position = slide + Vector3(0.0, Stage3D.BLOB_LIFT + 0.01, 0.0)
-			part.offset = Vector2(0.0, UnitSprites.FRAME * 0.5)
-			part.rotation = Vector3(-lean, yaw, 0.0)
-
-
-## Which way the sprite looks and which walk frame it shows (stage_3d.gd picks the sheet's front or back from the camera).
+## Which way the sprite looks and which walk frame it shows (the stage picks the sheet's row from the camera).
 func _sprite_pose(dir: Vector3, frame := UnitSprites.IDLE_FRAME) -> void:
 	if unit == null:
 		return
 	stage._facing[unit] = Vector2(dir.x, dir.z).normalized()
 	stage._step_frame[unit] = frame
-	_frame_outlined_sprite()
+	stage._apply_frame(unit)
 
 
 ## The watercolor pass (gbc_watercolor.gdshader) repaints everything not in the stage's unit mask, so a model without a copy
@@ -959,11 +667,6 @@ func _mask_red() -> StandardMaterial3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Repeats too, so holding a key glides the tilt.
-	if event is InputEventKey and event.pressed and event.keycode in [KEY_W, KEY_S]:
-		camera_tilt = clampi(camera_tilt + (TILT_KEY_STEP if event.keycode == KEY_W else -TILT_KEY_STEP), TILT_MIN, TILT_MAX)
-		_apply_shader_parts()
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_LEFT:

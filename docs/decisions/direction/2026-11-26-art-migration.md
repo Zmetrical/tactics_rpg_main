@@ -41,6 +41,6 @@ Owner: use a grass block from the Adventure Begins pack, with proper auto-tiling
 tile from four 8 px quarters, so 13 tiles (middle, 4 edges, 4 outer corners, 4 inner corners, plus optional flower middles) cover
 every shape; an edge is any neighbour that is not grass at the same height. The owner picks the tiles by clicking them in
 the preview's "Tools" container, "Tile picker" tab (owner; it replaced a scene of its own, the same day; the licence: no AI tool
-looks at the sheet), which writes `scripts/tools/tile_picks.cfg`. Surfaces (all of them): grass, dry ground, stone ground and road
+looks at the sheet), which writes `data/run/tile_picks.cfg`. Surfaces (all of them): grass, dry ground, stone ground and road
 (auto-tiled), earth and stone cliff sides (a dragged rect). Water is not pickable yet.
 Colour: the painted colour with the tiles' light and dark by default; The tiles' own colours were an option for a short while; removed (owner: "always off").

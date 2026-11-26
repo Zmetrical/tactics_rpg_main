@@ -84,13 +84,13 @@ const PLAYER_UNITS: Array[String] = [
 ]
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const BuildPlan = preload("res://scripts/run/build_plan.gd")
-const DANGER_KEY := KEY_W   # held: every enemy attack tile (owner, 2026-11-19: moved off V, now a skill key)
+const DANGER_KEY := KEY_V   # held: every enemy attack tile (owner, 2026-11-27: W tilts the camera now)
 const HL_OPPORTUNITY := Color(1.0, 0.85, 0.2, 0.5)   # gold: a scene object this unit can use
-const HL_REACH := Color(0.2, 0.5, 1.0, 0.35)    # blue: where the current unit can walk
-const HL_REACH_ALPHA: Array[float] = [0.5, 0.5, 0.35]   # its strength by the AP the walk costs
+const HL_REACH := Color(0.2, 0.5, 1.0, 0.85)    # blue: where the current unit can walk. Near solid, or over grass the paper pass reads it yellow-green (owner, 2026-11-27)
+const HL_REACH_ALPHA: Array[float] = [0.95, 0.95, 0.85]   # its strength by the AP the walk costs
 const WALK_MAX_AP := 2.0   # the most one click can spend on a walk; further tiles take a second click
-const HL_MOVE_RANGE := Color(0.2, 0.5, 1.0, 0.5)   # blue: where Dash or Jump can land
-const HL_MOVE_TARGET := Color(0.1, 0.35, 1.0, 0.85)   # deep blue: the Dash or Jump tile under the cursor
+const HL_MOVE_RANGE := Color(0.2, 0.5, 1.0, 0.9)   # blue: where Dash or Jump can land
+const HL_MOVE_TARGET := Color(0.1, 0.35, 1.0, 1.0)   # deep blue: the Dash or Jump tile under the cursor
 const HL_RANGE := Color(0.9, 0.12, 0.12, 0.55)    # red: ability range. Alpha blends with the yellow-green ground, so keep it strong or it reads orange.
 const HL_AREA := Color(0.75, 0.0, 0.05, 0.85)    # deep red: the tiles the attack will hit
 const HL_PULSE := Color(1.0, 0.45, 0.05, 0.4)   # light orange: a Firebrand orb's next Pulse lands here (the number on the orb counts it down)
@@ -581,7 +581,7 @@ func _center_on(u: Unit) -> void:
 		return
 	stage.set_camera_home(stage.holder_of(u).global_position, not _busy(), CENTER_CAMERA_TIME)
 
-## While aiming, frame the current unit and the unit under the cursor (or the picked target) together.
+## Frames the current unit and the picked target together. Not on hover: the moving camera slid the hover to the next tile.
 ## The face-off: while a target is picked, the pair is framed this many pixels above the centre, room for the decision panel.
 const FACE_OFF_LIFT_PX := 120.0
 
@@ -679,6 +679,12 @@ func _forecast_rows(cur: Unit, a: Ability, cell: Vector2i) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for row: Dictionary in battle.preview(cur, a, cell):
 		rows.append(AttackForecast.build(cur, row["unit"], a, int(row["mode"]), battle.units))
+	var behind := _unit_at(cell)   # blocked: still shown, so the shot can be confirmed knowingly
+	if rows.is_empty() and behind != null and behind.side != cur.side and battle.blocked_shot(cur, a, cell) != Battle.NO_STOP:
+		var shut := AttackForecast.build(cur, behind, a, Rules.Mode.NORMAL, battle.units)
+		shut.merge({"chance_label": "Blocked", "chance_text": "Blocked: the shot hits what is in the way", "need": -1, "hit": 0,
+				"dmg": 0, "dmg_min": 0, "dmg_max": 0, "note": "No damage"}, true)
+		rows.append(shut)
 	return rows
 
 ## The aiming session for the spell being targeted, created on demand and dropped when targeting ends.
@@ -783,7 +789,7 @@ static func _tier_for_key(keycode: int) -> int:
 			return 3
 	return 0
 
-## Tile / Unit lock for charged casts. The forecast box's TILE / UNIT buttons and the L key both land here, while
+## Tile / Unit lock for charged casts. The forecast box's TILE / UNIT buttons and the Z key both land here, while
 ## aiming and while the target panel is open (then the pending cast is switched too, nothing is re-aimed).
 func _set_lock_mode(on_unit: bool) -> void:
 	if on_unit and _confirming() and _unit_at(_pending_cell) == null:
@@ -1052,6 +1058,8 @@ func _open_confirm(cur: Unit, a: Ability, cell: Vector2i, rows: Array[Dictionary
 	var primary: Unit = built["primary"]
 	var forecast: Dictionary = built["forecast"]
 	hud.begin_confirm(primary, cell, forecast)
+	hover_cell = cell
+	stage.set_hover_cell(cell)
 	# The face-off, step 4: an area's other targets show what the hit takes off each, over their sprites.
 	var ghosts: Array = []
 	for r: Dictionary in rows:
@@ -1082,6 +1090,8 @@ func _update_aim_preview() -> void:
 	hud.show_aim_preview(_forecast_at(cur, a, hover_cell, rows, Battle.skill_tier(a))["forecast"])
 
 func _on_confirm_cancelled() -> void:
+	hover_cell = _mouse_cell()   # the hover was held on the pick; the mouse may be elsewhere
+	stage.set_hover_cell(hover_cell)
 	director.clear_rolls()
 	stage.set_ghost_labels([])
 	_push_lock_mode()
@@ -1090,7 +1100,7 @@ func _on_confirm_cancelled() -> void:
 		_pending_session.back()
 		_pending_session = null
 	_update_highlights()
-	_frame_aim(_unit_at(hover_cell))
+	stage.camera_release(AIM_CAMERA_TIME)   # back out of the face-off framing
 	_update_roll_hints()   # nothing else redraws them: the battle state and the hovered tile haven't changed
 	_update_aim_preview.call_deferred()   # back to aiming over the same unit: its preview, after the confirm panel closed
 
@@ -1236,7 +1246,7 @@ func undo_move() -> bool:
 	return true
 
 func _is_equipment_key(event: InputEvent) -> bool:
-	return event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I
+	return event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B
 
 ## Opens the equipment window for `unit` (null = whoever's turn it is). The unit whose turn it is can be edited
 ## while idle, paying AP; enemies, and your other units, are a read-only preview, since a move spends the mover's AP.
@@ -1322,9 +1332,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_danger_held = event.pressed
 		_update_highlights()
 		return
-	if event is InputEventKey and event.keycode == KEY_ALT and not event.echo:
-		hud.show_card_rules(event.pressed)   # the skill card beside the unit: compact, Alt held = its full rules
-		return
 	if _aim_tier_key(event):   # 1 2 3 while a tiered spell is aimed: its tier, before they are weapon keys
 		get_viewport().set_input_as_handled()
 		return
@@ -1341,7 +1348,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var aiming: bool = hud.state == BattleUIScript.State.TARGET_SELECT
 	if event is InputEventMouseMotion:
 		var c := _mouse_cell()
-		if c != hover_cell:
+		# While a pick waits for Confirm, the hover stays on it (owner, 2026-11-27): the marker, the cards and the hints do
+		# not wander off with the mouse. Clicks still read where the mouse is.
+		if c != hover_cell and not _confirming():
 			hover_cell = c
 			if aiming and _session() != null:
 				spell_session.hover(c)
@@ -1352,8 +1361,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_roll_hints()
 			stage.set_hover_cell(c)
 			_update_move_arrow()
-			if aiming:
-				_frame_aim(_unit_at(c))
 			_update_aim_preview()
 	elif event is InputEventMouseButton and event.pressed:
 		var clicked := _unit_at(_mouse_cell())
@@ -1372,9 +1379,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					battle.handle_cell_click(_mouse_cell(), lock_on_unit)
 				_update_move_preview()
 	elif event is InputEventKey and event.pressed and not event.echo and aiming and _player_turn():
-		if event.keycode == KEY_L:
+		if event.keycode == KEY_Z:
 			_set_lock_mode(not lock_on_unit)   # same as the TILE / UNIT buttons on the forecast box
-		elif event.keycode == KEY_K and battle.current != null:
+		elif event.keycode == KEY_X and battle.current != null:
 			_set_wind(not WeaponVariants.wind_on(battle.current))   # same as the WIND button
 	elif event.is_action_pressed("ui_accept") and aiming and _player_turn() and _session() != null:
 		# Enter skips an optional aim step (the pivot, a fork).
@@ -1460,12 +1467,29 @@ func _update_highlights() -> void:
 	_highlights_queued = true
 	_rebuild_highlights.call_deferred()
 
+## The flight of the shot being aimed or confirmed, cut where something blocks it (stage_3d.gd set_shot_path).
+func _update_shot_path() -> void:
+	var cur := battle.current if battle != null else null
+	var a: Ability = battle.targeting_ability if battle != null and battle.state == Battle.State.TARGETING else null
+	var cell := _pending_cell if cur != null and _confirming() else hover_cell
+	if cur == null or a == null or _busy() or not _player_turn() or not Battle.flies(a) or cell == cur.cell \
+			or not grid.has_tile(cell) or not Rules.legal_aim(cur, a, cur.cell, cell):
+		stage.set_shot_path(Vector3.ZERO, Vector3.ZERO, false)
+		return
+	var from := stage.unit_head(cur)
+	var target := _unit_at(cell)
+	var to := stage.unit_head(target) if target != null else stage.cell_top(cell) + Vector3(0.0, 0.4, 0.0)
+	var stop := battle.blocked_shot(cur, a, cell)
+	var straight: bool = Rules.form_of(cur, a).get("shape", &"") in [&"line", &"first"]
+	stage.set_shot_path(from, to, not straight, Vector3.INF if stop == Battle.NO_STOP else stage.cell_top(stop))
+
 ## Colours: blue reachable, red range, deep red hit, yellow current.
 ## Later entries win when two layers cover one cell.
 func _rebuild_highlights() -> void:
 	_highlights_queued = false
 	if stage == null or grid == null:
 		return
+	_update_shot_path()
 	if _busy():   # an animation is playing: only what is about to land stays painted (charges, Tremor sequences)
 		var pending := {}
 		if battle != null:

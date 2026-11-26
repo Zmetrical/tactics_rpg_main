@@ -176,10 +176,13 @@ void fragment() {
 	vec3 cell_mask = use_unit_mask ? textureLod(unit_mask, uv, 0.0).rgb : vec3(0.0);
 	if (cell_mask.r > 0.5 && cell_mask.g < 0.5) {
 		col = figure_wash(textureLod(screen_tex, uv, 0.0).rgb, world_cell);   // a red mask: a figurine, at the wash's pixel size
-	} else if (use_unit_mask && (textureLod(unit_mask, suv, 0.0).g > 0.5 && textureLod(unit_mask, suv, 0.0).r > 0.5
-			|| cell_mask.r > 0.5 && cell_mask.g > 0.5)) {   // white only: raw pixels beside a figurine showed as a lime fringe
-		col = textureLod(screen_tex, suv, 0.0).rgb;   // a unit, or a cell whose sample would leak a unit's colour around it
+	} else if (use_unit_mask && textureLod(unit_mask, suv, 0.0).g > 0.5 && textureLod(unit_mask, suv, 0.0).r > 0.5) {
+		col = textureLod(screen_tex, suv, 0.0).rgb;   // a unit (a white mask)
 		col = mix(vec3(dot(col, LUMA)), col, unit_saturation);
+	} else if (use_unit_mask && cell_mask.r > 0.5 && cell_mask.g > 0.5) {
+		// Ground beside a unit: its own pixel, washed. The cell's sample would leak the unit's colour round it, and left raw it
+		// showed as a lime fringe.
+		col = wash(textureLod(screen_tex, suv, 0.0).rgb, world_cell);
 	} else {
 		float tilt = tilt_blur_px > 0.0 ? smoothstep(0.0, tilt_falloff, max(abs(SCREEN_UV.y - tilt_center) - tilt_half, 0.0)) : 0.0;
 		col = wash(tilt_sample(screen_tex, uv, SCREEN_PIXEL_SIZE, tilt), world_cell);

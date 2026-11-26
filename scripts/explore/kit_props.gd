@@ -29,6 +29,11 @@ const ROAD_BRIDGE := "res://art/kit/props/road_bridge/road_bridge.gltf"   # the 
 const PIECE_SCALE := 0.6   # the piece_scale the assembly pieces were measured and built at
 
 
+## The art-migration look: these props, and the pack's ground and cliff patterns (kit_ground.gd). On in the game (owner,
+## 2026-11-27); the model preview's "Pack tiles" switch turns it off to compare.
+static var enabled := true
+
+
 ## The kit model that replaces a Synty model file, or "".
 static func kit_for(model_path: String) -> String:
 	var file := model_path.get_file()
@@ -44,6 +49,8 @@ static func kit_for(model_path: String) -> String:
 ## hang under the prop's own model node, so the see-through fade in front of units reaches them. Returns how many props
 ## were swapped. A prop with any model missing keeps its Synty one.
 static func swap(root: Node) -> int:
+	if not enabled:
+		return 0
 	var swapped := 0
 	var props: Array[Node] = [root]
 	props.append_array(root.find_children("*", "Node3D", true, false))
@@ -75,24 +82,59 @@ static func swap(root: Node) -> int:
 		kit.name = "Kit"
 		kit.transform = host.transform.affine_inverse()   # the parts are in prop space, whatever the Synty model's scale
 		host.add_child(kit)
-		for p: Array in parts:
-			var node := (load(String(p[0])) as PackedScene).instantiate() as Node3D
-			node.transform = p[1]
-			kit.add_child(node)
-		_prepare(kit)
+		var drawn_as := MeshInstance3D.new()
+		drawn_as.mesh = merged(parts)
+		for i in drawn_as.mesh.get_surface_count():   # as overrides: synty_prop.gd set_ghost only fades those
+			drawn_as.set_surface_override_material(i, drawn_as.mesh.surface_get_material(i))
+		kit.add_child(drawn_as)
 		swapped += 1
 	return swapped
 
 
-## Crisp texels, cut-out cards drawn from both sides, and the materials as surface overrides: synty_prop.gd set_ghost only
-## fades those.
-static func _prepare(kit: Node3D) -> void:
-	for mi: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
-		for s in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(s) as BaseMaterial3D
-			if m != null:
-				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				m.alpha_scissor_threshold = 0.5
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
-				mi.set_surface_override_material(s, m)
+static var _merged := {}   # the parts of a prop -> its one mesh, shared by every prop made of the same parts
+
+
+## The parts ([kit path, transform]) as one mesh, a surface per texture. The kit models hold every cube as its own mesh (5 to
+## 50 a prop), which cost a scene thousands of draw calls (owner, 2026-11-27: "how optimized are the model props"); merged
+## here at load, so the model files stay as Blockbench exports them.
+static func merged(parts: Array) -> ArrayMesh:
+	var key := str(parts)
+	if _merged.has(key):
+		return _merged[key]
+	var tools := {}   # material -> SurfaceTool
+	for p: Array in parts:
+		var root := (load(String(p[0])) as PackedScene).instantiate() as Node3D
+		var meshes := root.find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D:
+			meshes.append(root)
+		for mi: MeshInstance3D in meshes:
+			var xf := Transform3D.IDENTITY   # of the mesh inside the part
+			var node: Node3D = mi
+			while node != root:
+				xf = node.transform * xf
+				node = node.get_parent() as Node3D
+			for i in mi.mesh.get_surface_count():
+				var material := mi.get_active_material(i)
+				if not tools.has(material):
+					var tool := SurfaceTool.new()
+					tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+					tools[material] = tool
+				(tools[material] as SurfaceTool).append_from(mi.mesh, i, (p[1] as Transform3D) * xf)
+		root.free()
+	var mesh := ArrayMesh.new()
+	for material: Material in tools:
+		_prepare(material as BaseMaterial3D)
+		(tools[material] as SurfaceTool).set_material(material)
+		(tools[material] as SurfaceTool).commit(mesh)
+	_merged[key] = mesh
+	return mesh
+
+
+## Crisp texels, and cut-out cards drawn from both sides.
+static func _prepare(m: BaseMaterial3D) -> void:
+	if m == null:
+		return
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED

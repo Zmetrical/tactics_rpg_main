@@ -245,9 +245,20 @@ func setup(camera: Camera3D, anchor_provider: Callable, half_width_world: float,
 		_active_panel.get_parent().add_child(_turn_tab)
 	_active_panel.side_mode = UnitPanelScript.SideMode.MAP_CENTER
 	_active_panel.map_center = map_center
+	# With a pair on screen each profile opens away from the other unit: the acting one from the picked or hovered target, the
+	# target's and the hover's from the acting one.
+	_active_panel.away_from = func() -> Vector3:
+		var other: Variant = _pending_subject if state == State.CONFIRM else _hover_subject()
+		var shown := _paired_attacker if _paired_attacker != null else _active
+		if other == null or (other is Unit and other == shown):
+			return Vector3.INF
+		return _anchor_provider.call(other)
 	for p: UnitPanelScript in [_hover.panel(), _target_panel.panel()]:
 		p.side_mode = UnitPanelScript.SideMode.OPPOSITE
 		p.opposite_of = _active_panel
+		p.away_from = func() -> Vector3:
+			var shown := _paired_attacker if _paired_attacker != null else _active
+			return _anchor_provider.call(shown) if shown != null else Vector3.INF
 
 ## Where the "X's turn" tab drops to: just under the turn order, which sits centred at the top.
 func turn_tab_top() -> float:
@@ -257,10 +268,6 @@ func turn_tab_top() -> float:
 ## The tab's log: exploring sends its messages and hover hints here too (ExploreHud.tab_log).
 func log_box() -> Control:
 	return _log
-
-## Alt held: the skill card beside the acting unit shows its full rules; let go: its compact top.
-func show_card_rules(on: bool) -> void:
-	_active_panel.set_card_full(on)
 
 func state_name() -> String:
 	return State.keys()[state]

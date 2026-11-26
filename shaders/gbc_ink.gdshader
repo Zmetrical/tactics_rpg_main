@@ -19,9 +19,11 @@ uniform float unit_px = 3.0;
 uniform vec4 tile_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 unit_ink : source_color = vec4(0.271, 0.231, 0.184, 1.0);   // the preview's backdrop brown
 uniform vec4 prop_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-// Debug (model_preview.gd, effects room): no lines on whatever stands above this world height (the tile effects on the flat
-// ground), and none round their feet. Off at 1e6.
-uniform float effect_floor = 1000000.0;
+// No lines on a ground effect (owner): where `effect_map` marks the cell, whatever stands above the cell's ground takes none,
+// and the ground keeps only its edges. One texel a cell: red = an effect, green = the height level.
+uniform bool use_effect_map = false;
+uniform sampler2D effect_map : filter_nearest, repeat_disable;
+uniform float level_step = 0.5;
 uniform float silhouette_threshold = 0.008;           // relative depth jump that counts as an outline
 uniform float ledge_depth = 2.5;                      // depth jump, in world units, up to which the colour check below applies
 uniform float color_threshold = 0.05;                 // scene colour difference that makes a short depth jump worth a line
@@ -120,12 +122,14 @@ void fragment() {
 		} else if (unit || prop) {
 			ALBEDO = unit ? unit_ink.rgb : prop_ink.rgb;
 			ALPHA = float(jump);   // the whole rim, whatever the colours behind it; no creases, which would fill a small figure with ink
-		} else if (effect_floor < 999999.0 && (INV_VIEW_MATRIX * vec4(vc, 1.0)).y > effect_floor) {
-			ALPHA = 0.0;
 		} else {
+			vec3 world = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
+			ivec2 at = ivec2(floor(world.xz + 0.5));
+			ivec2 size = textureSize(effect_map, 0);
+			vec2 e = use_effect_map && at.x >= 0 && at.y >= 0 && at.x < size.x && at.y < size.y ? texelFetch(effect_map, at, 0).rg : vec2(0.0);
 			ALBEDO = tile_ink.rgb;
-			if (effect_floor < 999999.0) {
-				ALPHA = sil;   // the ground keeps its edge, without the crease where an effect meets it
+			if (e.r > 0.5) {
+				ALPHA = world.y > floor(e.g * 255.0 + 0.5) * level_step + 0.04 ? 0.0 : sil;
 			}
 			// The line round a prop's foot goes too (a ground pixel beside a prop), or it would thicken the prop's rim.
 			if (textureLod(unit_mask, uv - vec2(px.x, 0.0), 0.0).g + textureLod(unit_mask, uv + vec2(px.x, 0.0), 0.0).g

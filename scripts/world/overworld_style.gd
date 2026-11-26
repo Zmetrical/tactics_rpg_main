@@ -200,10 +200,10 @@ static func bank_lip_color() -> Color:
 static func road_color() -> Color:
 	return TerrainTiles.TILES[2]["color"]
 ## A road the player can take: the battle's blue "where you can walk" highlight laid over the sand tile,
-## with the highlight's own alpha, the way the battle draws it.
+## at the strength the run map was drawn with.
 static func road_option_color() -> Color:
 	var hl: Color = BattleView.HL_REACH
-	return road_color().lerp(Color(hl.r, hl.g, hl.b), hl.a)
+	return road_color().lerp(Color(hl.r, hl.g, hl.b), 0.35)   # the run map keeps its own strength
 ## A road already walked: the palette's dark "spent" gray (the battle's movement-preview colour) over the sand.
 static func road_walked_color() -> Color:
 	return road_color().lerp(Palette.SPENT_PREVIEW, 0.6)

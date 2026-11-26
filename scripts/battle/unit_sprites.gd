@@ -90,8 +90,62 @@ static func body_height_px(file_name: String) -> int:
 	_body_px[key] = height
 	return height
 
-## Which Row shows a unit heading `facing` (world x/z direction) to a camera looking along `cam_forward`
-## (world x/z, normalised). Only the front and back rows are used: a unit heading away from the camera
-## shows its back, anything else shows its front. The sheet's left / right rows are ignored on purpose.
+## Which Row shows a unit heading `facing` (world x/z direction) to a camera looking along `cam_forward` (world x/z,
+## normalised). All four rows (owner, 2026-11-27): the camera is square to the grid, so front, back and the sides match.
 static func row_for(facing: Vector2, cam_forward: Vector2) -> int:
-	return Row.BACK if facing.dot(cam_forward) > 0.05 else Row.FRONT
+	var right := Vector2(-cam_forward.y, cam_forward.x)   # screen right
+	var degrees := rad_to_deg(atan2(facing.dot(right), facing.dot(-cam_forward)))   # 0 = toward the camera, 90 = screen right
+	return [Row.FRONT, Row.RIGHT, Row.BACK, Row.LEFT][posmod(roundi(degrees / 90.0), 4)]
+
+
+# --- The white outline -----------------------------------------------------------------------------------------------
+
+## A frame with room for the outline on every side.
+const OUTLINED_FRAME := FRAME + 2
+static var _outlined: Dictionary = {}   # sheet -> [the art in 34 px frames, the outline alone, both (for the unit mask)]
+
+
+## A white line one art pixel wide round every figure, as thick as its own line art (owner, 2026-11-26). It is a picture of
+## its own, drawn unlit by a second sprite, so it stays full white while the art takes the light. The two share no pixel.
+static func outlined(sheet: Texture2D) -> Array:
+	if _outlined.has(sheet):
+		return _outlined[sheet]
+	var src := sheet.get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var parts := outline_sheet(src)
+	var both: Image = parts[1].duplicate()
+	both.blend_rect(parts[0], Rect2i(Vector2i.ZERO, both.get_size()), Vector2i.ZERO)
+	var textures := [ImageTexture.create_from_image(parts[0]), ImageTexture.create_from_image(parts[1]), ImageTexture.create_from_image(both)]
+	_outlined[sheet] = textures
+	return textures
+
+
+## [art, outline]: each 32 px frame of `src` in a 34 px one, and apart from it every clear pixel beside a drawn one (not
+## diagonally) in white.
+static func outline_sheet(src: Image) -> Array[Image]:
+	var count := src.get_size() / FRAME
+	var art := Image.create_empty(count.x * OUTLINED_FRAME, count.y * OUTLINED_FRAME, false, Image.FORMAT_RGBA8)
+	var rim := Image.create_empty(art.get_width(), art.get_height(), false, Image.FORMAT_RGBA8)
+	for fy in count.y:
+		for fx in count.x:
+			var frame := src.get_region(Rect2i(fx * FRAME, fy * FRAME, FRAME, FRAME))   # alone: no outline into a neighbour
+			var at := Vector2i(fx, fy) * OUTLINED_FRAME + Vector2i.ONE
+			art.blit_rect(frame, Rect2i(0, 0, FRAME, FRAME), at)
+			for y in range(-1, FRAME):   # none under the feet: that is below the ground, where only the unit mask would see it
+				for x in range(-1, FRAME + 1):
+					if _drawn(frame, x, y):
+						continue
+					if _drawn(frame, x - 1, y) or _drawn(frame, x + 1, y) or _drawn(frame, x, y - 1) or _drawn(frame, x, y + 1):
+						rim.set_pixel(at.x + x, at.y + y, Color.WHITE)
+	return [art, rim]
+
+
+static func _drawn(frame: Image, x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < frame.get_width() and y < frame.get_height() and frame.get_pixel(x, y).a > 0.5
+
+
+## The rect of `rect`'s frame (on the 32 px grid) on an outlined sheet.
+static func outlined_rect(rect: Rect2) -> Rect2:
+	return Rect2(rect.position / FRAME * OUTLINED_FRAME, Vector2.ONE * OUTLINED_FRAME)

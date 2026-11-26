@@ -2,6 +2,8 @@ extends Node3D
 ## Paints the ground of an exploration location (docs/exploration/set_dressing_rules.md 7): one flat quad on every tile top, coloured from the region's
 ## palette (data/run/explore_regions.gd LOOK) with soft patches, a road tone on the road cells and a blend at its edge. One MultiMesh, per
 ## instance colour. The tile blocks underneath get the region's earth colour for their sides. Look only: the Grid is untouched.
+const KitGround = preload("res://scripts/explore/kit_ground.gd")
+const KitProps = preload("res://scripts/explore/kit_props.gd")
 const Regions = preload("res://data/run/explore_regions.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 
@@ -102,6 +104,8 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 		for s in mesh.get_surface_count():
 			mesh.surface_set_material(s, side)
 	_paint_water(grid, look, map_size)
+	if Stage3D.WATERCOLOR and KitProps.enabled:
+		KitGround.apply(stage, grid, _wash, road_cells, WASH_GRASS, WASH_STONE, WASH_SIDE_STONE)
 	_apply_light(stage, look, Regions.MOODS.get(mood, Regions.MOODS["noon"]))
 	# Depth precision for the far camera of a big scene, so the paint never fights the block tops.
 	stage.camera.near = 3.0
@@ -237,7 +241,7 @@ func _apply_light(stage: Stage3D, look: Dictionary, m: Dictionary) -> void:
 		sun.rotation_degrees = m["angle"]
 	if Stage3D.WATERCOLOR:
 		if we != null:
-			we.environment.background_color = Stage3D.PAPER_COLOR
+			we.environment.background_color = Stage3D.BACKDROP
 			we.environment.adjustment_enabled = false
 		if sun != null:
 			var height := maxf(-float(m["angle"].x), WASH_SUN_MIN_HEIGHT)

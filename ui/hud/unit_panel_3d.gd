@@ -103,6 +103,9 @@ var _fold_open := 1.0     # how much of the card shows, 0 to 1
 var _retiring := false   # the card is on its way out: nothing may interrupt that but feel_stop()
 var map_center := Callable()   # () -> Vector3, world position of the map centre
 var opposite_of: Control = null   # a UnitPanel3D
+## () -> Vector3, the other unit of the pair (Vector3.INF = none): the profile goes on the side away from it, so the two
+## profiles open outwards and never sit between the units (owner, 2026-11-27).
+var away_from := Callable()
 ## The layout rule's slot (docs/ui/spatial_ui.md 0, ui/spatial/panel_rig.gd): with a rig, this profile puts its diamond on
 ## that slot around the member, so it lines up with the run screen's centre panel and preview and never moves when they do.
 var _rig := Callable()
@@ -204,7 +207,7 @@ func show_card(tip: Dictionary) -> void:
 	var shown := tip.duplicate()
 	shown["display_only"] = true
 	shown["hints"] = []   # nothing here takes keys
-	shown["compact"] = true   # the top only, so the board stays in view; Alt opens the rest (set_card_full)
+	shown["compact"] = true   # the top only, so the board stays in view
 	_card = AbilityCard.new(shown)
 	_card.resized.connect(_fit_card)
 	_viewport.add_child(_card)
@@ -404,11 +407,6 @@ func _process(_delta: float) -> void:
 func _card_shown() -> int:
 	return roundi(_card.size.y * _fold_open) - CARD_TUCK if _card != null and _fold_open > 0.0 else 0
 
-## Alt held: the card's rules, tier pages and strip; let go: its compact top again.
-func set_card_full(on: bool) -> void:
-	if _card != null and _card.is_full() != on:
-		_card.set_compact(not on)
-
 func _apply_height() -> void:
 	var shown := maxi(_card_shown(), 0)
 	_height = H_BASE + shown	
@@ -542,6 +540,12 @@ func _place_on_rig() -> void:
 	position = Vector2(roundf(pos.x), roundf(pos.y))
 
 func _choose_side(p: Vector2) -> PanelSide:
+	if away_from.is_valid():
+		var other: Vector3 = away_from.call()
+		if other != Vector3.INF:
+			var dx: float = _camera.unproject_position(other).x - Stage3D.screen_slide.x - p.x
+			if absf(dx) > SIDE_HYSTERESIS:
+				return PanelSide.LEFT if dx > 0.0 else PanelSide.RIGHT
 	match side_mode:
 		SideMode.MAP_CENTER:
 			if map_center.is_valid():

@@ -29,6 +29,10 @@ uniform ivec4 detail_road_rect = ivec4(0, 0, 1, 1);
 uniform float detail_grass_mean = 0.5;   // linear luminance of the rect's tiles, measured once in model_preview.gd
 uniform float detail_road_mean = 0.5;
 uniform float detail_strength = 1.0;
+// Cells under a preview tile (stage_3d.gd set_highlights): drawn flat in the ground's colour, or the tile's tint took the pattern's light and dark and
+// the watercolor pass broke it into speckles. One texel a cell, red = flat.
+uniform bool use_flat_cells = false;
+uniform sampler2D flat_cells : filter_nearest, repeat_disable;
 
 // Auto-tiling (model_preview.gd, from the tiles picked in its "Tile picker" tool), one set for the ground and one for the road. Each tile
 // is four 8 px quarters; a quarter looks at its two sides and the corner between them and takes the same quarter of the middle, edge,
@@ -131,7 +135,14 @@ void fragment() {
 	vec3 col = mix(tile / 12.92, pow((tile + 0.055) / 1.055, vec3(2.4)), step(0.04045, tile));
 	bool green = tile.g > tile.r * 1.05 && tile.g > tile.b * 1.3;
 	vec2 cellw = floor(world_pos.xz + 0.5);
-	if (auto_tiled) {
+	ivec2 at = ivec2(cellw);
+	ivec2 cells = textureSize(flat_cells, 0);
+	bool plain = use_flat_cells && at.x >= 0 && at.y >= 0 && at.x < cells.x && at.y < cells.y && texelFetch(flat_cells, at, 0).r > 0.5;
+	if (plain) {
+		// One colour under every preview tile, road or grass: the tint over them mixed into different colours (owner).
+		vec3 base = ground_color.rgb;
+		col = mix(base / 12.92, pow((base + 0.055) / 1.055, vec3(2.4)), step(0.04045, base));
+	} else if (auto_tiled) {
 		ivec2 q = clamp(ivec2(floor((tile_pos + 0.5) * 16.0)), ivec2(0), ivec2(15));
 		ivec2 sheet_px = auto_tile(is_road ? 1 : 0, cellw, q) * 16 + q;
 		vec3 d = is_road ? texelFetch(auto_road_atlas, sheet_px, 0).rgb : texelFetch(auto_ground_atlas, sheet_px, 0).rgb;

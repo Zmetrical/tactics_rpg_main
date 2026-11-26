@@ -52,7 +52,7 @@ var _home := Vector2i.ZERO
 var _display_only := false
 var _frame: PanelContainer        # the card itself (the keywords sit beside it)
 var _body: Array[Control] = []    # type line, text box, bottom strip: hidden while compact
-var _alt_hint: Label              # "Alt: rules", shown while compact
+var _compact := false             # only the top: name, cost, stats
 var _type_in := true
 var _type_tween: Tween = null
 
@@ -75,11 +75,11 @@ func set_cost_pending(on: bool) -> void:
 		_cost_row.set_pending(on)
 
 ## Compact: only the name, cost and stat rows, no fixed height, so the board stays in view while aiming (owner, 2026-11-17).
-## The full card (rules, tier pages, strip) comes back with set_compact(false): Alt on the unit's panel.
+## Compact is how it sits beside the unit while aiming (owner, 2026-11-27: no Alt for the rules there).
 func set_compact(on: bool) -> void:
+	_compact = on
 	for c in _body:
 		c.visible = not on
-	_alt_hint.visible = on
 	_frame.custom_minimum_size = Vector2(CARD_W, 0.0 if on else CARD_H)
 	reset_size()
 
@@ -89,7 +89,7 @@ func fill_height() -> void:
 	_frame.size_flags_vertical = Control.SIZE_FILL
 
 func is_full() -> bool:
-	return not _alt_hint.visible
+	return not _compact
 
 func _enter_tree() -> void:
 	if not _display_only:
@@ -214,10 +214,6 @@ func _build_card(tip: Dictionary) -> Control:
 		_body.append(strip)
 	for c in _body:
 		column.add_child(c)
-	_alt_hint = _label("Alt: rules", Palette.INK_LIGHT)
-	_alt_hint.add_theme_font_size_override("font_size", STRIP_FONT)
-	_alt_hint.visible = false
-	column.add_child(_alt_hint)
 	return card
 
 func _build_name(tip: Dictionary) -> Control:

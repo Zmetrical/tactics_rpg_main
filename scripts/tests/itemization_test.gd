@@ -619,15 +619,15 @@ func _test_hotbar_clicks() -> void:
 	bar.set_mode(bar.Mode.READY, true)
 	# Skill keys (owner, 2026-11-19: Q and E turn the camera, so no skill sits on them): weapon block 1 2 over 3 4, skill
 	# block A S D F G H over Z X C V B N; the danger view moved from V to W. Each cell shows its key.
-	_check("cells show their keys", bar._weapon_slots[0].hotkey == "1" and bar._weapon_slots[3].hotkey == "4" and bar._spell_slots[0].hotkey == "A" and bar._spell_slots[5].hotkey == "H" and bar._spell_slots[6].hotkey == "Z" and bar._spell_slots[11].hotkey == "N")
-	_check("no skill key turns the camera (Q, E) or is the danger view (W)", not (bar.WEAPON_KEYS + bar.SPELL_KEYS).any(func(k: String) -> bool: return k in ["Q", "E", "W"]))
+	_check("cells show their keys", bar._weapon_slots[0].hotkey == "1" and bar._weapon_slots[3].hotkey == "4" and bar._spell_slots[0].hotkey == "R" and bar._spell_slots[5].hotkey == "O" and bar._spell_slots[6].hotkey == "F" and bar._spell_slots[11].hotkey == "L")
+	_check("no skill key turns or tilts the camera (Q, E, W, S) or is another battle key", not (bar.WEAPON_KEYS + bar.SPELL_KEYS).any(func(k: String) -> bool: return k in ["Q", "E", "W", "S", "V", "B", "Z", "X"]))
 	var view_src := FileAccess.get_file_as_string("res://scripts/battle/battle_view.gd")   # read, not loaded: it needs RunState
-	_check("the danger view is W", view_src.contains("const DANGER_KEY := KEY_W"))
+	_check("the danger view is V", view_src.contains("const DANGER_KEY := KEY_V"))
 	_check("while aiming a tiered spell, 1 2 3 are its tiers before they are weapon keys", view_src.find("_aim_tier_key(event)") >= 0 and view_src.find("_aim_tier_key(event)") < view_src.find("if hud.handle_input(event):"))
 	# Owner, 2026-11-17: the keys sit on a strip above the cells, not inside them, and names keep whole words up to 6 letters.
 	# Owner, 2026-11-17 (screenshot): the key sits inside the cell, in a top band with a separator line, the name below it.
 	var keyed: HotbarSlot = bar._spell_slots[0]
-	_check("a cell's key sits inside its top band", keyed.key_band().position.y == 0.0 and keyed.key_band().size.y <= HotbarSlot.KEY_H + 1 and keyed.hotkey == "A")
+	_check("a cell's key sits inside its top band", keyed.key_band().position.y == 0.0 and keyed.key_band().size.y <= HotbarSlot.KEY_H + 1 and keyed.hotkey == "R")
 	_check("a separator line splits the key from the name", keyed._key_rule != null and keyed._key_rule.visible and keyed._label.offset_top >= HotbarSlot.KEY_H)
 	_check("names keep whole words", UnitView._short("Corner Flare") == "CORNER
 FLARE" and UnitView._short("Fire Bolt") == "FIRE

@@ -544,6 +544,48 @@ static func has_needed_stacks(ability: Ability, target: Unit) -> bool:
 	var have := target.armor_shred_stacks if uses_shred(ability) else target.fracture_stacks
 	return have >= need
 
+# --- Blocked shots (owner, 2026-11-27: "like in DOS2", real blocking) --------------------------------------------------
+
+const NO_STOP := Vector2i(-999, -999)
+## Their ranged skills fall from above or rise from the ground (Frostbinder's shards do fly).
+const NOT_FLYING: Array[StringName] = [&"thunderer", &"quakebreaker", &"earthshaper", &"thornweaver", &"mender", &"frostbinder", &"tidecaller"]
+
+
+## Does this ability fly from the attacker to one target, so something in between can stop it? Bows, crossbows, staff bolts and
+## the spells that leave the caster's hand; not areas, heals, melee reach, or what starts somewhere else (orbs, own water or fire).
+static func flies(ability: Ability) -> bool:
+	if ability == null or ability.area_radius > 0 or ability.range_tiles <= 1 or ability.reach or ability.damage_dice == "":
+		return false
+	if ability.get("heals") == true or ability.get("aims_tile") == true or ability.item_effect != &"" or ability is Opportunities.Action:
+		return false
+	if ability.get("bound") == true or ability.get("feeds") == true or ability.get("skill_id") in [&"orb_throw", &"orb_recall"]:
+		return false
+	var shard: bool = not (ability.get("shard") in [null, &""])
+	var line = ability.get("archetype")   # null on a plain ability (a weapon attack)
+	return shard or line == null or not (line as StringName) in NOT_FLYING
+
+
+## The first tile that stops a shot from `from` to `to`: a wall, a prop that blocks shots (trees, rocks), or ground higher than
+## both ends. Units do not. NO_STOP when the way is clear.
+func shot_stop(from: Vector2i, to: Vector2i) -> Vector2i:
+	if grid == null or not grid.has_tile(from) or not grid.has_tile(to):
+		return NO_STOP
+	var top := maxi(grid.height_at(from), grid.height_at(to))
+	for c: Vector2i in SpellGeo.line(from, to):
+		if c == to:
+			break
+		if grid.walls.has(c) or grid.solid.has(c) or (grid.has_tile(c) and grid.height_at(c) > top):
+			return c
+	return NO_STOP
+
+
+## Where `user`'s `ability` aimed at `cell` is stopped, or NO_STOP. Never for the next tile over.
+func blocked_shot(user: Unit, ability: Ability, cell: Vector2i) -> Vector2i:
+	if user == null or not flies(ability) or Grid.distance(user.cell, cell) <= 1:
+		return NO_STOP
+	return shot_stop(user.cell, cell)
+
+
 func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	if ability.item_effect != &"":
 		return ItemEffects.targets(self, user, ability, cell)
@@ -551,6 +593,7 @@ func victims_at(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		return []   # a tile skill (Smokescreen) hits nobody
 	var out: Array = _base_victims(user, ability, cell).filter(func(u: Unit) -> bool: return not u.has_status(Tuning.STATUS_BURROWED))   # Dive
 	out = out.filter(func(u: Unit) -> bool: return not (u.has_status(Tuning.STATUS_FROST_SHELL) and Grid.distance(user.cell, u.cell) > 1))   # Frost Shell: not from range
+	out = out.filter(func(u: Unit) -> bool: return blocked_shot(user, ability, u.cell) == NO_STOP)   # something stands in the way
 	if int(ability.get("needs_stacks") if ability.get("needs_stacks") != null else 0) > 0:
 		# A skill that needs stacks can't be aimed at a target without them; an area takes only those that have them.
 		out = out.filter(func(u: Unit) -> bool: return u.side != user.side and has_needed_stacks(ability, u))
@@ -1286,7 +1329,8 @@ func use_ability(user: Unit, ability: Ability, cell: Vector2i, lock_on_unit: boo
 			log_message.emit("Barrage: aim inside the lane in front of you")
 			return false
 		victims = _barrage_targets(user, lane)
-	if victims.is_empty() and ability.get("aims_tile") != true:
+	# A blocked shot may still be fired: it hits what is in the way and the target is unharmed.
+	if victims.is_empty() and ability.get("aims_tile") != true and not (blocked_shot(user, ability, cell) != NO_STOP and unit_at(cell) != null):
 		log_message.emit("No valid target there")
 		return false
 	var landing := Vector2i(-999, -999)

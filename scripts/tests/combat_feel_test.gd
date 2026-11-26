@@ -97,16 +97,11 @@ func _run() -> void:
 	var profile_h: int = panel.H_BASE + panel.LIFT
 	await process_frame
 	_check("the profile's rows fit its frame", panel._flat.get_combined_minimum_size().y <= panel.H_BASE)
-	# Owner, 2026-11-17: while aiming the card shows only its top (name, cost, stats) so the board stays in view; Alt opens the rules.
+	# Owner, 2026-11-17: while aiming the card shows only its top (name, cost, stats) so the board stays in view. No Alt to open it
+	# (owner, 2026-11-27).
 	var compact_h: float = panel._card.size.y
 	_check("the card beside the unit is compact (%d px)" % compact_h, compact_h < 250.0)
 	_check("a compact card hides its rules", not panel._card.is_full())
-	panel.set_card_full(true)
-	await process_frame
-	_check("Alt opens the full card", panel._card.is_full() and panel._card.size.y >= AbilityCard.CARD_H)
-	panel.set_card_full(false)
-	await process_frame
-	_check("letting go of Alt folds it back (%d px)" % panel._card.size.y, is_equal_approx(panel._card.size.y, compact_h))
 	panel._side = panel.PanelSide.LEFT
 	panel._apply_side()
 	_check("left of the unit, the portrait is on the right, next to the unit", panel._portrait.position.x + panel._portrait.SIZE == panel.FLAT_W and not panel._hp.mirrored)

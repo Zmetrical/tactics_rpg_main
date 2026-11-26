@@ -92,11 +92,11 @@ const BLOCK_REACH := float(FRAME_PAD_TOP) + 3.0
 ## Width of hands + weapon actions, so the AP bar ends exactly where the spells begin.
 const LEFT_W := HAND_SIZE.x * 2.0 + GAP + float(SECTION_GAP * 2 + DIVIDER_W) + CELL * WEAPON_COLS + GAP * (WEAPON_COLS - 1)
 
-## Skill keys in a fight, cell order row by row (owner, 2026-11-19: Q and E turn the camera, so no skill sits on them): the
-## weapon block 1 2 over 3 4, the skill block A S D F G H over Z X C V B N. While a tiered spell is aimed, 1 / 2 / 3 are its
-## tier first (BattleView._aim_tier_key). W holds the danger view; I, K, L, Space and Alt keep their jobs.
+## Skill keys in a fight, cell order row by row (owner, 2026-11-27: R to O over F to L, so W / S can tilt the camera; Q and E
+## turn it): the weapon block 1 2 over 3 4, then the skill block. While a tiered spell is aimed, 1 / 2 / 3 are its tier first
+## (BattleView._aim_tier_key). V holds the danger view, B opens the bag, Z locks tile / unit, X sets the wind; Space, Alt too.
 const WEAPON_KEYS: Array[String] = ["1", "2", "3", "4"]
-const SPELL_KEYS: Array[String] = ["A", "S", "D", "F", "G", "H", "Z", "X", "C", "V", "B", "N"]
+const SPELL_KEYS: Array[String] = ["R", "T", "Y", "U", "I", "O", "F", "G", "H", "J", "K", "L"]
 
 var mode: Mode = Mode.LOCKED
 
@@ -496,7 +496,7 @@ func _build_side_panel() -> PanelContainer:
 	col.add_child(small)
 	_esc_btn = _small_button("ESC", "Back, take back this turn's walk, or pause (Esc)")
 	_esc_btn.pressed.connect(func() -> void: back_pressed.emit())
-	_bag_btn = _small_button("BAG", "Gear and skills (I)")
+	_bag_btn = _small_button("BAG", "Gear and skills (B)")
 	_bag_btn.pressed.connect(func() -> void: inventory_pressed.emit())
 	# Memory, one click away (owner, 2026-11-17; docs/ui/hud_style_rules.md 5): SKILLS where HEAL was. The flask is H, and its
 	# item cell in the gear panel.

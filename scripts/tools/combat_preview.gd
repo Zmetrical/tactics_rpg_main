@@ -736,6 +736,8 @@ func _setup_arena() -> void:
 			return {}
 		return {"rect": panel.screen_rect(), "left": panel.current_side() == UnitPanel3D.PanelSide.LEFT}
 	var half := Stage3D.PIXEL_SIZE * float(UnitSprites.FRAME) * 0.5
+	attacker_panel.away_from = func() -> Vector3: return stage.unit_chest(target) if stage != null and stage.has_unit(target) else Vector3.INF
+	target_panel.away_from = func() -> Vector3: return stage.unit_chest(attacker) if stage != null and stage.has_unit(attacker) else Vector3.INF
 	attacker_panel.track(stage.camera, func() -> Vector3: return stage.unit_chest(attacker), half)
 	target_panel.track(stage.camera, func() -> Vector3: return stage.unit_chest(target), half)
 	_show_profiles(false)
@@ -915,6 +917,15 @@ func _draw_aim() -> void:
 				colors[c] = HL_PENDING
 	colors[attacker.cell] = HL_CURRENT
 	stage.set_highlights(colors)
+	# the aimed shot's flight, cut where something blocks it, as in a fight (battle_view.gd _update_shot_path)
+	if Battle.flies(ab) and aim != attacker.cell and grid.has_tile(aim) and pending.is_empty() and (director == null or not director.busy):
+		var stop := battle.blocked_shot(attacker, ab, aim)
+		var straight: bool = Rules.form_of(attacker, ab).get("shape", &"") in [&"line", &"first"]
+		var at_unit := battle.unit_at(aim)
+		stage.set_shot_path(stage.unit_head(attacker), stage.unit_head(at_unit) if at_unit != null else stage.cell_top(aim) + Vector3(0.0, 0.4, 0.0),
+				not straight, Vector3.INF if stop == Battle.NO_STOP else stage.cell_top(stop))
+	else:
+		stage.set_shot_path(Vector3.ZERO, Vector3.ZERO, false)
 	if director != null:
 		director.show_tremor(battle.tremor_props())
 	var labels: Array = battle.tremor_marks() + (battle.aim_marks(attacker, ab, aim) if pending.is_empty() else [])

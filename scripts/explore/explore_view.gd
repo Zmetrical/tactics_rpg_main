@@ -62,7 +62,7 @@ const HL_PATH := Color(1.0, 0.95, 0.4, 0.45)
 const HL_HOVER := Color(1.0, 1.0, 1.0, 0.35)
 const HL_SELECTED := Color(1.0, 1.0, 0.3, 0.5)
 const HL_AGGRO := Color(1.0, 0.25, 0.2, 0.18)
-const HL_DEPLOY := Color(0.2, 0.5, 1.0, 0.35)
+const HL_DEPLOY := Color(0.2, 0.5, 1.0, 0.85)
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 @onready var stage: Stage3D = $Battle/Stage
@@ -593,7 +593,7 @@ func _free_near(cell: Vector2i, taken: Dictionary) -> Vector2i:
 static func _ensure_actions() -> void:
 	var keys := {
 		&"explore_regroup": [KEY_G], &"explore_next": [KEY_TAB], &"explore_overview": [KEY_M], &"explore_interact": [KEY_F],
-		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L], &"explore_bag": [KEY_I],
+		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L], &"explore_bag": [KEY_B],
 		&"explore_select_1": [KEY_1], &"explore_select_2": [KEY_2], &"explore_select_3": [KEY_3], &"explore_select_4": [KEY_4], &"explore_select_5": [KEY_5],
 	}
 	for action: StringName in keys:

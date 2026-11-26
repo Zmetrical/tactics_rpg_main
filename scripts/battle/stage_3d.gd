@@ -96,7 +96,8 @@ const HIGHLIGHT_LIFT := 0.05
 const SURFACE_LIFT := 0.04
 const RING_BAR := 0.09             # the hover ring's bars: how wide and how tall
 const RING_HEIGHT := 0.14
-const RING_COLOR := Color(1.0, 0.95, 0.55)
+const RING_COLOR := Color("453b2f")      # ink brown with a white rim, as the move arrow (owner, 2026-11-27)
+const RING_RIM := 0.035                  # the white showing each side of the bars
 ## The face-off's source rings (a hovered chip's cells): near-ink, the house outline, so the paper pass cannot wash them out
 ## (a bright gold went pale).
 const SOURCE_RING_COLOR := Color(0.16, 0.12, 0.09)
@@ -106,15 +107,28 @@ const ARROW_HEAD := 0.46
 const ARROW_HEAD_LENGTH := 0.3     # back from the last tile's centre
 const ARROW_TIP := 0.18            # past it
 const ARROW_START_GAP := 0.3       # clear of the unit's feet
-const ARROW_EDGE := 0.04           # a dark rim, so it reads on any ground
+const ARROW_EDGE := 0.04           # a white rim round a dark arrow (owner, 2026-11-27), so it reads on any ground
 const ARROW_EDGE_DROP := 0.01
-const ARROW_COLOR := Color(1.0, 0.95, 0.55)
-const ARROW_EDGE_COLOR := Color(0.09, 0.09, 0.13)
+const ARROW_COLOR := Color("453b2f")   # the ink brown, which the watercolor pass keeps as it is
+const ARROW_EDGE_COLOR := Color.WHITE
 
 # --- Camera ------------------------------------------------------------------
 const CAM_FOV := 30.0
 const CAM_PITCH := -40.0
-const CAM_START_YAW := 45.0
+const CAM_START_YAW := 45.0   # the run map's view
+## The battle and exploration view is square to the grid (owner, 2026-11-27: the sprites are drawn four ways), W / S tilt it.
+const VIEW_YAW := 0.0
+const TILT_MIN := 30.0
+const TILT_MAX := 75.0
+const TILT_STEP := 2.0
+## How a sprite follows the tilt (the model preview's, owner 2026-11-27): it leans back about its feet by the tilt times the
+## way from TILT_MIN to TILT_MAX, its picture slides toward the camera by up to SLIDE_MAX tiles, and it grows to ZOOM_GROW
+## at the farthest zoom.
+const SLIDE_MAX := 0.45
+const ZOOM_GROW := 1.25
+# Over the ground paint, the preview tiles and the blob shadow. Lower, they hid the art's lowest rows but not the unit mask
+# (it draws no paint), so raw, unwashed ground showed there as a lime strip (owner, 2026-11-27).
+const POSE_LIFT := BLOB_LIFT + 0.01
 const CAM_MIN_DIST := 12.0
 const CAM_MAX_DIST := 60.0
 const CAM_YAW_TIME := 0.18
@@ -160,6 +174,13 @@ const BuildPlan = preload("res://scripts/run/build_plan.gd")
 const RoomView = preload("res://scripts/explore/room_view.gd")
 var _mesh_library: MeshLibrary
 const PAPER_COLOR := Color("f5eed1")
+## Behind the land: the ink brown, which the watercolor pass keeps as it is. With it, the land and the scenery are outlined in
+## white, widths in screen pixels at 1080 rows (owner, 2026-11-27: the model preview's look in the game).
+const BACKDROP := Color("453b2f")
+const LINE_TILE_PX := 5.0
+const LINE_PROP_PX := 3.0
+const LINE_UNIT_PX := 3.0
+var _effect_map: ImageTexture   # which cells carry a ground effect and at what level: no outline there (gbc_ink.gdshader)
 ## One white light for sun and ambient: the filter reads a material from its hue, so a face out of the sun must keep the hue it has in the sun.
 const WATERCOLOR_LIGHT := Color.WHITE
 const WATERCOLOR_AMBIENT_ENERGY := 0.27
@@ -249,15 +270,26 @@ var active_room: RoomView
 var terrain: GridMap:
 	get: return active_room.terrain if active_room != null else null
 ## Unbounded on purpose (45, 135, 225 ...) so the tween never takes the long way round.
-var yaw_degrees := CAM_START_YAW:
+var yaw_degrees := VIEW_YAW:
 	set(value):
 		yaw_degrees = value
 		if _rig != null:
 			_rig.rotation_degrees.y = value
 			_snap_camera()   # the yaw tween runs after _process: the turned rig's axes need a fresh snap this frame
-var yaw_target := CAM_START_YAW
+var yaw_target := VIEW_YAW
+static var _kept_tilt := -CAM_PITCH
+## Degrees the camera looks down from level.
+var tilt := _kept_tilt:
+	set(value):
+		tilt = clampf(value, TILT_MIN, TILT_MAX)
+		_kept_tilt = tilt
+		if _rig != null:
+			_rig.rotation_degrees.x = -tilt
+			_snap_camera()
+var _poses := {}   # unit -> the node between its holder and its sprite that leans, slides and grows
+var _rims := {}    # unit -> the sprite drawing its white outline
 ## Exploration's turn and zoom between locations (each location is a new scene). A negative distance = nothing kept yet.
-static var _kept_yaw := CAM_START_YAW
+static var _kept_yaw := VIEW_YAW
 static var _kept_distance := -1.0
 
 var _sun: DirectionalLight3D
@@ -345,7 +377,45 @@ func _ready() -> void:
 	add_child(_highlight_root)
 	if PS1_UNITS_SHARP and PS1_HEIGHT > 0.0:
 		_build_unit_mask()
+		_outline_by_kind()
 	_build_tilt_shift()
+
+## The ink pass draws by what a pixel is, as the unit mask says: black = land, green = scenery (synty_prop.gd), else units.
+func _outline_by_kind() -> void:
+	var ink := camera.get_node_or_null("GbcInk") as MeshInstance3D
+	if ink == null or _mask_vp == null:
+		return
+	var mat := ink.material_override as ShaderMaterial
+	mat.set_shader_parameter("by_kind", true)
+	mat.set_shader_parameter("unit_mask", _mask_vp.get_texture())
+	var fit := func() -> void:
+		var k := get_viewport().get_visible_rect().size.y * get_viewport().get_final_transform().get_scale().y / 1080.0
+		for line: Array in [["tile_px", LINE_TILE_PX], ["prop_px", LINE_PROP_PX], ["unit_px", LINE_UNIT_PX]]:
+			mat.set_shader_parameter(line[0], maxf(roundf(float(line[1]) * k), 1.0))
+	fit.call()
+	var win := get_window()
+	if win != null:
+		win.size_changed.connect(fit)
+
+
+## One texel a cell: red = a ground effect lies there, green = the cell's height level.
+func _map_effects(surfaces: Dictionary) -> void:
+	var ink := camera.get_node_or_null("GbcInk") as MeshInstance3D
+	if ink == null or _grid == null:
+		return
+	var mat := ink.material_override as ShaderMaterial
+	var size := Vector2i.ONE
+	for c: Vector2i in surfaces:
+		size = size.max(c + Vector2i.ONE)
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RG8)
+	for c: Vector2i in surfaces:
+		if c.x >= 0 and c.y >= 0 and _grid.has_tile(c):
+			img.set_pixel(c.x, c.y, Color8(255, surface_level(_grid, c), 0))
+	_effect_map = ImageTexture.create_from_image(img)
+	mat.set_shader_parameter("effect_map", _effect_map)
+	mat.set_shader_parameter("use_effect_map", not surfaces.is_empty())
+	mat.set_shader_parameter("level_step", STEP)
+
 
 func _exit_tree() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_sync_unit_mask):
@@ -356,6 +426,7 @@ func _process(delta: float) -> void:
 	_squash_fire_under_units(delta)
 	_ease_pools(delta)
 	_snap_camera()
+	_pose_units()
 	# The camera can be rotated at any time, so which side of a unit we see changes without the unit doing anything.
 	# Only re-check when the camera has actually turned.
 	if camera != null:
@@ -607,6 +678,9 @@ func add_unit(u: Unit) -> void:
 	var tex := _unit_texture(u, file_name)
 	var animated := UnitSprites.sheet_for(file_name) != null
 	var frame_px := UnitSprites.FRAME if animated else tex.get_height()
+	var textures: Array = UnitSprites.outlined(tex) if animated else []
+	if animated:
+		tex = textures[0]
 	var sprite_h := frame_px * PIXEL_SIZE
 	_file_names[u] = file_name if animated else ""
 	_frame_h[u] = sprite_h
@@ -637,8 +711,19 @@ func add_unit(u: Unit) -> void:
 	# A billboarded sprite casts an odd, camera-dependent shadow; the blob does that job.
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sprite.position = Vector3(0.0, sprite_h * 0.5, 0.0)  # bottom edge on the tile top
-	holder.add_child(sprite)
-	_add_mask_proxy(u, holder, sprite, tex)
+	var pose := Node3D.new()
+	holder.add_child(pose)
+	pose.add_child(sprite)
+	if animated:   # faces the pose, which turns to the camera and leans
+		sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		var rim := sprite.duplicate(0) as Sprite3D
+		rim.texture = textures[1]
+		rim.shaded = false
+		rim.position = Vector3.ZERO
+		sprite.add_child(rim)   # follows its squash, hops and visibility
+		_rims[u] = rim
+	_poses[u] = pose
+	_add_mask_proxy(u, pose, sprite, textures[2] if animated else tex)
 
 	# HP is shown in the HUD panels, not above the unit. The node stays (hidden) because the
 	# combat director feeds it the animation-timed HP and tests read it back.
@@ -650,6 +735,7 @@ func add_unit(u: Unit) -> void:
 	_sprites[u] = sprite
 	_labels[u] = label
 	_apply_frame(u)
+	_pose_units()
 	update_hp(u)
 
 ## `hp_override` >= 0 shows that value instead of u.hp, so a queued animation can show the HP as
@@ -743,7 +829,7 @@ func remove_unit(u: Unit) -> void:
 	(_holders[u] as Node3D).queue_free()
 	if _proxies.has(u) and is_instance_valid(_proxies[u]):
 		(_proxies[u] as Node).queue_free()
-	for d: Dictionary in [_holders, _sprites, _labels, _proxies, _file_names, _frame_h, _body_h, _facing, _step_frame, _step_parity, _shown_rect, _down]:
+	for d: Dictionary in [_holders, _sprites, _labels, _proxies, _file_names, _frame_h, _body_h, _facing, _step_frame, _step_parity, _shown_rect, _down, _poses, _rims]:
 		d.erase(u)
 
 func _kill_tween(u: Unit) -> void:
@@ -844,6 +930,16 @@ func sprite_rest_y(u: Unit) -> float:
 func unit_chest(u: Unit) -> Vector3:
 	return unit_rest(u) + Vector3(0.0, _body_h[u] * 0.55, 0.0)
 
+## Just over the head as the sprite is drawn (its pose leans, slides and grows with the camera): where the shot path starts
+## and ends, so it does not cross the sprite (owner, 2026-11-27).
+const HEAD_GAP := 0.15
+func unit_head(u: Unit) -> Vector3:
+	var pose: Node3D = _poses.get(u)
+	if pose == null:
+		return unit_rest(u) + Vector3(0.0, _body_h[u] + HEAD_GAP, 0.0)
+	return pose.global_transform * Vector3(0.0, _body_h[u] + HEAD_GAP, 0.0)
+
+
 ## Top surface of a tile in world space (walls use their top).
 func cell_top(cell: Vector2i) -> Vector3:
 	var level := surface_level(_grid, cell) if _grid != null else 0
@@ -881,7 +977,31 @@ func _apply_frame(u: Unit) -> void:
 	var rect := UnitSprites.frame_rect(file_name, row, _step_frame[u])
 	if _shown_rect.get(u) != rect:
 		_shown_rect[u] = rect
-		(_sprites[u] as Sprite3D).region_rect = rect
+		var region := UnitSprites.outlined_rect(rect)
+		(_sprites[u] as Sprite3D).region_rect = region
+		if _rims.has(u):
+			(_rims[u] as Sprite3D).region_rect = region
+
+## The way from the lowest tilt to the highest, 0..1.
+func _tilt_way() -> float:
+	return clampf(inverse_lerp(TILT_MIN, TILT_MAX, tilt), 0.0, 1.0)
+
+
+## Each sprite's pose turned to the camera, leaned about the feet, slid toward the camera and grown with the zoom. The
+## picture only: the holder, the shadow and the rules' tile stay.
+func _pose_units() -> void:
+	var way := _tilt_way()
+	var yaw := deg_to_rad(yaw_degrees)
+	var slide := Vector3(sin(yaw), 0.0, cos(yaw)) * (SLIDE_MAX * way)
+	var grow := lerpf(1.0, ZOOM_GROW, clampf(inverse_lerp(CAM_MIN_DIST, CAM_MAX_DIST, cam_dist), 0.0, 1.0))
+	for u: Unit in _poses.keys():
+		var pose: Node3D = _poses[u]
+		if not is_instance_valid(pose) or _file_names.get(u, "") == "":
+			continue
+		var turn := (pose.get_parent() as Node3D).global_rotation.y
+		pose.transform = Transform3D(Basis.from_euler(Vector3(-deg_to_rad(tilt * way), yaw - turn, 0.0)).scaled_local(Vector3.ONE * grow),
+				Basis(Vector3.UP, -turn) * slide + Vector3(0.0, POSE_LIFT, 0.0))
+
 
 ## Pan the camera rig to `world` and push in by `zoom_factor` (< 1 = closer). Nothing in the
 ## game reads the camera, so this is purely visual.
@@ -990,6 +1110,7 @@ func set_highlights(colors: Dictionary) -> void:
 			quad.visible = true
 	for i in range(used, _highlight_pool.size()):
 		_highlight_pool[i].visible = false
+	_flatten_ground(colors.keys())
 
 var _held_rest := {}    # Unit -> world position, see hold_rest()
 var _hover_ring: Node3D = null
@@ -1004,7 +1125,7 @@ func set_hover_cell(cell: Vector2i) -> void:
 		_hover_ring.position = cell_top(cell)
 
 func _build_hover_ring() -> void:
-	_hover_ring = _make_ring(RING_COLOR)
+	_hover_ring = _make_ring(RING_COLOR, Color.WHITE)
 	_hover_ring.name = "HoverRing"
 
 var _source_rings: Array[Node3D] = []
@@ -1028,23 +1149,121 @@ func source_cells_shown() -> int:
 	return _source_rings.filter(func(r: Node3D) -> bool: return r.visible).size()
 
 ## A raised square ring of bars at a tile's edge, in `color`.
-func _make_ring(color: Color) -> Node3D:
+## A square frame round a tile in `color`. `rim` (clear = none) shows each side of it: a wider, lower frame underneath.
+func _make_ring(color: Color, rim := Color.TRANSPARENT) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
 	var half := HIGHLIGHT_SIZE * 0.5
-	for side: Vector2 in [Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(-1.0, 0.0), Vector2(1.0, 0.0)]:
-		var bar := MeshInstance3D.new()
+	var layers: Array = [[color, RING_BAR, RING_HEIGHT, 0.0]]   # colour, bar width, height, how far past the tile's edge
+	if rim.a > 0.0:
+		layers.append([rim, RING_BAR + RING_RIM * 2.0, RING_HEIGHT * 0.7, RING_RIM])
+	for layer: Array in layers:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = layer[0]
+		var width: float = layer[1]
+		var height: float = layer[2]
+		var out: float = half + float(layer[3])
+		for side: Vector2 in [Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(-1.0, 0.0), Vector2(1.0, 0.0)]:
+			var bar := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(out * 2.0 if side.x == 0.0 else width, height, out * 2.0 if side.y == 0.0 else width)
+			box.material = mat
+			bar.mesh = box
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bar.position = Vector3(side.x * (out - width * 0.5), height * 0.5, side.y * (out - width * 0.5))
+			root.add_child(bar)
+	return root
+
+## The aimed shot's flight (as DOS2 shows it): an arc, or straight for a line shot, ink brown with a white rim and drawn over
+## everything. `stop` (the top of the tile that blocks it) ends it there instead of at `to`, with a cross. `from` == `to` hides it.
+const SHOT_WIDTH := 0.07
+const SHOT_RIM := 0.03
+const SHOT_ARC := 0.25       # the arc's rise, as a share of the distance along the ground
+const SHOT_PIECES := 20
+const SHOT_CROSS := 0.34
+const SHOT_HEAD := 0.46        # the arrowhead's length back from the target
+var _shot: Node3D
+
+func set_shot_path(from: Vector3, to: Vector3, arc: bool, stop := Vector3.INF) -> void:
+	if _shot != null:
+		_shot.queue_free()
+		_shot = null
+	if from.is_equal_approx(to):
+		return
+	_shot = Node3D.new()
+	_shot.name = "ShotPath"
+	add_child(_shot)
+	if stop != Vector3.INF:
+		to = stop + Vector3.UP * 0.4   # into the obstacle itself, not the air over it
+	var flat := Vector2(to.x - from.x, to.z - from.z).length()
+	var rise := flat * SHOT_ARC if arc else 0.0
+	var at := func(t: float) -> Vector3: return from.lerp(to, t) + Vector3.UP * rise * 4.0 * t * (1.0 - t)
+	for i in SHOT_PIECES:
+		var a: float = float(i) / SHOT_PIECES
+		var b: float = float(i + 1) / SHOT_PIECES
+		_shot_bar(at.call(a), at.call(b))
+	if stop != Vector3.INF:
+		var end := to
+		var side := camera.global_basis.x * SHOT_CROSS * 0.5
+		var up := camera.global_basis.y * SHOT_CROSS * 0.5
+		_shot_bar(end - side - up, end + side + up)
+		_shot_bar(end - side + up, end + side - up)
+	else:
+		# An arrowhead at the target, flat to the camera so it never shows edge-on.
+		var along: Vector3 = (to - (at.call(1.0 - 1.0 / SHOT_PIECES) as Vector3)).normalized()
+		_shot_arrowhead(to + along * SHOT_HEAD * 0.2, along)
+
+## A solid triangle with its point at `tip`: a white one a rim larger, and the dark one over it in draw order.
+func _shot_arrowhead(tip: Vector3, along: Vector3) -> void:
+	var across := along.cross(camera.global_basis.z).normalized()
+	var base := tip - along * SHOT_HEAD
+	var corners: Array[Vector3] = [tip, base + across * SHOT_HEAD * 0.36, base - across * SHOT_HEAD * 0.36]
+	var middle: Vector3 = (corners[0] + corners[1] + corners[2]) / 3.0
+	for layer: Array in [[Color.WHITE, SHOT_RIM * 2.6, 22], [RING_COLOR, 0.0, 23]]:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = layer[0]
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = true
+		mat.render_priority = layer[2]
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var points := PackedVector3Array()
+		for c in corners:
+			points.append(c + (c - middle).normalized() * float(layer[1]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(0, mat)
+		var head := MeshInstance3D.new()
+		head.mesh = mesh
+		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shot.add_child(head)
+
+## One piece: a white box, and over it in draw order the dark core, so the white shows round it from any side.
+func _shot_bar(a: Vector3, b: Vector3) -> void:
+	var length := a.distance_to(b)
+	if length < 0.001:
+		return
+	var dir := (b - a) / length
+	var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	for layer: Array in [[Color.WHITE, SHOT_WIDTH + SHOT_RIM * 2.0, 20], [RING_COLOR, SHOT_WIDTH, 21]]:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = layer[0]
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # so render_priority orders the two
+		mat.no_depth_test = true
+		mat.render_priority = layer[2]
 		var box := BoxMesh.new()
-		box.size = Vector3(HIGHLIGHT_SIZE if side.x == 0.0 else RING_BAR, RING_HEIGHT, HIGHLIGHT_SIZE if side.y == 0.0 else RING_BAR)
+		box.size = Vector3(layer[1], layer[1], length + float(layer[1]) * 0.5)
 		box.material = mat
+		var bar := MeshInstance3D.new()
 		bar.mesh = box
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bar.position = Vector3(side.x * (half - RING_BAR * 0.5), RING_HEIGHT * 0.5, side.y * (half - RING_BAR * 0.5))
-		root.add_child(bar)
-	return root
+		_shot.add_child(bar)
+		bar.transform = Transform3D(basis, (a + b) * 0.5)
 
 ## An arrow along `path`, the cells a unit would walk, its own cell first. Fewer than 2 cells hides it.
 func set_move_arrow(path: Array) -> void:
@@ -1098,6 +1317,23 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	st.add_vertex(b)
 	st.add_vertex(c)
 
+## The painted ground under preview tiles loses its pattern (owner, 2026-11-27: "preview tiles is getting affected by texture").
+func _flatten_ground(cells: Array) -> void:
+	var size := Vector2i.ONE
+	for c: Vector2i in cells:
+		size = size.max(c + Vector2i.ONE)
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
+	for c: Vector2i in cells:
+		if c.x >= 0 and c.y >= 0:
+			img.set_pixel(c.x, c.y, Color.RED)
+	var tex := ImageTexture.create_from_image(img)
+	for paint in find_children("*", "Node3D", true, false):
+		var wash = paint.get("_wash")
+		if wash is ShaderMaterial:
+			(wash as ShaderMaterial).set_shader_parameter("flat_cells", tex)
+			(wash as ShaderMaterial).set_shader_parameter("use_flat_cells", not cells.is_empty())
+
+
 ## cell -> surface id (Battlefield), drawn as one tile overlay each, under the highlights. A distinct colour AND shape, for the 340 px image.
 func set_surfaces(surfaces: Dictionary) -> void:
 	if _surface_root == null:
@@ -1130,6 +1366,7 @@ func set_surfaces(surfaces: Dictionary) -> void:
 	_update_embers(surfaces)
 	_update_pools(surfaces)
 	_update_ground_voxels(surfaces)
+	_map_effects(surfaces)
 
 ## Water ground rises out of the tile as a sheet of voxel columns, and drains back into it when the water is gone.
 func _update_pools(surfaces: Dictionary) -> void:
@@ -1815,7 +2052,7 @@ func _highlight_quad(index: int) -> MeshInstance3D:
 func _build_camera_rig() -> void:
 	_rig = Node3D.new()
 	_rig.name = "CameraRig"
-	_rig.rotation_degrees = Vector3(CAM_PITCH, yaw_degrees, 0.0)
+	_rig.rotation_degrees = Vector3(-tilt, yaw_degrees, 0.0)
 	add_child(_rig)
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -1915,6 +2152,8 @@ func zoom(factor: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key := event as InputEventKey
+		if key.pressed and key.keycode in [KEY_W, KEY_S]:   # repeats too: holding glides
+			tilt += TILT_STEP if key.keycode == KEY_W else -TILT_STEP
 		if key.pressed and not key.echo:
 			match key.keycode:
 				KEY_Q:
@@ -1967,7 +2206,7 @@ func _build_light_and_environment() -> void:
 	env.adjustment_contrast = 1.05
 	if WATERCOLOR:
 		# The filter works on plain colours: a paper backdrop, nothing that shifts them on the way.
-		env.background_color = PAPER_COLOR
+		env.background_color = BACKDROP
 		sun.light_color = WATERCOLOR_LIGHT
 		env.ambient_light_color = WATERCOLOR_LIGHT
 		env.ambient_light_energy = WATERCOLOR_AMBIENT_ENERGY
@@ -2198,5 +2437,10 @@ func _sync_unit_mask() -> void:
 		proxy.visible = sprite.visible and sprite.modulate.a > 0.5
 		proxy.flip_h = sprite.flip_h
 		proxy.flip_v = sprite.flip_v
+		if _rims.has(u):
+			var rim: Sprite3D = _rims[u]
+			rim.modulate = sprite.modulate
+			rim.flip_h = sprite.flip_h
+			rim.flip_v = sprite.flip_v
 		if proxy.region_rect != sprite.region_rect:
 			proxy.region_rect = sprite.region_rect

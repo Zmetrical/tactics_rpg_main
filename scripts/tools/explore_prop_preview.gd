@@ -11,7 +11,7 @@ extends Node3D
 ## Run scenes/run/explore_prop_preview.tscn (F6). `EXPLORE_PROP=res://scenes/explore/props/...` opens that prop's family first. Writes nothing.
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
-const KitProps = preload("res://scripts/tools/kit_props.gd")
+const KitProps = preload("res://scripts/explore/kit_props.gd")
 
 const ROOT := "res://scenes/explore/props"
 const MOVE_SPEED := 14.0   # WASD, tiles per second

@@ -11,6 +11,8 @@ const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const Regions = preload("res://data/run/explore_regions.gd")
+const Dress = preload("res://scripts/explore/location_dress.gd")
+const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
 
 const FLAT := "Flat field"
 const ROOT := "res://scenes/explore"
@@ -63,7 +65,7 @@ static func load_scene(option: Dictionary, party_count: int) -> Dictionary:
 	var built: Dictionary = BattleView.grid_from_map(scene.map)
 	var starts: Dictionary = built["starts"]
 	return {"valid": true, "why": "", "grid": built["grid"], "size": Vector2i(scene.map.width, scene.map.height), "map": scene.map,
-		"region": option["region"], "mood": scene.mood, "path": loc.scene_path,
+		"region": option["region"], "mood": scene.mood, "path": loc.scene_path, "scene": scene,
 		"players": (starts["P"] as Array) + scene.map.player_cells, "enemies": (starts["E"] as Array) + scene.map.enemy_cells}
 
 ## The offset where an `size` window of `src` fits best: every `must` tile walkable, then the most walkable tiles, then the
@@ -104,8 +106,11 @@ static func cut(src: Grid, offset: Vector2i, size: Vector2i) -> Grid:
 					(out.get(layer) as Dictionary)[c] = from[s]
 	return out
 
-## Draws the scene on `stage`, whose map is `grid` (the scene's own, or a cut() window at `offset`): props shifted by -offset,
-## their shadows, the scene's tile layers (whole scene only: they can't shift), and its region's ground paint and light.
+## Draws the scene on `stage`, whose map is `grid` (the scene's own, or a cut() window at `offset`), as the exploration view
+## draws it (owner, 2026-11-27: "match them"): props shifted by -offset, their shadows, the scene's tile layers (whole scene
+## only: they can't shift), roads to its open exits, closed exits, grown-over lanes, interactables, the region's ground paint
+## and light, prop dither and the see-through fade. On the whole scene the closing scenery blocks its tiles, as in the game;
+## on a window it is for show, so it can never block the bench's fixed tiles.
 static func dress(stage: Stage3D, sc: Dictionary, grid: Grid, offset: Vector2i, size: Vector2i) -> void:
 	var shift := Vector3(-offset.x, 0.0, -offset.y)
 	var props: Array = []
@@ -121,10 +126,51 @@ static func dress(stage: Stage3D, sc: Dictionary, grid: Grid, offset: Vector2i, 
 	stage.build_prop_shadows(window_props(sc, offset, size), grid)
 	if offset == Vector2i.ZERO:
 		stage.build_tile_layers(sc["path"])
+	var scene: Loader.LocationScene = sc["scene"]
+	var shown := shifted(scene, offset, grid)
+	var used: Array[Vector2i] = []
+	for c: Vector2i in Dress.used_road(scene, true):
+		if grid.has_tile(c - offset):
+			used.append(c - offset)
+	var open_cells := {}
+	for to in scene.exits:
+		for c: Vector2i in scene.exits[to]:
+			open_cells[c - offset] = true
+	var whole := offset == Vector2i.ZERO and size == Vector2i(scene.map.width, scene.map.height)
+	Dress.close_exits(stage, grid if whole else cut(grid, Vector2i.ZERO, size), shown, sc["region"], scene.map.grid_props.size() + 1)
 	var paint := GroundPaint.new()
 	paint.name = "GroundPaint"
 	stage.add_child(paint)
-	paint.paint(stage, grid, sc["region"], [], hash(sc["path"]), sc["mood"], size)
+	paint.paint(stage, grid, sc["region"], used, hash(sc["path"]), sc["mood"], size)
+	Dress.grow_over_lanes(stage, grid, shown, sc["region"], used, open_cells, hash(sc["path"]))
+	for rec: Dictionary in scene.interact:
+		var xform: Transform3D = rec["xform"]
+		var at := xform.origin + shift
+		if at.x < -0.5 or at.z < -0.5 or at.x > size.x - 0.5 or at.z > size.y - 0.5:
+			continue
+		var n := (rec["scene"] as PackedScene).instantiate() as Node3D
+		n.transform = Transform3D(xform.basis, at)
+		stage.add_child(n)
+	var fade := ForegroundFade.new()
+	stage.add_child(fade)
+	fade.setup(stage, grid)
+	paint.dither_props(stage, grid, size)
+
+
+## The road and closed exit strips of `scene`, moved by -offset and kept to the tiles `grid` has.
+static func shifted(scene: Loader.LocationScene, offset: Vector2i, grid: Grid) -> Loader.LocationScene:
+	var out := Loader.LocationScene.new()
+	for c: Vector2i in scene.road:
+		if grid.has_tile(c - offset):
+			out.road.append(c - offset)
+	for strip: Array in scene.closed:
+		var moved: Array[Vector2i] = []
+		for c: Vector2i in strip:
+			if grid.has_tile(c - offset):
+				moved.append(c - offset)
+		out.closed.append(moved)
+	return out
+
 
 ## The grid props of a cut() window, shifted (the battle's prop records: what blocks, burns, can be hit).
 static func window_props(sc: Dictionary, offset: Vector2i, size: Vector2i) -> Array:

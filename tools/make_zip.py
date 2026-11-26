@@ -2,6 +2,8 @@
 """Packs a light zip of the project for an AI to read. Rules and reasons: docs/make_zip.md.
 Run from anywhere:  python tools/make_zip.py            -> zip/tactics_rpg_<branch>_<sha>.zip
                     python tools/make_zip.py --list     -> print what goes in, write nothing
+                    python tools/make_zip.py --scenes   -> zip/tactics_rpg_scenes_<branch>_<sha>.zip: only what building
+                                                           exploration scenes needs (SCENE_FILES below); --scenes --list previews it
 Starts from git's file list: tracked files plus new files git does not ignore. .claude/ and .superpowers/ never go in.
 Every left-out file is named in _ZIP/EXCLUDED.txt inside the zip, so nothing vanishes silently.
 """
@@ -78,6 +80,49 @@ project path, then the deleted paths and the notes.
 """
 
 
+# --scenes: a zip for building exploration scenes only, about 5% of the full one. Every other text file the full zip would
+# hold is named in _ZIP/FILES.txt, so the AI can ask for one. Keep this list to what scene work reads (docs/make_zip.md).
+SCENE_FILES = [
+    # The rules: how a scene must look and why.
+    "docs/scene_zip.md",                                # the scenes zip's own guide (also its READ_FIRST)
+    "docs/exploration/set_dressing_rules.md",
+    "docs/decisions/exploration/2026-11-12-scene-editor.md",
+    "docs/decisions/2026-11-14-scene-build-in.md",
+    "docs/decisions/2026-11-14-seamless-world.md",
+    # The generator and its inputs.
+    "tools/make_scenes.py",
+    "tools/synty_manifest.txt",                         # the owner's Synty model set: the only models a scene may use
+    "tools/synty_bounds.json",                          # model sizes, for placing them
+    "data/run/explore_regions.gd",
+    "data/run/explore_tuning.gd",
+    "data/run/build_in_tuning.gd",
+    # How the game reads a scene.
+    "scripts/battle/map_loader.gd",
+    "scripts/battle/grid.gd",
+    "scripts/explore/location_loader.gd",
+    "scripts/explore/location_dress.gd",
+    "scripts/explore/scene_picker.gd",
+    "scripts/explore/ground_paint.gd",
+    "scripts/explore/synty_prop.gd",
+    "scripts/explore/interactable.gd",
+    "scripts/explore/foreground_fade.gd",
+    "scripts/run/scene_build.gd",
+    "shaders/ground_tufts.gdshader",
+    # The in-game tools: scene browser and scene editor.
+    "scripts/tools/explore_scene_preview.gd",
+    "scenes/run/explore_scene_preview.tscn",
+    "scripts/tools/scene_editor/scene_editor.gd",
+    "scripts/tools/scene_editor/scene_doc.gd",
+    "scripts/tools/scene_editor/scene_rules.gd",
+    "scripts/tools/scene_editor/prop_info.gd",
+    "scripts/tools/scene_editor/stamp_library.gd",
+]
+# Sample scenes: the first of each kind (sorted by path), so the AI sees the format; plus every hand-edited scene. Castle scenes
+# are left to FILES.txt: about 40 KB each, and the same format as a room.
+SCENE_SAMPLE_GROUPS = ["scenes/explore/room/", "scenes/explore/path/", "scenes/explore/props/syn_", "scenes/explore/props/"]
+SCENE_SAMPLE_SKIP = ("scenes/explore/path/castle/", "scenes/explore/castle/")
+
+
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8").strip()
 
@@ -117,10 +162,76 @@ def classify(path, sampled):
     return None
 
 
+def project_files():
+    listed = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+    return sorted(set(p for p in listed if p and os.path.isfile(os.path.join(ROOT, p))))
+
+
+def zip_name(kind):
+    return "tactics_rpg_%s%s_%s.zip" % (kind, git("rev-parse", "--abbrev-ref", "HEAD").replace("/", "-"),
+                                        git("rev-parse", "--short", "HEAD"))
+
+
+def main_scenes(list_only):
+    files = project_files()
+    present = set(files)
+    missing = [p for p in SCENE_FILES if p not in present]
+    if missing:
+        sys.exit("SCENE_FILES names files that are not in the project (moved or renamed?): " + ", ".join(missing))
+    kept = list(SCENE_FILES)
+    taken = set()
+    for path in files:   # first scene of each kind, and every hand-edited scene
+        if not path.endswith(".tscn"):
+            continue
+        if path.startswith(SCENE_SAMPLE_SKIP) and not is_hand_edited(path):
+            continue
+        group = next((g for g in SCENE_SAMPLE_GROUPS if path.startswith(g)), None)
+        if group is None:
+            continue
+        if group == "scenes/explore/props/" and os.path.basename(path).startswith("syn_"):
+            continue   # the syn_ group took it
+        if group not in taken or is_hand_edited(path):
+            taken.add(group)
+            if path not in kept:
+                kept.append(path)
+    # Everything else the full zip would hold, by path only.
+    full = [p for p in files if classify(p, set()) is None and p not in kept]
+    by_dir = defaultdict(list)
+    for p in full:
+        by_dir[os.path.dirname(p) or "."].append(os.path.basename(p))
+    others = ["Files in the project NOT in this zip (models, textures and sound are not listed).",
+              "Ask the owner for any you need, by path.", ""]
+    for d in sorted(by_dir):
+        others.append("%s/: %s" % (d, ", ".join(sorted(by_dir[d]))))
+    kept_bytes = sum(os.path.getsize(os.path.join(ROOT, p)) for p in kept)
+    summary = "Scenes zip: %d files, %.2f MB (about %dk tokens). %d other files listed in _ZIP/FILES.txt." % (
+        len(kept), kept_bytes / 1e6, kept_bytes // 4000, len(full))
+    if list_only:
+        print("\n".join(kept))
+        print("\n" + summary)
+        return
+    with open(os.path.join(ROOT, "docs", "scene_zip.md"), encoding="utf-8") as f:
+        guide = f.read()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    out = os.path.join(OUT_DIR, zip_name("scenes_"))
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for path in kept:
+            z.write(os.path.join(ROOT, path), path)
+        # The guide, then the full zip's patch rules (one format for every patch, so tools/apply_patch.py deploys it).
+        rules = READ_FIRST[READ_FIRST.index("## How to send changes back"):]
+        rules = rules.replace("anything listed in `_ZIP/EXCLUDED.txt` unless asked: ", "unless asked: ")   # no EXCLUDED.txt here
+        z.writestr("_ZIP/READ_FIRST.md", guide + "\n\n" + rules)
+        z.writestr("_ZIP/FILES.txt", "\n".join(others))
+    print("Wrote %s (%.2f MB zipped)" % (out, os.path.getsize(out) / 1e6))
+    print(summary)
+
+
 def main():
     list_only = "--list" in sys.argv
-    listed = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
-    files = sorted(set(p for p in listed if p and os.path.isfile(os.path.join(ROOT, p))))
+    if "--scenes" in sys.argv:
+        main_scenes(list_only)
+        return
+    files = project_files()
     sampled, kept, dropped = set(), [], defaultdict(list)
     for path in files:
         reason = classify(path, sampled)
@@ -148,9 +259,7 @@ def main():
         print("\n" + "\n".join(report[:3]))
         return
     os.makedirs(OUT_DIR, exist_ok=True)
-    name = "tactics_rpg_%s_%s.zip" % (git("rev-parse", "--abbrev-ref", "HEAD").replace("/", "-"),
-                                          git("rev-parse", "--short", "HEAD"))
-    out = os.path.join(OUT_DIR, name)
+    out = os.path.join(OUT_DIR, zip_name(""))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path in kept:
             z.write(os.path.join(ROOT, path), path)

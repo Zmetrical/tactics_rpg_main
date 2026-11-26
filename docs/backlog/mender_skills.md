@@ -4,6 +4,37 @@ Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/pr
 
 The Mender: the enchanter. It heals, cleanses and buffs allies with growing, living things. Unlike the Tidecaller, it mends after the hit.
 
+## Rework (owner, 2026-11-15): the enchanter, links and cocoons
+
+**Built 2026-11-15** to the proposal below, which the owner approved (`docs/decisions/combat/2026-11-15-verdant-rework.md`). The owner replaced the kit on 2026-11-15. The owner gave the numbers; the readings are Claude's proposal, for the owner's check.
+
+**Identity (owner):** the enchanter. Mid range (4), one target plus a small Grove, allies first (the Grove also heals enemies), heals over time and held heals, cooldowns about 2, WIS magic that heals HP.
+
+**Owner's answers of 2026-11-15:** Heal Link is Kindred Link's rule; the second Cocoon line is the Cocoon row. Soft Mend (Lume's) and Battle Hymn (the Divine role's Instant) are replaced. The War Priest uses Kindred Link in place of Triage.
+
+**Kept, unchanged:** Grove, Bloom Burst, Pollen Lift, Graft, Ward Seed, Wilt, Thorn Prick, Extend. **Cut:** Root Mend, Triage, Mend Chain, Bud, Regrowth, Purge, Absorb Affliction, Rescue Bloom, Last Leaf, Quickening, Empower, Lifebond, Soft Mend, Battle Hymn.
+
+### New skills, the full list
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Range | Base | Tiers raise |
+|---|---|---|---|---|---|---|---|---|
+| Cocoon | Guard | 2 | 2 | 2 / 3 / 4 | 4 | 1 | An adjacent ally goes into a cocoon: off the board, it can't be hurt or targeted, restores 1d4 at each of its turn starts and can't act. Use again (1 AP) to place it on a free tile within 3 | Placement range 3 / 4 / 5 |
+| Kindred Link | Heal | 1 | 1 | 1 / 2 / 3 | 2 | 4 | An ally restores 1d6 now and is linked to you until your next turn: while within 4 of you it restores 1d4 at the start of each of its turns, and you have +2 AC. Beyond 4 the link breaks. While linked, your other healing also heals it for half (Heal Link) | Heal 1d6 / 1d8 / 1d10 |
+| Moonglow | Heal | 2 | 2 | 2 / 3 / 4 | 4 | Self, radius 3 | Every ally within 3, you included, gains Healing: it restores 1d4 at the start of each of its next 2 turns | Healing 1d4 / 1d6 / 1d8 |
+| Leaf Leap | Mobility, Heal | 2 | 1 | 1 / 2 / 3 | 2 | 3 | Leap up to 3 tiles, no opportunity attacks. You restore 1d6, allies within 1 of where you land 1d4, and the first ally within 3 is pulled 2 tiles toward you. While channeling your Grove you don't leap and the pulse comes from your tile | Leap 3 / 4 / 5 |
+| Grove Drift | Bound | 2 | 1 | 1 / 2 / 3 | 2 | 3 | Move your Grove up to 3 tiles; it keeps its remaining duration | Range 3 / 4 / 5 |
+| Swift Bloom | Instant | 1 | 1 (2 as a reaction) | 1 | 2 | 4 | [Instant] An ally within 4 restores 1d6. The Divine role's Instant, in place of Battle Hymn | Not tiered |
+
+**Lume's personal skill: Dewdrop** (replaces Soft Mend): an ally within 4 restores 1d4 now and 1d4 more at its next turn start.
+
+### Claude's readings, for the check
+
+- **+2 AC** is +2 Armor, the game's word for it, while the link holds.
+- **Cocoon and Pitcher Bloom** share one engine: a unit held off the board.
+- **The War Priest** uses Kindred Link, Grasping Roots, Bramble Patch and Rattle.
+
+## Before the rework
+
 **How it plays:** it channels a Grove and heals and buffs from it with Bound skills, or works without it: timed heals (Bud, Regrowth), cleanses by tier, and buffs that make an ally's next move count. The player is underpowered on purpose, so its healing has a cost or a delay.
 
 20 ideas, the full list.

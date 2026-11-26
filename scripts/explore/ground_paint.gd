@@ -109,15 +109,26 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 
 ## Bakes the mask for the dither around each prop's base (ground_tufts.gdshader). Call once every prop of the location is in the tree.
 func dither_props(stage: Stage3D, grid, map_size: Vector2i) -> void:
+	await dither_props_spread(stage.active_room, grid, map_size, 0)
+
+## The same, for the props under `root` only (this room: another may stand beside it). `per_frame` > 0 stamps that many props
+## a frame (a room built ahead while the party walks must not stall a frame); 0 does them all at once.
+func dither_props_spread(root: Node3D, grid, map_size: Vector2i, per_frame: int) -> void:
 	if _wash == null or map_size.x <= 0 or map_size.y <= 0:
 		return
 	var mask := PackedByteArray()
 	mask.resize(map_size.x * PROP_MASK_PX * map_size.y * PROP_MASK_PX)
 	mask.fill(0)
-	for n in stage.find_children("*", "Node3D", true, false):
+	var done := 0
+	for n in root.find_children("*", "Node3D", true, false):
 		if n is SyntyProp:
 			for mi in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
 				_stamp_base(n as Node3D, mi as MeshInstance3D, grid, mask, map_size)
+			done += 1
+			if per_frame > 0 and done % per_frame == 0:
+				await get_tree().process_frame
+				if not is_instance_valid(root):
+					return
 	var img := Image.create_from_data(map_size.x * PROP_MASK_PX, map_size.y * PROP_MASK_PX, false, Image.FORMAT_R8, mask)
 	_wash.set_shader_parameter("prop_mask", ImageTexture.create_from_image(img))
 	_wash.set_shader_parameter("prop_mask_tiles", Vector2(map_size))

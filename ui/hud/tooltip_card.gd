@@ -60,7 +60,7 @@ static func build(tip: Dictionary) -> Control:
 			_add_group(box, group)
 	elif body != "":
 		box.add_child(_gap(2))
-		_add_text(box, body, Palette.INK, false, false)
+		_add_rich(box, body)
 	var tiers: Array = tip.get("tiers", [])
 	var has_tier := false
 	for t in tiers:
@@ -102,6 +102,25 @@ static func build(tip: Dictionary) -> Control:
 		return card
 	return _with_keywords(card, words)
 
+## The same card with no frame of its own, for a frame that holds it (a spatial panel's side card, owner 2026-11-18): one
+## column, each keyword under the text behind a divider instead of a boxed card beside it.
+static func build_flat(tip: Dictionary) -> Control:
+	var plain := tip.duplicate()
+	plain.erase("keywords")
+	var card: PanelContainer = build(plain)
+	var box: VBoxContainer = card.get_child(0)
+	card.remove_child(box)
+	card.free()
+	box.theme = UiTheme
+	for word in tip.get("keywords", []):
+		var definition := Keywords.definition(String(word))
+		if definition == "":
+			continue
+		box.add_child(_separator())
+		_add_text(box, String(word).to_upper(), Palette.ACCENT, false, false)
+		_add_rich(box, definition)
+	return box
+
 ## The main card with one small card per keyword stacked on its right. Both stay top-aligned.
 static func _with_keywords(card: Control, words: Array) -> Control:
 	var row := HBoxContainer.new()
@@ -125,7 +144,7 @@ static func _keyword_card(word: String, definition: String) -> Control:
 	var card := _card(KEYWORD_WIDTH, box)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_add_text(box, word.to_upper(), Palette.ACCENT, false, false, KEYWORD_TEXT_W)
-	_add_text(box, definition, Palette.INK, false, false, KEYWORD_TEXT_W)
+	_add_rich(box, definition, KEYWORD_TEXT_W)
 	return card
 
 ## A framed panel `width` wide with `box` inside it.
@@ -160,8 +179,17 @@ static func _add_row(parent: Control, tag_text: String, tag_color: Color, text: 
 	var tag := _add_text(row, tag_text, tag_color, false, false, tag_w)
 	tag.size_flags_horizontal = Control.SIZE_FILL
 	tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_add_text(row, text, Palette.INK, false, false, TEXT_W - tag_w - 4.0)
+	_add_rich(row, text, TEXT_W - tag_w - 4.0)
 	parent.add_child(row)
+
+## Rules text: keyword icons and coloured keywords (ui/shared/icons.gd), the same as on the skill card.
+static func _add_rich(parent: Control, text: String, width: float = TEXT_W) -> RichTextLabel:
+	if text == "":
+		return null
+	var label := AbilityCard.rich_text(text, width)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
 
 static func _add_text(parent: Control, text: String, color: Color, centered: bool, title: bool, width: float = TEXT_W) -> Label:
 	if text == "":

@@ -7,7 +7,7 @@ All numbers live in `scripts/battle/combat_tuning.gd` and `scripts/battle/weapon
 - A strike is d20 + modifier against the target's AC (`Rules.attack_bonus`, `Rules.armor_class`). The percent behind it is `Rules.hit_chance`, and one point is 5%.
 - Hit chance = `Ability.accuracy` + DEX mod x 2, minus 3 per point of target AC above 10, plus 10 from behind and 5 from high ground. It stays within 5 to 95%.
 - A natural 20 always hits and crits. A natural 1 always misses. A crit doubles the dice, not the flat bonus.
-- A miss deals 0 damage and adds no Armor Shred or Fracture. Physical Armor never changes hit chance; AC does.
+- A miss deals 0 damage and adds no Armor Shred or Fracture. Armor never changes hit chance; AC does.
 - Spells with a save use the target's d20 + stat mod + PROF against the spell DC (`Rules.spell_dc`). They ignore AC.
 
 ## Advantage
@@ -58,8 +58,8 @@ Only positive mods count.
 | Stat | Side | Effect | Per point |
 |------|------|--------|-----------|
 | STR | attacker | Shred bonus: physical impact into Armor Shred | +10% |
-| DEX | attacker | Pierce: share of physical damage that skips Physical Armor | 5% (max 50%) |
-| INT | attacker | Magic Pen: share of magical damage that skips Magic Barrier | 5% (max 50%) |
+| DEX | attacker | Pierce: bonus physical damage, a share of the hit that Armor never cuts | 5% (max 50%) |
+| INT | attacker | Magic Pen: bonus magic damage, a share of the hit that Barrier never cuts | 5% (max 50%) |
 | WIS | defender | Resolve: less impact taken, so stacks build slower | -5% (max 50%) |
 | CON | defender | Fracture bonus: magical impact needed per Fracture stack | +8% (max 50%) |
 

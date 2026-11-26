@@ -31,15 +31,11 @@ const SPENT_PREVIEW := Color("5f5548")
 ## Filled part of a bar that is switched off (bar locked: text playing, window open, not the player's input).
 const DISABLED_FILL := Color("b5ab94")
 const MOVE_PREVIEW := SPENT_PREVIEW
+## The part of a hit's damage range it may or may not deal (the face-off's ghost): a lighter shade of SPENT_PREVIEW, plain,
+## no stripes (owner, 2026-11-19); the sure part is SPENT_PREVIEW itself.
+const GHOST_MAYBE := Color("8c8272")
 
-## HP bar turns yellow at or below this share of max, red at or below the next.
-const HP_YELLOW_AT := 0.5
-const HP_RED_AT := 0.2
-
-## Pokemon-style health colour: green above half, yellow down to a fifth, red below that.
-static func hp_color(ratio: float) -> Color:
-	if ratio <= HP_RED_AT:
-		return HP_RED
-	if ratio <= HP_YELLOW_AT:
-		return HP_YELLOW
+## Health colour: always the green, however low (owner, 2026-11-19: "do not change the colour even if it's low"). Kept as a
+## function so every bar (profile, turn chip, vitals, campfire) asks one place.
+static func hp_color(_ratio: float) -> Color:
 	return HP_GREEN

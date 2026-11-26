@@ -17,9 +17,13 @@ var ground: StringName = &""
 var personal_to := ""
 var heals := false
 var cleanses := false
-## Support instants, aimed at an ally like healing. Restores Physical Armor / Magic Barrier, up to the ally's max.
-var restores_armor := 0
-var restores_barrier := 0
+## Armor Up / Barrier Up points each unit it reaches gains (Unit.add_defense_buff), aimed at an ally like healing.
+var armor_buff := 0
+var barrier_buff := 0
+## Turns those buffs last. 0 = Tuning.DEFENSE_BUFF_TURNS.
+var buff_turns := 0
+## Earth Mantle: the Armor buff is at least this share of the ally's own Armor.
+var armor_buff_share := 0.0
 ## Riders on a victim that was hit and survived (Battle._skill_riders): tiles pushed straight back (a blocked push bumps for
 ## PUSH_BUMP_DAMAGE), tiles pulled toward the user, SPD lost until its next turn starts, and Challenged (WeaponVariants).
 var push_tiles := 0
@@ -83,10 +87,8 @@ var weapon_dice := false
 var die_steps := 0
 ## Leaps (`leaps`) this many tiles farther than Move - 1.
 var leap_bonus := 0
-## The user restores Armor equal to half the damage it dealt, at most this much (Bastion Blow). 0 = none.
+## The user gains Armor Up equal to half the damage it dealt, at most this much (Bastion Blow). 0 = none.
 var armor_from_damage := 0
-## Each unit hit restores this much Armor, up to its max (Hold Fast). "" = none.
-var restore_armor_dice := ""
 ## around_self: the user is in its own area too (Hold Fast).
 var includes_self := false
 ## The user can't walk for the rest of this turn (Hold Fast, Shore Up).
@@ -114,7 +116,7 @@ var leap_reach := 0
 var returns := false
 ## On a hit against an Exposed I or Restrained I target: 1 AP back, once a turn (Exploit).
 var exploit := false
-## Seam Strike: +1% damage for each 2% of the target's Physical Armor gone, up to this fraction.
+## Seam Strike: +5% damage for each Armor point the target is below its own (Unit.resist_lost), up to this fraction.
 var seam_max := 0.0
 ## Isolate: tiles the target is moved straight away from its nearest ally.
 var isolate_tiles := 0
@@ -130,6 +132,9 @@ var grants_walk := 0
 var damage_scale := 1.0
 ## Armor Shred each unit it hits gains on top (Nick, Needle Rain).
 var adds_shred := 0
+## The Vanguard's skills that change with the weapon (docs/decisions/combat/2026-11-16-vanguard-conjuration.md): on a hit, the
+## wielder's melee family adds its rider (Battle._weapon_rider).
+var weapon_rider := false
 ## around_self: enemies only (Pinwheel, Harry).
 var enemies_only := false
 ## Ricochet Shot: the nearest other enemy within 3 of the target is hit too, for this share. 0 = none.
@@ -152,15 +157,19 @@ var beat_turns := 1
 var scatter := false
 
 ## --- Deadeye batch (docs/decisions/combat/2026-11-11-deadeye-skills.md) ---
-## Bullseye Line: fires down the Sightline toward the aim; every unit on it is hit, those behind the first for `line_share`.
-var sightline := false
-var line_share := 0.5
+## The owner's Ranger additions of 2026-11-15 (docs/decisions/combat/2026-11-15-ranger-additions.md): &"boomerang", &"prey",
+## &"barbed", &"running", &"momentum" (Pathfinder), &"returning", &"barrage" (Deadeye). Battle._use_ranger runs them.
+var ranger_kind: StringName = &""
+## Barbed Tether's extra Shred, Running Fire's tiles, Momentum's hits, Barrage Stance's enemies.
+var ranger_n := 0
+## Returning Bolt's share on the way back.
+var ranger_share := 0.0
+## Prey Circuit's stray arrows.
+var ranger_dice := ""
 ## Unbroken Aim: +2 for each shot in a row at the Quarry while Settled, at most this. 0 = none.
 var quarry_max := 0
 ## Double Nock: how many times it shoots its one target.
 var shots := 1
-## Sunder Bolt: its damage reaches only Physical Armor.
-var armor_only := false
 ## Snap Interrupt: a charging target's charge lands this many ticks later.
 var delays_charge := 0
 ## Plant Your Feet: Planted, for this much range on your shots, until you walk.
@@ -176,56 +185,72 @@ var around_ally := false
 ## Hound: one die step up against an enemy whose Stride on its last turn was at least this. 0 = none.
 var hound_tiles := 0
 
-## --- Thunderer batch (docs/decisions/combat/2026-11-11-thunderer-skills.md) ---
-## Lightning: every Thunderer skill and Spark. Insulated, Conductive and Charge read it.
+## --- Thunderer (docs/decisions/combat/2026-11-11-thunderer-skills.md, reworked 2026-11-15: 2026-11-15-thunderer-rework.md) ---
+## Lightning: every Thunderer skill. Insulated, Conductive and Reverb read it.
 var lightning := false
-## Arc Jump: after the target, it jumps to the nearest other unit within 2, this many times, each for half.
+## Arc Jump, Crescendo: after the target, it jumps to the nearest other unit within 2, this many times.
 var arc_jumps := 0
-## Crowd Surge: one die step up per other enemy within 1 of the target, at most this.
-var crowd_steps_max := 0
+## Crescendo: each jump rolls one die step up, not half.
+var crescendo := false
 ## Bridge: the target and the nearest other enemy within 4 of it, and every unit on the line between.
 var bridges := false
 ## Eyewall: the area skips its center tile.
 var hollow := false
-## Resonance: +2 per Fracture on each enemy hit, at most this. 0 = none.
-var fracture_bonus_max := 0
-## Sheet Lightning: a band this wide across the target, crosswise to the caster. 0 = none.
-var band_width := 0
-## Ground Fault: every other unit in the target's water; the target none. Smoke Arc: every unit in the aimed smoke.
-var pool_except_target := false
-var smoke_pool := false
-## Discharge: one die step up per Charge, then spends them.
-var discharges := false
-## Board objects (Battle.board_objects): &"orb" (Thunder Orb), &"head" (Thunderhead), &"roll" (Rolling Thunder), &"ball" (Ball Lightning).
+## Board objects (Battle.board_objects): &"orb" (Thunder Orb), &"roll" (Rolling Thunder), &"cell" (Storm Cell),
+## &"wire" (Live Wire), &"picket" (Picket Line).
 var board_object: StringName = &""
-## Their dice: the orb's return hit, the head's and the roll's and the ball's every hit.
+## Their dice: the orb's return hit, the roll's, the cell's bolts, the wire's links, the picket line's.
 var object_dice := ""
-## Their life in ticks (the orb's out-time, the head's hold, the ball's stay), or the roll's length in tiles.
+## Their life in ticks (the orb's out-time, the cell's and wire's channel, the picket line's), or the roll's length in tiles.
 var object_ticks := 0
-## Borrowed Lightning: the ally's next weapon strike also hits every other unit in the target's water for this share.
-var arcing_share := 0.0
 ## Faraday Veil: allies within the area are Insulated.
 var insulates := false
+## Far Bolt: +1 for each tile past 2 to the target, at most this. 0 = none.
+var far_max := 0
+## Carom: a line of this many tiles in all, bouncing off walls and the map edge up to carom_bounces times.
+var carom_tiles := 0
+var carom_bounces := 0
+## Trident, Winding Bolt: path aim, 3 straight legs of up to this many tiles in any of 8 directions (Battle.aim_path).
+var path_leg := 0
+## Trident: the path stops on the first unit it meets.
+var path_first := false
+## Forked Lightning: the fan's rows behind the target, 3 wide then 5 (never wider).
+var fork_depth := 0
+## Live Wire: the last link's hit when the channel ends.
+var wire_end := ""
+## Rebound: the exit hit, as a share of the roll.
+var rebound_share := 0.0
+## Thunderclap: always locks on the unit aimed at; every other unit within clap_reach takes half; a Conductive enemy
+## struck bursts later for clap_burst to every unit within 1.
+var locks_on := false
+var clap_reach := 0
+var clap_burst := ""
 
-## --- Windwalker batch (docs/decisions/combat/2026-11-11-windwalker-skills.md) ---
-## The wind's move (Battle._use_wind_skill): &"nudge", &"slipstream", &"haul", &"swap", &"vortex", &"whirl", &"drive",
-## &"redirect". `wind_tiles` is its number: tiles moved, glide, places turned, or the shift.
+## --- Windwalker (docs/decisions/combat/2026-11-11-windwalker-skills.md, reworked 2026-11-14: 2026-11-14-windwalker-rework.md) ---
+## The wind's move (Battle._use_wind_skill): &"nudge", &"haul", &"whirl", and the Tidecaller's &"grasp" and &"crest";
+## the wind statuses &"tailwind", &"headwind", &"glide". `wind_tiles` is its number: tiles moved, places turned, Move, glide tiles.
 var wind: StringName = &""
 var wind_tiles := 0
 ## After the target, a second click on a tile beside it picks the direction (BattleView, Battle.use_ability's `dir`).
 var aim_direction := false
-## One more Energy when an enemy is moved (Nudge, Gust Swap).
+## One more Energy when an enemy is moved (Nudge).
 var enemy_energy_extra := false
-## The area is a square (3x3 at radius 1), not a diamond (Squall).
+## The area is a square (3x3 at radius 1), not a diamond.
 var square := false
-## Magic that wears down Physical Armor in place of Magic Barrier (Sandblast).
-var hits_armor := false
-## A channeled wall this many tiles wide, crosswise to the line from the caster (Fogbank, Wind Wall). 0 = the area.
+## A channeled wall this many tiles wide, crosswise to the line from the caster. 0 = the area.
 var wall_width := 0
-## A defensive Instant that heals nobody: it fits the hit side's stack windows (Redirect).
+## A defensive Instant that heals nobody: it fits the hit side's stack windows.
 var defensive := false
-## Drift Bank: its channeled smoke drifts one tile along the Wind Heading each Pulse.
-var drifts := false
+## A storm this skill plants (Battle._use_storm): &"hurricane", &"tornado", &"convergence", &"gust" (Rolling Gust),
+## &"fan" (Fan Gale), &"orbit_guard", &"front" (Gust Front).
+var storm: StringName = &""
+## A Bound skill on a storm (Battle._use_storm_mod): &"screen" (Wind Wall), &"drift" (Drift Bank), &"clear" (Clear the Air),
+## &"cage", &"counterspin", &"anchor", &"surf", &"orbit", &"hold", &"veer".
+var storm_mod: StringName = &""
+## The storm's or the Bound skill's number: tiles, Pulses, push, width, smoke ticks, Rooted turns, bonus a tile or reach.
+var storm_n := 0
+## Return Gust: the share of the blocked hit sent back to the attacker.
+var storm_share := 0.0
 
 ## --- Tidecaller batch (docs/decisions/combat/2026-11-11-tidecaller-skills.md) ---
 ## Bound: used only while the caster channels water, from a tile of it (range counts from the nearest), without breaking it.
@@ -236,50 +261,65 @@ var needs_in_water := false
 var channel_shape: StringName = &""
 ## Water Tentacle: a line this long from the aimed water tile in the chosen direction.
 var tentacle := 0
-## Wellspout: every ally in the caster's water restores this much Barrier.
+## Wellspout: every ally in the caster's water gains the skill's Barrier Up.
 var water_allies := false
-var restore_barrier_dice := ""
 ## Rinse: washes up to this many stacks off the ally.
 var rinse := 0
 ## The second click may be any tile, not only one beside the target (Spout Lift). Its offset is Battle.use_ability's `dir`.
 var aim_two := false
 
 ## --- Frostbinder batch (docs/decisions/combat/2026-11-11-frostbinder-skills.md) ---
-## The target must stand on the caster's own channeled ice (Deep Freeze); the aimed tile must be its ice (Icicle Burst, Ice Block).
-var needs_on_ice := false
-var aim_own_ice := false
 ## The target must be Wet I: refused at use, and a charged one does nothing if it isn't when it lands (Absolute Zero).
 var needs_wet := false
 ## Flash Freeze: a Wet I target loses Wet I and takes the hit this many die steps up.
 var consumes_wet_steps := 0
-## Cold Read: one die step up against a target that didn't walk on its last turn.
-var reads_still := false
-## Frostbite Mark: the next hit on the target before its next turn is this many die steps up. 0 = none.
-var frostbite_steps := 0
-## Shatterpoint: the ice in its area turns to water.
-var shatters := false
-## Glaze: the caster's ice spreads under the target.
-var glazes := false
+## --- Frostbinder rework (docs/decisions/combat/2026-11-12-frostbinder-rework.md) ---
+## A shard attack: its main hit resets its cooldown on a Chilled enemy, spending the Chilled, then it shatters: &"spray" (8 ways,
+## frost_n tiles), &"cross" / &"saltire" (4 ways to a wall or an enemy), &"splash" (the enemies next to the target).
+## Shards that hit an enemy stick in it; the shatter chills the Wet I enemies it hits.
+var shard: StringName = &""
+var shatter_dice := ""
+## Skills with their own behaviour (Battle._use_frost): &"burst" (Shard Burst), &"spear" / &"hail" / &"sleeper" (held),
+## &"heart" / &"stream" (channels), &"spread" (Spread the Frost), &"shell" (Frost Shell, as a status rider).
+var frost_kind: StringName = &""
+## Ice Shard: shatter reach. Spread the Frost: reach. Frost Shell: the shell's HP.
+var frost_n := 0
+## Long Icicle: one die step up against a target this many tiles away or more. 0 = none.
+var far_tiles := 0
 
-## --- Firebrand batch (docs/decisions/combat/2026-11-11-firebrand-skills.md) ---
-## Radiance: every Firebrand skill. Its condition is a target facing the caster (glare); it skips allies, and Blinds an ally in
-## its area that faces the caster.
+## --- Firebrand (the duelist mage, reworked 2026-11-15: docs/decisions/combat/2026-11-15-firebrand-rework.md) ---
+## Every Firebrand skill: its Advantage is a target standing on fire (or Kindled), and its spells skip allies.
 var radiant := false
-## Noon Beam: a line from the caster toward the aim this many tiles long; every unit on it is hit.
-var beam_line := 0
-## Solar Flare: every enemy in the caster's light that faces it. Eclipse: only enemies facing the caster are hit.
-var flare := false
-var facing_only := false
-## Noon Beam: targets facing the caster take it this many die steps up.
-var facing_steps := 0
-## Moth to Flame: the target must face the caster.
-var needs_facing := false
-## Dazzle Turn: every enemy within the area turns to face the caster.
-var dazzles := false
-## Dispel the Shadows: clears smoke in its square area, and Obscured I and Concealed on everyone in it.
-var dispels := false
+## What it does (Battle._use_firebrand): the orbs (&"aura_orb", &"nova_orb", &"throw", &"recall", &"twin", &"step", &"decoy"),
+## the sprays (&"pincer", &"sweep", &"corner", &"ring", &"crescent", &"wheel", &"boomerang", &"spiral", &"roast", &"fanning",
+## &"crossfire"), the orb-bound spells (&"closing", &"flicker", &"wheel_nova"), the moves (&"rush", &"hop") and &"cauterize".
+var duel: StringName = &""
+## A Sweet Spot spell: a unit on its Sweet Spot takes it two die steps up; it can start from a Nova Orb.
+var sweet := false
+## A count: the Nova Orb's HP, Twin Orbs' reach, Pyre Rush's tiles, Decoy Orb's hits.
+var duel_n := 0
+## The Aura Orb's and Flicker Lines' dice.
+var duel_dice := ""
 
-## --- Pyromancer batch (docs/decisions/combat/2026-11-12-pyromancer-skills.md) ---
+## --- Pyromancer batch (docs/decisions/combat/2026-11-12-pyromancer-skills.md, reworked 2026-11-15: 2026-11-15-pyromancer-rework.md) ---
+## The rework's shapes and uses (Battle._fire_shape, Battle._use_pyro): &"burst", &"pursuit", &"lance" (Feed), &"pillar", &"rays",
+## &"hellring", &"breath", &"cook", &"necro", &"slide", &"shield", &"snap" (Ivo's).
+var pyro: StringName = &""
+## Necrofire's turns, Ember Shield's most Barrier.
+var pyro_n := 0
+## Feed: usable while you channel; a tile of your fire within 2 goes out and the skill works from it.
+var feeds := false
+## Kindling Dart: Burn stacks it adds.
+var burn_stack := 0
+
+## --- Verdant rework (docs/decisions/combat/2026-11-15-verdant-rework.md): what it does (Battle._use_verdant): the Thornweaver's
+## &"pitcher", &"leash", &"mirror", &"seed", &"sprout", &"mass_sprout", &"taproot", &"sap", &"vine", &"spore", &"rescue", &"bloom",
+## &"overgrowth", &"parasite", &"burrow", &"harvest", &"seed_spit"; the Mender's &"cocoon", &"kindred", &"leap", &"drift".
+var verdant: StringName = &""
+## A count: spit or place range, Seed ticks, Mass Sprout's damage, Rescue Vine's tiles, Overgrowth's spread.
+var verdant_n := 0
+## Sap Blob's burst.
+var verdant_dice := ""
 ## Fire: every Pyromancer skill. Fireproof stops it, Scorched raises it, Burnt Out forbids it.
 var fire := false
 ## The aimed tile must be the caster's own channeled fire (Flame Burst).
@@ -345,7 +385,7 @@ var shreds_armor := false
 ## --- Tremor rework (docs/decisions/combat/2026-11-12-tremor-rework.md) ---
 ## Tremor's damage is physical but builds Fracture (set for every Tremor skill by the catalog).
 var fracture_physical := false
-## Shrapnel, Pull Wall, Push Wall: aimed at a tile of the caster's stone; stone_min / stone_max: how far that stone may be from it.
+## Shrapnel, Push-Pull Wall: aimed at a tile of the caster's stone; stone_min / stone_max: how far that stone may be from it.
 var aim_own_stone := false
 var stone_min := 0
 var stone_max := 0
@@ -353,6 +393,8 @@ var stone_max := 0
 var tremor := false
 ## A Tremor skill with its own behaviour (Battle._use_tremor): a tick sequence, a moving stone, a tunnel, a charge modifier.
 var tremor_kind: StringName = &""
+## Fault Field: its channel anchors the caster, restores lost Armor, ends enemy walks at its edge and only death breaks it.
+var fault_field := false
 ## Its tiered number (tiles, ticks, stacks, threshold), its tiered share, and a second dice (Ripple Spike's ring, Closing Fault's
 ## centre, Crag Toss's lone-target bonus).
 var tremor_n := 0

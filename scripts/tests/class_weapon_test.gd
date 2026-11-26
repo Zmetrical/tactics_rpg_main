@@ -8,6 +8,7 @@ const CombatDirector = preload("res://scripts/battle/combat_director.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
+const Discipline = preload("res://scripts/skills/discipline.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const ClassTable = preload("res://data/run/class_table.gd")
 const P = preload("res://data/run/progression_tuning.gd")
@@ -245,7 +246,10 @@ func _test_edges() -> void:
 
 func _test_skill_weapons() -> void:
 	for skill in SkillCatalog.all():
-		if skill.damage_type == Ability.DamageType.PHYSICAL:
+		# A magic school needs no weapon even when it hits physically: Tremor is WIS magic dealing physical damage
+		# (docs/decisions/combat/2026-11-12-tremor-rework.md).
+		var magic := Discipline.branch_of(skill.discipline) >= Discipline.Branch.ARCANE
+		if skill.damage_type == Ability.DamageType.PHYSICAL and not magic:
 			_check("every_physical_skill_has_a_requirement: %s" % skill.skill_id, not skill.required_weapons.is_empty())
 		else:
 			_check("spells_need_no_weapon: %s" % skill.skill_id, skill.required_weapons.is_empty())

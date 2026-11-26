@@ -37,6 +37,15 @@ uniform float block_height = 1.0;   // world units from the bottom face to the t
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float smoothing : hint_range(0.0, 1.0) = 0.0;   // 0 = hard PS1 texels, 1 = anti-aliased seams
 uniform float edge_px : hint_range(0.5, 12.0) = 4.0;     // width of the soft seam between texels, in SCREEN pixels
+// Pattern only (art migration test, scripts/tools/model_preview.gd "Pack tiles"): the face takes `detail_color` and only the sheet's light and
+// dark, as the texel's luminance over `detail_mean` (the rect's mean, linear). Off by default.
+uniform bool detail_only = false;
+uniform vec3 detail_color : source_color = vec3(0.5);
+uniform float detail_mean = 0.5;
+// Side faces from another sheet (the model preview's "Tile picker"), leaving the top on `atlas`.
+uniform bool side_own_atlas = false;
+uniform sampler2D side_atlas : source_color, filter_nearest, repeat_disable;
+uniform float side_mean = 0.5;
 
 varying vec3 v_pos;
 varying flat vec2 v_cell;
@@ -92,6 +101,9 @@ vec3 fetch_texel(int face, ivec4 rect, ivec2 tile, ivec2 p) {
 	t = clamp(t, ivec2(0), rect.zw - ivec2(1));
 	ivec2 texel = (rect.xy + t) * TILE_PX + q;
 	// Texel centre: no bleeding from neighbouring tiles.
+	if (face != 0 && side_own_atlas) {
+		return textureLod(side_atlas, (vec2(texel) + 0.5) / vec2(textureSize(side_atlas, 0)), 0.0).rgb;
+	}
 	return textureLod(atlas, (vec2(texel) + 0.5) / vec2(textureSize(atlas, 0)), 0.0).rgb;
 }
 
@@ -144,6 +156,9 @@ void fragment() {
 		c = mix(mix(c00, c10, w.x), mix(c01, c11, w.x), w.y);
 	}
 
+	if (detail_only) {
+		c = detail_color * (dot(c, vec3(0.2126, 0.7152, 0.0722)) / (face != 0 && side_own_atlas ? side_mean : detail_mean));
+	}
 	ALBEDO = c * tint;
 	ROUGHNESS = 1.0;
 }

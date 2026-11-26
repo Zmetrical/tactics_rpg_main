@@ -53,12 +53,21 @@ func open_pick(candidates: Array, victim: Unit, stacks: int, defending: bool, ph
 		_unit_buttons.append(button)
 	visible = true
 
+## The opportunity attack's question is asked on the decision panel (owner, 2026-11-18): this prompt stays open, keeping the
+## map unclickable and owning the answer, but its own box hides.
+func set_box_visible(on: bool) -> void:
+	_center.visible = on
+
+func answer(take_it: bool) -> void:
+	_answer(take_it)
+
 func close() -> void:
 	visible = false
 	_reset()
 
 func _reset() -> void:
 	_picking = false
+	_center.visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center.anchor_bottom = 1.0
 	_yes.visible = true

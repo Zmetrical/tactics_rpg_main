@@ -26,7 +26,8 @@ The run starts with 3 named units (Aldric the Fighter, Kit the Scout, Ysolde the
 | Scenery | Handcrafted dioramas from the owner's Synty models; tall props fade when in front of a unit | `docs/exploration/set_dressing_rules.md`, `foreground_fade.gd` |
 | Camps | Enemies stand in fight rooms and spot you within 4 tiles with line of sight | `scripts/explore/combat_switch.gd` |
 | Starting a fight | Being spotted opens a title card, then Deploy. Clicking an enemy twice within 8 tiles attacks first: they lose their first turn and Deploy is skipped | `combat_switch.gd`, `ui/explore/encounter_title.gd` |
-| Random encounters | Road squares only: 20%, 28% or 35% by depth, falling with visits, never under 6%. A won fight keeps a square quiet for 6 ticks | `scripts/explore/encounter_roll.gd` |
+| Road scenes | A road between two stops loads at most 2 scenes (`ROAD_SCENES_MAX`). Its other squares are folded: the party passes them without loading their scene, still a tick each, and stops on one only where a rival or band stands. Kept first: locks, gates, bridges, stairs; then content squares; then evenly spaced. The map is unchanged. Decision: `docs/decisions/exploration/2026-11-17-road-encounters.md` | `scripts/explore/road_fold.gd`, `explore_view.gd` `_pass_folded` |
+| Random encounters | Road scenes only (folded squares never roll): 20%, 28% or 35% by depth, falling with visits, never under 6%. A won fight keeps a square quiet for 6 ticks | `scripts/explore/encounter_roll.gd` |
 | Fleeing | Get every living member onto an exit strip at the end of a player turn. Not from elite, lord or castle fights | `explore_view.gd` |
 | Usable props | Chest, pouch, cache, shrine, signpost, traveller, trader, recruiter, quest board, fallen crystal. Each has a bobbing marker and a hover line | `scripts/explore/explore_content.gd`, `interactable.gd`, `use_marker.gd` |
 | Scene props | Search carts and crates, drink at a well, warm at a campfire, take from a weapon rack. Each kind once per location | `explore_content.gd` |
@@ -45,14 +46,14 @@ Details: `docs/combat/combat_stats.md`, `docs/combat/action_points.md`, `docs/co
 | Rolls | Tabletop terms: d20 + modifier against AC, or the target's d20 + modifier against a DC. 5% a point. 20 always hits and crits, 1 always misses. Dice show on the profile cards; Space speeds them up |
 | Action Points | Max 5, +4 a turn. Attacks, skills and spells 2, axe 3. Dash, Jump, Disengage 1. Walking: 1 AP buys Move/2 tiles |
 | Energy | Battery of 4 typed pips plus 1 Borrow slot. Earn at most 1 pip a turn by landing an action on an enemy. Falling with 2 or more pips Ruptures, hitting everyone nearby |
-| Armor and Barrier | Physical Armor and Magic Barrier soak damage before HP |
+| Armor and Barrier | Resistance in points: a hit is cut by A / (A + 15). Skills and items give Armor Up / Barrier Up buffs |
 | Stacks | Damage builds Armor Shred (physical) or Fracture (magical), cap 5. A type not fed since the unit's last turn is lost at its turn start |
 | Status tiers | Some skills spend stacks: Weakened below 3, Crippled at 3 (Slowed or Strained), Broken at 5 (Stunned or Silenced) |
 | Reactions | A hit that leaves a unit at 3 or more stacks opens a window. Each side may answer with one Instant: 1 AP plus the Instant's cost. Instants: `docs/decisions/combat/2026-11-04-reactions-and-stack-reset.md` |
 | Opportunity attacks | Leaving a melee unit's side draws a swing if it saved 1 AP. A prompt asks the player |
 | Move actions | Dash, Jump, Disengage and Pass Energy always take the last 4 bar slots |
 | Undo move | Esc takes back this turn's walk until an action happens or HP is lost |
-| Danger view | Hover an enemy for its move and attack tiles. Hold V for every enemy attack tile. There is no intent display |
+| Danger view | Hover an enemy for its move and attack tiles. Hold W for every enemy attack tile. There is no intent display |
 | Charged skills | Some land after a delay, on a tile or following a unit (L, or the TILE / UNIT buttons) |
 | Playback | Attacks play on the live map, with no scene swap: `docs/combat/seamless_combat.md` |
 
@@ -87,6 +88,7 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 | Brambles | 3 | No | Verdant |
 | Rubble | Whole fight | Yes | Tremor |
 
+- **How they draw:** fire is voxel mounds and flame cubes (`Stage3D._update_embers`). Water is a sheet of voxel columns that fills the tile, so a pool is one wave: it moves in whole colour steps, rings spread from drops, and it sinks low under a unit (`Stage3D._update_pools`, `shaders/water_surface.gdshader`). A Torrent water cast raises the same sheet over its tiles (`CombatDirector._water_swell`). The rest are a painted tile each.
 - **Burning props:** wood, cloth and living props burn, by scene name. Stone doesn't.
 - **Scene opportunities** (`scripts/battle/opportunities.gd`): at most one per scene, 2 AP, from beside the object, and enemies use them too. Fire the Engine, Topple the Wall, Spill the Barrels, Open the Sluice, Cut the Bridge, Fire the Stacks. The last check found no room with sluice or wood bridge objects as grid props, so those two may not appear.
 
@@ -112,7 +114,7 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 | Feature | How it works | Code |
 |---|---|---|
 | Rewards | Choose 1 of 3 cards, or skip for gold. A card is upgraded 15% of the time at the start, rising to 40% at the boss's depth, else basic. At least 2 are usable, about 1 in 6 is cursed, and artifacts never appear. A taken card goes to the first member with a free slot, else the stash; with no room the card stays open. The boss gives everything. Events, chests and digs draw from the same pool, never cursed | `scripts/run/loot.gd`, `reward_screen.gd` |
-| Gold | Start 80. A battle pays 50 to 75 plus 12 a layer, an elite double, the boss 100. Rivals start with 80 too | `scripts/run/run_tuning.gd` |
+| Gold | Start 80. A battle pays 50 to 75 plus 12 a layer, an elite double, the boss 100. A road fight pays 1.25 times (`ROAD_GOLD_MULT`) and 8 EXP instead of 6, for the folded road squares. Rivals start with 80 too | `scripts/run/run_tuning.gd` |
 | Cursed items | A labelled number trade-off, always removable. Never in shops | `loot.gd` |
 | Equipment | Primary and Secondary weapons, 6 Main slots, 3 Backpack slots, a shared 12-slot stash and a key pouch. Only Primary and Main count. In a fight a swap or a move costs 1 AP on the unit's own turn. While exploring moves are free, also between units. The stash opens at campfires and shops | `scripts/inventory/`, `ui/inventory/equipment_window.gd` |
 | Item actives | Click an item's cell on the hotbar to aim its active, like an ability. It costs AP, has a cooldown shown on the cell and earns no Energy. Surfaces use the usual reactions. The AI scores them too | `scripts/battle/item_effects.gd`, `ui/hud/hotbar.gd` |
@@ -158,7 +160,10 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 | Esc / right click | Back, pause | Back one aim step, undo the walk, pause |
 | Mouse wheel | Zoom | Zoom |
 | 1 to 5, Tab | Select a member, next member | |
-| 1, 2, 3 | | Spell tier while aiming |
+| A S D F G H, Z X C V B N | | Pick a skill cell: the skill block's top and bottom rows. Each cell shows its key (`Hotbar.SPELL_KEYS`). Q and E turn the camera, so no skill sits on them |
+| 1 2, 3 4 | | Pick a weapon cell: the weapon block's top and bottom rows (`Hotbar.WEAPON_KEYS`) |
+| Alt (hold) | | The skill card beside the unit shows its full rules; let go for its compact top |
+| 1, 2, 3 | | Spell tier while a tiered spell is aimed (before they are weapon keys) |
 | F | Use the prop beside the selected member | |
 | G | Regroup | |
 | H | Drink a flask | |
@@ -166,7 +171,8 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 | K | | Overwound Spring: wind up a charged skill (also the WIND button) |
 | M | Overview map | |
 | I | Gear and skills | Gear and skills |
-| V | | Hold to show every enemy attack tile |
+| W | | Hold to show every enemy attack tile |
+| Click the log tab | | Open or close the battle log above it: a fixed height, the lines grouped under one header per unit turn ("TURN 5 · YSOLDE"); the wheel jumps a turn at a time (`ui/hud/log_history.gd`) |
 | Space | | Speed up dice and enemy previews |
 | F10 | Settings | Settings |
 
@@ -185,7 +191,7 @@ The voxel island is built from the board graph: terrain, regions, sites, castle,
 | Tool | Use |
 |---|---|
 | `scenes/run/combat_preview.tscn` | Combat test bench with no world or save |
-| `scenes/run/explore_scene_preview.tscn` | Browse exploration scenes |
+| `scenes/run/explore_scene_preview.tscn` | Browse exploration scenes; Tab edits them (scene editor) |
 | `scripts/run/playtest_log.gd` | Records each session to `user://playtest_log.txt` |
 | `EXPLORE_SHOT=<png>` | Screenshot a location |
 | `EXPLORE_START=<location>`, `SEED=<n>` | Start at a location or seed |

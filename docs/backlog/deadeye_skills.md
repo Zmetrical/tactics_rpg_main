@@ -21,6 +21,10 @@ The Deadeye: the marksman. It stays put and deals high damage. Unlike the Pathfi
 | Suppressing Fire | Stack payoff | Spends Armor Shred: 1-2 stacks Suppressed I, 3-4 Suppressed II, 5 Suppressed III |
 | Foul the Reflex | Stack payoff | Spends Armor Shred: 1-2 stacks Rattled I, 3-4 Rattled II, 5 Rattled III |
 
+## Additions (owner, 2026-11-15)
+
+**Built 2026-11-15:** Returning Bolt and Barrage Stance, to the owner's numbers (`docs/decisions/combat/2026-11-15-ranger-additions.md`). Returning Bolt replaces Bullseye Line, which overlapped it (owner). Full list of this batch.
+
 ## Tiered proposal (Claude, 2026-11-11, for the owner's check)
 
 Ranks, costs, cooldowns and tiers for the 12 ideas, to `docs/combat/skill_design.md` rule 7: only stack payoffs put a status on, a skill does what its idea says, and a tier raises one number (+1 Energy a tier; a weapon strike's Base costs 0 and earns a pip). "Weapon" dice and range are the wielded weapon's. Every skill needs a Bow or Crossbow unless it names one.

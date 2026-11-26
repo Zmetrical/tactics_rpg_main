@@ -230,3 +230,22 @@ Unity materials do not survive in an FBX, and Synty files hold more than the mod
 2. Add a line to `tools/synty_manifest.txt`, with its height from section 3 (a `*` brings a whole family).
 3. Run `tools/import_synty.py`, then import in Godot, then `scripts/tools/synty_measure.gd`, then `tools/make_scenes.py`.
 4. Run the validator, then look at it in `scenes/run/explore_scene_preview.tscn` (F6): next, previous and search over every scene. `EXPLORE_SHOT=<png> EXPLORE_START=<location>` saves a screenshot. A rule that reads well can still look wrong.
+
+## 15. Editing a scene by hand
+
+The scene editor is the edit mode of `scenes/run/explore_scene_preview.tscn` (F6, then Tab or the Edit button). It has the tools `tools/make_scenes.py` builds with. Decisions: `docs/decisions/exploration/2026-11-12-scene-editor.md`. Code: `scripts/tools/scene_editor/`.
+
+| Tool (key) | Left drag | Right drag |
+|---|---|---|
+| Props (1) | Place, Scatter (brush and density), Erase, Turn, Move. Pick a family for a random model each time, or one model | Erase (Place, Scatter), turn back (Turn) |
+| Height (2) | Raise, Lower, Flatten (to the first cell's level), Set level, Wall, Hole | The opposite; fills a hole |
+| Road (3) | Paint road cells (ground paint) | Erase |
+| Markers (4) | Add a player start, enemy start (with its group), rival spot, slot, or an exit or entry cell of the picked exit | Remove |
+| Stamps (5) | Put a story down, levelling the ground under it. R turns, F mirrors. Capture saves props you drag over as your own stamp | |
+
+- Blocking props snap to cells and quarter turns, and never take a cell under another blocker or a marker. Decor may stand off the cell centre at any angle. Alt+click picks the prop under the mouse.
+- Ctrl+Z, Ctrl+Y, Ctrl+S. Save writes the scene and marks it `hand_edited`: `tools/make_scenes.py` never overwrites it again. To let the builder have it back, set `metadata/hand_edited = false` in the file.
+- The panel lists warnings (walkable share, exits cut off, markers blocked or unreachable, too few starts). They never block a save; the validator (`scripts/tests/explore_test.gd`) is still the check.
+- Story stamps come from the builder: after changing a story in `tools/make_scenes.py`, run `ONLY=stamps python tools/make_scenes.py` to rewrite `data/explore/stamps/stories.json`. Own stamps are in `data/explore/stamps/own/`.
+- New scene makes a blank, levelled room or road square with exits, five player starts and six enemy starts, ready to shape.
+- Each stroke redraws the whole scene, the way exploration draws it, so a stroke takes a moment.

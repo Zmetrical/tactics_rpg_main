@@ -57,6 +57,10 @@ var _flash_tween: Tween = null
 
 ## Show the numbers on this label instead, and give the bar the room. Set from code.
 var number_label: Label = null
+## Shown in place of "value/max" when set: the Armor and Barrier bars show their points, "14".
+var numbers_text := ""
+## The numbers sit inside the bar, centred on the fill (the Armor and Barrier bars, which are always full).
+@export var numbers_inside := false
 
 var _target := 0
 var _max := 0
@@ -67,12 +71,14 @@ var _chip_wait := 0.0
 var _chip_speed := 0.0
 var _roll := 0.0
 var _roll_speed := 0.0
-## Points an attack would take off this bar, drawn dark gray at the end of the fill. 0 = no preview.
+## Points an attack would take off this bar, drawn dark gray at the end of the fill. 0 = no preview. With a range (the
+## face-off, owner 2026-11-18) this is the most it takes; _preview_sure the least: the sure part dark, the rest a lighter shade.
 var _preview := 0
+var _preview_sure := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(0.0, bar_height + pip_gap + PIP_H if numbers_on_pips else maxf(bar_height, BAR_H) + 4.0)
+	custom_minimum_size = Vector2(0.0, bar_height + pip_gap + PIP_H if numbers_on_pips or numbers_inside else maxf(bar_height, BAR_H) + 4.0)
 	set_process(false)
 
 func set_values(value: int, max_value: int, snap: bool) -> void:
@@ -114,11 +120,30 @@ func _process(delta: float) -> void:
 
 ## amount <= 0 clears the preview.
 func set_preview(amount: int) -> void:
-	amount = maxi(amount, 0)
-	if amount == _preview:
+	set_preview_range(amount, amount)
+
+## A hit's range: `sure` (the least it takes) dark at the end of the fill, the rest up to `most` a lighter shade before it.
+func set_preview_range(sure: int, most: int) -> void:
+	most = maxi(most, 0)
+	sure = clampi(sure, 0, most)
+	if most == _preview and sure == _preview_sure:
 		return
-	_preview = amount
+	_preview = most
+	_preview_sure = sure
 	queue_redraw()
+
+## The bar's shares with a range on it, from the plate out: [kept, sure, maybe] (the sure part is the very end, the maybe part
+## between it and what is kept). A range past what is left stops at empty.
+static func ghost_split(shown: float, max_value: int, sure: int, most: int) -> Array:
+	if max_value <= 0:
+		return [0.0, 0.0, 0.0]
+	var m := minf(float(most), shown)
+	var s := minf(float(sure), m)
+	return [(shown - m) / float(max_value), s / float(max_value), (m - s) / float(max_value)]
+
+## The maybe part of a hit's range: a plain lighter shade (Palette.GHOST_MAYBE), no stripes (owner, 2026-11-19).
+func _maybe(r: Rect2) -> void:
+	draw_rect(r, Palette.GHOST_MAYBE)
 
 ## The stacks wearing this pool down, as pips under the bar. react = the same unit's number changed: a gain lights the new pips,
 ## and stacks being spent flash the whole strip.
@@ -206,11 +231,13 @@ func _draw() -> void:
 	elif caption != "":
 		left = CAPTION_W
 		draw_string(font, Vector2(0.0, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, ink)
-	var numbers := "%d/%d" % [roundi(_roll), _max]
+	var numbers := numbers_text if numbers_text != "" else "%d/%d" % [roundi(_roll), _max]
 	var numbers_w := 0.0
 	var pips_cut := 0.0
 	if number_label != null:
 		number_label.text = numbers
+	elif numbers_inside:
+		pass   # drawn on the fill, below
 	elif numbers_on_pips and _pip_total > 0:
 		pips_cut = numbers_width
 		var pip_middle := y + bar_height + pip_gap + PIP_H * 0.5
@@ -225,8 +252,15 @@ func _draw() -> void:
 	draw_rect(_flip(rect), ink)
 	var inner := rect.grow(-2.0)
 	draw_rect(_flip(inner), Palette.BG)
-	if not live:
-		return
+	if live:
+		_draw_fill(inner)
+	if numbers_inside:
+		# Centred on the part of the bar that shows (not the end tucked under the portrait).
+		var seen := Rect2(inner.position, Vector2(maxf(inner.size.x - tuck_reach, 8.0), inner.size.y))
+		var mid := floorf(seen.get_center().y + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5)
+		draw_string(font, Vector2(_flip(seen).position.x, mid), numbers, HORIZONTAL_ALIGNMENT_CENTER, seen.size.x, FONT, Palette.PANEL)
+
+func _draw_fill(inner: Rect2) -> void:
 	var ratio := clampf(_shown / float(_max), 0.0, 1.0)
 	var kept_ratio := clampf((_shown - float(_preview)) / float(_max), 0.0, 1.0)
 	var chip_ratio := clampf(_chip / float(_max), 0.0, 1.0)
@@ -240,16 +274,26 @@ func _draw() -> void:
 				kept_w = w
 			if kept_w > 0.0:
 				draw_rect(fill_rect(inner, 0.0, kept_w), fill_color)
-			if w > kept_w:
-				draw_rect(fill_rect(inner, kept_w, w - kept_w), Palette.SPENT_PREVIEW)
+			var split := ghost_split(_shown, _max, _preview_sure, _preview)
+			var maybe_end := kept_w if float(split[2]) <= 0.0 else minf(w, fill_length(inner.size.x, float(split[0]) + float(split[2])))
+			if _preview > 0 and maybe_end > kept_w:
+				_maybe(fill_rect(inner, kept_w, maybe_end - kept_w))
+			if w > maybe_end:
+				draw_rect(fill_rect(inner, maybe_end, w - maybe_end), Palette.SPENT_PREVIEW)
 		return
 	var seg_w := floorf((inner.size.x - SEG_GAP * float(segments - 1)) / float(segments))
 	var total := seg_w * float(segments) + SEG_GAP * float(segments - 1)
 	var x0 := inner.position.x + floorf((inner.size.x - total) * 0.5)
 	var lit := ceili(ratio * float(segments) - 0.001)
 	var kept := lit if _preview <= 0 else ceili(kept_ratio * float(segments) - 0.001)
+	var split := ghost_split(_shown, _max, _preview_sure, _preview)
+	var maybe_to := kept if _preview <= 0 else ceili((float(split[0]) + float(split[2])) * float(segments) - 0.001)
 	for i in maxi(lit, ceili(chip_ratio * float(segments) - 0.001)):
 		var face: Color = Palette.PANEL
+		var r := _flip(Rect2(x0 + float(i) * (seg_w + SEG_GAP), inner.position.y, seg_w, inner.size.y))
+		if i < lit and i >= kept and i < maybe_to:
+			_maybe(r)   # the maybe part of a range
+			continue
 		if i < lit:
 			face = fill_color if i < kept else Palette.SPENT_PREVIEW
-		draw_rect(_flip(Rect2(x0 + float(i) * (seg_w + SEG_GAP), inner.position.y, seg_w, inner.size.y)), face)
+		draw_rect(r, face)

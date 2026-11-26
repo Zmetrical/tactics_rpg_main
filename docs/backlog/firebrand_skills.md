@@ -6,6 +6,76 @@ The Firebrand: the radiant battlemage. It stands in the fight, glowing: sun and 
 
 **How it plays:** its spells have Advantage against enemies facing it, so every enemy chooses between facing the Firebrand (and its glare) or turning away (and showing its back to the party). It channels a Halo of light around itself and strikes from it with Bound skills. Light doesn't burn allies, but allies facing it are blinded.
 
+## Rework (owner, 2026-11-15): the duelist mage
+
+**Built 2026-11-15** to the proposal below, which the owner approved, with the owner's answers: two orbs, dashes only, Cauterize cleanses an ally (`docs/decisions/combat/2026-11-15-firebrand-rework.md`, `scripts/tests/firebrand_skills_test.gd`). The built kit, with the names and numbers as built, is in `docs/combat/skill_list.md`; where it differs from the table below, the list is right.
+
+**Identity (owner):** the duelist mage. No ground and no channel. It fights at an exact distance, and every turn asks how many tiles to walk so the enemy stands on the Sweet Spot. Unlike the Pyromancer (fire on the ground, from afar), the Firebrand is a shape in front of it, up close.
+
+**The loop (owner):** set the distance with a spacing skill (pull, shove, dash or dart); land a Sweet Spot hit; let the orb's Aura and Nova add damage; finish with Spray spells that wait a few ticks and go off, leaving nothing behind.
+
+**Rules it sets (owner):**
+
+- **Sweet Spot:** some tiles of a shape are its Sweet Spot. A unit on one takes the hit two die steps up.
+- **Advantage:** its spells have Advantage when the target stands on fire, in place of facing. Oil doesn't count, so oil has to be lit first; the Pyromancer's fire sets them up.
+- **The orb:** Conjure Light puts it on a free tile within 3. It blocks its tile, has 3 HP and loses 1 every 10 ticks.
+  - **Extender:** a Sweet Spot spell can use the orb as its origin. Its shape and distance are measured from the orb, and the orb survives.
+  - **Detonator:** a Firebrand spell whose shape passes through the orb damages it, so it detonates and is gone. The blast hits enemies only.
+  - **Aura:** while alive, the orb flashes the 4 tiles next to it each Pulse for a small dot, enemies only.
+  - **Nova:** the detonation: a burst, or a ring like Closing Nova.
+
+**Cut:** the light kit, all 18 but Flash: Halo, Lighthouse, Corona Lash, Solar Flare, Glint, Glare, Noon Beam, Eclipse, Dazzle Turn, Moth to Flame, Afterimage, Dispel the Shadows, Shaded Eyes, Radiant Ward, Pincer Light, Warm Glow, Transfix, Overexposure. With them go the light ground and the statuses only they used. **Flash stays:** it is the Arcane role's Instant. **Hedge Mage:** uses Flame Sweep in place of Glare.
+
+### Words used below
+
+- **Shapes are measured from the caster,** or from the orb when a Sweet Spot spell uses it as its origin. "Ahead" is the way of the aim, along its longer axis.
+- **A Strike** is one hit of a spell that hits several times, 1 tick apart.
+- **Spray spells reach 2 to 4 tiles out** (the owner's "minimum of 2, maximum of 4").
+- **A beat** is a Pulse, 10 ticks, as for the orb's HP and Aura.
+
+### The kit, the full list
+
+Magic, INT, a DEX save, its own dice; a Sweet Spot hit is two die steps up. A tier raises one number, +1 Energy a tier.
+
+| Skill | Group | Category | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Conjure Light | Conjuration | Conjure | 1 | 1 | 1 / 2 / 3 | 3 | 3 | The orb on a free tile: 3 HP, blocks its tile, -1 HP every 10 ticks. Aura: 1d4 to each enemy beside it each Pulse. One orb at a time | Aura 1d6 | Aura 1d8 | Aura damage |
+| Orb Throw | Conjuration | Spell, Conjure | 1 | 2 | 1 / 2 / 3 | 2 | 4 | The orb lands on a free tile, made new: 1d6 to every unit within 1 of it, allies too | 1d8 | 1d10 | Damage |
+| Recall | Conjuration | Spell, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Your orb | The orb flies back along the line to you: 1d6 to every enemy on the way. It ends beside you, or is gone if there is no room | 1d8 | 1d10 | Damage |
+| Twin Orbs | Conjuration | Buff, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Your orb | Until your turn ends, a second orb on a free tile within 2 of it: either can be a spell's origin. The twin goes at your turn's end | Within 3 | Within 4 | Twin's reach |
+| Light Step | Conjuration, Mobility | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Your orb within 4 / 5 / 6 | You and the orb trade places, no opportunity attacks | Within 5 | Within 6 | Reach |
+| Pincer Spray | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 2 | Ahead | A V of two 3-tile arms opening away from you; the two tips are Sweet Spots: 1d6 | 1d8 | 1d10 | Damage |
+| Flame Sweep | Sweet Spot | Spell, Sweet Spot | 1 | 2 | 1 / 2 / 3 | 2 | Ahead | A fan, 2 rows (3 wide, then 5); row 2 is the Sweet Spot: 1d6 | 1d8 | 1d10 | Damage |
+| Corner Flare | Sweet Spot | Spell, Sweet Spot | 1 | 2 | 1 / 2 / 3 | 2 | Ahead | An L: 2 tiles ahead, then 2 to the side you click; the corner is the Sweet Spot: 1d6 | 1d8 | 1d10 | Damage |
+| Hollow Ring | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 2 | Around | A square ring 2 out, corners and all (16 tiles); the inside is empty. The whole ring is the Sweet Spot: 1d4 | 1d6 | 1d8 | Damage |
+| Catherine Wheel | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 3 | Ahead | A 3-tile cone that turns a quarter-circle clockwise over 4 Strikes; its tip (2 out) is the Sweet Spot: 1d4 a Strike | 1d6 | 1d8 | Damage |
+| Boomerang Arc | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 3 | Ahead, 4 | A hairpin: Strike 1 straight out 3 tiles, Strike 2 back on the line to its right; the far end of each is a Sweet Spot: 1d6 a Strike | 1d8 | 1d10 | Damage |
+| Crescent | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 2 | Ahead, 2 | A 5-tile arc 2 away, bowed round the aim; the middle 3 are Sweet Spots: 1d6 | 1d8 | 1d10 | Damage |
+| Spiral Lick | Sweet Spot | Spell, Sweet Spot | 2 | 2 | 1 / 2 / 3 | 2 | Ahead | A spiral out from the tile ahead over 4 Strikes, a tile each; the last is the Sweet Spot: 1d6 a Strike | 1d8 | 1d10 | Damage |
+| Slow Roast | Tick spray | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | Ahead | 6 ticks, then the oven: a 3x3 block centred 3 ahead: 2d8, the biggest hit of the kit. Its middle is the Sweet Spot | 2d10 | 2d12 | Damage |
+| Fanning Flames | Tick spray | Spell, Charged | 1 | 2 | 1 / 2 / 3 | 2 | Ahead | 3 ticks, then a fork from 2 ahead: three 3-tile prongs, straight and both diagonals; the tips are Sweet Spots: 1d6 | 1d8 | 1d10 | Damage |
+| Crossfire | Tick spray | Spell, Charged, Bound | 2 | 2 | 1 / 2 / 3 | 3 | Ahead, and from your orb | 3 ticks, then a 4-tile line from you and one from your orb (either, the one nearer the aim), 90 degrees apart, together: 1d8. The crossing tile is the Sweet Spot | 1d10 | 1d12 | Damage |
+| Closing Nova | Aura Bound | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 3 | Your orb | Detonates the orb as a Nova: a ring at radius 3 round it shrinks to 2, then 1, a Pulse apart, enemies only: 1d6 a ring | 1d8 | 1d10 | Damage |
+| Flicker Lines | Aura Bound | Spell, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Your orb | While the orb lives, each Pulse its Aura is a 4-tile line through it, alternating across and along: 1d4, enemies only | 1d6 | 1d8 | Damage |
+| Wheel Nova | Aura Bound | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 3 | Your orb | A half-ring 2 round the orb that turns 45 degrees each Pulse while it lives: 1d6, enemies only | 1d8 | 1d10 | Damage |
+| Pyre Rush | Mobility | Spell, Mobility | 1 | 2 | 1 / 2 / 3 | 2 | A line, 3 | Dash 3 tiles in a straight line, over units, to a free tile, no opportunity attacks: 1d6 to each enemy you cross | 4 tiles | 5 tiles | Length |
+| Flare Hop | Mobility | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | 3 | Leap to a free tile within 3, over units and walls, no opportunity attacks | Within 4 | Within 5 | Reach |
+| Flame Veil | Sustain | Guard | 1 | 1 | 1 / 2 / 3 | 2 | Self | +4 Barrier until your next turn | +6 | +8 | Barrier |
+| Decoy Orb | Sustain | Guard, Bound | 2 | 1 | 1 / 2 / 3 | 2 | Your orb | Until your next turn, the next hit aimed at you lands on your orb instead, and it loses 1 HP | Next 2 hits | Next 3 hits | Hits taken |
+| Cauterize | Stack payoff | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 5 | 1d6 to an enemy. Spends every Fracture on it: at 1-2 you end your own worst bad status, at 3 or more all of them | 1d8 | 1d10 | Damage |
+| Kindle | Stack payoff | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 5 | 1d6. Spends every Fracture: Kindled for 1 turn at 1-2, 2 turns at 3 or more. Kindled counts as standing on fire for your Advantage | 1d8 | 1d10 | Damage |
+| Flash | (kept) | Instant | 1 | 2 | 1 | 2 | 4 | Unchanged | | | |
+
+**New status, Kindled** (bad, from Kindle, the owner's): it counts as standing on fire for the Firebrand's Advantage.
+
+### Open
+
+- **Cauterize** is "cleanse a bad status", but a stack payoff spends the enemy's Fracture for a status on it. See the question to the owner.
+- **The two orbs:** the first list names an Aura orb (explodes when hit) and a Nova orb (extender, doesn't explode); the orb rules name one orb, Conjure Light, with all four parts. This proposal uses the one orb.
+- **Spacing:** the loop names pull and shove; the kit's spacing is Pyre Rush, Light Step and Flare Hop (dash and darts). The cut Moth to Flame was the pull.
+
+## Before the rework: the radiant battlemage
+
 18 ideas, the full list. Flash stays as it is.
 
 | Skill | Tags | Effect |

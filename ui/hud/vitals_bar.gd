@@ -1,8 +1,8 @@
 extends Control
 ## Game Boy Color-style vitals for one unit, drawn in a single Control (no child nodes):
 ##
-##   BARRIER [segmented bar] n/max       magic barrier, 10 segments
-##   ARMOR [segmented bar]  n/max       physical armor, 10 segments
+##   BARRIER [full bar, n inside]       Barrier points: resistance, so the bar is always full
+##   ARMOR   [full bar, n inside]       Armor points
 ##   HP    [solid bar]      n/max       health: green > 50%, yellow > 20%, red below
 ##   SHRED [pips]           n/7         armor shred stack meter
 ##   FRACT [pips]           n/7         fracture stack meter
@@ -20,9 +20,6 @@ const Palette = preload("res://ui/theme/gbc_palette.gd")
 const GAP := 4.0
 ## The pixel font is drawn at exactly one size (its native 2x), so text stays crisp.
 const FONT := 16
-## Segments in the Magic Barrier / Physical Armor bars.
-const SEGMENTS := 10
-
 ## Compact drops the numbers and thins every row (for small spaces).
 @export var compact: bool = false:
 	set(value):
@@ -34,8 +31,6 @@ const SEGMENTS := 10
 
 var _unit: Unit = null
 var _d_hp: float = 0.0
-var _d_physical_armor: float = 0.0
-var _d_magic_barrier: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -51,8 +46,6 @@ func set_unit(unit: Unit) -> void:
 	else:
 		# A different unit snaps; only the same unit slides.
 		_d_hp = float(unit.hp)
-		_d_physical_armor = float(unit.physical_armor)
-		_d_magic_barrier = float(unit.magic_barrier)
 		set_process(false)
 	queue_redraw()
 
@@ -62,9 +55,7 @@ func _process(delta: float) -> void:
 		return
 	var step := delta / maxf(anim_seconds, 0.01)
 	_d_hp = move_toward(_d_hp, float(_unit.hp), maxf(float(_unit.max_hp) * step, 0.001))
-	_d_physical_armor = move_toward(_d_physical_armor, float(_unit.physical_armor), maxf(float(_unit.max_physical_armor) * step, 0.001))
-	_d_magic_barrier = move_toward(_d_magic_barrier, float(_unit.magic_barrier), maxf(float(_unit.max_magic_barrier) * step, 0.001))
-	if is_equal_approx(_d_hp, float(_unit.hp)) and is_equal_approx(_d_physical_armor, float(_unit.physical_armor)) and is_equal_approx(_d_magic_barrier, float(_unit.magic_barrier)):
+	if is_equal_approx(_d_hp, float(_unit.hp)):
 		set_process(false)
 	queue_redraw()
 
@@ -86,11 +77,9 @@ func _draw() -> void:
 		return
 	var cols := _columns()
 	var y := 0.0
-	_draw_segmented(y, cols, "BARRIER", _d_magic_barrier, float(_unit.max_magic_barrier), Palette.MAGIC_BARRIER,
-			"%d/%d" % [_unit.magic_barrier, _unit.max_magic_barrier])
+	_draw_defense(y, cols, "BARRIER", _unit.resist_points(false), Palette.MAGIC_BARRIER)
 	y += _row_h() + GAP
-	_draw_segmented(y, cols, "ARMOR", _d_physical_armor, float(_unit.max_physical_armor), Palette.PHYSICAL_ARMOR,
-			"%d/%d" % [_unit.physical_armor, _unit.max_physical_armor])
+	_draw_defense(y, cols, "ARMOR", _unit.resist_points(true), Palette.PHYSICAL_ARMOR)
 	y += _row_h() + GAP
 	var hp_ratio := _d_hp / float(_unit.max_hp) if _unit.max_hp > 0 else 0.0
 	_draw_solid(y, cols, "HP", hp_ratio, Palette.hp_color(hp_ratio), _unit.max_hp > 0,
@@ -107,8 +96,7 @@ func _columns() -> Dictionary:
 	for t in ["BARRIER", "ARMOR", "HP", "SHRED", "FRACT"]:
 		label_w = maxf(label_w, font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	var nums_w := 0.0
-	for pair in [[_unit.max_magic_barrier, _unit.max_magic_barrier], [_unit.max_physical_armor, _unit.max_physical_armor], [_unit.max_hp, _unit.max_hp]]:
-		nums_w = maxf(nums_w, font.get_string_size("%d/%d" % pair, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
+	nums_w = maxf(nums_w, font.get_string_size("%d/%d" % [_unit.max_hp, _unit.max_hp], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	nums_w = maxf(nums_w, font.get_string_size("%d/%d" % [Tuning.MAX_STACKS, Tuning.MAX_STACKS], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x)
 	return {"label": ceilf(label_w) + 8.0, "nums": ceilf(nums_w) + 8.0}
 
@@ -130,26 +118,26 @@ func _draw_solid(y: float, cols: Dictionary, title: String, ratio: float, color:
 	if live and ratio > 0.0:
 		var w := maxf(2.0, floorf(inner.size.x * clampf(ratio, 0.0, 1.0) / 2.0) * 2.0)
 		draw_rect(Rect2(inner.position, Vector2(w, inner.size.y)), color)
+	if title == "HP" and live and _unit != null and _unit.phantom_hp > 0 and _unit.max_hp > 0:   # Phantom Health: greyed, just past the real HP
+		var real_w := floorf(inner.size.x * clampf(ratio, 0.0, 1.0) / 2.0) * 2.0 if ratio > 0.0 else 0.0
+		real_w = maxf(real_w, 2.0) if ratio > 0.0 else 0.0
+		var pw := minf(floorf(inner.size.x * float(_unit.phantom_hp) / float(_unit.max_hp) / 2.0) * 2.0, inner.size.x - real_w)
+		if pw > 0.0:
+			draw_rect(Rect2(inner.position + Vector2(real_w, 0.0), Vector2(pw, inner.size.y)), Color(0.55, 0.55, 0.6, 0.85))
 	_draw_row_text(y, _health_h(), cols, title, text, live)
 
-## Armor / barrier bar: SEGMENTS equal blocks, a block lights up once any of its share is left.
-func _draw_segmented(y: float, cols: Dictionary, title: String, value: float, max_value: float, color: Color, text: String) -> void:
-	var live := max_value > 0.0
+## Armor / Barrier: resistance, not a pool, so the bar is always full and its points sit inside it.
+func _draw_defense(y: float, cols: Dictionary, title: String, points: int, color: Color) -> void:
 	var h := _row_h()
 	var rect := _bar_rect(y, h, cols)
-	# Compact rows are only 6px tall, so the track is the full row; otherwise inset the 12px bar.
-	if not compact:
-		rect = Rect2(rect.position.x, y + 2.0, rect.size.x, h - 4.0)
-	var inner := _draw_track(rect, live)
-	if live:
-		var gap := 2.0
-		var seg_w := floorf((inner.size.x - gap * float(SEGMENTS - 1)) / float(SEGMENTS))
-		var total := seg_w * float(SEGMENTS) + gap * float(SEGMENTS - 1)
-		var x0 := inner.position.x + floorf((inner.size.x - total) * 0.5)
-		var lit := ceili(clampf(value / max_value, 0.0, 1.0) * float(SEGMENTS) - 0.001)
-		for i in lit:
-			draw_rect(Rect2(x0 + float(i) * (seg_w + gap), inner.position.y, seg_w, inner.size.y), color)
-	_draw_row_text(y, h, cols, title, text, live)
+	var inner := _draw_track(rect, true)
+	draw_rect(inner, color)
+	if compact:
+		return
+	var font := get_theme_default_font()
+	var baseline := y + floorf((h + font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5)
+	draw_string(font, Vector2(0.0, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.INK)
+	draw_string(font, Vector2(inner.position.x, baseline), str(points), HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, FONT, Palette.PANEL)
 
 func _draw_stack_row(y: float, cols: Dictionary) -> void:
 	var threshold := float(_unit.max_hp) * Tuning.THRESHOLD_FRACTION

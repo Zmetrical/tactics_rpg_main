@@ -11,6 +11,9 @@ python tools/make_zip.py
 Output: `zip/tactics_rpg_<branch>_<commit>.zip` (the `zip/` folder is git-ignored and `.gdignore`'d).
 Preview the file list without writing anything: `python tools/make_zip.py --list`.
 
+For scene work only, `python tools/make_zip.py --scenes` makes a much smaller zip: the scene rules, generator, sample scenes and
+the code that reads a scene. Its guide and file list: `docs/scene_zip.md`.
+
 The script starts from git's file list: tracked files, plus new files that `.gitignore` does not ignore. Anything git ignores never goes in.
 
 ## Goal

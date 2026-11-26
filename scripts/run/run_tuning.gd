@@ -30,6 +30,9 @@ const START_GOLD := 80
 const BATTLE_GOLD_MIN := 50
 const BATTLE_GOLD_MAX := 75
 const GOLD_PER_LAYER := 12
+## Road encounters: folded road squares leave 1.25 times fewer road fight chances (scripts/tests/road_fold_pay.gd), so a road
+## fight's gold is multiplied by this and the run total holds (docs/decisions/exploration/2026-11-17-road-encounters.md).
+const ROAD_GOLD_MULT := 1.25
 const ELITE_GOLD_MULT := 2
 const BOSS_GOLD := 100
 const REWARD_ITEMS := 2

@@ -75,7 +75,7 @@ static func close_exits(stage: Stage3D, grid, scene, region: StringName, next_id
 			var n := (load("res://scenes/explore/props/syn_%s.tscn" % fams[absi(hash([c.x, c.y])) % fams.size()]) as PackedScene).instantiate() as Node3D
 			n.position = Stage3D.cell_to_world(c, grid.height_at(c))
 			n.rotation.y = PI / 2.0 if across else float(absi(hash([c.y, c.x])) % 4) * PI / 2.0
-			stage.add_child(n)
+			stage.active_room.dressing_root.add_child(n)
 		grid.add_prop(next_id, cells, true, true, false)
 		next_id += 1
 	return next_id
@@ -96,4 +96,4 @@ static func grow_over_lanes(stage: Stage3D, grid, scene, region: StringName, use
 		var n := (load("res://scenes/explore/props/syn_%s.tscn" % props[h % props.size()]) as PackedScene).instantiate() as Node3D
 		n.position = Stage3D.cell_to_world(c, grid.height_at(c))
 		n.rotation.y = float(h % 4) * PI / 2.0
-		stage.add_child(n)
+		stage.active_room.dressing_root.add_child(n)

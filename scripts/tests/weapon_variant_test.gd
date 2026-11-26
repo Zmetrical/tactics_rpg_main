@@ -324,16 +324,15 @@ func _armed(cell: Vector2i, weapon := "longsword") -> Unit:
 	return e
 
 func _test_tanks() -> void:
-	# Anvil Plate: +1 per 6 armor left. A second enemy next to the target keeps the sword's condition off.
+	# Anvil Plate: +1 per 6 Armor. A second enemy next to the target keeps the sword's condition off.
 	var u := _wearer(WV.ANVIL, "longsword")
 	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
 	var b := _arena([u, v, _bare(Unit.Side.ENEMY, Vector2i(3, 1))])
-	u.max_physical_armor = 30
 	u.physical_armor = 18
 	var sword := u.weapon_for(null).ability
-	_check("anvil: 18 armor left gives +3", WV.damage(b, u, v, sword, 10) == 13)
+	_check("anvil: 18 Armor gives +3", WV.damage(b, u, v, sword, 10) == 13)
 	u.physical_armor = 5
-	_check("anvil: under 6 armor gives nothing", WV.damage(b, u, v, sword, 10) == 10)
+	_check("anvil: under 6 Armor gives nothing", WV.damage(b, u, v, sword, 10) == 10)
 
 	# Challenger's Mark: the target deals less to anyone else.
 	u = _wearer(WV.CHALLENGE, "longsword")
@@ -354,10 +353,8 @@ func _test_tanks() -> void:
 	WV.on_turn_start(b, u)
 	WV.on_turn_start(b, u)
 	_check("rampart: two turn starts next to an enemy give 2 stacks", u.item_state.get(&"rampart", 0) == 2)
-	u.max_physical_armor = 30
-	u.physical_armor = 0
 	_attack(b, u, v.cell)
-	_check("rampart: the first landed attack spends them for 6 armor", u.physical_armor == 6 and not u.item_state.has(&"rampart"))
+	_check("rampart: the first landed attack spends them for +4 Armor", u.defense_buff(true) == 4 and not u.item_state.has(&"rampart"))
 	var lone := _wearer(WV.RAMPART, "longsword")
 	lone.item_state[&"rampart"] = 3
 	WV.on_turn_start(_arena([lone, _bare(Unit.Side.ENEMY, Vector2i(8, 8))]), lone)
@@ -413,25 +410,21 @@ func _test_tanks() -> void:
 	_check("gate: it leaves the target Slowed", v.has_status(Tuning.EFFECT_TIER2[Unit.StatusCategory.PHYSICAL]))
 	_check("gate: light melee draws it from an enemy stepping next to it", WV.provokes(u, Vector2i(3, 1), Vector2i(2, 1)))
 
-	# Lodestone Aegis: a skill aimed at it restores Barrier, and the first skill hit deals less.
+	# Lodestone Aegis: a skill aimed at it gives Barrier Up, and the first skill hit deals less.
 	u = _wearer(WV.LODESTONE, "hatchet")
 	e = _armed(Vector2i(5, 1))
 	b = _arena([e, u])
-	u.max_magic_barrier = 30
-	u.magic_barrier = 0
 	WV.on_committed(b, e, _skill(), u.cell)
-	_check("lodestone: a skill aimed at it restores 4 Barrier", u.magic_barrier == 4)
+	_check("lodestone: a skill aimed at it gives +4 Barrier", u.defense_buff(false) == 4)
 	_check("lodestone: the first skill hit deals 30% less (heavy)", WV.incoming(b, e, u, _skill(), 20) == 14)
 	_check("lodestone: only the first each round", WV.incoming(b, e, u, _skill(), 20) == 20)
 
-	# Shieldwall Standard: a skill restores allies' Armor.
+	# Shieldwall Standard: a skill gives allies Armor Up.
 	u = _wearer(WV.SHIELDWALL, "longsword")
 	ally = _bare(Unit.Side.PLAYER, Vector2i(1, 3))
-	ally.max_physical_armor = 20
-	ally.physical_armor = 0
 	b = _arena([u, ally, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
 	WV.after_action(b, u, _skill(), [], Vector2i(7, 7))
-	_check("shieldwall: an ally within 3 restores 4 Armor (light melee)", ally.physical_armor == 4)
+	_check("shieldwall: an ally within 3 gains +4 Armor (light melee)", ally.defense_buff(true) == 4)
 
 func _magic(energy := 0, dice := "") -> Ability:
 	var a := _big(energy, true)
@@ -495,16 +488,16 @@ func _test_mages() -> void:
 	b.field.apply(&"oil", [Vector2i(4, 5)])
 	_check("groundreader: oil next to the target counts for Cinder", WV.ground_near(u, v, &"cinder") != "")
 
-	# Reprisal Veil: a hit Barrier fully absorbs gives a Ward; a hit to HP clears them.
+	# Reprisal Veil: a hit Barrier cuts by 30% or more gives a Ward; a hit cut by less clears them.
 	u = _wearer(WV.REPRISAL, "ember_staff")
 	var e := _armed(Vector2i(2, 1))
 	b = _arena([u, e])
-	WV._mage_hurt(u, _magic(), {"to_defense": 5, "to_core": 0})
-	WV._mage_hurt(u, _magic(), {"to_defense": 5, "to_core": 0})
-	_check("reprisal: two absorbed spells give 2 Wards", u.item_state.get(&"ward", 0) == 2)
+	WV._mage_hurt(u, _magic(), {"incoming": 10, "cut": 4, "to_core": 6})
+	WV._mage_hurt(u, _magic(), {"incoming": 10, "cut": 3, "to_core": 7})
+	_check("reprisal: two well-cut spells give 2 Wards", u.item_state.get(&"ward", 0) == 2)
 	_check("reprisal: the next spell deals +4", WV.damage(b, u, e, _magic(), 10) == 14)
-	WV._mage_hurt(u, _magic(), {"to_defense": 0, "to_core": 3})
-	_check("reprisal: a hit to HP clears them", not u.item_state.has(&"ward"))
+	WV._mage_hurt(u, _magic(), {"incoming": 10, "cut": 1, "to_core": 9})
+	_check("reprisal: a hit cut by less clears them", not u.item_state.has(&"ward"))
 
 	# Quickwhisper Locket: Instants cost 1 less as reactions, 1 more on the unit's own turn.
 	u = _wearer(WV.QUICK, "ember_staff")
@@ -623,14 +616,13 @@ func _test_supports() -> void:
 	# Watchman's Lantern: a skill aimed at an ally in the aura refills it first, once a round.
 	u = _wearer(WV.LANTERN, "longsword")
 	ally = _bare(Unit.Side.PLAYER, Vector2i(2, 2))
-	ally.max_physical_armor = 20
-	ally.physical_armor = 0
 	var e := _armed(Vector2i(6, 6))
 	b = _arena([e, u, ally])
 	WV.on_committed(b, e, _skill(), ally.cell)
-	_check("lantern: a physical skill on an ally in the aura gives 4 Armor", ally.physical_armor == 4)
+	_check("lantern: a physical skill on an ally in the aura gives +4 Armor", ally.defense_buff(true) == 4)
+	ally.statuses.erase(&"armor_up")
 	WV.on_committed(b, e, _skill(), ally.cell)
-	_check("lantern: once a round", ally.physical_armor == 4)
+	_check("lantern: once a round", ally.defense_buff(true) == 0)
 
 	# Hunting Horn: the first enemy hit is Hunted; allies' hits on it deal more.
 	u = _wearer(WV.HORN, "hatchet")

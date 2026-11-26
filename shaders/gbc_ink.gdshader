@@ -9,6 +9,19 @@ uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_neare
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
 uniform float virtual_height = 340.0;                 // the watercolor pass height: lines are whole chunky pixels so they survive it
+// Debug widths (model_preview.gd), by what the stage's unit mask says a pixel is: black = terrain, green = prop, red or white =
+// unit. Widths are screen pixels, 0 = no line. Off (by_kind false) = the game: one chunky pixel everywhere, in `ink`.
+uniform bool by_kind = false;
+uniform sampler2D unit_mask : filter_nearest, repeat_disable;
+uniform float tile_px = 5.0;
+uniform float prop_px = 3.0;
+uniform float unit_px = 3.0;
+uniform vec4 tile_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 unit_ink : source_color = vec4(0.271, 0.231, 0.184, 1.0);   // the preview's backdrop brown
+uniform vec4 prop_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Debug (model_preview.gd, effects room): no lines on whatever stands above this world height (the tile effects on the flat
+// ground), and none round their feet. Off at 1e6.
+uniform float effect_floor = 1000000.0;
 uniform float silhouette_threshold = 0.008;           // relative depth jump that counts as an outline
 uniform float ledge_depth = 2.5;                      // depth jump, in world units, up to which the colour check below applies
 uniform float color_threshold = 0.05;                 // scene colour difference that makes a short depth jump worth a line
@@ -41,8 +54,17 @@ bool stands_on_ground(vec3 level_way, vec3 climb_way) {
 
 void fragment() {
 	float cell = max(floor(VIEWPORT_SIZE.y / virtual_height + 0.5), 1.0);
-	vec2 px = cell / VIEWPORT_SIZE;
 	vec2 uv = SCREEN_UV;
+	float width = cell;
+	bool unit = false;
+	bool prop = false;
+	if (by_kind) {
+		vec3 m = textureLod(unit_mask, uv, 0.0).rgb;
+		unit = m.r > 0.5;
+		prop = !unit && m.g > 0.5;
+		width = unit ? unit_px : (prop ? prop_px : tile_px);
+	}
+	vec2 px = max(width, 1.0) / VIEWPORT_SIZE;
 
 	vec3 vc = view_pos(uv, INV_PROJECTION_MATRIX);
 	vec3 vl = view_pos(uv - vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
@@ -92,4 +114,30 @@ void fragment() {
 	crease = jump ? 0.0 : crease * step(c * (1.0 - silhouette_threshold), near_n);
 	ALBEDO = ink.rgb;
 	ALPHA = max(sil, crease);
+	if (by_kind) {
+		if (width < 0.5) {
+			ALPHA = 0.0;
+		} else if (unit || prop) {
+			ALBEDO = unit ? unit_ink.rgb : prop_ink.rgb;
+			ALPHA = float(jump);   // the whole rim, whatever the colours behind it; no creases, which would fill a small figure with ink
+		} else if (effect_floor < 999999.0 && (INV_VIEW_MATRIX * vec4(vc, 1.0)).y > effect_floor) {
+			ALPHA = 0.0;
+		} else {
+			ALBEDO = tile_ink.rgb;
+			if (effect_floor < 999999.0) {
+				ALPHA = sil;   // the ground keeps its edge, without the crease where an effect meets it
+			}
+			// The line round a prop's foot goes too (a ground pixel beside a prop), or it would thicken the prop's rim.
+			if (textureLod(unit_mask, uv - vec2(px.x, 0.0), 0.0).g + textureLod(unit_mask, uv + vec2(px.x, 0.0), 0.0).g
+					+ textureLod(unit_mask, uv - vec2(0.0, px.y), 0.0).g + textureLod(unit_mask, uv + vec2(0.0, px.y), 0.0).g > 0.5) {
+				ALPHA = sil;
+			}
+			// No tile line right beside a unit: it would run along the unit's rim.
+			vec2 two = 2.0 * px;
+			if (max(max(textureLod(unit_mask, uv - vec2(two.x, 0.0), 0.0).r, textureLod(unit_mask, uv + vec2(two.x, 0.0), 0.0).r),
+					max(textureLod(unit_mask, uv - vec2(0.0, two.y), 0.0).r, textureLod(unit_mask, uv + vec2(0.0, two.y), 0.0).r)) > 0.5) {
+				ALPHA = 0.0;
+			}
+		}
+	}
 }

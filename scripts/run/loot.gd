@@ -122,12 +122,15 @@ static func roll_item(rng: RandomNumberGenerator, layer: int, bonus: int = 0) ->
 	return pool[rng.randi() % pool.size()].instance()
 
 ## Gold for winning at `node`: a battle pays BATTLE_GOLD_MIN to MAX plus GOLD_PER_LAYER a layer, elite x2, boss flat.
-static func gold_for(node: RunMap.MapNode, rng: RandomNumberGenerator) -> int:
+## `road` = a road fight (exploration): x ROAD_GOLD_MULT.
+static func gold_for(node: RunMap.MapNode, rng: RandomNumberGenerator, road := false) -> int:
 	if node.type == RunMap.NodeType.BOSS:
 		return RunTuning.BOSS_GOLD
 	var gold := rng.randi_range(RunTuning.BATTLE_GOLD_MIN, RunTuning.BATTLE_GOLD_MAX) + RunTuning.GOLD_PER_LAYER * node.depth()
 	if node.type == RunMap.NodeType.ELITE or node.type == RunMap.NodeType.MINIBOSS:
 		gold *= RunTuning.ELITE_GOLD_MULT
+	if road:
+		gold = roundi(gold * RunTuning.ROAD_GOLD_MULT)
 	return gold
 
 static func rolls_for(node: RunMap.MapNode) -> int:

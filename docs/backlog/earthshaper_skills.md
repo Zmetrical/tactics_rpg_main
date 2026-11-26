@@ -33,6 +33,10 @@ The Earthshaper: terrain and disengage. It raises stone to block paths and give 
 
 **The Tremor school (owner, 2026-11-12):** mid range, heavy cooldowns, friendly fire and tick sequences. A magic class (WIS) whose damage is physical: Physical Armor takes it, but its hits build Fracture, not Armor Shred. A tick-sequence hit is telegraphed and lands with no roll: step out of it to dodge. Tremor cooldowns sit at 3 to 4 and are exempt from the catalog's 2.0 average (they keep their own, about 3).
 
+## Additions (owner, 2026-11-15)
+
+**Built 2026-11-15:** Stone Storm, Slab Ride and Upthrust, to the owner's numbers (`docs/decisions/combat/2026-11-15-tremor-additions.md`, `docs/combat/skill_list.md`). Full list of this batch.
+
 ## Rework (owner, 2026-11-12): the skills that replace the list above
 
 **The Earthshaper:** mid range, small areas, the first enemy hit. It builds stone and rubble and moves them. The owner's list is the full list; the numbers are Claude's proposal, for the owner's check. A tier raises one number (+1 Energy a tier).
@@ -41,7 +45,7 @@ The Earthshaper: terrain and disengage. It raises stone to block paths and give 
 |---|---|---|---|---|---|---|---|---|---|---|
 | Pebble Shot | Spell | 1 | 2 | 0 / 1 / 2 | 2 | 5 | 1d4 to one unit; its Base earns a pip of Energy | 1d6 | 1d8 | Damage |
 | Rock Fall | Spell, Tick | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 5 ticks later, a rock hits every unit within 1 of a tile (3x3), allies too: 2d6 | 2d8 | 2d10 | Damage |
-| Stone Stomp | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 4 | 1d8 to a 1x3 line from the tile, straight or diagonal; leaves rubble | 1d10 | 1d12 | Damage |
+| Stone Stomp | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 4 | 1d8 to a 1x3 row across you, centred on the tile; leaves rubble | 1d10 | 1d12 | Damage |
 | Fault Spike | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 1d10 to a unit standing on rubble | 1d12 | 2d8 | Damage |
 | Crag Toss | Spell | 1 | 2 | 1 / 2 / 3 | 3 | 5 | 1d8 to every unit within 1 of a tile; if it hits only one, +1d4 | +1d6 | +1d8 | Bonus |
 | Boulder | Spell, Tick | 2 | 2 | 2 / 3 / 4 | 4 | Beside you | A boulder rolls 3 tiles each Pulse in a line, up to 9. It explodes on hitting a unit, a wall or stone, or when you use Boulder again: 1d6 + 1 per tile rolled, radius 0 under 3 tiles, 1 under 6, 2 from 6. Its cooldown starts when it explodes | 2d6 + 1 per tile | 3d6 + 1 per tile | Damage |
@@ -52,12 +56,11 @@ The Earthshaper: terrain and disengage. It raises stone to block paths and give 
 | Ripple Spike | Spell, Tick | 1 | 2 | 1 / 2 / 3 | 3 | 5 | +3 ticks: 2d6 on the tile. +6 ticks: 1d8 on the ring around it | 2d8 / 1d10 | 2d10 / 1d12 | Damage |
 | Raise Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 2x2 one height level higher, 20 ticks | 30 ticks | 40 ticks | Duration |
 | Stone Wall | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 2-tile wall: nothing walks or sees through it, 20 ticks | 30 ticks | 40 ticks | Duration |
-| Shove | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 1x2 that shoves 2 tiles the way you pick every unit on it now, entering it, or starting its turn on it, 20 ticks | 30 ticks | 40 ticks | Duration |
+| Shove | Ground | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 1x2 across you that shoves 2 tiles away from you every unit on it now, entering it, or starting its turn on it, 20 ticks | 30 ticks | 40 ticks | Duration |
 | Rockslide | Bound | 1 | 1 | 1 / 2 / 3 | 3 | Your stone | A tile of your stone moves 1 tile toward the side you aim at, pushing a unit there 1 tile | 2 tiles | 3 tiles | Tiles |
 | Earthen Wall | Bound, Tick | 2 | 1 | 1 / 2 / 3 | 3 | Your stone | Your wall moves 1 tile every 3 ticks the way you pick, up to 3 times, pushing units it meets 1 tile | 1d4 to each pushed | 1d6 to each | Damage |
 | Shrapnel | Bound | 2 | 2 | 1 / 2 / 3 | 3 | Your stone | Break a tile of your stone: 1d8 to every unit next to it, allies too | 1d10 | 1d12 | Damage |
-| Pull Wall | Bound | 2 | 2 | 1 / 2 / 3 | 3 | Stone 4-6 from you | Break that stone: it flies toward you and hits the first enemy on the line for 1d10 | 1d12 | 2d8 | Damage |
-| Push Wall | Bound | 1 | 2 | 1 / 2 / 3 | 3 | Stone 1-3 from you | Break that stone: it flies away from you and hits the first enemy on the line for 1d10 | 1d12 | 2d8 | Damage |
+| Push-Pull Wall | Bound | 2 | 2 | 1 / 2 / 3 | 3 | Stone 1-6 from you | Break that stone: from 1-3 away it flies away from you (push), from 4-6 away it flies toward you (pull), and hits the first enemy on the line for 1d10 | 1d12 | 2d8 | Damage |
 | Seesaw | Bound, Tick | 2 | 1 | 1 / 2 / 3 | 4 | 5 | A second stone rises on the tile; it and your stone move 1 tile toward each other every 3 ticks until they meet: 1d8 to a unit caught between | 1d10 | 1d12 | Damage |
 | Granite Guard | Restore | 1 | 1 | 1 / 2 / 3 | 3 | 4 | An ally restores 1d6 Physical Armor | 1d8 | 1d10 | Armor |
 | Earth Mantle | Buff | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Through its next turn, an ally's Physical Armor can go 50% over its max, and it restores 1d4 now | 1d6 | 1d8 | Armor |

@@ -62,8 +62,6 @@ func _battle(units: Array) -> Battle:
 func _fell(b: Battle, u: Unit) -> Dictionary:
 	u.physical_armor = 0
 	u.magic_barrier = 0
-	u.physical_resistance = 0.0
-	u.magic_resistance = 0.0
 	return b._apply_damage(null, u, u.hp + 50, {})
 
 func _test_down() -> void:

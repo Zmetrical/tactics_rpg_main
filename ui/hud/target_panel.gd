@@ -13,6 +13,8 @@ signal confirmed
 signal cancelled
 ## Emitted with the forecast to show (open / refresh) or {} (close).
 signal forecast_changed(forecast: Dictionary)
+## The keyboard's choice moved: 0 = CONFIRM, 1 = CANCEL (the decision panel shows it).
+signal selection_changed(index: int)
 
 const UnitPanel3D = preload("res://ui/hud/unit_panel_3d.gd")
 
@@ -28,6 +30,8 @@ const BUTTON_ROW_W := 280   # two 136 wide buttons and the gap between them
 @onready var _cancel: Button = %Cancel
 
 var selected := 0   # 0 = CONFIRM, 1 = CANCEL
+## false: CONFIRM / CANCEL live on the decision panel (decision_panel.gd), not under this card; the keys still work here.
+var buttons_on_card := true
 var _open := false
 var _down := -1   # the button the mouse is holding down, or -1
 
@@ -51,7 +55,7 @@ func open(view: Dictionary, forecast: Dictionary, camera: Camera3D, anchor: Call
 	_panel.track(camera, anchor, half_width_world)
 	_panel.show_panel()
 	_open = true
-	_buttons.visible = true
+	_buttons.visible = buttons_on_card
 	_down = -1
 	_select(0)
 	forecast_changed.emit(forecast)
@@ -89,8 +93,14 @@ func accept() -> bool:
 	_choose(selected)
 	return true
 
+## The decision panel's buttons: the same choice as pressing one here.
+func choose(i: int) -> void:
+	if _open:
+		_choose(i)
+
 func _select(i: int) -> void:
 	selected = i
+	selection_changed.emit(i)
 	_confirm.text = ("\u25b6 " if i == 0 else "  ") + "CONFIRM"
 	_cancel.text = ("\u25b6 " if i == 1 else "  ") + "CANCEL"
 	_mark(_confirm, i == 0, _down == 0)
@@ -122,7 +132,7 @@ func _button_at(quad_pos: Vector2) -> int:
 ## The mouse over the tilted buttons: hover selects, press and release on the same button chooses it.
 ## Only events that are on a button are swallowed; everything else carries on to the map.
 func _input(event: InputEvent) -> void:
-	if not _open or not _panel.visible:
+	if not _open or not _panel.visible or not _buttons.visible:
 		return
 	if not (event is InputEventMouseMotion or event is InputEventMouseButton):
 		return

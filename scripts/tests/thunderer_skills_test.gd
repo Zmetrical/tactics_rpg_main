@@ -1,7 +1,8 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/thunderer_skills_test.gd  Expect FAILS 0.
-## The Thunderer's skills of 2026-11-11 (docs/backlog/thunderer_skills.md): the shapes, Charge, the board objects (orb, held
-## charge, rolling strike, ball), and Conductive, Linked, Insulated and Arcing. Never touches the run save.
+## The Thunderer's kit after the rework of 2026-11-15 (docs/backlog/thunderer_skills.md, "Rework"): the shapes (Carom's
+## bounces, the drawn paths, the fork, Rebound), the chains, the board objects (Storm Cell, Live Wire, Picket Line,
+## Thunderclap's burst, Reverb's ring) and the statuses. Never touches the run save.
 const Ability = preload("res://scripts/battle/ability.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
@@ -21,11 +22,14 @@ func _check(label: String, ok: bool) -> void:
 
 func _init() -> void:
 	_test_catalog()
-	_test_shapes()
-	_test_water_and_smoke()
-	_test_charge()
-	_test_orb()
-	_test_head_roll_ball()
+	_test_long_range()
+	_test_paths()
+	_test_fork_and_bounce()
+	_test_chains()
+	_test_channels()
+	_test_ticks()
+	_test_picket()
+	_test_kept()
 	_test_statuses()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -62,155 +66,219 @@ func _thunderer(id: StringName, cell := Vector2i(1, 1)) -> Unit:
 		u.battery.append(u.energy_type)
 	return u
 
-func _use(b: Battle, u: Unit, id: StringName, cell: Vector2i, tier := 1) -> bool:
+func _use(b: Battle, u: Unit, id: StringName, cell: Vector2i, dir := Vector2i.ZERO) -> bool:
 	Rules.forced_d20 = 1   # saves fail
 	b.current = u
 	b.state = Battle.State.WAIT_INPUT
 	u.ap = 4.0
-	var ok := b.use_ability(u, SkillCatalog.by_id(id).at_tier(tier), cell)
+	var ok := b.use_ability(u, SkillCatalog.by_id(id), cell, false, null, dir)
 	Rules.forced_d20 = 0
 	return ok
 
 func _hurt(u: Unit) -> bool:
 	return u.hp < 400
 
+func _ticks(b: Battle, n: int) -> void:
+	for i in n:
+		b._tick_objects()
+
 func _test_catalog() -> void:
 	var count := 0
 	for s: SkillDef in SkillCatalog.all():
-		if s.archetype == &"thunderer" and not s.is_hybrid() and not s.instant:
+		if s.archetype == &"thunderer":
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
 			_check("%s is lightning" % s.display_name, s.lightning)
-	_check("the Thunderer has its 17", count == 17)
-	_check("Static Field is cut", SkillCatalog.by_id(&"static_field") == null)
-	_check("Spark and Storm Surge stay", SkillCatalog.by_id(&"spark") != null and SkillCatalog.by_id(&"storm_surge") != null)
+	_check("the Thunderer has its 20", count == 20)
+	for id: StringName in [&"crowd_surge", &"thunderhead", &"ground_fault", &"smoke_arc", &"resonance", &"sheet_lightning", &"discharge", &"ball_lightning", &"borrowed_lightning", &"spark", &"storm_surge"]:
+		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
 
-func _test_shapes() -> void:
-	var u := _thunderer(&"arc_jump")
+func _test_long_range() -> void:
+	var u := _thunderer(&"far_bolt")
+	var near := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
+	var far := _bare(Unit.Side.ENEMY, Vector2i(9, 1))
+	var b := _arena([u, near, far])
+	_check("far bolt: up to 8 tiles", _use(b, u, &"far_bolt", far.cell))
+	_check("far bolt: +3 at most past 2 tiles (1d8 + 3, at least 4)", 400 - far.hp >= 4)
+	# Carom: down the row, off the map edge and back past the caster
+	var c := _thunderer(&"carom", Vector2i(8, 1))
+	var on := _bare(Unit.Side.ENEMY, Vector2i(10, 1))
+	var back := _bare(Unit.Side.ENEMY, Vector2i(6, 1))
+	var cb := _arena([c, on, back])
+	var hit := cb.victims_at(c, SkillCatalog.by_id(&"carom"), Vector2i(11, 1))
+	_check("carom: bounces off the edge and hits what it passes once", hit.size() == 2 and hit.has(on) and hit.has(back))
+	_check("carom: 8 tiles in all", cb.carom_path(c.cell, Vector2i(1, 0), 8, 2).size() == 8)
+	var diag := cb.carom_path(Vector2i(9, 7), Vector2i(1, 1), 3, 2)
+	_check("carom: a diagonal flips the side it meets", diag == [Vector2i(10, 8), Vector2i(11, 7), Vector2i(10, 6)])
+	# Storm Cell: a bolt each Pulse on the unit nearest the mark
+	var s := _thunderer(&"storm_cell")
+	var marked := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var close := _bare(Unit.Side.PLAYER, Vector2i(6, 2))
+	var sb := _arena([s, marked, close])
+	_check("storm cell: on a unit's tile", _use(sb, s, &"storm_cell", marked.cell) and sb.channels.has(s))
+	_ticks(sb, Tuning.PULSE_TICKS)
+	_check("storm cell: a bolt on the unit nearest the mark", _hurt(marked) and not _hurt(close))
+	marked.cell = Vector2i(10, 8)
+	_ticks(sb, Tuning.PULSE_TICKS)
+	_check("storm cell: allies too, when they are nearest", _hurt(close))
+	_ticks(sb, Tuning.PULSE_TICKS)
+	_check("storm cell: 30 ticks, then the channel ends", sb.board_objects.is_empty() and not sb.channels.has(s))
+
+func _test_paths() -> void:
+	var u := _thunderer(&"trident")
+	var ally := _bare(Unit.Side.PLAYER, Vector2i(3, 1))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
+	var past := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
+	var b := _arena([u, ally, foe, past])
+	_check("path: a leg is straight, at most its tiles", b.path_leg_cells(Vector2i(1, 1), Vector2i(1, 4), 3).size() == 3 and b.path_leg_cells(Vector2i(1, 1), Vector2i(1, 5), 3).is_empty() and b.path_leg_cells(Vector2i(1, 1), Vector2i(2, 3), 3).is_empty())
+	b.aim_path = [Vector2i(1, 3), Vector2i(2, 3), Vector2i(5, 3)]   # round the ally, then along the row
+	_check("trident: the first unit on the path only", b.victims_at(u, SkillCatalog.by_id(&"trident"), Vector2i(5, 3)) == [foe])
+	_check("trident: used along the drawn path", _use(b, u, &"trident", Vector2i(5, 3)) and _hurt(foe) and not _hurt(ally) and not _hurt(past))
+	b.aim_path = [Vector2i(1, 5), Vector2i(2, 3), Vector2i(5, 3)]
+	_check("path: a broken leg hits nothing", b.victims_at(u, SkillCatalog.by_id(&"trident"), Vector2i(5, 3)).is_empty())
+	var w := _thunderer(&"winding_bolt")
+	var wb := _arena([w, ally, foe, past])
+	wb.aim_path = [Vector2i(3, 1), Vector2i(3, 3), Vector2i(5, 3)]
+	var all := wb.victims_at(w, SkillCatalog.by_id(&"winding_bolt"), Vector2i(5, 3))
+	_check("winding bolt: every unit on the path, allies too", all.size() == 3)
+	wb.aim_path = []
+	_check("path: without clicks it routes toward the tile", wb.bolt_path(w, SkillCatalog.by_id(&"winding_bolt"), Vector2i(4, 1)) == [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)])
+
+func _test_fork_and_bounce() -> void:
+	var u := _thunderer(&"forked_lightning", Vector2i(1, 4))
+	var t := _bare(Unit.Side.ENEMY, Vector2i(3, 4))
+	var row1 := _bare(Unit.Side.ENEMY, Vector2i(4, 5))
+	var row2 := _bare(Unit.Side.PLAYER, Vector2i(5, 2))
+	var deep := _bare(Unit.Side.ENEMY, Vector2i(6, 4))
+	var b := _arena([u, t, row1, row2, deep])
+	var fan := b.victims_at(u, SkillCatalog.by_id(&"forked_lightning"), t.cell)
+	_check("forked lightning: the target and a fan 2 rows deep behind it, allies too", fan.size() == 3 and fan[0] == t and not fan.has(deep))
+	_check("forked lightning: a third row at Tier 2", b.victims_at(u, SkillCatalog.by_id(&"forked_lightning").at_tier(2), t.cell).has(deep))
+	var r := _thunderer(&"rebound")
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(3, 1))
+	var side := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
+	var ahead := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var rb := _arena([r, mate, side, ahead])
+	rb._aim_dir = Vector2i.ZERO
+	_check("rebound: straight on by default", rb.victims_at(r, SkillCatalog.by_id(&"rebound"), mate.cell) == [mate, ahead])
+	rb._aim_dir = Vector2i(0, 1)
+	_check("rebound: the exit clicked beside it", rb.victims_at(r, SkillCatalog.by_id(&"rebound"), mate.cell) == [mate, side])
+	rb._aim_dir = Vector2i(-1, 0)
+	_check("rebound: never back toward you", rb.rebound_exit(r, mate.cell) == Vector2i(1, 0))
+	_check("rebound: used on an ally, the exit hit lands", _use(rb, r, &"rebound", mate.cell, Vector2i(0, 1)) and _hurt(mate) and _hurt(side) and not _hurt(ahead))
+
+func _test_chains() -> void:
+	var u := _thunderer(&"crescendo")
 	var a := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
 	var c := _bare(Unit.Side.ENEMY, Vector2i(5, 2))
 	var d := _bare(Unit.Side.PLAYER, Vector2i(6, 3))
-	var far := _bare(Unit.Side.ENEMY, Vector2i(11, 8))
-	var b := _arena([u, a, c, d, far])
-	_check("arc jump: the target, then the nearest within 2, allies too", b.victims_at(u, SkillCatalog.by_id(&"arc_jump"), a.cell) == [a, c, d])
-	var e := _arena([u, a, _bare(Unit.Side.ENEMY, Vector2i(7, 1)), far])
-	var line := e.victims_at(u, SkillCatalog.by_id(&"bridge"), a.cell)
-	_check("bridge: the target and its nearest fellow within 4", line.size() == 2)
-	var eye := _arena([u, _bare(Unit.Side.ENEMY, Vector2i(5, 5)), _bare(Unit.Side.ENEMY, Vector2i(5, 4)), far])
-	_check("eyewall: the ring, not its center", eye.victims_at(u, SkillCatalog.by_id(&"eyewall"), Vector2i(5, 5)).size() == 1)
-	var band := _arena([u, _bare(Unit.Side.ENEMY, Vector2i(5, 1)), _bare(Unit.Side.ENEMY, Vector2i(5, 2)), _bare(Unit.Side.ENEMY, Vector2i(5, 3)), far])
-	_check("sheet lightning: 3 wide across, 5 at Tier 2", band.victims_at(u, SkillCatalog.by_id(&"sheet_lightning"), Vector2i(5, 1)).size() == 2 and band.victims_at(u, SkillCatalog.by_id(&"sheet_lightning").at_tier(2), Vector2i(5, 2)).size() == 3)
-	var crowd := _thunderer(&"crowd_surge")
-	var t := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
-	var n1 := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
-	var n2 := _bare(Unit.Side.ENEMY, Vector2i(3, 4))
-	var n3 := _bare(Unit.Side.ENEMY, Vector2i(2, 3))
-	var cb := _arena([crowd, t, n1, n2, n3])
-	var stepped := cb._stepped_for_use(crowd, SkillCatalog.by_id(&"crowd_surge"), t.cell)
-	_check("crowd surge: a die step per other enemy, at most 2", stepped.damage_dice == "1d10")
+	var b := _arena([u, a, c, d])
+	_check("crescendo: jumps like Arc Jump", b.victims_at(u, SkillCatalog.by_id(&"crescendo"), a.cell) == [a, c, d])
+	_check("crescendo: every jump lands", _use(b, u, &"crescendo", a.cell) and _hurt(a) and _hurt(c) and _hurt(d))
+	_check("crescendo: a die step up a jump", Rules.steps_dice("1d4", 3) == "1d10")
+	# Live Wire
+	var w := _thunderer(&"live_wire")
+	var first := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var second := _bare(Unit.Side.ENEMY, Vector2i(5, 2))
+	var lb := _arena([w, first, second])
+	_check("live wire: on an enemy, channeled", _use(lb, w, &"live_wire", first.cell) and lb.channels.has(w))
+	var cd := int(w.cooldowns.get(Unit.root_of(SkillCatalog.by_id(&"live_wire")), 0))
+	_ticks(lb, Tuning.PULSE_TICKS)
+	_check("live wire: a Pulse grows a link, and every link takes the hit", _hurt(first) and _hurt(second))
+	var before := second.hp
+	_ticks(lb, Tuning.PULSE_TICKS * 2)
+	_check("live wire: when it ends, the last link takes the big hit", lb.board_objects.is_empty() and not lb.channels.has(w) and second.hp < before)
+	_check("live wire: it landed, so the cooldown is 1 shorter", int(w.cooldowns.get(Unit.root_of(SkillCatalog.by_id(&"live_wire")), 0)) == cd - 1)
+	var s := _thunderer(&"live_wire")
+	var runner := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var sb := _arena([s, runner])
+	_use(sb, s, &"live_wire", runner.cell)
+	runner.cell = Vector2i(10, 6)
+	_ticks(sb, Tuning.PULSE_TICKS)
+	_check("live wire: it snaps past 6 tiles from you", sb.board_objects.is_empty() and not _hurt(runner))
 
-func _test_water_and_smoke() -> void:
-	var u := _thunderer(&"ground_fault")
-	var t := _bare(Unit.Side.ENEMY, Vector2i(3, 3))
-	var w := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
-	var dry := _bare(Unit.Side.ENEMY, Vector2i(5, 6))
-	var b := _arena([u, t, w, dry])
-	b.field.apply(&"water", [Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
-	var hit := b.victims_at(u, SkillCatalog.by_id(&"ground_fault"), t.cell)
-	_check("ground fault: everyone else in the water, not the target", hit == [w])
-	b.field.apply(&"smoke", [Vector2i(5, 6), Vector2i(5, 7)])
-	_check("smoke arc: everyone in the joined smoke", b.victims_at(u, SkillCatalog.by_id(&"smoke_arc"), Vector2i(5, 7)) == [dry])
+func _test_channels() -> void:
+	var u := _thunderer(&"storm_cell")
+	u.learn(SkillCatalog.by_id(&"far_bolt"))
+	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var b := _arena([u, e])
+	_use(b, u, &"storm_cell", e.cell)
+	_use(b, u, &"far_bolt", e.cell)
+	_check("storm cell: using another skill lets the channel go", b.board_objects.is_empty() and not b.channels.has(u))
 
-func _test_charge() -> void:
-	var u := _thunderer(&"discharge")
-	var b := _arena([u, _bare(Unit.Side.ENEMY, Vector2i(4, 1))])
+func _test_ticks() -> void:
+	var u := _thunderer(&"thunderclap")
+	var t := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var near := _bare(Unit.Side.PLAYER, Vector2i(5, 3))
+	var beside := _bare(Unit.Side.ENEMY, Vector2i(9, 4))
+	var b := _arena([u, t, near, beside])
+	t.add_status(&"conductive_1", 2)
+	_check("thunderclap: locks on and waits", _use(b, u, &"thunderclap", t.cell) and b.pending_casts.size() == 1 and b.pending_casts[0].target == t)
+	t.cell = Vector2i(8, 4)   # it follows the unit
+	b._sync_follow_casts(t)
+	Rules.forced_d20 = 1
 	for i in 5:
-		u.item_state.erase(&"lightning_cast")
-		b._gain_charge(u)
-	_check("charge: one a turn with no lightning, at most 3", int(u.item_state.get(&"charge", 0)) == 3)
-	u.item_state[&"lightning_cast"] = true
-	b._gain_charge(u)
-	_check("charge: none after a lightning turn", int(u.item_state.get(&"charge", 0)) == 3)
-	var stepped := b._stepped_for_use(u, SkillCatalog.by_id(&"discharge"), Vector2i(4, 1))
-	_check("discharge: three steps up, and spent", stepped.damage_dice == "1d12" and int(u.item_state.get(&"charge", 0)) == 0)
+		b._tick_casts()
+	Rules.forced_d20 = 0
+	_check("thunderclap: 5 ticks later, the target and every other unit within 2", _hurt(t) and _hurt(beside) and not _hurt(near))
+	var after := t.hp
+	var mid := beside.hp
+	_ticks(b, Tuning.CLAP_BURST_TICKS)
+	_check("thunderclap: a Conductive enemy bursts 5 ticks later on every unit within 1", beside.hp < mid and t.hp == after)
 
-func _test_orb() -> void:
+func _test_picket() -> void:
+	var u := _thunderer(&"picket_line")
+	var a := _bare(Unit.Side.PLAYER, Vector2i(3, 3))
+	var c := _bare(Unit.Side.PLAYER, Vector2i(3, 7))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(3, 5))
+	var b := _arena([u, a, c, foe])
+	_check("picket line: an ally, then a second within 5", _use(b, u, &"picket_line", a.cell, c.cell - a.cell))
+	b._objects_on_turn(foe)
+	_check("picket line: at an enemy's turn start, the line between them", _hurt(foe) and not _hurt(a) and not _hurt(c))
+	a.cell = Vector2i(10, 1)
+	b._objects_on_turn(foe)
+	_check("picket line: it snaps past 6 tiles apart", b.board_objects.is_empty())
+	var far := _bare(Unit.Side.PLAYER, Vector2i(9, 8))
+	var fb := _arena([_thunderer(&"picket_line"), a, far])
+	_check("picket line: not past 5 apart", not _use(fb, fb.units[0], &"picket_line", a.cell, far.cell - a.cell))
+
+func _test_kept() -> void:
 	var u := _thunderer(&"thunder_orb")
 	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
-	var mid := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
-	var b := _arena([u, e, mid])
-	_check("thunder orb: down a line", _use(b, u, &"thunder_orb", Vector2i(4, 1)))
-	_check("thunder orb: the first unit takes the small hit", _hurt(e))
-	_check("thunder orb: it rests before it and blocks the tile", not b._free_tile(Vector2i(4, 1)) and b.channels.has(u))
-	u.cell = Vector2i(4, 5)   # the caster walked: the return line passes through `mid`
-	for i in 5:
-		b._tick_objects()
-	_check("thunder orb: after 5 ticks it flies back, hitting the line", _hurt(mid) and b._free_tile(Vector2i(4, 1)) and not b.channels.has(u))
-	var c := _thunderer(&"thunder_orb")
-	var b2 := _arena([c, _bare(Unit.Side.ENEMY, Vector2i(5, 1))])
-	_use(b2, c, &"thunder_orb", Vector2i(4, 1))
-	c.learn(SkillCatalog.by_id(&"arc_jump"))
-	_use(b2, c, &"arc_jump", Vector2i(5, 1))
-	_check("thunder orb: acting lets it vanish", b2.board_objects.is_empty() and not b2.channels.has(c))
-
-func _test_head_roll_ball() -> void:
-	var u := _thunderer(&"thunderhead")
-	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
 	var b := _arena([u, e])
-	b.field.apply(&"water", [Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3)])
-	_check("thunderhead: over water", _use(b, u, &"thunderhead", Vector2i(4, 3)))
-	b._head_watch(e)
-	_check("thunderhead: an enemy in its water sets it off", _hurt(e) and b.board_objects.is_empty())
+	_check("thunder orb: still down a line", _use(b, u, &"thunder_orb", Vector2i(4, 1)) and _hurt(e))
 	var r := _thunderer(&"rolling_thunder")
 	var first := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
-	var third := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
-	var past := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
-	var rb := _arena([r, first, third, past])
-	_check("rolling thunder: aimed down a line", _use(rb, r, &"rolling_thunder", Vector2i(2, 1)))
-	for i in 3 + Tuning.PULSE_TICKS * 3:
-		rb._tick_objects()
-	_check("rolling thunder: 3 tiles, then done", _hurt(first) and _hurt(third) and not _hurt(past) and rb.board_objects.is_empty())
-	var ball := _thunderer(&"ball_lightning")
-	var foe := _bare(Unit.Side.ENEMY, Vector2i(3, 2))
-	var bb := _arena([ball, foe])
-	_check("ball lightning: on a free tile", _use(bb, ball, &"ball_lightning", Vector2i(3, 1)))
-	bb._objects_on_turn(foe)
-	_check("ball lightning: strikes near it at an enemy's turn start", _hurt(foe))
+	var rb := _arena([r, first])
+	_use(rb, r, &"rolling_thunder", Vector2i(2, 1))
+	_ticks(rb, 3)
+	_check("rolling thunder: still rolls", _hurt(first))
+	var eye := _arena([_thunderer(&"eyewall"), _bare(Unit.Side.ENEMY, Vector2i(5, 5)), _bare(Unit.Side.ENEMY, Vector2i(5, 4))])
+	_check("eyewall: still the ring, not its center", eye.victims_at(eye.units[0], SkillCatalog.by_id(&"eyewall"), Vector2i(5, 5)).size() == 1)
 
 func _test_statuses() -> void:
-	var u := _thunderer(&"lightning_rod")
-	var rod := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
-	var near := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
-	var b := _arena([u, rod, near])
-	rod.fracture_stacks = 3
-	b._consume_stacks(SkillCatalog.by_id(&"lightning_rod"), rod, {"success": false}, {}, u)
-	_check("lightning rod: Conductive II at 3", rod.status_in(&"conductive") == &"conductive_2")
-	u.learn(SkillCatalog.by_id(&"arc_jump"))
-	_check("conductive II: lightning on it reaches enemies within 2", b.victims_at(u, SkillCatalog.by_id(&"ground_fault"), rod.cell).is_empty() and b._lightning_reach(u, [rod]).has(near))
-	near.add_status(&"insulated", 2)
-	_check("insulated: lightning passes it by", not b._lightning_reach(u, [rod, near]).has(near))
-	var l := _thunderer(&"linked_current")
-	var x := _bare(Unit.Side.ENEMY, Vector2i(4, 4))
-	var y := _bare(Unit.Side.ENEMY, Vector2i(6, 4))
-	var lb := _arena([l, x, y])
+	var u := _thunderer(&"tuning_fork")
+	u.learn(SkillCatalog.by_id(&"far_bolt"))
+	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var b := _arena([u, e])
+	e.fracture_stacks = 3
+	b._consume_stacks(SkillCatalog.by_id(&"tuning_fork"), e, {"success": false}, {}, u)
+	_check("tuning fork: Reverb II at 3", e.status_in(&"reverb") == &"reverb_2" and e.fracture_stacks == 0)
+	_use(b, u, &"far_bolt", e.cell)
+	var after := e.hp
+	_check("reverb: the next lightning hit sets the ring, and the status goes", e.status_in(&"reverb") == &"" and b.board_objects.size() == 1)
+	_ticks(b, Tuning.REVERB_TICKS)
+	_check("reverb II: 10 ticks later it rings in full", 400 - e.hp == 2 * (400 - after) and b.board_objects.is_empty())
+	var rod := _thunderer(&"lightning_rod")
+	var x := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var y := _bare(Unit.Side.ENEMY, Vector2i(4, 3))
+	var rb := _arena([rod, x, y])
 	x.fracture_stacks = 3
-	lb._consume_stacks(SkillCatalog.by_id(&"linked_current"), x, {"success": false}, {}, l)
-	lb._apply_damage(l, x, 20, {}, Ability.DamageType.MAGICAL)
-	_check("linked II: half the damage to the tied enemy", x.item_state.get(&"linked_to") == y and y.hp == 400 - 10)
-	var lend := _thunderer(&"borrowed_lightning")
-	var ally := _bare(Unit.Side.PLAYER, Vector2i(2, 2))
-	ally.equipment.try_equip(load("res://data/items/dagger.tres"), Equipment.Slot.PRIMARY)
-	var foe := _bare(Unit.Side.ENEMY, Vector2i(3, 2))
-	var wet := _bare(Unit.Side.ENEMY, Vector2i(5, 2))
-	var ab := _arena([lend, ally, foe, wet])
-	ab.field.apply(&"water", [Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)])
-	_check("borrowed lightning: Arcing on the ally", _use(ab, lend, &"borrowed_lightning", ally.cell) and ally.has_status(&"arcing"))
-	Rules.forced_d20 = 20
-	ab.current = ally
-	ab.use_ability(ally, ally.weapon_for(null).ability, foe.cell)
-	Rules.forced_d20 = 0
-	_check("arcing: the strike runs through the water", _hurt(wet) and not ally.has_status(&"arcing"))
-	var veil := _thunderer(&"faraday_veil", Vector2i(2, 3))
-	var mate := _bare(Unit.Side.PLAYER, Vector2i(4, 4))
-	var vb := _arena([veil, mate, _bare(Unit.Side.ENEMY, Vector2i(11, 8))])
-	_check("faraday veil: allies near the tile are Insulated", _use(vb, veil, &"faraday_veil", Vector2i(4, 5)) and mate.has_status(&"insulated"))
+	rb._consume_stacks(SkillCatalog.by_id(&"lightning_rod"), x, {"success": false}, {}, rod)
+	_check("conductive II: lightning on it reaches enemies within 2", rb._lightning_reach(rod, [x]).has(y))
+	y.add_status(&"insulated", 2)
+	_check("insulated: lightning passes it by", not rb._lightning_reach(rod, [x, y]).has(y))
+	var mage := _bare(Unit.Side.ENEMY, Vector2i(2, 2))
+	mage.energy_type = Unit.Energy.Type.ARCANE
+	mage.grant_role_instant()
+	_check("an Arcane enemy's role Instant is Flash now", mage.abilities.any(func(a: Ability) -> bool: return a.get("skill_id") == &"flash"))

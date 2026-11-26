@@ -26,14 +26,24 @@ const BUFF_MODS := {
 	&"battle_hymn": {0: 2, 1: 2, 3: 2},   # STR, DEX, INT
 }
 
-## While the defender still has Physical Armor (physical hits) or Magic Barrier (magic hits) when the
-## hit lands, this fraction of the damage is NOT counted toward Armor Shred / Fracture.
-## 0.30 = 30% resist. Damage to the pools and Core Health is unaffected.
-const IMPACT_RESIST_WHILE_DEFENDED := 0.30
+## Armor (physical) and Barrier (magic) are resistance in points (docs/decisions/combat/2026-11-13-armor-barrier-as-resistance.md).
+## A hit is cut by A / (A + RESIST_K); negative points raise it by A / (RESIST_K - A). Unit.resistance.
+const RESIST_K := 15.0   # owner 2026-11-13: 30 left Armor too weak
+## Armor Up / Barrier Up: a skill's, plate's or item's temporary points. One of each per unit; the higher wins (Unit.add_defense_buff).
+const STATUS_ARMOR_UP := &"armor_up"
+const STATUS_BARRIER_UP := &"barrier_up"
+const DEFENSE_BUFF_TURNS := 2
+## Dented I (Sunder Bolt): Armor points down.
+const STATUS_DENTED := &"dented_1"
+const DENTED_POINTS := 4
+## Seam Strike: damage per Armor point the target is below its own.
+const SEAM_PER_POINT := 0.05
+## Siphon: the most Barrier Up it gives.
+const SIPHON_MAX := 6
 
 # --- Hit chance / Advantage ---------------------------------------------------
 ## Hit chance: Ability.accuracy + DEX mod * ACCURACY_PER_DEX - (target AC above AC_BASE) * HIT_PENALTY_PER_AC, in percent.
-## A miss deals 0 damage and adds 0 Armor Shred / Fracture. Physical Armor never changes hit chance; AC does.
+## A miss deals 0 damage and adds 0 Armor Shred / Fracture. Armor never changes hit chance; AC does.
 const ACCURACY_PER_DEX := 2
 const AC_BASE := 10
 const HIT_PENALTY_PER_AC := 3
@@ -51,7 +61,7 @@ const STATUS_OBSCURED := &"obscured"
 ## Item actives. Still: no stacks and no bad statuses. Reflect: melee attackers are hit back. Both end on the unit's next turn.
 const STATUS_STILL := &"still"
 const STATUS_REFLECT := &"reflect"
-## An item's on-hit: physical resist is down while it lasts (Unit.resistance).
+## An item's on-hit: Armor points are down while it lasts (Unit.resist_points).
 const STATUS_RUSTED := &"rusted"
 ## Attacking a target with any of these = Advantage. stun / silence come from Broken.
 const ADV_VS_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"stun", &"silence", &"frozen_3", &"snared_1", &"snared_2", &"snared_3"]
@@ -63,13 +73,13 @@ const BAD_STATUSES: Array[StringName] = [&"exposed", &"restrained", &"wet", &"ob
 	&"dragging_1", &"dragging_2", &"dragging_3", &"stiff_neck_1", &"stiff_neck_2", &"flat_footed_1", &"flat_footed_2",
 	&"winded_1", &"winded_2", &"sighted_1", &"sighted_2", &"sighted_3", &"suppressed_1", &"suppressed_2", &"suppressed_3",
 	&"rattled_1", &"rattled_2", &"rattled_3", &"spooked_1", &"spooked_2", &"spooked_3",
-	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"held_1", &"held_2",
+	&"conductive_1", &"conductive_2", &"linked_1", &"linked_2", &"reverb_1", &"reverb_2", &"held_1", &"held_2",
 	&"chilled_1", &"chilled_2", &"frozen_3", &"brittle_1", &"brittle_2",
 	&"transfixed_1", &"transfixed_2", &"transfixed_3", &"washed_out_1", &"washed_out_2", &"blinded",
 	&"burning_1", &"burning_2", &"engulfed_3", &"spreading_1", &"spreading_2", &"scorched_1", &"scorched_2",
 	&"wilted_1", &"wilted_2", &"snared_1", &"snared_2", &"snared_3", &"disarmed_1", &"disarmed_2", &"tangled_1", &"tangled_2",
 	&"petrified_1", &"petrified_2", &"petrified_3", &"sunk_1", &"sunk_2",
-	&"rooted"]
+	&"rooted", &"dented_1", &"headwind", &"kindled", &"combustible"]
 ## Permanent death (docs/decisions/party/2026-11-02-death-that-matters.md): own turns on the counter, and what a rescue costs and restores.
 const DOWN_TURNS := 3
 const RESCUE_AP := 2.0
@@ -104,9 +114,9 @@ static func grade_letter(grade: int) -> String:
 # --- Stat effects (only positive mods count; a negative mod is the same as 0) ---
 ## STR (attacker): Shred bonus. Physical impact the hit feeds Armor Shred is x(1 + mod * this).
 const SHRED_PER_STR := 0.10
-## DEX (attacker): Pierce. This fraction of physical damage skips Physical Armor and hits Core Health.
+## DEX (attacker): Pierce. Bonus damage of this fraction of a physical hit, added after Armor, so Armor never cuts it.
 const PIERCE_PER_DEX := 0.05
-## INT (attacker): Magic Pen. This fraction of magical damage skips Magic Barrier and hits Core Health.
+## INT (attacker): Magic Pen. Bonus damage of this fraction of a magic hit, added after Barrier, so Barrier never cuts it.
 const MAGIC_PEN_PER_INT := 0.05
 ## Pierce and Magic Pen never exceed this fraction.
 const PEN_MAX := 0.5
@@ -163,7 +173,7 @@ const TIER_COOLDOWN_EXTRA: Array[int] = [0, 0, 1, 2]
 ## ON = damage is first scaled by (1 - resistance), so Weakened's lowered resistance raises damage taken.
 const APPLY_RESISTANCE_IN_TAKE_DAMAGE := true
 
-## Resistance is a fraction: damage taken = amount * (1 - resistance).
+## The cut Armor or Barrier points make, as a fraction: damage taken = amount * (1 - cut). The curve never reaches this.
 const RESISTANCE_MAX := 0.9
 
 # --- Power budget ceilings (docs/direction/power_budget.md rule 2) ------------
@@ -179,8 +189,8 @@ const ITEM_AP_PER_TURN := 1.0
 const MOD_MAX := 10
 const RESISTANCE_MIN := -0.5
 
-## Tier 1 Weakened: how much the OTHER resistance drops (physical status -> magic_resistance).
-const WEAKENED_RESISTANCE_REDUCTION := 0.10
+## Tier 1 Weakened: points the OTHER type loses (physical status -> Barrier).
+const WEAKENED_POINTS := 4
 
 ## Effect ids and durations. Statuses tick at the start of the unit's own turn, so 2 = through its next turn. Read by Unit and Battle._begin_turn.
 const EFFECT_TIER3 := {0: &"stun", 1: &"silence"}          # keyed by StatusCategory
@@ -188,7 +198,7 @@ const EFFECT_TIER2 := {0: &"movement_cripple", 1: &"cast_cripple"}
 const TIER3_TURNS := 2
 ## What the player reads for a negative status id: its name with its tier as a numeral (docs/combat/status_design.md, rule 1).
 const STATUS_NAMES := {
-	&"weakened": "Weakened I", &"rusted": "Rusted I", &"wet": "Wet I", &"obscured": "Obscured I", &"exposed": "Exposed I",
+	&"weakened": "Weakened I", &"dented_1": "Dented I", &"armor_up": "Armor Up", &"barrier_up": "Barrier Up", &"rusted": "Rusted I", &"wet": "Wet I", &"obscured": "Obscured I", &"exposed": "Exposed I",
 	&"restrained": "Restrained I", &"challenged": "Challenged I", &"movement_cripple": "Slow II", &"cast_cripple": "Strained II",
 	&"stun": "Stunned III", &"silence": "Silenced III",
 	&"slow_1": "Slow I", &"slow_3": "Slow III", &"vulnerable_1": "Vulnerable I", &"vulnerable_2": "Vulnerable II", &"vulnerable_3": "Vulnerable III",
@@ -200,9 +210,9 @@ const STATUS_NAMES := {
 	&"suppressed_1": "Suppressed I", &"suppressed_2": "Suppressed II", &"suppressed_3": "Suppressed III",
 	&"rattled_1": "Rattled I", &"rattled_2": "Rattled II", &"rattled_3": "Rattled III",
 	&"spooked_1": "Spooked I", &"spooked_2": "Spooked II", &"spooked_3": "Spooked III",
-	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"linked_1": "Linked I", &"linked_2": "Linked II",
+	&"conductive_1": "Conductive I", &"conductive_2": "Conductive II", &"reverb_1": "Reverb I", &"reverb_2": "Reverb II", &"linked_1": "Linked I", &"linked_2": "Linked II",
 	&"held_1": "Held I", &"held_2": "Held II",
-	&"chilled_1": "Chilled I", &"chilled_2": "Chilled II", &"frozen_3": "Frozen III", &"brittle_1": "Brittle I", &"brittle_2": "Brittle II",
+	&"chilled_1": "Chilled I", &"chilled_2": "Chilled II", &"frozen_3": "Frozen III", &"brittle_1": "Brittle I", &"brittle_2": "Brittle II", &"frost_shell": "Frost Shell",
 	&"transfixed_1": "Transfixed I", &"transfixed_2": "Transfixed II", &"transfixed_3": "Transfixed III",
 	&"washed_out_1": "Washed Out I", &"washed_out_2": "Washed Out II",
 	&"burning_1": "Burning I", &"burning_2": "Burning II", &"engulfed_3": "Engulfed III",
@@ -212,6 +222,7 @@ const STATUS_NAMES := {
 	&"tangled_1": "Tangled I", &"tangled_2": "Tangled II",
 	&"petrified_1": "Petrified I", &"petrified_2": "Petrified II", &"petrified_3": "Petrified III", &"sunk_1": "Sunk I", &"sunk_2": "Sunk II",
 	&"rooted": "Rooted",
+	&"tailwind": "Tailwind", &"headwind": "Headwind", &"airborne": "Airborne", &"barrage": "Barrage", &"kindled": "Kindled", &"combustible": "Combustible",
 }
 
 # --- Tiered statuses (docs/combat/status_design.md rule 2, docs/decisions/combat/2026-11-11-skill-tiers-and-tiered-statuses.md) ---
@@ -229,7 +240,7 @@ const STATUS_FAMILY := {
 	&"suppressed_1": [&"suppressed", 1], &"suppressed_2": [&"suppressed", 2], &"suppressed_3": [&"suppressed", 3],
 	&"rattled_1": [&"rattled", 1], &"rattled_2": [&"rattled", 2], &"rattled_3": [&"rattled", 3],
 	&"spooked_1": [&"spooked", 1], &"spooked_2": [&"spooked", 2], &"spooked_3": [&"spooked", 3],
-	&"conductive_1": [&"conductive", 1], &"conductive_2": [&"conductive", 2],
+	&"conductive_1": [&"conductive", 1], &"conductive_2": [&"conductive", 2], &"reverb_1": [&"reverb", 1], &"reverb_2": [&"reverb", 2],
 	&"linked_1": [&"linked", 1], &"linked_2": [&"linked", 2],
 	&"held_1": [&"held", 1], &"held_2": [&"held", 2],
 	&"chilled_1": [&"chilled", 1], &"chilled_2": [&"chilled", 2], &"frozen_3": [&"chilled", 3],
@@ -244,6 +255,7 @@ const STATUS_FAMILY := {
 	&"disarmed_1": [&"disarmed", 1], &"disarmed_2": [&"disarmed", 2], &"tangled_1": [&"tangled", 1], &"tangled_2": [&"tangled", 2],
 	&"petrified_1": [&"petrified", 1], &"petrified_2": [&"petrified", 2], &"petrified_3": [&"petrified", 3],
 	&"sunk_1": [&"sunk", 1], &"sunk_2": [&"sunk", 2],
+	&"dented_1": [&"dented", 1],
 }
 ## What a stun-resistant unit (a boss) gets instead of a tier 3 status.
 const BOSS_VERSION := {&"slow_3": &"movement_cripple", &"vulnerable_3": &"vulnerable_2", &"challenged_3": &"challenged_2", &"dragging_3": &"dragging_2",
@@ -279,22 +291,84 @@ const STATUS_LONG_EYE := &"long_eye"
 ## Intercept guards allies within this many tiles of the Pathfinder.
 const INTERCEPT_RANGE := 5
 ## The Thunderer's (docs/backlog/statuses.md). Conductive I / II: lightning that hits it also hits each enemy within this many tiles.
-## Linked I / II: damage to it also deals this share to the enemy it is tied to. Insulated: lightning passes it by. Arcing: its next
-## weapon strike also runs through the target's water.
+## Linked I / II: damage to it also deals this share to the enemy it is tied to. Insulated: lightning passes it by.
 const CONDUCTIVE_REACH := {&"conductive_1": 1, &"conductive_2": 2}
 const LINKED_SHARE := {&"linked_1": 0.25, &"linked_2": 0.5}
+## The Thunderer rework (docs/decisions/combat/2026-11-15-thunderer-rework.md). Reverb I / II: the next lightning hit rings again
+## this many ticks later, for this share.
+const REVERB_SHARE := {&"reverb_1": 0.5, &"reverb_2": 1.0}
+const REVERB_TICKS := 10
+const PATH_LEGS := 3   # Trident, Winding Bolt
+const REBOUND_TILES := 3
+const STORM_CELL_REACH := 2
+const WIRE_REACH := 2
+const WIRE_SNAP := 6
+const PICKET_REACH := 5
+const PICKET_SNAP := 6
+const CLAP_BURST_TICKS := 5
 const STATUS_INSULATED := &"insulated"
-const STATUS_ARCING := &"arcing"
-## Discharge's Charge: one at the end of each of the Thunderer's turns with no lightning cast, at most this many (owner's cap).
-const CHARGE_MAX := 3
 ## A Pulse on the timeline: Rolling Thunder moves one tile each.
 const PULSE_TICKS := 10
+## The owner's Tremor additions of 2026-11-15 (docs/decisions/combat/2026-11-15-tremor-additions.md).
+const SLAB_RIDE_TILES := 3   # out, then back
+const SLAB_RIDE_STEP := 2    # ticks a tile
+const SLAB_RIDE_TAKEN := 0.5
+const FAULT_ARMOR_DICE := "1d6"
+## The owner's Ranger additions of 2026-11-15 (docs/decisions/combat/2026-11-15-ranger-additions.md).
+const PREY_TICKS := 9
+const PREY_EVERY := 3
+const PREY_STRAY_REACH := 3
+const PREY_DASH := 5
+const BARBED_TICKS := 12
+const STATUS_BARRAGE := &"barrage"
+const BARRAGE_SHARE := 0.5
+const BARRAGE_DEFAULT := 4
+## The Firebrand, the duelist mage (docs/decisions/combat/2026-11-15-firebrand-rework.md).
+const SWEET_STEPS := 2   # a Sweet Spot hit: two die steps up
+const ORB_HP := 3
+const NOVA_DICE := "1d8"
+const ORB_THROW_REACH := 4
+const SPRAY_TICKS := 3   # Fanning Flames, Crossfire
+const ROAST_TICKS := 6
+const CAUTERIZE_REACH := 3
+const STATUS_KINDLED := &"kindled"
+## The Pyromancer rework (docs/decisions/combat/2026-11-15-pyromancer-rework.md).
+const FEED_REACH := 2
+const BURN_STACK_MAX := 5
+const STATUS_COMBUSTIBLE := &"combustible"
+const COMBUSTIBLE_TURNS := 99   # until it explodes
+const COMBUST_DICE := "1d8"
+const PURSUIT_REACH := 3
+const COOK_REACH := 4
+const RAY_COUNT := 3
+const RAY_SPREAD := 2
+## The Verdant rework (docs/decisions/combat/2026-11-15-verdant-rework.md).
+const SEED_MAX := 3
+const SEED_TICKS := 30
+const SPROUT_REACH := 3
+const SPROUT_TICKS := 2
+const TAPROOT_TICKS := 8
+const TAPROOT_REACH := 2
+const SAP_TICKS := 6
+const SAP_HEAL_DICE := "1d4"
+const VINE_TILES := 4
+const HARVEST_TILES := 4
+const HOLD_RELEASE_AP := 1.0
+const MIRROR_AP := 1.0
+const KINDRED_REACH := 4
+const KINDRED_DICE := "1d4"
+const KINDRED_ARMOR := 2
+const LEAF_POOL_DICE := "1d4"
 ## The Tidecaller's (docs/backlog/statuses.md). Held I: each tile it walks out of water costs one more; Held II: it can't leave
-## the water. Hardwater: its Magic Barrier soaks physical hits too. Tidal Focus: its next spell has Advantage against Wet I.
-## Siphon: its damage to Wet I enemies restores that much Barrier to its nearest ally.
+## the water. Hardwater: its Barrier cuts physical hits when higher than its Armor. Tidal Focus: its next spell has Advantage against Wet I.
+## Siphon: its damage to Wet I enemies gives its nearest ally that much Barrier Up.
 const STATUS_HARDWATER := &"hardwater"
 const STATUS_TIDAL_FOCUS := &"tidal_focus"
 const STATUS_SIPHON := &"siphon"
+## Phantom Tide: this share of the HP a unit with Phantom loses stays as grey Phantom Health. A damaging hit on its own turn turns
+## it into real HP; a turn with no hit shatters it.
+const STATUS_PHANTOM := &"phantom"
+const PHANTOM_SHARE := 0.5
 ## The Frostbinder's (docs/backlog/statuses.md). Chilled I / II: AC this much lower. Frozen III: loses its next turn, and attacks
 ## against it have Advantage. Brittle I / II: the next physical hit on it deals this much more. Encased: no damage from the next
 ## hit before its next turn, and it skips that turn.
@@ -302,6 +376,9 @@ const CHILLED_AC := {&"chilled_1": 2, &"chilled_2": 4}
 const BRITTLE_MULT := {&"brittle_1": 0.25, &"brittle_2": 0.5}
 const STATUS_FROZEN := &"frozen_3"
 const STATUS_ENCASED := &"encased"
+## Frost Shell: an ally in a shell with its own HP (its item_state shell_hp). It heals this at every unit's turn start.
+const STATUS_FROST_SHELL := &"frost_shell"
+const FROST_SHELL_HEAL := "1d4"
 ## The Firebrand's (docs/backlog/statuses.md). Blinded: an ally that faced the Firebrand when its light landed; its attacks have
 ## Disadvantage until it turns. Shaded Eyes: it can't be Blinded.
 const STATUS_BLINDED := &"blinded"
@@ -331,37 +408,41 @@ const GROVE_DICE := "1d4"
 const STATUS_BRIAR_WARD := &"briar_ward"
 const TANGLE_DRAG := {&"tangled_1": 1, &"tangled_2": 2}
 ## The Earthshaper's (docs/backlog/statuses.md). Petrified I: each AP walks 1 tile less. II: it can't walk. III: it loses its next
-## turn and takes half damage until then. Sunk I / II: it counts 1 / 2 height levels lower. Ironhide: +2 AC. Earth Mantle: its
-## Physical Armor can go 50% over its max. Stoneform: half damage, and it can't walk.
+## turn and takes half damage until then. Sunk I / II: it counts 1 / 2 height levels lower. Ironhide: +2 AC. Earth Mantle is an
+## Armor Up now (SkillDef.armor_buff_share). Stoneform: half damage, and it can't walk.
 const SUNK_LEVELS := {&"sunk_1": 1, &"sunk_2": 2}
 const STATUS_IRONHIDE := &"ironhide"
 const IRONHIDE_AC := 2
-const STATUS_EARTH_MANTLE := &"earth_mantle"
-const EARTH_MANTLE_CAP := 1.5
 const STATUS_STONEFORM := &"stoneform"
 ## Stone ground: stone (walls) blocks walking and sight; raised ground and stone stand one level higher.
 const STONE_GROUND: Array[StringName] = [&"stone", &"raised"]
-const SURFACE_HEIGHT := {&"thermal": 1, &"raised": 1, &"stone": 1}
+const SURFACE_HEIGHT := {&"raised": 1, &"stone": 1}
 ## The Tremor rework (docs/decisions/combat/2026-11-12-tremor-rework.md). Tremor Pulse's tremor is the Quakebreaker's ground: the
 ## tiles within TREMOR_RADIUS of the caster, moving with it. Rooted (Calcify): it can't walk through its next turn. Burrowed (Dive):
 ## underground, it can't be targeted and its turns pass. Hourglass (Hourglass Armor): its next big physical hit lands over 6 ticks.
 const TREMOR_DICE := "1d4"
 const TREMOR_RADIUS := 2
 const STATUS_ROOTED := &"rooted"
+## The Windwalker's wind statuses (docs/decisions/combat/2026-11-14-windwalker-rework.md). They last through the unit's next turn.
+const STATUS_TAILWIND := &"tailwind"
+const STATUS_HEADWIND := &"headwind"
+const STATUS_AIRBORNE := &"airborne"
+const WIND_STATUS_TURNS := 2
+const HEADWIND_RANGE := 2
+const AIRBORNE_JUMP := 99   # Airborne walks over any height
 const STATUS_BURROWED := &"burrowed"
 const STATUS_HOURGLASS := &"hourglass"
-## Boulder: tiles a Pulse, most tiles, and the blast radius by tiles rolled.
+## Boulder: tiles a Pulse (it rolls one tile every PULSE_TICKS / BOULDER_STEP ticks), most tiles.
 const BOULDER_STEP := 3
 const BOULDER_MAX := 9
 ## Bedrock Knock's ring damage on a unit stepping onto it.
 const KNOCK_DICE := "1d4"
 ## Challenged II and III: damage to anyone but the challenger is cut this much (DAMAGE_CUT_MAX). Challenged I keeps its own cut.
 const CHALLENGED_CUT := {&"challenged_2": 0.40, &"challenged_3": 0.40}
-## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + both resistances. Mending: Armor each turn start.
+## Positive statuses of the Sentinel backlog (docs/backlog/statuses.md). Guarded: + Armor and Barrier points.
+## Mending (Shore Up) is an Armor Up now.
 const STATUS_GUARDED := &"guarded"
-const GUARDED_RESIST := 0.10
-const STATUS_MENDING := &"mending"
-const MENDING_DICE := "1d6"
+const GUARDED_POINTS := 4
 ## Slow I: each AP walks this many tiles less, never below one tile.
 const SLOW1_TILES := 1.0
 ## Vulnerable I / II / III: damage taken from every hit, added to the hit's damage percent (BONUS_PERCENT_MAX holds).

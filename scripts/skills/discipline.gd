@@ -38,17 +38,17 @@ const DEFS := {
 	&"tempest": {
 		"name": "Tempest", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Wind and lightning. Artillery: extreme-range bombardment, chain lightning, updrafts.",
-		"archetypes": {&"thunderer": {"name": "Thunderer", "blurb": "Lightning and chains of it. Water and smoke carry it farther."}, &"windwalker": {"name": "Windwalker", "blurb": "Wind and smoke: pushes, moving, the longest reach."}},
+		"archetypes": {&"thunderer": {"name": "Thunderer", "blurb": "Lightning steered along paths, bounced off walls and chained from unit to unit."}, &"windwalker": {"name": "Windwalker", "blurb": "Storms that move on their own, and the wind to steer them and the units in them."}},
 	},
 	&"torrent": {
 		"name": "Torrent", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
-		"blurb": "Water and ice. Soak a target, then shatter its Magic Barrier with one glacial spike.",
+		"blurb": "Water and ice. Soak a target, then shatter its Barrier with one glacial spike.",
 		"archetypes": {&"tidecaller": {"name": "Tidecaller", "blurb": "Water: soak targets Wet, shield allies with Barrier."}, &"frostbinder": {"name": "Frostbinder", "blurb": "Ice and cold: finish what is Wet."}},
 	},
 	&"cinder": {
 		"name": "Cinder", "branch": Branch.ARCANE, "stat": Ability.Stat.INT,
 		"blurb": "Fire and sun. Radiance up close, and fire spreading over the ground.",
-		"archetypes": {&"firebrand": {"name": "Firebrand", "blurb": "Radiance around you: glare that blinds those facing you, heat flashes, light that clears smoke."}, &"pyromancer": {"name": "Pyromancer", "blurb": "Fire that spreads: burning tiles, damage over time, and combustion."}},
+		"archetypes": {&"firebrand": {"name": "Firebrand", "blurb": "The duelist mage: fire shapes at an exact distance, a Sweet Spot in each, and orbs that extend and detonate them."}, &"pyromancer": {"name": "Pyromancer", "blurb": "Walls of fire it feeds on, Burning that stacks until it explodes, and fire shapes from afar."}},
 	},
 	&"verdant": {
 		"name": "Verdant", "branch": Branch.DIVINE, "stat": Ability.Stat.WIS,

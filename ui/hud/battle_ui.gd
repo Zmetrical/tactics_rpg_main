@@ -9,6 +9,8 @@ extends Node
 
 # --- out: what the player asked for -------------------------------------------
 ## Index into Unit.abilities (Ability has no id field of its own).
+## The face-off: a decision panel chip is hovered (its reason line) or left (""); the battle view lights its source.
+signal chip_source(line: String)
 signal action_chosen(action_id: int)
 ## A Battery pip was clicked: pass it (index into the current unit's Battery).
 signal energy_pip_chosen(index: int)
@@ -16,6 +18,8 @@ signal energy_pip_chosen(index: int)
 signal target_confirmed(unit: Unit)
 signal end_turn_requested
 signal inventory_requested
+## Before inventory_requested: the window should open on its Skills tab (the Skills button).
+signal skills_requested
 ## Hotbar: the held Secondary was clicked in a fight.
 signal swap_requested
 ## Hotbar: a healing consumable was clicked while exploring.
@@ -97,7 +101,10 @@ const BattleLogScript = preload("res://ui/hud/battle_log.gd")
 const ForecastBoxScript = preload("res://ui/hud/forecast_box.gd")
 const HoverPreviewScript = preload("res://ui/hud/hover_preview.gd")
 const TargetPanelScript = preload("res://ui/hud/target_panel.gd")
+const DecisionPanelScript = preload("res://ui/hud/decision_panel.gd")
+const TileTipScript = preload("res://ui/hud/tile_tip.gd")
 const UnitPanelScript = preload("res://ui/hud/unit_panel_3d.gd")
+const Stage3D = preload("res://scripts/battle/stage_3d.gd")   # its screen_slide: where the pixel-snapped picture is drawn
 
 var state: State = State.IDLE
 var confirm_kind: Confirm = Confirm.NONE
@@ -105,12 +112,33 @@ var confirm_kind: Confirm = Confirm.NONE
 @onready var _bar: HotbarScript = %Hotbar
 @onready var _log: BattleLogScript = %BattleLog
 @onready var _hover: HoverPreviewScript = %HoverPreview
+var _decision: Control = null   # DecisionPanelScript
+var _aim_previewing := false   # the decision panel is up as a hover preview while aiming (show_aim_preview)
+var _aim_close_token := 0   # a pending close of the hover preview; a newer preview or close bumps it
+## How long the hover preview stays after the pointer leaves a target, so crossing a gap between two targets doesn't drop
+## the panel and bring the hotbar back for a frame (owner, 2026-11-19: "make it seamless").
+const AIM_PREVIEW_LINGER := 0.15
+var _tile_tip: Control = null   # TileTipScript
+var _pending_subject: Variant = null   # the picked target: a Unit, or a cell for an empty tile
+var _bar_away := false
+var _feedback_until := 0   # msec: a feedback line ("Out of range") holds the tab over the aim hint until then
+const FEEDBACK_MS := 1500
+var _reaction_answer := Callable()   # an opportunity attack's question is up on the decision panel
+## Option D (owner, 2026-11-19): from Confirm (or an enemy's attack starting) the panel stays up for what happens, then fades.
+var _result_mode := false
+var _results: Array = []   # [{name, l1, l2}] one per unit the attack touched, in order
+var _close_token := 0
+const RESULT_HOLD := 1.2    # how long the last result stays to be read
+const RESULT_WAIT := 4.0    # an attack that never reports (nothing in reach): the panel goes anyway
+var _bar_fade: Tween = null
+const BAR_FADE_TIME := 0.15
 @onready var _forecast_box: ForecastBoxScript = %ForecastBox
 @onready var _target_panel: TargetPanelScript = %TargetPanel
 @onready var _active_panel: UnitPanelScript = %ActiveUnitPanel
 
 var _active: Unit = null
 var _can_act := false
+var _bar_unit: Unit = null   # whose bar the hotbar shows: the acting player unit, kept through enemy turns
 var _can_end := false
 var _hover_unit: Unit = null
 var _pending_target: Unit = null
@@ -144,6 +172,17 @@ var _explore_states := {}
 var _explore_live := false   # false: shown but locked (a card, a title card, Deploy)
 
 func _ready() -> void:
+	# The log and the attack preview live in one tab on top of the center hotbar frame (owner, 2026-11-17): the tab is their
+	# frame, so they lose their own. In the tab, coming and going moves nothing else.
+	for box: Control in [_forecast_box, _log]:
+		box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		box.custom_minimum_size = Vector2.ZERO   # the tab sets the size: 3 lines, the center frame's width
+		box.size_flags_horizontal = Control.SIZE_FILL
+		box.reparent(_bar.tab_body(), false)
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # fills the tab's fixed body
+	_forecast_box.chip_strip = _bar.chip_strip()   # its effects as chips on top of the tab
+	# One at a time in the tab: the attack preview while it is up, else the log's last lines.
+	_forecast_box.visibility_changed.connect(func() -> void: _log.visible = not _forecast_box.visible)
 	log_line_pushed.connect(_on_log_line_pushed)
 	attack_resolved.connect(_on_attack_resolved)
 	unit_stats_changed.connect(_on_unit_stats_changed)
@@ -157,6 +196,9 @@ func _ready() -> void:
 		if state == State.ROOT_MENU and not _exploring:
 			swap_requested.emit())
 	_bar.inventory_pressed.connect(_on_inventory_pressed)
+	_bar.skills_pressed.connect(func() -> void:
+		skills_requested.emit()
+		_on_inventory_pressed())
 	_bar.end_turn_pressed.connect(_on_end_turn_pressed)
 	_bar.end_turn_answered.connect(_on_end_turn_answered)
 	_bar.back_pressed.connect(_on_esc_button)
@@ -167,7 +209,19 @@ func _ready() -> void:
 	_bar.ap_refill_tick.connect(func(step: int) -> void: sound_pitched.emit(&"ap_tick", TICK_PITCH + TICK_PITCH_STEP * step))
 	_target_panel.confirmed.connect(_on_target_confirm_pressed)
 	_target_panel.cancelled.connect(_cancel_confirm)
-	_target_panel.forecast_changed.connect(_forecast_box.show_forecast)
+	# The face-off (owner, 2026-11-18): a picked target's preview is the decision panel, the centre of the diamond, with
+	# CONFIRM / CANCEL on it; the target panel keeps the choice and its keys.
+	_tile_tip = TileTipScript.new()
+	_target_panel.get_parent().add_child(_tile_tip)   # the hovered tile's effects (owner, 2026-11-19), on the HUD's layer
+	_decision = DecisionPanelScript.new()
+	_target_panel.get_parent().add_child(_decision)   # on the HUD's own layer, above the paper pass, like the target panel
+	_target_panel.buttons_on_card = false
+	_target_panel.forecast_changed.connect(_on_target_forecast)
+	_target_panel.selection_changed.connect(func(i: int) -> void:
+		if not _reaction_answer.is_valid():
+			_decision.mark(i))
+	_decision.chosen.connect(_on_decision_chosen)
+	_decision.chip_hovered.connect(chip_source.emit)
 	_forecast_box.lock_mode_changed.connect(lock_mode_changed.emit)
 	_forecast_box.wind_changed.connect(wind_changed.emit)
 	_apply()
@@ -195,6 +249,19 @@ func setup(camera: Camera3D, anchor_provider: Callable, half_width_world: float,
 		p.side_mode = UnitPanelScript.SideMode.OPPOSITE
 		p.opposite_of = _active_panel
 
+## Where the "X's turn" tab drops to: just under the turn order, which sits centred at the top.
+func turn_tab_top() -> float:
+	var bar := get_node_or_null("%TurnOrderBar") as Control
+	return bar.get_global_rect().end.y + 8.0 if bar != null else 6.0
+
+## The tab's log: exploring sends its messages and hover hints here too (ExploreHud.tab_log).
+func log_box() -> Control:
+	return _log
+
+## Alt held: the skill card beside the acting unit shows its full rules; let go: its compact top.
+func show_card_rules(on: bool) -> void:
+	_active_panel.set_card_full(on)
+
 func state_name() -> String:
 	return State.keys()[state]
 
@@ -216,6 +283,8 @@ func set_context(unit: Unit, can_act: bool, can_end_turn: bool) -> void:
 		_active_panel.set_view(UnitView.build(unit))
 		_active_panel.show_panel()
 	if turn_changed:
+		if _bar != null and _bar.log_history() != null and not _exploring:
+			_bar.log_history().begin_turn(unit.unit_name)
 		_on_turn_changed()
 	else:
 		_apply()
@@ -323,6 +392,7 @@ func aim_cancelled() -> void:
 func begin_confirm(target: Unit, cell: Vector2i, forecast: Dictionary) -> void:
 	if state != State.TARGET_SELECT:
 		return
+	_pending_subject = target if target != null else cell
 	_pending_target = target
 	_last_forecast = forecast
 	var view := UnitView.build(target) if target != null else UnitView.tile(cell, Palette.INK_LIGHT)
@@ -343,11 +413,17 @@ func lock_victim(victim: Unit) -> void:
 	_log.hold_last = true
 	_hover.lock(UnitView.build(victim))
 
-## An enemy's attack about to land: its attack preview, in the slot the log uses.
-func show_attack_preview(forecast: Dictionary) -> void:
+## An enemy's (or the AI's) attack about to land: its preview on the decision panel, `heading` who attacks whom, no buttons
+## (owner, 2026-11-19: "showcase the target and preview, then attack"); it goes when the attack is done (hide_attack_preview).
+func show_attack_preview(forecast: Dictionary, heading := "") -> void:
 	_attack_preview = forecast
-	_log.modulate.a = 0.0
-	_forecast_box.show_forecast(forecast)
+	if _result_mode:   # the last result still showing: this attack's preview takes the panel
+		_result_mode = false
+		_close_token += 1
+	_forecast_box.hide_forecast()
+	if _decision != null:
+		_decision.open(forecast, DecisionPanelScript.CHOICES_ATTACK, heading, false, false)
+	_apply()
 
 ## An attack is about to show: both units get a profile, whoever's turn it is. A charged spell landing later or an opportunity attack has an attacker who isn't the
 ## current unit, and between turns there may be no current unit at all. The current unit's panel stands in for that attacker until unlock_victim().
@@ -402,7 +478,7 @@ func fly_energy(user: Unit, victim: Unit, type: int) -> void:
 	if home == null or _camera == null or not _anchor_provider.is_valid() or _camera.is_position_behind(_anchor_provider.call(victim)):
 		_flush_energy()
 		return
-	var from := _camera.unproject_position(_anchor_provider.call(victim))
+	var from := _camera.unproject_position(_anchor_provider.call(victim)) - Stage3D.screen_slide
 	var to := home.card_cost_point() if home.has_card() else home.position + home.size * 0.5
 	var pip := CostPipsScript.new([type])
 	pip.position = from
@@ -467,8 +543,9 @@ func hide_attack_preview() -> void:
 	if _attack_preview.is_empty():
 		return
 	_attack_preview = {}
-	_log.modulate.a = 1.0
-	_forecast_box.hide_forecast()
+	if _decision != null and _decision.is_open() and not _reaction_answer.is_valid() and not _target_panel.is_open():
+		_enter_result_mode()   # the attack plays: the panel waits for what happens (option D)
+	_apply()
 
 ## That attack has finished playing: back to plain hover.
 func unlock_victim() -> void:
@@ -563,6 +640,7 @@ func _on_turn_changed() -> void:
 	_gained_energy = 0
 	_refill_pending = _active != null and _active.side == Unit.Side.PLAYER and not _exploring
 	if _active != null and not _exploring and _turn_tab != null:
+		_turn_tab.top_y = turn_tab_top()
 		_turn_tab.announce("%s's turn" % _active.unit_name, Palette.ACCENT if _active.side == Unit.Side.PLAYER else Palette.HP_RED)
 	_aim_id = -1
 	_aim_tier = 1
@@ -580,23 +658,180 @@ func _on_turn_changed() -> void:
 		return
 	_enter(_rest_state())
 
+## An opportunity attack's question on the decision panel (owner, 2026-11-18: "for reaction also use attack preview ui"):
+## the reactor's attack, `heading` who may strike whom, TAKE IT / PASS with Enter / Esc. `answer(take)` gets the choice.
+func show_reaction(fc: Dictionary, heading: String, answer: Callable) -> void:
+	_reaction_answer = answer
+	_decision.open(fc, ["TAKE IT  ENTER", "PASS  ESC"] as Array[String], heading, true)
+	_apply()
+
+func _on_decision_chosen(i: int) -> void:
+	if _reaction_answer.is_valid():
+		var answer := _reaction_answer
+		_reaction_answer = Callable()
+		_decision.close()
+		answer.call(i == 0)
+		_apply()
+		return
+	_target_panel.choose(i)
+
+## The attack started: the decision panel stays, its buttons gone, waiting for what happens.
+func _enter_result_mode() -> void:
+	if _decision == null:
+		return
+	_result_mode = true
+	_results.clear()
+	_decision.set_pending()
+	_arm_close(RESULT_WAIT)
+
+## What an attack did to `unit` (CombatDirector.result_shown): it goes into the panel's lines, never over the sprite.
+## kind: hit, crit, miss, resist, save_fail, heal, tick, fizzle, or status (`extra` is the status word, added to the last).
+func show_result(unit, kind: String, amount: int, roll: int, extra := "") -> void:
+	if _decision == null:
+		return
+	if not _result_mode or not _decision.is_open():
+		_result_mode = true
+		_results.clear()
+		_decision.open_results(unit.unit_name.to_upper() if unit != null else "")
+	var name: String = unit.unit_name.to_upper() if unit != null else ""
+	if kind == "status":
+		if _results.is_empty():
+			_results.append({"name": name, "l1": "", "l2": ""})
+		var last: Dictionary = _results[_results.size() - 1]
+		last["l2"] = ("+" + extra.to_upper()) if String(last["l2"]) == "" else "%s   +%s" % [last["l2"], extra.to_upper()]
+	else:
+		var lines := DecisionPanelScript.result_lines(kind, amount, roll)
+		var entry := {"name": name, "l1": lines[0], "l2": lines[1]}
+		if extra != "":
+			entry["l2"] = ("+" + extra.to_upper()) if lines[1] == "" else "%s   +%s" % [lines[1], extra.to_upper()]
+		_results.append(entry)
+	_show_results()
+	_arm_close(RESULT_HOLD)
+	_apply()
+
+## One unit: its two lines. More: one line each, by name.
+func _show_results() -> void:
+	if _results.size() == 1:
+		_decision.show_results(_results[0]["l1"], _results[0]["l2"])
+		return
+	var rows := PackedStringArray()
+	for e: Dictionary in _results:
+		rows.append(("%s: %s %s" % [e["name"], e["l1"], e["l2"]]).strip_edges())
+	_decision.show_results(rows[0], "
+".join(rows.slice(1)))
+
+func _arm_close(after: float) -> void:
+	_close_token += 1
+	var token := _close_token
+	get_tree().create_timer(after, true, false, true).timeout.connect(func() -> void:
+		if token == _close_token:
+			_end_results())
+
+func _end_results() -> void:
+	if not _result_mode:
+		return
+	_result_mode = false
+	_results.clear()
+	if _decision != null and not _reaction_answer.is_valid() and not _target_panel.is_open() and _attack_preview.is_empty():
+		_decision.close()
+	_apply()
+
+## What is on the hovered tile, beside the mouse; "" hides it.
+func show_tile_tip(text: String) -> void:
+	if _tile_tip != null:
+		_tile_tip.show_text(text)
+
+func tile_tip_text() -> String:
+	return _tile_tip.text() if _tile_tip != null else ""
+
+func tile_tip_visible() -> bool:
+	return _tile_tip != null and _tile_tip.visible
+
+## The decision panel (null before _ready).
+func decision_panel() -> Control:
+	return _decision
+
+## While aiming: the hovered target's preview on the decision panel, no buttons; {} takes it away after AIM_PREVIEW_LINGER.
+## The hotbar steps back while it shows, exactly as for a picked target (_apply: deciding). Never over a picked target (its
+## own panel) or an enemy's attack; a result still showing gives way to it, as to a picked target.
+func show_aim_preview(fc: Dictionary) -> void:
+	if _decision == null or _target_panel.is_open() or not _attack_preview.is_empty():
+		return
+	_aim_close_token += 1
+	if not fc.is_empty() and _result_mode:   # the last result still showing: a new target's preview takes the panel
+		_result_mode = false
+		_close_token += 1
+	if fc.is_empty():
+		if _aim_previewing:
+			var token := _aim_close_token
+			get_tree().create_timer(AIM_PREVIEW_LINGER, true, false, true).timeout.connect(func() -> void:
+				if token == _aim_close_token:
+					_end_aim_preview())
+		return
+	_aim_previewing = true
+	_decision.open(fc, DecisionPanelScript.CHOICES_ATTACK, "", false, false)   # opens, or refreshes the open one
+	_apply()
+
+## The hover preview goes and the hotbar comes back.
+func _end_aim_preview() -> void:
+	if not _aim_previewing:
+		return
+	_aim_previewing = false
+	_aim_close_token += 1
+	if not _target_panel.is_open():
+		_decision.close()
+	_apply()
+
+## The target panel opened, changed or closed: the decision panel shows it; the hotbar tab does not double it.
+func _on_target_forecast(fc: Dictionary) -> void:
+	if fc.is_empty() and _result_mode:
+		return   # confirmed: the panel stays for the result
+	if fc.is_empty():
+		_decision.close()
+		_forecast_box.hide_forecast()
+		return
+	_forecast_box.hide_forecast()
+	_aim_previewing = false   # a picked target: the panel is the real question now
+	_aim_close_token += 1
+	if _result_mode:   # a new target while the last result still shows: the question again, buttons back
+		_result_mode = false
+		_close_token += 1
+	_decision.open(fc)   # opens, or refreshes an open one with its buttons
+
+## The hotbar steps back while the player decides on the decision panel, and comes back after (motion: in sine, out sine).
+func _fade_bar(away: bool) -> void:
+	if away == _bar_away:
+		return
+	_bar_away = away
+	if _bar_fade != null and _bar_fade.is_valid():
+		_bar_fade.kill()
+	_bar_fade = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if away else Tween.EASE_OUT)
+	_bar_fade.tween_property(_bar, "modulate:a", 0.0 if away else 1.0, BAR_FADE_TIME)
+
 func _apply() -> void:
 	if not is_node_ready():
 		return
 	var face := _face_state()
+	var deciding: bool = _decision != null and _decision.is_open() and (_aim_previewing or _reaction_answer.is_valid() or _result_mode or not _attack_preview.is_empty() or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK))
+	_fade_bar(deciding)
+	if _active_panel != null:
+		_active_panel.set_card_cost_pending(deciding)   # what this attack spends, on the attacker's own card
 	var log_face := state == State.LOG_PLAYING or (state == State.EXECUTING and _log.is_busy())
-	_log.visible = log_face
-	# The hotbar stays up under the log (the log sits above it); the log just locks it.
+	# Fixed homes (docs/ui/hud_style_rules.md 4): in a fight the log strip and the hotbar never leave the layout, so showing
+	# or hiding one never moves the other. What has nothing to do locks in place instead.
+	_log.visible = not _forecast_box.visible   # in the tab, fights and exploring: the log unless the attack preview is up
 	var bar_states: Array[State] = [State.ROOT_MENU, State.TARGET_SELECT, State.CONFIRM, State.INVENTORY]
-	var show_bar := _active != null and bar_states.has(face)
+	var live_bar := _active != null and bar_states.has(face)
 	# The attack preview (target panel + forecast box) is the whole interface while a target is picked: the hotbar
-	# has nothing to do there (CONFIRM / CANCEL / Esc all live on the target panel), so it steps aside.
+	# has nothing to do there (CONFIRM / CANCEL / Esc all live on the target panel), so it locks.
 	if face == State.CONFIRM and confirm_kind == Confirm.ATTACK:
-		show_bar = false
-	_bar.visible = show_bar
-	if show_bar:
+		live_bar = false
+	_bar.visible = _active != null
+	if _active != null:
 		var mode := HotbarScript.Mode.LOCKED
-		if _exploring:
+		if not live_bar:
+			pass   # an enemy's turn, an action playing, the attack preview: shown, greyed and locked
+		elif _exploring:
 			mode = HotbarScript.Mode.READY if _explore_live else HotbarScript.Mode.LOCKED
 		elif not log_face:
 			match face:
@@ -606,7 +841,10 @@ func _apply() -> void:
 					mode = HotbarScript.Mode.AIMING
 				State.CONFIRM:
 					mode = HotbarScript.Mode.CONFIRM
-		var data := UnitView.hotbar(_active, _can_act)
+		# An enemy's turn keeps your last unit's bar, greyed: the bottom of the screen stays yours.
+		if _active.side == Unit.Side.PLAYER or _exploring:
+			_bar_unit = _active
+		var data := UnitView.hotbar(_bar_unit if _bar_unit != null else _active, _can_act and _bar_unit == _active)
 		if _exploring:
 			data["ap"] = data["max_ap"]
 		_bar.set_exploring(_exploring, _explore_states)
@@ -622,7 +860,18 @@ func _apply() -> void:
 	# An ability is selected and waiting for a target: the forecast box names it (and its tier). Once a target is
 	# picked the target panel feeds the box real numbers; in every other state the box is not ours to show.
 	var aimed := _aimed_ability()
-	if face == State.TARGET_SELECT and aimed != null:
+	if _aim_previewing and face != State.TARGET_SELECT and face != State.CONFIRM:   # aiming ended: the hover preview goes with it
+		_aim_previewing = false
+		_aim_close_token += 1
+		_decision.close()
+		_fade_bar(false)
+	if not _attack_preview.is_empty():
+		_forecast_box.hide_forecast()   # an enemy's attack is on the decision panel
+	elif _log.is_busy() or Time.get_ticks_msec() < _feedback_until:
+		# A line waiting for a press has the tab (bug, owner 2026-11-19): the HUD is in LOG_PLAYING, a click reads it, and the
+		# aim hint over it hid the very thing the click was for, so the board seemed dead. The hint comes back after.
+		_forecast_box.hide_forecast()
+	elif face == State.TARGET_SELECT and aimed != null:
 		_forecast_box.show_forecast(UnitView.aim_forecast(aimed, _aim_tier))
 	elif not _target_panel.is_open() and _attack_preview.is_empty():
 		_forecast_box.hide_forecast()
@@ -649,6 +898,7 @@ func _on_action_picked(action_id: int) -> void:
 	if state == State.TARGET_SELECT and action_id == _aim_id:
 		aim_tier_up_requested.emit()
 		return
+	_feedback_until = 0   # a new pick shows its own hint at once, not an older line still held
 	_aim_id = action_id
 	_aim_ability = _active.abilities[action_id] if _active != null and action_id >= 0 and action_id < _active.abilities.size() else null
 	_aim_tier = 1
@@ -706,6 +956,7 @@ func _on_target_confirm_pressed() -> void:
 	var aimed := _aimed_ability()
 	if aimed != null:
 		_fly_cost(aimed, _aim_tier)
+	_enter_result_mode()   # the panel stays up for what happens (option D)
 	_target_panel.close()
 	confirm_kind = Confirm.NONE
 	_attack_active = true
@@ -748,6 +999,17 @@ func back() -> bool:
 # --- Facts from the game --------------------------------------------------------------
 
 func _on_log_line_pushed(text: String) -> void:
+	if _bar != null and _bar.log_history() != null and not _exploring:
+		_bar.log_history().add_line(text)   # the opened log keeps every line, by unit turn
+	if (state == State.TARGET_SELECT or state == State.ROOT_MENU) and not _attack_active and not _log.is_busy():
+		# Feedback while the player chooses ("Out of range", "Can't use that now"): said in the tab, nothing else. It must not
+		# take the HUD into LOG_PLAYING: that locked the hotbar and ate the next click, so a click out of reach wrote a line
+		# and the click after only read it, round and round (owner, 2026-11-19: "I cannot select or target a unit").
+		_log.show_now(text.get_slice("	", 0))
+		_feedback_until = Time.get_ticks_msec() + FEEDBACK_MS   # it holds the tab a moment, over the aim hint
+		get_tree().create_timer(FEEDBACK_MS / 1000.0 + 0.05, true, false, true).timeout.connect(_apply)
+		_apply()
+		return
 	_log.push_line(text)
 	if LOG_PREEMPTS.has(state):
 		_resume = state
@@ -780,8 +1042,7 @@ func _on_attack_resolved() -> void:
 	else:
 		_finish_attack()
 
-## Unlock and go back to the menu once BOTH the attack and its log lines are done. The ability that was just used
-## stays selected (back to aiming it) when the unit can still use it; otherwise the plain menu.
+## Unlock and go back to the plain menu once BOTH the attack and its log lines are done.
 func _finish_attack() -> void:
 	if _spent_energy > 0:
 		_bar.flash_spent_energy(_spent_energy)
@@ -792,16 +1053,10 @@ func _finish_attack() -> void:
 	_locked = null
 	_hover.unlock()
 	set_hover_unit(_hover_unit)
-	var again := _aimed_ability()
-	if again != null and _rest_state() == State.ROOT_MENU and _can_act and _active.can_use(again):
-		_aim_tier = 1
-		var fresh := AbilityText.tooltip(_active, again)
-		fresh["type_in"] = false
-		_active_panel.show_card(fresh)   # still selected: the same card, its numbers and colour fresh, not dealt again
-		_go(State.TARGET_SELECT)
-		action_chosen.emit(_aim_id)   # battle_view re-enters targeting (and calls aim_cancelled() if the game refuses)
-		return
+	# Back to the plain menu: the skill is not aimed again (owner, 2026-11-19: aiming it again while the battle was still
+	# settling left the HUD on "PICK A TARGET" with nothing taking clicks, END TURN included).
 	_aim_id = -1
+	_aim_tier = 1
 	_go(_rest_state())
 
 ## _apply() only reads HUD state (never `unit`), and _refresh_hud emits this for every unit on the map, so it runs
@@ -851,12 +1106,17 @@ func handle_input(event: InputEvent) -> bool:
 	var cancel := event.is_action_pressed("ui_cancel") or right_click
 	var dir := _direction(event)
 
-	# Text on screen: a press types it out, then advances it.
-	if _log.visible:
+	# Text playing: a press types it out, then advances it. (The strip is always shown in a fight; an idle one takes nothing.)
+	if _log.is_busy():
 		if accept:
 			_log.advance_input()
 			return true
 		return clicked
+
+	# Skill keys (Hotbar.WEAPON_KEYS / SPELL_KEYS): pick a cell, also while aiming another one. Fights only.
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and not _exploring and (state == State.ROOT_MENU or state == State.TARGET_SELECT) 			and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed) and _bar.press_hotkey(key.keycode):
+		return true
 
 	match state:
 		State.ROOT_MENU:

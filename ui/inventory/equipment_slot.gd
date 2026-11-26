@@ -33,7 +33,8 @@ var _item: Item = null
 const UnitView = preload("res://ui/hud/unit_view.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
-const LABEL_FONT := 12
+const Icons = preload("res://ui/shared/icons.gd")
+const LABEL_FONT := 16   # 16 like all HUD text (owner, 2026-11-19, docs/ui/hud_style_rules.md 1); an empty one-cell slot shows a 3-letter code (UnitView.SLOT_SHORT)
 const DIM_ALPHA := 0.55
 ## How long the cell stays white after a press (docs/ui/motion_rules.md, answer to input).
 const FLASH_TIME := 0.06
@@ -79,7 +80,11 @@ func is_flashing() -> bool:
 
 func _refresh() -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF if compact else TextServer.AUTOWRAP_WORD_SMART
-	_icon.texture = _item.icon if _item != null else null
+	_icon.texture = Icons.item_icon(_item)
+	var glyph := Icons.is_glyph(_icon.texture)   # a 20 px gear glyph: 1x, whole pixels, in ink
+	_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED if glyph else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_icon.self_modulate = Palette.INK if glyph else Color.WHITE
+	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_label.text = _label_text()
 	_label.modulate.a = 1.0 if _item != null else 0.5
 	modulate.a = DIM_ALPHA if dim else 1.0
@@ -90,14 +95,14 @@ func _refresh() -> void:
 ## name. An empty slot shows its own name, or a short word in a one-cell slot.
 func _label_text() -> String:
 	if _item != null:
-		if _item.icon != null:
+		if Icons.item_icon(_item) != null:
 			return ""
 		return UnitView._short(_item.display_name) if compact else UnitView.slot_name(_item.display_name)
 	return String(UnitView.SLOT_SHORT.get(slot, "")) if compact else Equipment.slot_label(slot)
 
 ## Gap between the slot edge and an item's box.
 const EQUIPPED_INSET := 4.0
-const COUNT_INSET := 7.0
+const COUNT_INSET := 6.0   # the 16 px "x3" sits on the box's inner line
 
 ## The item as a box that fills its slot, inset by EQUIPPED_INSET on every side. One rule for every slot.
 func _draw() -> void:

@@ -23,7 +23,7 @@ Fixes the findings of the first game review (November 2026, now only in git hist
 - **Next step: `docs/direction/polish_roadmap.md`,** which takes over from Phase 9 (draft for the owner's review).
 
 **This roadmap alone reaches about 7.5, not 10** (an estimate, not a measurement). Six gaps had no design when this was written:
-1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events.
+1. **Exploring road squares.** About 300 of about 388 locations are road squares, and nothing says what makes walking them interesting beyond fights and class events. Partly answered 2026-11-17: a road loads at most 2 scenes, the rest are folded (`docs/decisions/exploration/2026-11-17-road-encounters.md`).
 2. **Attachment without bonds.** Permadeath only hurts if players care about the unit.
 3. **Loot's hook.** Rule-changing gear was rejected and nothing replaced it, so what makes 1 of 3 choices feel different? Decided 2026-11-05: the owner reversed that rejection, see `docs/inventory/itemization.md`.
 4. **Weapons and classes.** Half the combat identity; should come before surfaces. Decided, see `docs/decisions/combat/2026-11-02-weapons-and-classes.md`.

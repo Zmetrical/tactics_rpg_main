@@ -12,6 +12,10 @@ extends Node3D
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const RoomLink = preload("res://scripts/explore/room_link.gd")
+const PathView = preload("res://scripts/explore/path_view.gd")
+const RoomView = preload("res://scripts/explore/room_view.gd")
+const ScreenHost = preload("res://scripts/explore/screen_host.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
@@ -34,6 +38,7 @@ const RunTuning = preload("res://scripts/run/run_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
 const Content = preload("res://scripts/explore/explore_content.gd")
 const EncounterRoll = preload("res://scripts/explore/encounter_roll.gd")
+const RoadFold = preload("res://scripts/explore/road_fold.gd")
 const RunSave = preload("res://scripts/explore/run_save.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
 const Dress = preload("res://scripts/explore/location_dress.gd")
@@ -46,6 +51,8 @@ const PartyUnit = preload("res://scripts/progression/party_unit.gd")
 const PlaytestLog = preload("res://scripts/run/playtest_log.gd")
 const PauseMenu = preload("res://ui/shared/pause_menu.gd")
 const REWARD_SCENE: PackedScene = preload("res://scenes/run/reward.tscn")
+const BuildTune = preload("res://data/run/build_in_tuning.gd")
+const BuildPlan = preload("res://scripts/run/build_plan.gd")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
@@ -62,6 +69,14 @@ const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), 
 @onready var battle_view: BattleView = $Battle
 @onready var hud: HudScript = $UI/ExploreHUD
 
+signal built   # the location is up (or failed): RunFlow may rise it
+## Preview (scenes/run/explore_preview.tscn): no 3D island first (M overview is off), and the run save is never written.
+@export var preview := false
+@export var preview_seed := 1
+## Trailer capture (scripts/tools/capture_clip.gd): camps stand but never spot, no band, rival or road encounter starts on arrival,
+## and no "[F] ..." prompt tag shows.
+var capture_mode := false
+var _built := false
 var mode := Mode.TRANSITION:
 	set(value):
 		mode = value
@@ -89,6 +104,7 @@ var deploy := {}                     # DEPLOY: cell -> true
 var _attack_pick: Unit = null        # first click of "attack first"
 var content: Content                 # E5: props, checks, traps
 var fight := {}                      # the fight being started: {source, depth, node_id, enc_node, space, lair}
+var _skills_next := false   # SKL was pressed: the bag request that follows opens the skills panel
 var _deploy_surprise := -1           # DEPLOY -> Battle.surprise_side (ambush: the enemies)
 var _pending_use := {}               # a prop the selected member walks up to, used on arrival
 var actor_figs := {}                 # E7: rival id -> Array[Unit] standing in the location
@@ -104,6 +120,9 @@ func _ready() -> void:
 	battle_view.turn_bar.member_picked.connect(_select)
 	battle_view.ground_line = hud.hint
 	battle_view.hud.explore_action.connect(_on_bar_action)
+	hud.tab_log = battle_view.hud.log_box()   # overworld messages and hints in the hotbar's tab, the battle log's line
+	battle_view.hud.skills_requested.connect(func() -> void: _skills_next = mode == Mode.EXPLORE)
+	battle_view.member_panels = func(u, kind: StringName, battle, who) -> void: _screens.open_in_fight(u, kind, battle, who)
 	battle_view.hud.pause_requested.connect(_open_pause)
 	battle_view.hud.inventory_requested.connect(func() -> void:
 		if mode == Mode.EXPLORE:
@@ -113,16 +132,32 @@ func _ready() -> void:
 	battle_view.equipment_window.equipment_changed.connect(func(_u: Unit) -> void:
 		if _bag_open:
 			_sync_worn())
+	_screens = ScreenHost.new()
+	_screens.name = "ScreenHost"
+	add_child(_screens)
+	_screens.setup(self)
+	_start_run()
+
+
+## Run start (docs/decisions/2026-11-14-seamless-world.md): run state, the island (the one wait), then the first location.
+## Later locations come in through _jump_to() without reloading this scene.
+func _start_run() -> void:
+	if preview:
+		RunSave.disabled = true
+		if not RunState.active:
+			RunState.new_run(preview_seed)
 	if not RunState.active:
 		# Debug: EXPLORE_CONTINUE=1 loads the save (as the title's Continue does).
 		if not (OS.get_environment("EXPLORE_CONTINUE") != "" and RunSave.load_run()):
 			RunState.new_run(int(OS.get_environment("SEED")) if OS.get_environment("SEED").is_valid_int() else randi())
 	if _needs_prebuild():
+		_mark_built()
 		return
 	var ok: bool = await Session.ensure(get_tree(), func() -> void:
-		hud.busy("Building the island for seed %d (first visit of this seed, about 25 s)..." % RunState.seed))
+		_busy_line("Building the island for seed %d (first visit of this seed, about 25 s)..." % RunState.seed))
 	if not ok:
-		hud.busy("The world could not be built (see the log).")
+		_busy_line("The world could not be built (see the log).")
+		_mark_built()
 		return
 	world = RunState.explore_world
 	if OS.get_environment("EXPLORE_TEST_BENCH") != "" and not RunState.has_meta(&"bench_test_done"):
@@ -143,79 +178,13 @@ func _ready() -> void:
 		RunState.set_meta(&"explore_start_done", true)
 		RunState.explore.enter(int(start), -1)
 		RunState.board.space = int(start)
-	loc = world.location(RunState.explore.location)
-	if loc == null:
-		hud.busy("Unknown location %d." % RunState.explore.location)
+	if not _load_location():
+		_mark_built()
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([RunState.seed, loc.id])
-	var t0 := Time.get_ticks_msec()
-	if OS.get_environment("EXPLORE_SCENE_FILE") != "":
-		# Debug (screenshots): look at another scene of the same shape on this location.
-		loc.scene_path = OS.get_environment("EXPLORE_SCENE_FILE")
-		loc.region = StringName(OS.get_environment("EXPLORE_REGION"))
-	content = Content.new()
-	content.name = "Content"
-	add_child(content)
-	content.setup(self)
-	# First, so a room won before the last reload counts as cleared before its camp is asked for.
-	var away_notes: Array[String] = content.finish_away()
-	camp = Combat.camp_of(loc, RunState.map, RunState.board, rng)
-	scene = Loader.load_location(loc, RunState.party.size(), rng, camp.get("biome"))
-	if not scene.valid:
-		hud.busy("Location %d failed to load: %s" % [loc.id, scene.why])
-		push_error("explore: " + scene.why)
-		return
-	Sound.set_music(&"explore")
-	Sound.set_ambience(loc.biome)
-	found_line = FoundText.line_for(RunState.seed, loc.id)
-	if int(RunState.explore.visits.get(loc.id, 0)) == 1:
-		var lesson := FoundText.lesson_for(RunState.explore.visited.size())
-		if lesson != "":
-			found_line = lesson
-	var fresh: bool = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
-	_build_location()
-	stage.use_kept_view()
-	battle_view.prepare_external()
-	var paint := GroundPaint.new()
-	paint.name = "GroundPaint"
-	stage.add_child(paint)
-	var used_road := Dress.used_road(scene, loc.kind == &"room")
-	paint.paint(stage, grid, loc.region, used_road, hash([RunState.seed, loc.id]), scene.mood, Vector2i(scene.map.width, scene.map.height))
-	Dress.grow_over_lanes(stage, grid, scene, loc.region, used_road, exit_to, hash([RunState.seed, loc.id]))
-	_place_party()
-	_place_camp()
-	if not camp.is_empty():
-		fight = {"source": Combat.CAMP_SOURCE[String(loc.room_type)], "depth": RunState.map.depth_of(loc.room_node),
-				"node_id": loc.room_node, "enc_node": null, "space": -1, "lair": false}
-	content.place()
-	var here := OS.get_environment("EXPLORE_ACTOR_HERE")
-	if here != "" and not RunState.has_meta(&"actor_here_done"):
-		# Debug: EXPLORE_ACTOR_HERE=rival|band moves the first live actor of that kind into this location.
-		RunState.set_meta(&"actor_here_done", true)
-		for a in RunState.board.live_actors(&"rival" if here == "rival" else &"monster"):
-			a.space = loc.id
-			a.meet_player = false
-			break
-	_place_actors()
-	for note in away_notes:
-		print("explore: " + note)
-		hud.say(note, 4.0)
-	hud.say((scene.title if scene.title != "" else _place_name(loc)) + ("
-" + found_line if found_line != "" else ""), 5.0 if found_line != "" else 3.0)
-	if RunState.has_meta(&"wipe_note"):
-		hud.say(String(RunState.get_meta(&"wipe_note")), 6.0)
-		RunState.remove_meta(&"wipe_note")
-	_refresh_hud()
-	var fade := ForegroundFade.new()
-	fade.name = "ForegroundFade"
-	stage.add_child(fade)
-	fade.setup(stage, grid)
-	paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))
-	refresh_highlights()
-	PlaytestLog.event("location %d, %s, tick %d" % [loc.id, scene.title if scene.title != "" else _place_name(loc), RunState.board.round])
-	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
-	await hud.fade(0.0, Tune.EXPLORE_FADE)
+	if BuildTune.enabled():
+		_mark_built()   # RunFlow rises the location from here (docs/decisions/2026-11-14-scene-build-in.md)
+	else:
+		await hud.fade(0.0, Tune.EXPLORE_FADE)
 	mode = Mode.EXPLORE
 	if OS.get_environment("EXPLORE_SHOT") != "":
 		_shot(OS.get_environment("EXPLORE_SHOT"))
@@ -244,6 +213,104 @@ func _ready() -> void:
 		_save_shot(OS.get_environment("EXPLORE_SHOT_CARD"))
 		get_tree().quit()
 		return
+	_after_enter()
+
+
+var _prepared := false
+var _fresh := false   # this entry came through an exit with no stored positions (an encounter may be rolled)
+
+## The location RunState.explore.location: built into the active room and entered (party, camp, content, actors, HUD).
+## `prebuilt`: a room already built ahead while walking to it (its scene, grid, props and paint are reused).
+## False (with a busy line) when it cannot be loaded.
+func _load_location(prebuilt: RoomView = null, keep_party := false) -> bool:
+	loc = world.location(RunState.explore.location)
+	if loc == null:
+		_busy_line("Unknown location %d." % RunState.explore.location)
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([RunState.seed, loc.id])
+	var t0 := Time.get_ticks_msec()
+	if OS.get_environment("EXPLORE_SCENE_FILE") != "":
+		# Debug (screenshots): look at another scene of the same shape on this location.
+		loc.scene_path = OS.get_environment("EXPLORE_SCENE_FILE")
+		loc.region = StringName(OS.get_environment("EXPLORE_REGION"))
+	content = Content.new()
+	content.name = "Content"
+	add_child(content)
+	content.setup(self)
+	# First, so a room won before the last reload counts as cleared before its camp is asked for.
+	var away_notes: Array[String] = content.finish_away()
+	camp = Combat.camp_of(loc, RunState.map, RunState.board, rng)
+	scene = prebuilt.scene if prebuilt != null else Loader.load_location(loc, RunState.party.size(), rng, camp.get("biome"))
+	if not scene.valid:
+		_busy_line("Location %d failed to load: %s" % [loc.id, scene.why])
+		push_error("explore: " + scene.why)
+		return false
+	Sound.set_music(&"explore")
+	Sound.set_ambience(loc.biome)
+	found_line = FoundText.line_for(RunState.seed, loc.id)
+	if int(RunState.explore.visits.get(loc.id, 0)) == 1:
+		var lesson := FoundText.lesson_for(RunState.explore.visited.size())
+		if lesson != "":
+			found_line = lesson
+	_fresh = RunState.explore.member_cells.size() != RunState.party.size() and RunState.explore.came_from >= 0
+	if prebuilt != null:
+		_adopt_room(prebuilt)
+	else:
+		_build_location()
+	stage.use_kept_view()
+	if not _prepared:
+		battle_view.prepare_external()   # wires the battle HUD once per scene, not per location
+		_prepared = true
+	var paint: GroundPaint = prebuilt.paint if prebuilt != null else null
+	if paint == null:
+		paint = GroundPaint.new()
+		paint.name = "GroundPaint"
+		stage.active_room.dressing_root.add_child(paint)
+		var used_road := Dress.used_road(scene, loc.kind == &"room")
+		paint.paint(stage, grid, loc.region, used_road, hash([RunState.seed, loc.id]), scene.mood, Vector2i(scene.map.width, scene.map.height))
+		Dress.grow_over_lanes(stage, grid, scene, loc.region, used_road, exit_to, hash([RunState.seed, loc.id]))
+	if not keep_party:
+		_place_party()   # a party that walked in keeps its units, steps and facing (seamless world)
+	_place_camp()
+	if not camp.is_empty():
+		fight = {"source": Combat.CAMP_SOURCE[String(loc.room_type)], "depth": RunState.map.depth_of(loc.room_node),
+				"node_id": loc.room_node, "enc_node": null, "space": -1, "lair": false}
+	content.place()
+	var here := OS.get_environment("EXPLORE_ACTOR_HERE")
+	if here != "" and not RunState.has_meta(&"actor_here_done"):
+		# Debug: EXPLORE_ACTOR_HERE=rival|band moves the first live actor of that kind into this location.
+		RunState.set_meta(&"actor_here_done", true)
+		for a in RunState.board.live_actors(&"rival" if here == "rival" else &"monster"):
+			a.space = loc.id
+			a.meet_player = false
+			break
+	_place_actors()
+	for note in away_notes:
+		print("explore: " + note)
+		hud.say(note, 4.0)
+	hud.say((scene.title if scene.title != "" else _place_name(loc)) + ("
+" + found_line if found_line != "" else ""), 5.0 if found_line != "" else 3.0)
+	if RunState.has_meta(&"wipe_note"):
+		hud.say(String(RunState.get_meta(&"wipe_note")), 6.0)
+		RunState.remove_meta(&"wipe_note")
+	_refresh_hud()
+	var fade := ForegroundFade.new()
+	fade.name = "ForegroundFade"
+	stage.active_room.dressing_root.add_child(fade)
+	fade.setup(stage, grid)
+	if prebuilt == null:
+		paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))   # a room built ahead did this on the way
+	_preload_neighbours()
+	refresh_highlights()
+	PlaytestLog.event("location %d, %s, tick %d" % [loc.id, scene.title if scene.title != "" else _place_name(loc), RunState.board.round])
+	print("explore: location %d (%s) %s in %d ms, tick %d" % [loc.id, loc.scene_path.get_file(), _fit_text(), Time.get_ticks_msec() - t0, RunState.board.round])
+	return true
+
+
+## After entering a location (run start or a jump): save, level-ups, then whatever the arrival starts (race end, an actor,
+## an encounter roll, debug autoplay).
+func _after_enter() -> void:
 	RunSave.save()   # D22: the location as it stands (a fight starting below is not saved mid-way)
 	if OS.get_environment("EXPLORE_M0_TEST") != "":
 		await _m0_test()
@@ -266,6 +333,102 @@ func _ready() -> void:
 	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
 		open_overview()
 		return
+	var ov := OS.get_environment("EXPLORE_OVERLAY_TEST")
+	if ov != "":
+		# Debug: EXPLORE_OVERLAY_TEST=shop|campfire|reward|victory|defeat opens that screen over the room, then leaves it and quits.
+		while bool(RunFlow.get(&"_busy")):
+			await get_tree().process_frame   # RunFlow's own rise of this scene first
+		if ov == "jitter":   # debug: two frames, the camera rig a fraction of a low-res pixel apart
+			stage.set_physics_process(false)
+			await get_tree().create_timer(1.0).timeout
+			var rig: Node3D = stage._rig
+			var home: Vector3 = stage._rig_home
+			stage.set_process(true)
+			for i in 30:
+				rig.position = home
+				stage._rig_home = home
+				await get_tree().process_frame
+			_save_shot(OS.get_environment("JITTER_A"))
+			var right: Vector3 = rig.global_transform.basis.x.normalized()
+			var rows := float(get_viewport().get_texture().get_size().y)
+			var cell := maxf(roundf(rows / Stage3D.PS1_HEIGHT), 1.0)
+			var view_h: float = stage.camera.size if stage.camera.projection == Camera3D.PROJECTION_ORTHOGONAL \
+					else 2.0 * stage.camera.position.z * tan(deg_to_rad(stage.camera.fov) * 0.5)
+			var texel: float = view_h * cell / rows   # one low-res pixel at the focus
+			var frac := float(OS.get_environment("JITTER_FRAC")) if OS.get_environment("JITTER_FRAC") != "" else 0.37
+			for i in 10:
+				rig.position = home + right * texel * frac
+				stage._rig_home = rig.position
+				await get_tree().process_frame
+			_save_shot(OS.get_environment("JITTER_B"))
+			get_tree().quit()
+			return
+		if ov == "tag":   # the interact tag, on the room's first usable prop
+			for rec: Dictionary in content.props:
+				if rec.has("node") and is_instance_valid(rec["node"]) and rec["action"] != &"climb":
+					_screens.show_tag(rec["node"], "[F] " + content.line_for(rec).split(":")[0].split(".")[0].strip_edges())
+					break
+		elif ov == "bag":
+			_open_bag()
+		elif ov == "skills":   # the first member with skills to show
+			var k := selected
+			for i in units.size():
+				if not units[i].learned_skills().is_empty():
+					k = i
+					break
+			_screens.open_skills(k)
+		elif ov == "stats":
+			_screens.open_stats(selected)
+		elif ov == "event":   # the encounter card as a speech panel (docs/ui/spatial_ui.md 4.4)
+			content.card.show_choice("The well", "The rope is new. Someone draws water here every morning, and leaves the bucket full.", "",
+					[{"id": &"fill", "label": "Fill a flask"}, {"id": &"leave", "label": "Leave it"}])
+		elif ov in ["shop", "campfire", "reward"]:   # straight to the screen: works in the explore preview too
+			if not route(ov):
+				RunFlow.go(ov)
+		else:
+			RunFlow.go(ov)
+		await get_tree().create_timer(2.0).timeout
+		if ov == "shop" and _screens._page != null:   # an item picked: its card unfolds under the panel
+			var entries: Array = _screens._page._entries()
+			if not entries.is_empty():
+				_screens._page._pick(entries[2 % entries.size()])
+			await get_tree().create_timer(0.5).timeout
+		elif ov == "bag" and _screens._page != null:   # a refusal note comes and goes: the frame must shrink back
+			_screens._page._say("No free slot for this item, and the bag is full: free a slot first, then try again.")
+			await get_tree().create_timer(0.4).timeout
+			_screens._page._say("")
+			await get_tree().create_timer(0.4).timeout
+			_screens._show_item(load("res://data/items/hide_patch.tres"))   # an item picked: its card beside the panel
+			await get_tree().create_timer(0.5).timeout
+		elif ov == "skills" and _screens._page != null and not _screens._page.unit.learned_skills().is_empty():
+			_screens._page._pick(_screens._page.unit.learned_skills()[0])   # a skill picked: its preview on the member's left
+			await get_tree().create_timer(0.5).timeout
+		elif ov == "reward" and _screens._page != null and not _screens._page.offer.is_empty():
+			_screens._show_item(_screens._page.offer[0])
+			await get_tree().create_timer(0.5).timeout
+		if OS.get_environment("EXPLORE_OVERLAY_TURN") != "":   # debug: turn the camera with the screen open, as Q / E do
+			stage.snap_yaw(int(OS.get_environment("EXPLORE_OVERLAY_TURN")))
+			var strip := OS.get_environment("EXPLORE_TURN_FRAMES")   # debug: frames through the turn, to judge it
+			if strip != "":
+				for f in 6:
+					await get_tree().create_timer(0.07).timeout
+					_save_shot("%s_%d.png" % [strip, f])
+			await get_tree().create_timer(1.5).timeout
+		if OS.get_environment("EXPLORE_SHOT_OVERLAY") != "":
+			_save_shot(OS.get_environment("EXPLORE_SHOT_OVERLAY"))   # debug: the screen as it stands open
+		print("explore overlay test: %s open %s, mode %d" % [ov, str(_overlay != null or _screens.is_open() or content.card.visible), mode])
+		if ov == "tag":
+			pass
+		elif ov in ["bag", "skills", "stats"]:
+			_screens.close()
+		elif ov == "event":
+			content.card.hide()
+		elif ov != "victory" and ov != "defeat":
+			RunFlow.go("map")
+			await get_tree().create_timer(1.5).timeout
+			print("explore overlay test: closed %s, mode %d, units %d" % [str(_overlay == null and not _screens.is_open()), mode, units.size()])
+		get_tree().quit()
+		return
 	if OS.get_environment("EXPLORE_AUTOUSE") != "":
 		_autouse()
 		return
@@ -274,9 +437,9 @@ func _ready() -> void:
 		RunState.end_reason = RunState.board.race_over
 		RunFlow.go("defeat")
 		return
-	if _actor_arrival():
+	if not capture_mode and _actor_arrival():
 		return
-	if fresh and _roll_encounter():
+	if _fresh and not capture_mode and _roll_encounter():
 		return
 	if OS.get_environment("EXPLORE_AUTOFIGHT") != "" and not enemies.is_empty():
 		_autofight()
@@ -296,6 +459,15 @@ func _autowalk() -> void:
 		get_tree().quit()
 		return
 	RunState.set_meta(&"autowalk_left", left - 1)
+	if not walk_to_exit():
+		print("explore autowalk: no open exit reachable from location %d" % loc.id)
+		get_tree().quit(1)
+
+
+## Sends the leader to an open exit (a different neighbour than the one it came from when it can). False when none is reachable.
+func walk_to_exit() -> bool:
+	if mode != Mode.EXPLORE or units.is_empty():
+		return false
 	var best := Stage3D.NO_CELL
 	for x in loc.exits:
 		var strip: Array = scene.exits.get(x.to, [])
@@ -304,10 +476,18 @@ func _autowalk() -> void:
 		if best == Stage3D.NO_CELL or x.to != RunState.explore.came_from:
 			best = strip[strip.size() / 2]
 	if best == Stage3D.NO_CELL or _path(trail.leader, best).is_empty():
-		print("explore autowalk: no open exit reachable from location %d" % loc.id)
-		get_tree().quit(1)
-		return
+		return false
 	_order(trail.leader, best)
+	return true
+
+
+## Preview: straight to a location by a jump (no walk, no tick).
+func preview_jump(loc_id: int) -> void:
+	if world == null or world.location(loc_id) == null or mode != Mode.EXPLORE:
+		return
+	RunState.explore.enter(loc_id, -1)
+	RunState.board.space = loc_id
+	_jump_to()
 
 
 # --- Building -------------------------------------------------------------------------------------------------------------
@@ -324,6 +504,24 @@ func _build_location() -> void:
 	var next_id: int = scene.map.grid_props.size() + 1
 	Dress.close_exits(stage, grid, scene, loc.region, next_id)
 	# Exits: every strip leads on; explore_content.gd puts lock / hidden / passage props on the shut ones (and fills `locked`).
+	for x in loc.exits:
+		for c: Vector2i in scene.exits.get(x.to, []):
+			exit_to[c] = x.to
+
+
+## The scene files of every neighbour start loading on a thread, so building the next room ahead does not read them from disk.
+func _preload_neighbours() -> void:
+	for x in loc.exits:
+		var n = world.location(x.to)
+		if n != null and n.scene_path != "" and not ResourceLoader.has_cached(n.scene_path):
+			ResourceLoader.load_threaded_request(n.scene_path)
+
+
+## A room built ahead becomes the location's: its grid is the one the stage and the rules read.
+func _adopt_room(room: RoomView) -> void:
+	grid = room.grid
+	stage.adopt_grid(grid, Vector2i(scene.map.width, scene.map.height))
+	_restore_used_opportunity()
 	for x in loc.exits:
 		for c: Vector2i in scene.exits.get(x.to, []):
 			exit_to[c] = x.to
@@ -417,7 +615,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hover_moved()
 		_deploy_input(event)
 		return
-	if mode != Mode.EXPLORE:
+	if mode != Mode.EXPLORE or _auto_walking():
 		return
 	if event is InputEventKey and event.keycode == BattleView.DANGER_KEY and not event.echo:
 		danger_held = event.pressed
@@ -484,6 +682,7 @@ func _hover_moved() -> void:
 	hover = c
 	refresh_highlights()
 	hud.hint(_hover_line(c))
+	_update_tag()
 	stage.set_hover_cell(c)
 	_show_walk_arrow()
 	var who: Unit = _enemy_at(c)
@@ -518,8 +717,28 @@ func _hover_line(cell: Vector2i) -> String:
 	return content.line_for(rec) if not rec.is_empty() else content.scenery_line(cell)
 
 
+## The interact tag (docs/ui/spatial_ui.md 4.7): over the prop under the mouse, else the one in reach of the selected member;
+## the bottom hint then leaves the prop's name to the tag.
+func _update_tag() -> void:
+	if OS.get_environment("EXPLORE_OVERLAY_TEST") == "tag":
+		return   # debug: the test's tag stays where it was put
+	if content == null or mode != Mode.EXPLORE or units.is_empty() or capture_mode:
+		_screens.hide_tag()
+		return
+	var rec: Dictionary = content.prop_at(hover) if hover != Stage3D.NO_CELL else {}
+	if rec.is_empty():
+		rec = content.prop_near(units[clampi(selected, 0, units.size() - 1)].cell)
+	if rec.is_empty() or not rec.has("node") or not is_instance_valid(rec["node"]):
+		_screens.hide_tag()
+		return
+	var line := content.line_for(rec)
+	var name := line.split(":")[0].split(".")[0].strip_edges()
+	_screens.show_tag(rec["node"], "[F] " + name)
+
+
 func _mouse_cell() -> Vector2i:
 	var pos := get_viewport().get_mouse_position()
+	pos += Stage3D.screen_slide   # the picture is slid by the pixel snap: the ray goes where the mouse sees
 	return Stage3D.pick_cell(stage.camera.project_ray_origin(pos), stage.camera.project_ray_normal(pos), grid)
 
 
@@ -613,7 +832,9 @@ func _advance() -> void:
 			trail.leader_stepped(from)
 			stage.set_camera_home(stage.cell_top(next), true, Tune.EXPLORE_STEP_TIME * 2.0)
 			moved = true
-			if exit_to.has(next):
+			if not exit_to.has(next):
+				_exit_armed = true
+			elif _exit_armed:
 				_try_exit(exit_to[next])
 	for i in orders.keys():
 		if i == lead_i:
@@ -634,6 +855,12 @@ func _advance() -> void:
 		if next != u.cell:
 			_move(u, next)
 			moved = true
+	if moved and (not _cross.is_empty() or not _left_path.is_empty()) and _cross_step():
+		return   # arrived: the location changed
+	if not _cross.is_empty():
+		return   # on the path: nothing to spot or step on until the next room
+	if _arriving and not orders.has(trail.leader):
+		_arriving = false   # the walk in is done: the player has the party again
 	if pending_exit >= 0 and _gathered():
 		_leave(pending_exit)
 		return
@@ -647,16 +874,17 @@ func _advance() -> void:
 			if (rec["use"] as Array).has(units[selected].cell):
 				_use(rec)
 				return
-	if moved and mode == Mode.EXPLORE:
+	if moved and mode == Mode.EXPLORE and not capture_mode:
 		_check_rival_contact()
 		if mode != Mode.EXPLORE:
 			return
-	if moved and Combat.spotted(grid, enemies, units) != null:
+	if moved and not capture_mode and Combat.spotted(grid, enemies, units) != null:
 		hud.say("Spotted!")
 		_start_combat(&"spotted")
 		return
 	if moved:
 		refresh_highlights()
+		_update_tag()
 		var near: bool = not content.prop_near(units[selected].cell).is_empty()
 		if near != _use_near:
 			_show_bar()
@@ -699,6 +927,8 @@ func _gathered() -> bool:
 
 ## The leader stepped onto an exit strip. Leave now, or first call the split members back (8.1).
 func _try_exit(to: int) -> void:
+	if not _cross.is_empty():
+		return   # already crossing
 	if _gathered():
 		_leave(to)
 		return
@@ -715,19 +945,33 @@ func _leave(to: int) -> void:
 	pending_exit = -1
 	for a in RunState.board.actors_at(loc.id):
 		a.meet_player = false   # you walked away: whoever stood here moves on
-	await hud.fade(1.0, Tune.EXPLORE_FADE)
-	_go_to_room(to)
+	if not BuildTune.enabled():   # with the build-in, RunFlow sinks the location instead
+		await hud.fade(1.0, Tune.EXPLORE_FADE)
+	var walk := _pass_folded(to)
+	_begin_crossing(int(walk["stop"]), int(walk["via"]), to)
 
 
-## On to the next room: the map shows the walk, moves the run and loads the room (run_map_view._walk_to_next_room). Without a built map, straight there.
-func _go_to_room(to: int) -> void:
-	if _island_kept():
-		RunState.set_meta(&"overview", true)
-		RunState.set_meta(&"travel_to", to)
-		RunFlow.go("overview")
-		return
-	Session.travel(loc.id, to)
-	RunFlow.go("explore")
+## On to another room without the walk (fleeing, or a crossing that could not be built): moves the run and jumps there.
+## `via` = the square walked just before `to` (a folded road square), -1 = this location.
+func _go_to_room(to: int, via := -1) -> void:
+	if via < 0:
+		var walk := _pass_folded(to)
+		to = int(walk["stop"])
+		via = int(walk["via"])
+	Session.travel(via, to)
+	_jump_to()
+
+
+## Road encounters (docs/decisions/exploration/2026-11-17-road-encounters.md): leaving toward a folded road square, the run moves
+## through each folded square a tick at a time (rivals and bands move as usual) without loading its scene. Stops early where a
+## rival or band now stands. Returns RoadFold.walk's {"stop", "via"}; nothing folded: {"stop": to, "via": loc.id}.
+func _pass_folded(to: int) -> Dictionary:
+	var walk := RoadFold.walk(world, loc.id, to, func(prev: int, s: int) -> bool:
+		Session.travel(prev, s)
+		return not RunState.board.actors_at(s).is_empty())
+	if int(walk["stop"]) != to:
+		print("explore: road passed to %d (via %d), tick %d" % [int(walk["stop"]), int(walk["via"]), RunState.board.round])
+	return walk
 
 
 ## Before a RunFlow screen (shop, campfire, spoils): remember where everyone stands so the location resumes as it was (15.2).
@@ -836,6 +1080,8 @@ func _points() -> int:
 
 
 func _on_bar_action(key: String) -> void:
+	if _auto_walking():
+		return   # the party is crossing to the next room on its own
 	if mode != Mode.EXPLORE:
 		return
 	match key:
@@ -862,14 +1108,13 @@ func _open_pause() -> void:
 func _open_bag() -> void:
 	if mode != Mode.EXPLORE or units.is_empty():
 		return
-	mode = Mode.CARD
-	orders.clear()
-	_bag_open = true
-	hud.show_explore(false)
 	hud.hint("")
 	hud.say("", 0.01)
-	battle_view.equipment_window.set_party(units)
-	battle_view.equipment_window.open(units[selected], RunState.bag, true, false)
+	if _skills_next:   # SKL: the skills panel, its own (owner, 2026-11-17)
+		_skills_next = false
+		_screens.open_skills(selected)
+		return
+	_screens.open_inventory(selected)   # ScreenHost holds the party and hands it back on close   # the gear panel beside the member (docs/ui/spatial_ui.md 4.5)
 
 
 func _on_bag_closed() -> void:
@@ -1008,6 +1253,7 @@ func _start_combat(trigger: StringName) -> void:
 		return
 	_deploy_surprise = Unit.Side.ENEMY if trigger == &"ambush" else -1
 	mode = Mode.DEPLOY
+	_clear_path_for_combat()
 	var party_cells: Array = []
 	for u in units:
 		party_cells.append(u.cell)
@@ -1165,9 +1411,11 @@ func _on_fight_turn_ended(u: Unit) -> void:
 		board.phase = &"end"
 		board.away_actor = -1
 		RunState.encounter_node = null
+	_clear_fight()   # ends the Battle: left alive, its input handler ran roll hints on the old room's units in the next one
 	hud.show_explore(true)
 	hud.say("You flee.")
-	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	if not BuildTune.enabled():   # with the build-in, RunFlow sinks the location instead
+		await hud.fade(1.0, Tune.EXPLORE_FADE)
 	_go_to_room(to)
 
 
@@ -1220,7 +1468,7 @@ func _on_fight_ended(won: bool) -> void:
 		return
 	# The scene carries on: the enemies leave the map, the party stands where it stood, the spoils come up over all of it.
 	_clear_fight()
-	await _show_spoils()
+	await _show_spoils(source == &"ambush")   # a road fight pays ROAD_GOLD_MULT (road encounters)
 	var notes: Array[String] = []
 	if away:
 		notes = content.finish_away()
@@ -1253,6 +1501,7 @@ func _bench_takes_over() -> void:
 		board.phase = &"end"
 		board.away_actor = -1
 		RunState.encounter_node = null
+	_clear_fight()   # ends the Battle before the bench's location is built in place
 	var names := PackedStringArray()
 	for m in RunState.party:
 		m.benched = false
@@ -1263,7 +1512,8 @@ func _bench_takes_over() -> void:
 	PlaytestLog.event("WIPE: the bench takes over at location %d: %s" % [camp, ", ".join(names)])
 	print("explore: wipe at location %d, %d left, back to location %d" % [loc.id, RunState.party.size(), camp])
 	hud.show_explore(false)
-	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	if not BuildTune.enabled():   # with the build-in, RunFlow sinks the location instead
+		await hud.fade(1.0, Tune.EXPLORE_FADE)
 	board.round += 1
 	board.space = camp
 	RunState.explore.enter(camp, -1)
@@ -1291,22 +1541,22 @@ func _clear_fight() -> void:
 
 
 ## The spoils window over the scene, on the live Units so gear changed there is simply worn.
-func _show_spoils() -> void:
+## `road` = a road fight: its gold is multiplied (Loot.gold_for).
+func _show_spoils(road := false) -> void:
 	var live: Array[Unit] = []
 	for i in RunState.party.size():
 		var k := member_index.find(i)
 		if k >= 0:
 			live.append(units[k])
-	var pop = REWARD_SCENE.instantiate()
-	pop.live_units = live
-	$UI.add_child(pop)
+	# The spoils come out of a chest beside the party (docs/ui/spatial_ui.md 4.3); ScreenHost copies the gains back on close.
+	_screens.open_reward(live, road)
 	if OS.get_environment("EXPLORE_AUTOFIGHT") != "":
+		await get_tree().create_timer(1.0).timeout
 		if OS.get_environment("EXPLORE_SHOT_SPOILS") != "":
-			await get_tree().create_timer(1.0).timeout
 			_save_shot(OS.get_environment("EXPLORE_SHOT_SPOILS"))
-		pop.close_popup.call_deferred()   # debug: nobody is there to click Continue
-	await pop.closed
-	_sync_worn()
+		_screens._on_reward(&"skip", null)   # debug: nobody is there to choose
+		_screens.close()
+	await _screens.closed
 
 
 ## HP and worn gear back into RunState.party (as battle_view._leave_battle). A won fight revives the fallen at REVIVE_HP.
@@ -1416,6 +1666,7 @@ func _walk_to_use(rec: Dictionary) -> void:
 
 
 func _use(rec: Dictionary) -> void:
+	_used_node = rec.get("node") as Node3D   # a screen this opens hangs beside it (docs/ui/spatial_ui.md)
 	mode = Mode.CARD
 	orders.clear()
 	hud.show_explore(false)
@@ -1561,9 +1812,12 @@ func _autouse() -> void:
 
 ## M: the island overview (14.2). The location resumes as it was on return (no tick).
 func open_overview() -> void:
+	if not _cross.is_empty():
+		return   # mid-crossing: the run already names the next room
 	mode = Mode.TRANSITION
 	store_positions()
-	await hud.fade(1.0, Tune.EXPLORE_FADE)
+	if not BuildTune.enabled():   # with the build-in, RunFlow sinks the location instead
+		await hud.fade(1.0, Tune.EXPLORE_FADE)
 	RunState.set_meta(&"overview", true)
 	RunFlow.go("overview")
 
@@ -1754,6 +2008,8 @@ func _island_kept() -> bool:
 ## mode (its loading screen, threaded) and come back. The exploration world comes from that same build (or the seed's world cache),
 ## and M reuses the island. Headless runs (tests) skip it and use explore_pipeline.gd unless EXPLORE_PREBUILD=1.
 func _needs_prebuild() -> bool:
+	if preview:
+		return false
 	var headless := DisplayServer.get_name() == "headless"
 	if headless and OS.get_environment("EXPLORE_PREBUILD") == "":
 		return false
@@ -1792,3 +2048,672 @@ func _shot(path: String) -> void:
 	get_viewport().get_texture().get_image().save_png(path)
 	print("explore: shot %s" % path)
 	get_tree().quit()
+
+
+## Scene build-in (RunFlow): waits until the location is built, then hands over what rises, spreading out from the leader.
+func build_in_plan() -> BuildPlan:
+	if not _built:
+		await built
+	hud.clear_fade()
+	if stage == null or units.is_empty():
+		return BuildPlan.new()
+	var lead: Unit = units[trail.leader]
+	return stage.collect_plan(stage.cell_to_world(lead.cell, lead.height))
+
+func _mark_built() -> void:
+	if _built:
+		return
+	_built = true
+	built.emit()
+
+## A busy or failure line: on the HUD, and on RunFlow's black cover, which sits above it during a transition.
+func _busy_line(text: String) -> void:
+	hud.busy(text)
+	RunFlow.cover_note(text)
+
+
+# --- Room changes (docs/decisions/2026-11-14-seamless-world.md) ---------------------------------------------------------
+
+var _jumping := false
+
+## A jump: the location changes without a walk (a wipe to the bench camp, a return from a screen). The room sinks in place,
+## the new one is built into a fresh room and rises around the party. No scene reload. RunState.explore already names the
+## location to enter (callers set it as they did before RunFlow.go("explore")).
+func _jump_to() -> void:
+	if _jumping:
+		return
+	_jumping = true
+	mode = Mode.TRANSITION
+	var build := _scene_build()
+	build.sink(stage.active_room.plan(_room_origin(), _unit_holders()))
+	await build.finished
+	_leave_location()
+	var old: Node = stage.active_room
+	stage.set_active_room(stage.new_room())
+	old.get_parent().remove_child(old)   # out of the tree now: paint and fade search the stage while the next room builds
+	old.queue_free()
+	if not _load_location():
+		_jumping = false
+		return
+	hud.show_explore(true)
+	hud.clear_fade()
+	var plan: BuildPlan = stage.active_room.plan(_room_origin(), _unit_holders())
+	build.hide_below(plan)
+	build.rise(plan)
+	await build.finished
+	_jumping = false
+	mode = Mode.EXPLORE
+	_after_enter()
+
+## Tears down the active location's logic so another can be entered in this scene: units off the stage, content and its card
+## freed, every per-location table cleared.
+func _leave_location(keep_party := false) -> void:
+	if not keep_party:
+		for u in units:
+			stage.remove_unit(u)
+	for e in enemies:
+		stage.remove_unit(e)
+	for figs in actor_figs.values():
+		for f in figs:
+			stage.remove_unit(f)
+	if not keep_party:
+		units.clear()
+		member_index.clear()
+	enemies.clear()
+	actor_figs.clear()
+	if content != null:
+		if is_instance_valid(content.card):
+			content.card.queue_free()
+		content.queue_free()
+		content = null
+	if not keep_party:
+		trail = Trail.new()
+		selected = 0
+	orders.clear()
+	exit_to.clear()
+	locked.clear()
+	deploy.clear()
+	camp = {}
+	fight = {}
+	_pending_use = {}
+	_talked.clear()
+	_attack_pick = null
+	pending_exit = -1
+	flee_warned = false
+	danger_held = false
+	hover = Stage3D.NO_CELL
+	stage.set_highlights({})
+	stage.set_surfaces({})
+
+func _unit_holders() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for holder: Node3D in stage._holders.values():
+		out.append(holder)
+	return out
+
+## The wave spreads out from the leader (or the room's middle before the party stands).
+func _room_origin() -> Vector3:
+	if not units.is_empty() and trail.leader < units.size():
+		var lead: Unit = units[trail.leader]
+		return Stage3D.cell_to_world(lead.cell, lead.height)
+	if scene != null:
+		return Vector3(scene.map.width * 0.5, 0.0, scene.map.height * 0.5)
+	return Vector3.ZERO
+
+## RunFlow's SceneBuild when the build-in runs, else a local one (headless and screenshot runs).
+func _scene_build() -> Node:
+	var flow := get_node_or_null(^"/root/RunFlow")
+	if flow != null and flow.get(&"_build") != null:
+		return flow.get(&"_build")
+	var local := get_node_or_null(^"LocalSceneBuild")
+	if local == null:
+		local = preload("res://scripts/run/scene_build.gd").new()
+		local.name = "LocalSceneBuild"
+		add_child(local)
+	return local
+
+## RunFlow.go() asks the live scene first (scripts/run/run_flow.gd). True when handled here, with no scene change.
+## Screens open over the live room; leaving one ("map" arrives here as "explore") closes it where the party stands.
+func route(state: String) -> bool:
+	if loc == null:
+		return false
+	match state:
+		"explore":
+			if _screens.is_open():
+				_screens.close()
+			elif _overlay != null:
+				close_overlay()
+			else:
+				_jump_to()
+			return true
+		"campfire":
+			_screens.open_campfire(_used_node if is_instance_valid(_used_node) else null)
+			return true
+		"shop":
+			_screens.open_shop(_used_node if is_instance_valid(_used_node) else null)
+			return true
+		"reward":
+			var live: Array[Unit] = []
+			for i in RunState.party.size():
+				var k := member_index.find(i)
+				if k >= 0:
+					live.append(units[k])
+			_screens.open_reward(live)
+			return true
+		"victory", "defeat":
+			_end_run(state)
+			return true
+	return false
+
+
+# --- Screens over the world (docs/decisions/2026-11-14-seamless-world.md) -----------------------------------------------
+
+const OVERLAY_TINT := Color(0.0, 0.0, 0.0, 0.35)   # the screens' own backdrop, dimmed so the room shows through
+
+var _overlay: Control = null
+var _screens: Node = null          # ScreenHost: spatial screens beside their world anchor
+var _used_node: Node3D = null      # the prop last used (its screen opens beside it)
+var _overlay_layer: CanvasLayer = null
+
+## A run screen (shop, campfire, reward, results) is plain UI over the live room: it shows at once, no world motion.
+## Its own backdrop becomes a dim tint so the room stays in view.
+func show_overlay(path: String) -> void:
+	_drop_overlay()
+	if _overlay_layer == null:
+		_overlay_layer = CanvasLayer.new()
+		_overlay_layer.name = "Overlays"
+		_overlay_layer.layer = 3
+		add_child(_overlay_layer)
+	mode = Mode.TRANSITION
+	var packed := load(path) as PackedScene
+	var o: Control = packed.instantiate() as Control if packed != null else null
+	if o == null:
+		push_error("explore: screen %s could not be opened" % path)
+		mode = Mode.EXPLORE
+		return
+	_overlay_layer.add_child(o)
+	var bg := o.get_node_or_null(^"Bg") as ColorRect
+	if bg != null:
+		bg.color = OVERLAY_TINT
+	_overlay = o
+
+## The screen closes and play goes on where the party stands (HP and gear may have changed there).
+func close_overlay() -> void:
+	if _overlay == null:
+		return
+	_drop_overlay()
+	sync_hp()
+	_sync_worn()
+	hud.show_explore(true)
+	_refresh_hud()
+	mode = Mode.EXPLORE
+
+func _drop_overlay() -> void:
+	if _overlay != null and is_instance_valid(_overlay):
+		_overlay.queue_free()
+	_overlay = null
+
+## The run ends: the result screen shows over the room (plain UI, the world does not move).
+func _end_run(state: String) -> void:
+	RunSave.delete()   # the run is over: no Continue (as RunFlow.go does for a scene change)
+	Sound.set_music(&"")
+	Sound.set_ambience(&"")
+	hud.show_explore(false)
+	show_overlay(RunFlow.SCENES[state])
+
+# --- Walking between rooms (docs/decisions/2026-11-14-seamless-world.md) -------------------------------------------------
+
+var _cross := {}        # the crossing under way: {to, from, dir, lanes, cells, height, path, room, ready, fallen, entrance, offset, dy}
+var _left_path := {}    # after arrival: {path, cells} until every member has walked off the path
+var _exit_armed := true   # false while the leader still stands on the exit strip it arrived by
+
+## The leader stepped onto an exit strip with the party gathered: a path forms beyond it while the next room builds ahead.
+## `via` = the square walked just before `to` (a folded road square; -1 = this location); `strip_to` = the exit of this scene the
+## party left by (-1 = `to`).
+func _begin_crossing(to: int, via := -1, strip_to := -1) -> void:
+	if via < 0:
+		via = loc.id
+	var strip: Array = scene.exits.get(strip_to if strip_to >= 0 else to, [])
+	if strip.is_empty() or not _cross.is_empty():
+		_go_to_room(to, via)
+		return
+	var dir := RoomLink.exit_direction(strip, Vector2i(scene.map.width, scene.map.height))
+	var cells := RoomLink.corridor_cells(strip, dir, RoomLink.PATH_LENGTH)
+	var h := grid.height_at(RoomLink.middle(strip))
+	var path := PathView.new()
+	path.name = "Path"
+	stage.rooms_root.add_child(path)
+	path.setup(cells, clampi(h, 0, 3), stage.terrain.mesh_library)
+	_paint_path(path, cells, RoomLink.middle(strip), h)
+	path.reveal_wave(PATH_STEP_GAP, cells.size() / RoomLink.PATH_LENGTH)   # all of it rises now, front to back: no tile lags behind
+	var from_id: int = via   # the next room's entrance faces this square: this location, or the last folded road square
+	var folded: bool = via != loc.id
+	Session.travel(via, to)
+	var room := stage.new_room()
+	room.visible = false
+	_cross = {"to": to, "from": from_id, "dir": dir, "lanes": cells.size() / RoomLink.PATH_LENGTH, "cells": cells, "height": h,
+			"path": path, "room": room, "ready": false, "fallen": false, "entrance": [], "offset": Vector2i.ZERO, "dy": 0, "folded": folded}
+	stage.free_camera()
+	mode = Mode.EXPLORE
+	_reveal_path()
+	_watch_frames(_cross)
+	_prepare_next(world.location(to))
+
+## Log: the slowest frame of a crossing (a frame over ~50 ms is a hitch the player sees while walking).
+func _watch_frames(cross: Dictionary) -> void:
+	var worst := 0
+	var t := Time.get_ticks_msec()
+	while not _cross.is_empty() and _cross == cross:
+		await get_tree().process_frame
+		var now := Time.get_ticks_msec()
+		worst = maxi(worst, now - t)
+		t = now
+	print("explore: crossing to %d, slowest frame %d ms" % [int(cross["to"]), worst])
+
+## Builds the next room over several frames (hidden), places it so its entrance meets the path's end, then raises it.
+func _prepare_next(nloc) -> void:
+	var room: RoomView = _cross["room"]
+	var ok := nloc != null and await _prebuild(room, nloc)
+	if _cross.is_empty() or _cross["room"] != room:
+		return
+	if not ok:
+		push_error("explore: the next room did not build; jumping there instead")
+		_abort_crossing()
+		return
+	# The next room's own exit strip back to this room (its green border cells) meets the path's end: that strip is the
+	# platform the party walks onto. Its entry cells (inside) are only the fallback.
+	var entrance: Array = room.scene.exits.get(_cross["from"], [])
+	if entrance.is_empty():
+		entrance = room.scene.entries.get(_cross["from"], [])
+	if entrance.is_empty():
+		entrance = room.scene.map.player_cells
+	# A folded road can turn: when the next room's entrance doesn't face back along this path, the walk can't join it. Jump.
+	if _cross.get("folded", false) and RoomLink.exit_direction(entrance, Vector2i(room.scene.map.width, room.scene.map.height)) != -Vector2i(_cross["dir"]):
+		print("explore: folded road turns, jumping to %d" % int(_cross["to"]))
+		_abort_crossing()
+		return
+	var cells: Array[Vector2i] = _cross["cells"]
+	var lanes: int = _cross["lanes"]
+	var path_end: Vector2i = cells[cells.size() - lanes]
+	var offset := RoomLink.room_offset(path_end, _cross["dir"], entrance)
+	var hn: int = room.grid.height_at(RoomLink.middle(entrance))
+	var dy: int = int(_cross["height"]) - hn
+	room.position = Vector3(offset.x, dy * Stage3D.STEP, offset.y)
+	_cross["entrance_local"] = entrance
+	_cross["entrance_height"] = hn
+	_cross["offset"] = offset
+	_cross["dy"] = dy
+	_cross["built"] = true
+	_maybe_rise_next()
+
+## The next room stays out of sight until the leader is near the path's end; then it forms outward from its entrance, slowly
+## enough that it is still building around the party as they walk in. The entrance is walkable once its own cells are up.
+func _maybe_rise_next() -> void:
+	if _cross.is_empty() or not _cross.get("built", false) or _cross.get("rising", false):
+		return
+	var cells: Array[Vector2i] = _cross["cells"]
+	var at := cells.find(units[trail.leader].cell)
+	if at < 0 or at / int(_cross["lanes"]) < RoomLink.PATH_LENGTH - 1 - RoomLink.WAIT_SHORT - 1:
+		return
+	_cross["rising"] = true
+	var room: RoomView = _cross["room"]
+	var entrance: Array = _cross["entrance_local"]
+	var offset: Vector2i = _cross["offset"]
+	var dy: int = _cross["dy"]
+	var build := _new_scene_build()
+	var plan: BuildPlan = room.plan(Stage3D.cell_to_world(RoomLink.middle(entrance), int(_cross["entrance_height"])), [])
+	plan.spread = BuildTune.WALK_IN_SPREAD
+	room.visible = true
+	build.hide_below(plan)
+	build.rise(plan)
+	build.finished.connect(build.queue_free)
+	await get_tree().create_timer(BuildTune.PIECE_TIME + 0.05).timeout   # the entrance cells are up
+	if _cross.is_empty() or _cross["room"] != room:
+		return
+	var ent: Array[Vector2i] = []
+	for c: Vector2i in entrance:
+		ent.append(c + offset)
+		grid.set_tile(c + offset, room.grid.height_at(c) + dy)
+	_cross["entrance"] = ent
+	_cross["ready"] = true
+	_reveal_path()
+
+## Path tiles wear the road's paint: the old room's paint quad and the colour of its exit's road cell.
+func _paint_path(path: Node, cells: Array[Vector2i], road_cell: Vector2i, h: int) -> void:
+	var paint := stage.active_room.dressing_root.get_node_or_null(^"GroundPaint")
+	var ground := paint.get_node_or_null(^"Ground") as MultiMeshInstance3D if paint != null else null
+	if ground == null or ground.multimesh == null:
+		return
+	var src := ground.multimesh
+	var from := -1
+	for i in src.instance_count:
+		var o := src.get_instance_transform(i).origin
+		if roundi(o.x) == road_cell.x and roundi(o.z) == road_cell.y:
+			from = i
+			break
+	if from < 0:
+		return
+	var lift := src.get_instance_transform(from).origin.y - Stage3D.cell_to_world(road_cell, h).y
+	var tops: Array[Vector3] = []
+	for c in cells:
+		tops.append(Stage3D.cell_to_world(c, h) + Vector3(0.0, lift, 0.0))
+	path.paint_like(src, from, tops)
+
+## The next room, built into `room` one step per frame while the current room stays active (the stage builds into the active
+## room, so each step makes `room` active and gives it back before the frame ends). Same rng sequence as _load_location, so
+## the room is the one _load_location would build.
+func _prebuild(room: RoomView, nloc) -> bool:
+	var keep := stage.active_room
+	var ms: Array[int] = []
+	await get_tree().process_frame   # not in the frame that moved the run (Session.travel)
+	if not is_instance_valid(room):
+		return false
+	var t := Time.get_ticks_msec()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([RunState.seed, nloc.id])
+	var next_camp: Dictionary = Combat.camp_of(nloc, RunState.map, RunState.board, rng)
+	room.loc = nloc
+	room.scene = Loader.load_location(nloc, RunState.party.size(), rng, next_camp.get("biome"))
+	ms.append(Time.get_ticks_msec() - t)
+	if not room.scene.valid:
+		return false
+	var size := Vector2i(room.scene.map.width, room.scene.map.height)
+	var seed_value := hash([RunState.seed, nloc.id])
+	var used_road := Dress.used_road(room.scene, nloc.kind == &"room")
+	var open := {}
+	for x in nloc.exits:
+		for c: Vector2i in room.scene.exits.get(x.to, []):
+			open[c] = x.to
+	for step in 5:
+		await get_tree().process_frame
+		if not is_instance_valid(room):
+			return false
+		t = Time.get_ticks_msec()
+		stage.set_active_room(room)
+		match step:
+			0:
+				room.grid = BattleView.grid_from_map(room.scene.map)["grid"]
+				stage.fill_terrain(room.grid)
+			1:
+				stage.set_active_room(keep)
+				await _spread_props(room, room.scene.map.props)
+				stage.set_active_room(room)
+				stage.build_prop_shadows(room.scene.map.grid_props, room.grid)
+			2:
+				if not nloc.mirror and nloc.rot == 0:
+					stage.build_tile_layers(nloc.scene_path)
+				Dress.close_exits(stage, room.grid, room.scene, nloc.region, room.scene.map.grid_props.size() + 1)
+			3:
+				var paint := GroundPaint.new()
+				paint.name = "GroundPaint"
+				room.dressing_root.add_child(paint)
+				paint.paint(stage, room.grid, nloc.region, used_road, seed_value, room.scene.mood, size)
+				room.paint = paint
+			4:
+				Dress.grow_over_lanes(stage, room.grid, room.scene, nloc.region, used_road, open, seed_value)
+		stage.set_active_room(keep)
+		ms.append(Time.get_ticks_msec() - t)
+	t = Time.get_ticks_msec()
+	if is_instance_valid(room) and room.paint != null:
+		await room.paint.dither_props_spread(room, room.grid, size, 6)
+	ms.append(Time.get_ticks_msec() - t)
+	print("explore: built location %d ahead, ms per step %s" % [nloc.id, str(ms)])
+	return true
+
+## How far the path shows: two steps ahead of the leader, one step short of the end until the next room is up. Revealed cells
+## become walkable; the leader keeps walking along the path unless the player sends them elsewhere.
+func _reveal_path() -> void:
+	if _cross.is_empty():
+		return
+	var cells: Array[Vector2i] = _cross["cells"]
+	var lanes: int = _cross["lanes"]
+	var lead := units[trail.leader]
+	var at := cells.find(lead.cell)
+	var step := at / lanes if at >= 0 else -1
+	var cap := RoomLink.PATH_LENGTH - 1 if _cross["ready"] else RoomLink.PATH_LENGTH - 1 - RoomLink.WAIT_SHORT
+	var upto := cap if _cross["ready"] else mini(step + 2, cap)   # walkable this far; the last step waits for the next room
+	var lane := (at % lanes) if at >= 0 else 0
+	for i in (upto + 1) * lanes:
+		if not grid.has_tile(cells[i]):
+			grid.set_tile(cells[i], _cross["height"])
+	var goal := cells[upto * lanes + lane]
+	if _cross["ready"]:
+		goal = goal + (_cross["dir"] as Vector2i)
+	var current: Vector2i = (orders[trail.leader] as Array).back() if orders.has(trail.leader) and not (orders[trail.leader] as Array).is_empty() else lead.cell
+	if goal != lead.cell and goal != current and grid.has_tile(goal):
+		var p := _path(trail.leader, goal)
+		if not p.is_empty():
+			orders[trail.leader] = p
+
+## After every step while crossing: reveal, let the room behind fall once everyone is on the path, arrive on the entrance.
+## True when the party arrived (the location changed under the caller).
+func _cross_step() -> bool:
+	if not _left_path.is_empty():
+		_check_left_path()
+	if _cross.is_empty():
+		return false
+	_reveal_path()
+	_maybe_rise_next()
+	var cells: Array[Vector2i] = _cross["cells"]
+	var lead := units[trail.leader]
+	if not _cross["fallen"] and cells.find(lead.cell) / int(_cross["lanes"]) >= RoomLink.FALL_AFTER \
+			and units.all(func(u: Unit) -> bool: return cells.has(u.cell)):
+		_fall_behind()
+	if _cross["ready"] and (_cross["entrance"] as Array).has(lead.cell):
+		_arrive()
+		return true
+	return false
+
+## The room behind falls away: its enemies and visitors leave the stage, its ground and props sink, and the grid keeps only the path.
+func _fall_behind() -> void:
+	_cross["fallen"] = true
+	var old := stage.active_room
+	for e in enemies:
+		stage.remove_unit(e)
+	enemies.clear()
+	for figs in actor_figs.values():
+		for f in figs:
+			stage.remove_unit(f)
+	actor_figs.clear()
+	exit_to.clear()
+	locked.clear()
+	stage.set_highlights({})
+	stage.set_surfaces({})
+	var build := _new_scene_build()
+	build.sink(old.plan(_room_origin(), []))
+	var g := Grid.new()
+	for c: Vector2i in _cross["cells"]:
+		if grid.has_tile(c):
+			g.set_tile(c, grid.height_at(c))
+	grid = g
+	stage.adopt_grid(g, Vector2i.ZERO)
+	await build.finished
+	build.queue_free()
+	if is_instance_valid(old):
+		old.visible = false
+		_free_gradually(old)
+
+## A fallen room's props, shadows and painted layers go a few per frame while the party walks on (freeing a whole room in the
+## arrival frame stalls it). Its dressing (content markers among it) goes with the room on arrival.
+func _free_gradually(room: RoomView) -> void:
+	room.terrain.clear()
+	var n := 0
+	for root: Node3D in [room.props_root, room.shadows_root, room.layers_root]:
+		for child in root.get_children():
+			if not is_instance_valid(room):
+				return
+			root.remove_child(child)
+			child.queue_free()
+			n += 1
+			if n % 20 == 0:
+				await get_tree().process_frame
+
+## The leader stepped onto the next room's entrance: in one frame the world shifts so the new room sits at the origin, the party
+## keeps where it stands (in the new room's cells), and the location is entered as after a jump.
+func _arrive() -> void:
+	var off: Vector2i = _cross["offset"]
+	var dy: int = _cross["dy"]
+	var room: RoomView = _cross["room"]
+	var path: Node = _cross["path"]
+	var path_h: int = int(_cross["height"]) - dy   # the path's height in the new room's levels
+	var on_path: Array[Vector2i] = []
+	for c: Vector2i in _cross["cells"]:
+		if grid.has_tile(c):
+			on_path.append(c - off)
+	var lead_order: Array = orders.get(trail.leader, [])
+	var st_from: int = _cross["from"]
+	var st_dir: Vector2i = _cross["dir"]
+	_cross = {}
+	_leave_location(true)   # the party stays: same units, mid-step hops carry on
+	stage.shift_world(Vector3(-off.x, -dy * Stage3D.STEP, -off.y))
+	for u in units:
+		u.cell -= off
+		u.height -= dy
+	for i in trail.history.size():
+		trail.history[i] -= off
+	if not lead_order.is_empty():
+		var moved: Array[Vector2i] = []
+		for c: Vector2i in lead_order:
+			moved.append(c - off)
+		orders[trail.leader] = moved
+	var old := stage.active_room
+	stage.set_active_room(room)
+	old.get_parent().remove_child(old)
+	old.queue_free()
+	var added: Array[Vector2i] = []
+	for c in on_path:
+		if not room.grid.has_tile(c):
+			room.grid.set_tile(c, path_h)   # walkable until everyone is off the path
+			added.append(c)
+	_left_path = {"path": path, "cells": on_path, "added": added}
+	var dressed := room.dressing_root.get_children()
+	if not _load_location(room, true):
+		_abort_crossing()
+		return
+	_rise_arrivals(room, dressed)
+	_exit_armed = not exit_to.has(units[trail.leader].cell)   # arrived on the strip back: it must not send the party back
+	_walk_in(int(st_from), st_dir)
+	_fresh = true   # came in through an exit: an encounter may be rolled
+	mode = Mode.EXPLORE
+	await get_tree().process_frame   # save and arrival checks in the next frame: arriving stays one short frame
+	_after_enter()
+
+## What the location placed on arrival (camp enemies, visitors, content props) rises from below like the room did, instead of
+## popping in. `dressed`: the room's dressing before the location was entered.
+func _rise_arrivals(room: RoomView, dressed: Array) -> void:
+	var plan := BuildPlan.new()
+	var lead := units[trail.leader]
+	plan.origin = Stage3D.cell_to_world(lead.cell, lead.height)
+	var placed: Array = enemies.duplicate()
+	for figs in actor_figs.values():
+		placed.append_array(figs)
+	for u in placed:
+		if stage._holders.has(u):
+			plan.units.append(stage._holders[u])
+	for c in room.dressing_root.get_children():
+		if c is Node3D and not dressed.has(c):
+			plan.props.append(c)
+	if plan.is_empty():
+		return
+	var b := _new_scene_build()
+	b.hide_below(plan)
+	b.rise(plan)
+	await b.finished
+	b.queue_free()
+
+## A fight starts while members still stand on the path behind them: they step onto the nearest free cell of the room (never an
+## exit strip), and the path goes, so no path cell is deployable or part of the battle grid.
+func _clear_path_for_combat() -> void:
+	if _left_path.is_empty():
+		return
+	var added: Array = _left_path["added"]
+	var taken := {}
+	for c: Vector2i in added:
+		taken[c] = true
+	for u in units:
+		if not added.has(u.cell):
+			taken[u.cell] = true
+	for u in units:
+		if added.has(u.cell):
+			var to := _free_near(u.cell, taken)
+			if to != u.cell:
+				taken[to] = true
+				u.cell = to
+				u.height = grid.height_at(to)
+				stage.move_unit(u)
+	_check_left_path()
+
+
+## Crossings are automatic (owner, 2026-11-14): from the exit strip to a few cells inside the next room the party walks on its
+## own and input waits. Control comes back once everyone is off the path.
+var _arriving := false
+const PATH_STEP_GAP := 0.08   # the path rising front to back, seconds between steps
+
+func _auto_walking() -> bool:
+	return not _cross.is_empty() or _arriving
+
+## After arrival: the leader walks on past the entry cells of the strip it came in by, far enough (one cell per member) that the
+## followers trailing behind are off the path too. Control comes back when that walk ends.
+func _walk_in(from_id: int, dir: Vector2i) -> void:
+	var entry: Array = scene.entries.get(from_id, [])
+	orders.erase(trail.leader)
+	if not entry.is_empty():
+		var mid := RoomLink.middle(entry)
+		for k in range(units.size(), -1, -1):
+			var goal := mid + dir * k
+			if not grid.is_walkable(goal) or exit_to.has(goal):
+				continue
+			var p := _path(trail.leader, goal)
+			if not p.is_empty():
+				orders[trail.leader] = p
+				break
+	_arriving = orders.has(trail.leader)
+
+
+## Once every member has walked off the path, it sinks and its cells leave the grid.
+func _check_left_path() -> void:
+	var cells: Array = _left_path["cells"]
+	for u in units:
+		if cells.has(u.cell):
+			return
+	var path: Node = _left_path["path"]
+	var _left_path_added: Array = _left_path["added"]
+	_left_path = {}
+	_arriving = false   # everyone is in: the player has the party again
+	for c: Vector2i in _left_path_added:
+		grid.heights.erase(c)
+	if is_instance_valid(path):
+		path.sink()
+		path.sunk.connect(path.queue_free)
+
+## The next room could not be built or entered: go there by a jump instead (RunState already names it).
+func _abort_crossing() -> void:
+	if not _cross.is_empty():
+		if is_instance_valid(_cross["path"]):
+			_cross["path"].queue_free()
+		if is_instance_valid(_cross["room"]) and _cross["room"] != stage.active_room:
+			_cross["room"].queue_free()
+	_cross = {}
+	_jump_to()
+
+## Props of a room built ahead, a few per frame (stage.build_props does them all at once). Same nodes, same transforms.
+func _spread_props(room: RoomView, props: Array) -> void:
+	var made := 0
+	for p: Dictionary in props:
+		var node := (p["scene"] as PackedScene).instantiate() as Node3D
+		if node == null:
+			continue
+		node.transform = p["xform"]
+		room.props_root.add_child(node)
+		made += 1
+		if made % 8 == 0:
+			await get_tree().process_frame
+			if not is_instance_valid(room):
+				return
+
+## A SceneBuild of its own (a room falling and the next rising can overlap); the caller frees it when finished.
+func _new_scene_build() -> Node:
+	var b: Node = preload("res://scripts/run/scene_build.gd").new()
+	b.name = "CrossBuild"
+	add_child(b)
+	return b

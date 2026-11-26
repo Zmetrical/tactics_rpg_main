@@ -4,7 +4,8 @@ extends Node3D
 ## Each scene is drawn as the exploration view draws it: the same stage, props, ground paint and light, but with no world, run or save.
 ## There are no location links here: a room opens its north and south middle exits and closes the rest, a road square opens all of its own.
 ## Path content (chests, gates) is not placed.
-## Run scenes/run/explore_scene_preview.tscn (F6). `EXPLORE_SCENE=res://scenes/explore/...` opens that scene first. Writes nothing.
+## Run scenes/run/explore_scene_preview.tscn (F6). `EXPLORE_SCENE=res://scenes/explore/...` opens that scene first. Writes nothing, unless
+## the scene editor (Tab, scripts/tools/scene_editor/scene_editor.gd) saves an edit.
 const Loader = preload("res://scripts/explore/location_loader.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
@@ -12,6 +13,7 @@ const BattleView = preload("res://scripts/battle/battle_view.gd")
 const Regions = preload("res://data/run/explore_regions.gd")
 const Dress = preload("res://scripts/explore/location_dress.gd")
 const ForegroundFade = preload("res://scripts/explore/foreground_fade.gd")
+const SceneEditor = preload("res://scripts/tools/scene_editor/scene_editor.gd")
 
 const ROOT := "res://scenes/explore"
 const PARTY_SIZE := 4
@@ -39,6 +41,8 @@ var leaves: Array[Dictionary] = []    # the tab's accordions, each with its "tab
 var leaf_at := {}
 var searching := false
 var stage: Stage3D = null
+var grid = null                       # the Grid of the scene drawn (the scene editor picks cells on it)
+var editor: SceneEditor = null
 
 
 ## What the location loader reads from a world location; this one has no links.
@@ -74,6 +78,17 @@ func _ready() -> void:
 		_add_button(i)
 	_build_tabs()
 	_filter("")
+	editor = SceneEditor.new()
+	editor.name = "SceneEditor"
+	add_child(editor)
+	editor.setup(self, $UI/Root)
+	var edit := Button.new()
+	edit.text = "Edit (Tab)"
+	edit.custom_minimum_size = Vector2(110, 0)
+	edit.focus_mode = Control.FOCUS_NONE
+	edit.pressed.connect(editor.toggle)
+	$UI/Root/Bar/Row.add_child(edit)
+	$UI/Root/Bar/Row.move_child(edit, 0)
 	var first := OS.get_environment("EXPLORE_SCENE")
 	if first.is_empty():
 		first = start_scene
@@ -83,7 +98,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if stage == null or search.has_focus():
+	if stage == null or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var move := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
@@ -128,25 +143,27 @@ func _scan(dir: String) -> void:
 		if sub != "props":
 			_scan(dir.path_join(sub))
 	for file in DirAccess.get_files_at(dir):
-		if not file.ends_with(".tscn"):
-			continue
-		var path := dir.path_join(file)
-		var text := FileAccess.get_file_as_string(path)
-		var region := _meta_text(text, "region")
-		var theme_name := _meta_text(text, "theme")
-		var label := path.trim_prefix(ROOT + "/").trim_suffix(".tscn").trim_prefix("path/")
-		var title := _meta_text(text, "title")
-		var shape := _meta_text(text, "shape")
-		var rel := path.trim_prefix(ROOT + "/")
-		var folder := rel.get_slice("/", 0)
-		var tab := String(TAB_OF.get(folder, folder.capitalize()))
-		var group := "General"
-		if folder == "room" and rel.count("/") >= 2:
-			group = rel.get_slice("/", 1).replace("_", " ").capitalize()
-		elif folder == "path":
-			group = shape.capitalize() if shape != "" else "Other"
-		entries.append({"path": path, "label": label, "region": region, "theme": theme_name, "shape": shape, "tab": tab, "group": group,
-				"words": ("%s %s %s %s %s" % [path.trim_prefix(ROOT), region, theme_name, title, tab]).to_lower()})
+		if file.ends_with(".tscn"):
+			_scan_file(dir.path_join(file))
+
+
+func _scan_file(path: String) -> void:
+	var text := FileAccess.get_file_as_string(path)
+	var region := _meta_text(text, "region")
+	var theme_name := _meta_text(text, "theme")
+	var label := path.trim_prefix(ROOT + "/").trim_suffix(".tscn").trim_prefix("path/")
+	var title := _meta_text(text, "title")
+	var shape := _meta_text(text, "shape")
+	var rel := path.trim_prefix(ROOT + "/")
+	var folder := rel.get_slice("/", 0)
+	var tab := String(TAB_OF.get(folder, folder.capitalize()))
+	var group := "General"
+	if folder == "room" and rel.count("/") >= 2:
+		group = rel.get_slice("/", 1).replace("_", " ").capitalize()
+	elif folder == "path":
+		group = shape.capitalize() if shape != "" else "Other"
+	entries.append({"path": path, "label": label, "region": region, "theme": theme_name, "shape": shape, "tab": tab, "group": group,
+			"words": ("%s %s %s %s %s" % [path.trim_prefix(ROOT), region, theme_name, title, tab]).to_lower()})
 
 
 static func _meta_text(text: String, key: String) -> String:
@@ -329,6 +346,8 @@ func _step(by: int) -> void:
 
 
 func show_scene(i: int) -> void:
+	if i != current and editor != null and not editor.may_leave():
+		return
 	if current >= 0:
 		(entries[current]["button"] as Button).set_pressed_no_signal(false)
 	current = i
@@ -340,34 +359,65 @@ func show_scene(i: int) -> void:
 	_set_open(leaves[int(e["leaf"])], true)   # a step by key can land in a closed accordion
 	scroll.ensure_control_visible.call_deferred(b)
 	_update_count()
+	if editor != null and editor.active:
+		editor.open(e["path"])   # draws the scene itself, from its working copy
+		return
 	var why := _build(e)
 	if why != "":
 		info.text = "%s: %s" % [e["label"], why]
 		push_error("explore preview: " + why)
 
 
-## A fresh stage per scene: ground paint changes the stage's light and blocks.
+## A new scene from the file: adds it to the list (its tab and accordion) and returns its index. The scene editor's new scenes.
+func add_entry(path: String) -> int:
+	var before := entries.size()
+	_scan_file(path)
+	_add_button(before)
+	_filter(search.text)
+	return before
+
+
 func _build(e: Dictionary) -> String:
-	if stage != null:
-		stage.free()
-	stage = Stage3D.new()
-	stage.name = "Stage"
-	add_child(stage)
-	var region := StringName(String(e["region"]).to_upper())
+	return build_path(e["path"], String(e["region"]), String(e["shape"]), String(e["theme"]), String(e["label"]), false)
+
+
+## A fresh stage per scene: ground paint changes the stage's light and blocks. `keep_view` keeps the camera where it was (the scene
+## editor redraws after every stroke). `scene_path` may be a working copy; `label` names the scene in the info bar; `seed_path` (the real
+## scene's path) seeds the camp, ground patches and lane cover, so a working copy looks like its scene. A scene that does not load leaves
+## the stage drawn before it.
+func build_path(scene_path: String, region_name: String, shape: String, theme_name: String, label: String, keep_view: bool, seed_path := "") -> String:
+	var seed_key := hash(seed_path if seed_path != "" else scene_path)
+	var region := StringName(region_name.to_upper())
 	var loc := PreviewLocation.new()
-	loc.scene_path = e["path"]
+	loc.scene_path = scene_path
 	loc.biome = String(Regions.BATTLE_BIOME.get(region, &"plains"))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(loc.scene_path)
+	rng.seed = seed_key
 	var shape_exits := {"end": ["N0"], "straight": ["N0", "S0"], "turn": ["N0", "E0"], "t": ["N0", "E0", "S0"], "cross": ["N0", "E0", "S0", "W0"], "room": ["N1", "S1"]}
-	var names: Array = shape_exits.get(String(e["shape"]), ["N1", "S1"])
+	var names: Array = shape_exits.get(shape, ["N1", "S1"])
 	for k in names.size():
 		loc.exits.append(PreviewExit.new(k + 1, names[k]))
 	var scene: Loader.LocationScene = Loader.load_location(loc, PARTY_SIZE, rng)
 	if not scene.valid:
 		return scene.why
-	var grid = BattleView.grid_from_map(scene.map)["grid"]
+	var view := {}
+	if stage != null:
+		if keep_view and stage._rig != null:
+			view = {"pos": stage._rig.position, "yaw": stage.yaw_degrees, "dist": stage._distance}
+		stage.free()
+	stage = Stage3D.new()
+	stage.name = "Stage"
+	add_child(stage)
+	grid = BattleView.grid_from_map(scene.map)["grid"]
 	stage.build_map(grid, Vector2i(scene.map.width, scene.map.height))
+	if not view.is_empty():
+		stage._rig.position = view["pos"]
+		stage._rig_home = view["pos"]
+		stage.yaw_degrees = view["yaw"]
+		stage.yaw_target = view["yaw"]
+		stage._distance = view["dist"]
+		stage.cam_dist = view["dist"]   # through the lens (an orthographic camera sizes by it)
+		stage._fit_shadows()
 	stage.build_props(scene.map.props)
 	stage.build_prop_shadows(scene.map.grid_props, grid)
 	stage.build_tile_layers(loc.scene_path)
@@ -376,13 +426,13 @@ func _build(e: Dictionary) -> String:
 	for k in names.size():
 		for c: Vector2i in scene.exits[k + 1]:
 			open_cells[c] = true
-	var is_room: bool = String(e["shape"]) == "room"
+	var is_room: bool = shape == "room"
 	var used := Dress.used_road(scene, is_room)
 	var paint := GroundPaint.new()
 	paint.name = "GroundPaint"
 	stage.add_child(paint)
-	paint.paint(stage, grid, region, used, hash(loc.scene_path), scene.mood, Vector2i(scene.map.width, scene.map.height))
-	Dress.grow_over_lanes(stage, grid, scene, region, used, open_cells, hash(loc.scene_path))
+	paint.paint(stage, grid, region, used, seed_key, scene.mood, Vector2i(scene.map.width, scene.map.height))
+	Dress.grow_over_lanes(stage, grid, scene, region, used, open_cells, seed_key)
 	for rec: Dictionary in scene.interact:
 		var n := (rec["scene"] as PackedScene).instantiate() as Node3D
 		n.transform = rec["xform"]
@@ -391,5 +441,5 @@ func _build(e: Dictionary) -> String:
 	stage.add_child(fade)
 	fade.setup(stage, grid)
 	paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))
-	info.text = "%s   |   %s   |   %s, %s   |   %d x %d" % [scene.title, e["label"], String(e["theme"]).replace("_", " "), scene.mood, scene.map.width, scene.map.height]
+	info.text = "%s   |   %s   |   %s, %s   |   %d x %d" % [scene.title, label, theme_name.replace("_", " "), scene.mood, scene.map.width, scene.map.height]
 	return ""

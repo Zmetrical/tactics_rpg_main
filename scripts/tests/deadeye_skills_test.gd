@@ -78,24 +78,47 @@ func _test_catalog() -> void:
 		if s.archetype == &"deadeye" and s.personal_to == "":
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
-	_check("the Deadeye has its 12", count == 12)
+	_check("the Deadeye has its 13", count == 13)
 	for id: StringName in [&"aimed_shot", &"headshot", &"pin_shot"]:
 		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
 
-func _test_sightline() -> void:
-	var u := _deadeye(&"bullseye_line", Vector2i(1, 1), "crossbow")
+func _test_sightline() -> void:   # Returning Bolt (2026-11-15) replaced Bullseye Line
+	_check("bullseye line is cut", SkillCatalog.by_id(&"bullseye_line") == null)
+	var u := _deadeye(&"returning_bolt", Vector2i(1, 1), "crossbow")
 	var a := _bare(Unit.Side.ENEMY, Vector2i(3, 1))
 	var ally := _bare(Unit.Side.PLAYER, Vector2i(5, 1))
-	var c := _bare(Unit.Side.ENEMY, Vector2i(8, 1))
+	var c := _bare(Unit.Side.ENEMY, Vector2i(6, 1))
+	var far := _bare(Unit.Side.ENEMY, Vector2i(9, 1))
 	var off := _bare(Unit.Side.ENEMY, Vector2i(4, 2))
-	var b := _arena([u, a, ally, c, off])
-	var line := b.victims_at(u, SkillCatalog.by_id(&"bullseye_line"), Vector2i(3, 1))
-	_check("bullseye line: every unit on the line, allies too, in order", line == [a, ally, c])
-	_check("bullseye line: not off the line", not line.has(off))
-	var hp_a := a.hp + a.physical_armor
-	var hp_c := c.hp + c.physical_armor
-	_use(b, u, &"bullseye_line", Vector2i(3, 1), 1, 20)
-	_check("bullseye line: the first and those behind are hit", a.hp + a.physical_armor < hp_a and c.hp + c.physical_armor < hp_c)
+	var b := _arena([u, a, ally, c, far, off])
+	_check("returning bolt: down a line", _use(b, u, &"returning_bolt", Vector2i(3, 1), 1, 20))
+	_check("returning bolt: the first, and on the way back every unit on the line, allies too", a.hp < 400 and ally.hp < 400 and c.hp < 400)
+	_check("returning bolt: not past its maximum range, nor off the line", far.hp == 400 and off.hp == 400)
+	_check("returning bolt: needs a straight line", not _use(b, u, &"returning_bolt", Vector2i(3, 3), 1, 20))
+	# Barrage Stance
+	var d := _deadeye(&"barrage_stance", Vector2i(1, 4))
+	d.facing = Vector2i(1, 0)
+	var foes: Array = [_bare(Unit.Side.ENEMY, Vector2i(3, 4)), _bare(Unit.Side.ENEMY, Vector2i(4, 5)), _bare(Unit.Side.ENEMY, Vector2i(5, 3)), _bare(Unit.Side.ENEMY, Vector2i(6, 4))]
+	var fifth := _bare(Unit.Side.ENEMY, Vector2i(7, 4))
+	var outside := _bare(Unit.Side.ENEMY, Vector2i(3, 7))
+	var bb := _arena([d] + foes + [fifth, outside])
+	_check("barrage stance: taken", _use(bb, d, &"barrage_stance", d.cell) and d.has_status(&"barrage"))
+	_check("barrage: a shot outside the lane can't be made", not _shot(bb, d, outside.cell))
+	_shot(bb, d, Vector2i(3, 4))
+	_check("barrage: the 4 nearest in the lane are hit", foes.all(func(f: Unit) -> bool: return f.hp < 400) and fifth.hp == 400 and outside.hp == 400)
+	bb.state = Battle.State.WAIT_INPUT
+	d.ap = 4.0
+	bb.move_unit(d, Vector2i(1, 5))
+	_check("barrage: walking ends it", not d.has_status(&"barrage"))
+
+func _shot(b: Battle, u: Unit, cell: Vector2i) -> bool:
+	Rules.forced_d20 = 20
+	b.current = u
+	b.state = Battle.State.WAIT_INPUT
+	u.ap = 4.0
+	var ok := b.use_ability(u, u.weapon_for(null).ability, cell)
+	Rules.forced_d20 = 0
+	return ok
 
 func _test_slow_draw() -> void:
 	var s := SkillCatalog.by_id(&"slow_draw")
@@ -128,12 +151,11 @@ func _test_double_and_sunder() -> void:
 	_check("double nock: two shots", hits[0] == 2)
 	var s := _deadeye(&"sunder_bolt")
 	var t := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
-	t.max_physical_armor = 3
-	t.physical_armor = 3
+	t.physical_armor = 8
 	var b2 := _arena([s, t])
 	var hp := t.hp
 	_use(b2, s, &"sunder_bolt", t.cell, 3, 20)
-	_check("sunder bolt: only Armor, never HP", t.physical_armor == 0 and t.hp == hp)
+	_check("sunder bolt: hurts and leaves it Dented I, -4 Armor", t.hp < hp and t.has_status(&"dented_1") and t.resist_points(true) == 4)
 
 func _test_interrupt() -> void:
 	var u := _deadeye(&"snap_interrupt")
@@ -191,7 +213,7 @@ func _test_payoffs() -> void:
 	_check("suppressed III: it can't attack", not b.use_ability(e, e.weapon_for(null).ability, u.cell))
 	e.armor_shred_stacks = 1
 	b._consume_stacks(SkillCatalog.by_id(&"foul_the_reflex"), e, {"hit": true}, {}, u)
-	var instant := SkillCatalog.by_id(&"spark")   # an Instant of 1d8
+	var instant := SkillCatalog.by_id(&"flash")   # an Instant of 1d8
 	_check("rattled I: its Instants roll one step less", e.status_in(&"rattled") == &"rattled_1" and Rules.dice_of(e, instant) == "1d6")
 	var boss := _bare(Unit.Side.ENEMY, Vector2i(8, 8))
 	boss.stun_resist = true

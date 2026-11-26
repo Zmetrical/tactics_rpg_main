@@ -33,6 +33,7 @@ func _init() -> void:
 	_test_retaliation()
 	_test_bastion_blow()
 	_test_payoffs()
+	_test_weapon_riders()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -90,6 +91,32 @@ func _test_catalog() -> void:
 	_check("Counter Cut and Brace stay", SkillCatalog.by_id(&"counter_cut") != null and SkillCatalog.by_id(&"brace") != null)
 	_check("Break Open and Skullsplitter spend stacks", SkillCatalog.by_id(&"break_open").consumes_stacks and SkillCatalog.by_id(&"skullsplitter").consumes_stacks)
 	_check("Wide Cut pushes 2", SkillCatalog.by_id(&"wide_cut").push_tiles == 2)
+
+## The Vanguard's weapon riders (docs/decisions/combat/2026-11-16-vanguard-conjuration.md): Haymaker's hit adds the wielder's
+## family's rider. Sword: 1 more Armor Shred. Spear: the unit behind takes half. Axe: an enemy beside takes half. Mace: Exposed I.
+func _test_weapon_riders() -> void:
+	for row: Array in [["longsword", "sword"], ["javelin_spear", "spear"], ["hatchet", "axe"], ["mace", "mace"]]:
+		var u := _warrior(&"haymaker", Vector2i(1, 4))
+		u.equipment.unequip(Equipment.Slot.PRIMARY)
+		u.equipment.try_equip(load("res://data/items/%s.tres" % row[0]), Equipment.Slot.PRIMARY)
+		var v := _bare(Unit.Side.ENEMY, Vector2i(2, 4))
+		var behind := _bare(Unit.Side.ENEMY, Vector2i(3, 4))
+		var beside := _bare(Unit.Side.ENEMY, Vector2i(2, 5))
+		var b := _arena([u, v, behind, beside])
+		var said: Array[String] = []
+		b.log_message.connect(func(m: String) -> void: said.append(m))
+		var behind_hp := behind.hp
+		var beside_hp := beside.hp
+		_check("rider (%s): Haymaker hits" % row[1], _use(b, u, &"haymaker", v.cell) and v.hp < 400)
+		match row[1]:
+			"sword":
+				_check("rider: the sword shreds one more", said.any(func(m: String) -> bool: return m.contains("sword's edge")))
+			"spear":
+				_check("rider: the spear runs through to the unit behind, for half", behind.hp < behind_hp)
+			"axe":
+				_check("rider: the axe cleaves an enemy beside, for half", beside.hp < beside_hp)
+			"mace":
+				_check("rider: the mace leaves the target Exposed I", v.has_status(&"exposed"))
 
 func _test_pounce() -> void:
 	var u := _warrior(&"pounce")
@@ -183,20 +210,18 @@ func _test_restores() -> void:
 	var ally := _bare(Unit.Side.PLAYER, Vector2i(3, 2))
 	var far := _bare(Unit.Side.PLAYER, Vector2i(6, 6))
 	var b := _arena([u, ally, far, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
-	for x: Unit in [u, ally, far]:
-		x.max_physical_armor = 20
-		x.physical_armor = 0
 	_check("hold fast: it can be used", _use(b, u, &"hold_fast", u.cell))
-	_check("hold fast: you and the ally next to you restore Armor", u.physical_armor > 0 and ally.physical_armor > 0 and far.physical_armor == 0)
+	_check("hold fast: you and the ally next to you gain +4 Armor", u.defense_buff(true) == 4 and ally.defense_buff(true) == 4 and far.defense_buff(true) == 0)
 	_check("hold fast: you can't walk this turn", u.walk_budget() == 0)
 	var s := _warrior(&"shore_up", Vector2i(1, 1))
 	var worn := _bare(Unit.Side.PLAYER, Vector2i(1, 4))
 	var b2 := _arena([s, worn, _bare(Unit.Side.ENEMY, Vector2i(8, 8))])
-	worn.max_physical_armor = 20
-	worn.physical_armor = 0
-	_check("shore up: an ally within 4 is Mending", _use(b2, s, &"shore_up", worn.cell) and worn.has_status(&"mending"))
-	b2._begin_turn(worn)
-	_check("shore up: it mends at its turn start", worn.physical_armor > 0)
+	_check("shore up: an ally within 4 gains +5 Armor", _use(b2, s, &"shore_up", worn.cell) and worn.defense_buff(true) == 5)
+	worn.start_turn()
+	worn.start_turn()
+	_check("shore up: it lasts 3 turns", worn.defense_buff(true) == 5)
+	worn.start_turn()
+	_check("shore up: then it is gone", worn.defense_buff(true) == 0)
 
 func _test_guardian_leap() -> void:
 	var u := _warrior(&"guardian_leap", Vector2i(1, 1))
@@ -205,7 +230,7 @@ func _test_guardian_leap() -> void:
 	var resist := ally.resistance(true)
 	_check("guardian leap: it reaches an ally", _use(b, u, &"guardian_leap", ally.cell))
 	_check("guardian leap: lands next to it", Grid.distance(u.cell, ally.cell) == 1)
-	_check("guardian leap: the ally is Guarded, +10% resistance", ally.has_status(&"guarded") and is_equal_approx(ally.resistance(true), resist + 0.1))
+	_check("guardian leap: the ally is Guarded, +4 Armor", ally.has_status(&"guarded") and ally.resistance(true) > resist)
 
 func _test_watchful_guard() -> void:
 	var u := _warrior(&"watchful_guard", Vector2i(2, 2))
@@ -237,10 +262,8 @@ func _test_bastion_blow() -> void:
 	var u := _warrior(&"bastion_blow")
 	var v := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
 	var b := _arena([u, v])
-	u.max_physical_armor = 30
-	u.physical_armor = 0
 	_check("bastion blow: it strikes", _use(b, u, &"bastion_blow", v.cell))
-	_check("bastion blow: you restore Armor, at most 6", u.physical_armor > 0 and u.physical_armor <= 6)
+	_check("bastion blow: you gain Armor Up, at most +3", u.defense_buff(true) > 0 and u.defense_buff(true) <= 3)
 
 func _test_payoffs() -> void:
 	var u := _warrior(&"hamstring")

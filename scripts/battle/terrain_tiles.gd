@@ -54,9 +54,10 @@ const WALL_BLOCK := 4
 ##   step        world units per height level (Stage3D.STEP)
 ##   base_depth  how far blocks reach below y = 0 (Stage3D.BASE_DEPTH)
 ##   wall_level  height level a wall is drawn at (Stage3D.WALL_LEVEL)
-static func build_library(step: float, base_depth: float, wall_level: int) -> MeshLibrary:
-	var sheet := _load_sheet() if USE_TEXTURES else null
-	var shader: Shader = load(SHADER_PATH) if USE_TEXTURES else null
+##   textured    the tileset textures (default USE_TEXTURES); the model preview's kit switch asks for them
+static func build_library(step: float, base_depth: float, wall_level: int, textured := USE_TEXTURES) -> MeshLibrary:
+	var sheet := _load_sheet() if textured else null
+	var shader: Shader = load(SHADER_PATH) if textured else null
 	var lib := MeshLibrary.new()
 	for id in TILES.size():
 		var def: Dictionary = TILES[id]

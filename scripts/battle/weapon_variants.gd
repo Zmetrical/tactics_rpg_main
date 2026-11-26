@@ -15,6 +15,8 @@ enum Group { NONE, LIGHT, HEAVY, RANGED, STAFF }
 const GROUP_OF := {Weapons.Type.SWORD: Group.LIGHT, Weapons.Type.SPEAR: Group.LIGHT, Weapons.Type.DAGGER: Group.LIGHT,
 		Weapons.Type.AXE: Group.HEAVY, Weapons.Type.MACE: Group.HEAVY, Weapons.Type.BOW: Group.RANGED, Weapons.Type.CROSSBOW: Group.RANGED,
 		Weapons.Type.STAFF: Group.STAFF}
+## Reprisal Veil: the share of a hit Barrier (or Armor) must cut for a Ward stack.
+const REPRISAL_CUT := 0.3
 const GROUP_NAMES := {Group.LIGHT: "Light melee", Group.HEAVY: "Heavy melee", Group.RANGED: "Ranged", Group.STAFF: "Staff"}
 const GROUP_FAMILIES := {Group.LIGHT: [Weapons.Type.SWORD, Weapons.Type.SPEAR, Weapons.Type.DAGGER], Group.HEAVY: [Weapons.Type.AXE, Weapons.Type.MACE],
 		Group.RANGED: [Weapons.Type.BOW, Weapons.Type.CROSSBOW], Group.STAFF: [Weapons.Type.STAFF]}
@@ -107,21 +109,21 @@ const CARDS := {
 		Group.HEAVY: ["After such a skill, your next weapon attack this turn deals +2.", {}],
 		Group.RANGED: ["Your skills get +1 range.", {}],
 		Group.STAFF: ["As the core.", {0: "+35% instead when your condition is met."}]},
-	ANVIL: {"core": "Your weapon attacks deal +1 per 6 Physical Armor you have left, up to +3. Opportunity attacks don't count.",
+	ANVIL: {"core": "Your weapon attacks deal +1 per 6 Armor you have, up to +3. Opportunity attacks don't count.",
 		Group.LIGHT: ["Up to +4, and opportunity attacks count.", {Weapons.Type.SWORD: "+1 more when your condition is met."}],
 		Group.HEAVY: ["+1 per 5 armor, up to +4.", {Weapons.Type.AXE: "+1 more when your condition is met.", Weapons.Type.MACE: "At +3 or more, the attack pushes 1 tile."}],
 		Group.RANGED: ["Only your first attack each turn, but +1 per 4 armor, up to +4.", {Weapons.Type.BOW: "+1 more when your condition is met."}],
-		Group.STAFF: ["Your spells read Magic Barrier instead: +1 per 6, up to +3.", {0: "+1 more when your condition is met."}]},
+		Group.STAFF: ["Your spells read Barrier instead: +1 per 6, up to +3.", {0: "+1 more when your condition is met."}]},
 	CHALLENGE: {"core": "An enemy your melee weapon attack hits is Challenged I until the end of its next turn: it deals 25% less to anyone but you, and enemies favour you as a target. One Challenge at a time.",
 		Group.LIGHT: ["30% less instead.", {Weapons.Type.SWORD: "It lasts a turn longer when your condition is met."}],
 		Group.HEAVY: ["A Challenged I enemy can't have Advantage against you.", {Weapons.Type.AXE: "Also Challenges an enemy next to you when your condition is met.", Weapons.Type.MACE: "The attack pushes the target 1 tile."}],
 		Group.RANGED: ["Works at range, for 20% less.", {Weapons.Type.BOW: "30% less when your condition is met."}],
 		Group.STAFF: ["Your spells Challenge too.", {0: "30% less when your condition is met."}]},
-	RAMPART: {"core": "At your turn start, gain a Rampart stack if an enemy is next to you, up to 4. With no enemy that close, lose them all. Your first landed weapon attack each turn spends them for 3 Physical Armor each, up to your max.",
-		Group.LIGHT: ["Enemies within 2 tiles count.", {Weapons.Type.SWORD: "4 armor a stack when your condition is met.", Weapons.Type.SPEAR: "Enemies within 3 tiles count."}],
-		Group.HEAVY: ["2 stacks when 2 or more enemies are next to you, up to 5.", {Weapons.Type.AXE: "4 armor a stack when your condition is met.", Weapons.Type.MACE: "At 3 or more stacks, the attack pushes 1 tile."}],
+	RAMPART: {"core": "At your turn start, gain a Rampart stack if an enemy is next to you, up to 4. With no enemy that close, lose them all. Your first landed weapon attack each turn spends them for +2 Armor each, for 2 turns.",
+		Group.LIGHT: ["Enemies within 2 tiles count.", {Weapons.Type.SWORD: "+3 Armor a stack when your condition is met.", Weapons.Type.SPEAR: "Enemies within 3 tiles count."}],
+		Group.HEAVY: ["2 stacks when 2 or more enemies are next to you, up to 5.", {Weapons.Type.AXE: "+3 Armor a stack when your condition is met.", Weapons.Type.MACE: "At 3 or more stacks, the attack pushes 1 tile."}],
 		Group.RANGED: ["Enemies within 3 tiles count, up to 3 stacks.", {Weapons.Type.BOW: "One more stack's worth when your condition is met."}],
-		Group.STAFF: ["Your spells spend them instead, for 2 Magic Barrier each.", {0: "One more stack's worth when your condition is met."}]},
+		Group.STAFF: ["Your spells spend them instead, for +2 Barrier each.", {0: "One more stack's worth when your condition is met."}]},
 	SPITE: {"core": "An enemy that hits you with a melee attack gains 1 Armor Shred, once per enemy per turn. Opportunity attacks don't count.",
 		Group.LIGHT: ["Opportunity attacks count.", {Weapons.Type.SWORD: "2 Armor Shred when your condition is met.", Weapons.Type.SPEAR: "Enemies hitting from 2 tiles count."}],
 		Group.HEAVY: ["2 Armor Shred instead.", {Weapons.Type.AXE: "Every other enemy next to you gains 1 too.", Weapons.Type.MACE: "The attacker is pushed 1 tile."}],
@@ -132,7 +134,7 @@ const CARDS := {
 		Group.HEAVY: ["20% less instead.", {Weapons.Type.AXE: "25% when your condition is met.", Weapons.Type.MACE: "The first enemy that hits you in melee each round is pushed 1 tile."}],
 		Group.RANGED: ["+1 range while Braced.", {Weapons.Type.BOW: "20% less when your condition is met."}],
 		Group.STAFF: ["Spells you cast while Braced deal +2.", {0: "+2 more when your condition is met."}]},
-	GUARDIAN: {"core": "When an enemy's melee attack hits an ally next to you, you take 40% of the damage and the ally 60%. Your share hits your own Armor first.",
+	GUARDIAN: {"core": "When an enemy's melee attack hits an ally next to you, you take 40% of the damage and the ally 60%. Your own Armor cuts your share.",
 		Group.LIGHT: ["Allies within 2 tiles.", {Weapons.Type.SPEAR: "Allies within 3 tiles."}],
 		Group.HEAVY: ["You take half.", {Weapons.Type.MACE: "The attacker is pushed 1 tile."}],
 		Group.RANGED: ["Ranged hits on the ally count too: you take 30% of them.", {}],
@@ -147,16 +149,16 @@ const CARDS := {
 		Group.HEAVY: ["Slow II lasts through its next turn.", {Weapons.Type.AXE: "It hits every enemy next to you.", Weapons.Type.MACE: "It pushes the target 1 tile."}],
 		Group.RANGED: ["An enemy that walks to 2 tiles from you draws a shot, once a round.", {}],
 		Group.STAFF: ["Your spells deal +2 to Slow II enemies.", {0: "+2 more when your condition is met."}]},
-	LODESTONE: {"core": "When an enemy uses a skill or spell on you or your tile, restore 4 Magic Barrier. The first enemy skill or spell to hit you each round deals 20% less.",
-		Group.LIGHT: ["Also restore 3 Physical Armor.", {Weapons.Type.SWORD: "2 more of each when your condition is met."}],
+	LODESTONE: {"core": "When an enemy uses a skill or spell on you or your tile, gain +4 Barrier for 2 turns first. The first enemy skill or spell to hit you each round deals 20% less.",
+		Group.LIGHT: ["Also +3 Armor.", {Weapons.Type.SWORD: "2 more of each when your condition is met."}],
 		Group.HEAVY: ["30% less instead.", {Weapons.Type.AXE: "Skills and spells on allies next to you count too."}],
-		Group.RANGED: ["Restore 6 Magic Barrier.", {Weapons.Type.BOW: "2 more when your condition is met."}],
-		Group.STAFF: ["Restore 6, and your next spell deals +2.", {0: "+2 more when your condition is met."}]},
-	SHIELDWALL: {"core": "When you use a skill or spell, allies within 2 tiles restore 4 Physical Armor and you restore 2, up to max.",
+		Group.RANGED: ["+6 Barrier.", {Weapons.Type.BOW: "2 more when your condition is met."}],
+		Group.STAFF: ["+6 Barrier, and your next spell deals +2.", {0: "+2 more when your condition is met."}]},
+	SHIELDWALL: {"core": "When you use a skill or spell, allies within 2 tiles gain +4 Armor and you +2, for 2 turns.",
 		Group.LIGHT: ["Radius 3.", {Weapons.Type.SWORD: "2 more when your condition is met.", Weapons.Type.SPEAR: "Radius 4."}],
-		Group.HEAVY: ["6 Physical Armor.", {Weapons.Type.AXE: "Allies next to you restore 3 more."}],
+		Group.HEAVY: ["+6 Armor.", {Weapons.Type.AXE: "Allies next to you gain 3 more."}],
 		Group.RANGED: ["Radius 4.", {Weapons.Type.BOW: "2 more when your condition is met."}],
-		Group.STAFF: ["Restores Magic Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
+		Group.STAFF: ["Barrier instead, to the 2 nearest allies.", {0: "2 more when your condition is met."}]},
 	SPRING: {"core": "When you start a charged skill or spell, you may wind it up (WIND, or K): 3 more ticks for +30% damage. Any damage you take while it charges removes the bonus, but the ticks stay.",
 		Group.LIGHT: ["2 more ticks for +25% instead.", {Weapons.Type.DAGGER: "You are Obscured I while it charges."}],
 		Group.STAFF: ["As the core.", {0: "+40% instead when your condition is met."}]},
@@ -172,9 +174,9 @@ const CARDS := {
 	GROUNDREAD: {"core": "Your magic's condition is met when your school's ground is on the target's tile or any tile next to it.",
 		Group.LIGHT: ["Your weapon's condition is also met when the target stands on one of your schools' ground.", {}],
 		Group.STAFF: ["Your own tile's ground counts too.", {}]},
-	REPRISAL: {"core": "Each hit your Magic Barrier fully absorbs gives a Ward stack, up to 3. Your next skill or spell spends them all for +2 damage each. A hit that reaches your HP clears them.",
-		Group.LIGHT: ["Physical hits your Physical Armor fully absorbs count too.", {}],
-		Group.STAFF: ["Each stack spent also restores 1 Magic Barrier.", {}]},
+	REPRISAL: {"core": "Each magic hit your Barrier cuts by 30% or more gives a Ward stack, up to 3. Your next skill or spell spends them all for +2 damage each. A hit cut by less clears them.",
+		Group.LIGHT: ["Physical hits your Armor cuts by 30% or more count too.", {}],
+		Group.STAFF: ["Spending them also gives +1 Barrier a stack, for 2 turns.", {}]},
 	QUICK: {"core": "Your Instants cost 1 less AP as reactions, and 1 more on your own turn.",
 		Group.LIGHT: ["Your opportunity attacks deal +3.", {}],
 		Group.STAFF: ["A reaction that lands leaves your school's ground on the target's tile.", {0: "Also on the tiles next to it when your condition is met."}]},
@@ -213,11 +215,11 @@ const CARDS := {
 		Group.HEAVY: ["As the core.", {Weapons.Type.AXE: "Pulls every enemy the swing hit."}],
 		Group.RANGED: ["Pulls 2 tiles.", {}],
 		Group.STAFF: ["Your basic spell pulls the target onto your school's ground next to it, if there is some.", {}]},
-	LANTERN: {"core": "Aura 2: when an enemy uses a skill or spell on you or an ally in the aura, that unit restores 4 Armor (physical) or 4 Barrier (magic) first. Once a round per unit.",
+	LANTERN: {"core": "Aura 2: when an enemy uses a skill or spell on you or an ally in the aura, that unit gains +4 Armor (physical) or +4 Barrier (magic) for 2 turns first. Once a round per unit.",
 		Group.LIGHT: ["Radius 2, 4.", {}],
 		Group.HEAVY: ["Radius 1, 8.", {}],
 		Group.RANGED: ["Radius 3, 3.", {}],
-		Group.STAFF: ["Radius 2: 6 Barrier and 2 Armor.", {}]},
+		Group.STAFF: ["Radius 2: +6 Barrier and +2 Armor.", {}]},
 	HORN: {"core": "The first enemy you hit each turn is Hunted until your next turn. Allies' hits on it deal +1 for each hit already landed on it, up to +3. An action that hits several counts once. Your weapon attacks deal 2 less.",
 		Group.LIGHT: ["Your own hit counts as 2.", {}],
 		Group.HEAVY: ["Up to +4.", {}],
@@ -235,7 +237,7 @@ const CARDS := {
 		Group.STAFF: ["Magic damage only, but 40%.", {}]},
 	COURIER: {"core": "When you Pass Energy to an ally, it starts its next turn with +1 AP, up to its max.",
 		Group.LIGHT: ["It also gets +1 Move that turn.", {}],
-		Group.HEAVY: ["It also restores 4 Armor at once.", {}],
+		Group.HEAVY: ["It also gains +4 Armor for 2 turns.", {}],
 		Group.RANGED: ["Its next weapon attack also gets +1 range.", {}],
 		Group.STAFF: ["As the core.", {}]},
 }
@@ -925,7 +927,7 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, units: Arra
 	if hostile:
 		var anvil := anvil_bonus(null, attacker, target, a)
 		if anvil > 0:
-			lines.append("Anvil Plate: +%d (%d %s)" % [anvil, attacker.magic_barrier if group(attacker) == Group.STAFF else attacker.physical_armor, "Barrier" if group(attacker) == Group.STAFF else "armor"])
+			lines.append("Anvil Plate: +%d (%d %s)" % [anvil, attacker.resist_points(group(attacker) != Group.STAFF), "Barrier" if group(attacker) == Group.STAFF else "Armor"])
 		if has(attacker, GRUDGE) and _stacks(attacker, &"grudge") > 0 and not attacker.item_state.has(&"grudge_used"):
 			lines.append("Grudgekeeper: +%d" % _stacks(attacker, &"grudge"))
 		var by := challenger_of(attacker)
@@ -982,7 +984,7 @@ static func anvil_bonus(battle: Object, u: Unit, v: Unit, a: Ability) -> int:
 		Group.RANGED:
 			per = 4
 			cap = 4
-	var pool := u.magic_barrier if staff else u.physical_armor
+	var pool := maxi(u.resist_points(not staff), 0)
 	var bonus := mini(pool / per, cap)
 	if bonus > 0 and (staff or fam in [Weapons.Type.SWORD, Weapons.Type.AXE, Weapons.Type.BOW]) and _cond(battle, u, v, a):
 		bonus += 1
@@ -1068,12 +1070,9 @@ static func _tank_on_hit(battle: Object, u: Unit, v: Unit, a: Ability, primary: 
 			var n := _stacks(u, &"rampart")
 			var c := _cond(battle, u, v, a)
 			var worth := n + (1 if c and (g == Group.STAFF or fam == Weapons.Type.BOW) else 0)
-			var per := 2 if g == Group.STAFF else (4 if c and fam in [Weapons.Type.SWORD, Weapons.Type.AXE] else 3)
-			if g == Group.STAFF:
-				u.magic_barrier = mini(u.magic_barrier + worth * per, u.max_magic_barrier)
-			else:
-				u.physical_armor = mini(u.physical_armor + worth * per, u.max_physical_armor)
-			battle.log_message.emit("%s's Rampart Ledger: %d %s back" % [u.unit_name, worth * per, "Barrier" if g == Group.STAFF else "Armor"])
+			var per := 2 if g == Group.STAFF else (3 if c and fam in [Weapons.Type.SWORD, Weapons.Type.AXE] else 2)
+			u.add_defense_buff(g != Group.STAFF, worth * per)
+			battle.log_message.emit("%s's Rampart Ledger: +%d %s" % [u.unit_name, u.defense_buff(g != Group.STAFF), "Barrier" if g == Group.STAFF else "Armor"])
 			if fam == Weapons.Type.MACE and n >= 3 and alive:
 				_shove(battle, u, v, rows)
 			u.item_state.erase(&"rampart")
@@ -1149,7 +1148,7 @@ static func blocks_advantage(attacker: Unit, target: Unit) -> bool:
 
 ## Battle._push: a Braced unit can't be pushed.
 static func unpushable(v: Unit) -> bool:
-	return braced(v)
+	return braced(v) or v.item_state.has(&"fault_field")   # Fault Field anchors its channeler
 
 ## What `victim`'s side takes off a blow from `attacker`, after the attacker's own items. Called from Battle._resolve.
 static func incoming(battle: Object, attacker: Unit, victim: Unit, a: Ability, amount: int) -> int:
@@ -1271,13 +1270,13 @@ static func on_committed(battle: Object, user: Unit, a: Ability, cell: Vector2i)
 		if c and family(w) in [Weapons.Type.SWORD, Weapons.Type.BOW]:
 			barrier += 2
 			armor += 2 if armor > 0 else 0
-		w.magic_barrier = mini(w.magic_barrier + barrier, w.max_magic_barrier)
-		w.physical_armor = mini(w.physical_armor + armor, w.max_physical_armor)
+		w.add_defense_buff(false, barrier)
+		w.add_defense_buff(true, armor)
 		if g == Group.STAFF:
 			w.item_state[&"lode_spell"] = 2 + (2 if c else 0)
-		battle.log_message.emit("%s's Lodestone Aegis draws %d Barrier" % [w.unit_name, barrier])
+		battle.log_message.emit("%s's Lodestone Aegis draws +%d Barrier" % [w.unit_name, w.defense_buff(false)])
 
-## Shieldwall Standard: a skill or spell restores the pools around the user.
+## Shieldwall Standard: a skill or spell gives Armor Up (Staff: Barrier Up) around the user.
 static func _shieldwall(battle: Object, u: Unit, cell: Vector2i) -> void:
 	var g := group(u)
 	var fam := family(u)
@@ -1300,11 +1299,9 @@ static func _shieldwall(battle: Object, u: Unit, cell: Vector2i) -> void:
 	_refill(u, 2, g == Group.STAFF)
 	battle.log_message.emit("%s's Shieldwall Standard steadies %d allies" % [u.unit_name, allies.size()])
 
+## Armor Up (or Barrier Up) of `n` for 2 turns: the plates' old refills.
 static func _refill(u: Unit, n: int, barrier: bool) -> void:
-	if barrier:
-		u.magic_barrier = mini(u.magic_barrier + n, u.max_magic_barrier)
-	else:
-		u.physical_armor = mini(u.physical_armor + n, u.max_physical_armor)
+	u.add_defense_buff(not barrier, n)
 
 ## Battle._begin_turn for `unit` itself: Rampart Ledger stacks and Grudgekeeper's bonus.
 static func _tank_turn_start(battle: Object, unit: Unit) -> void:
@@ -1603,7 +1600,7 @@ static func _mage_after(battle: Object, u: Unit, a: Ability, cell: Vector2i) -> 
 	if magic:
 		if has(u, REPRISAL) and _stacks(u, &"ward") > 0:
 			if group(u) == Group.STAFF:
-				u.magic_barrier = mini(u.magic_barrier + _stacks(u, &"ward"), u.max_magic_barrier)
+				u.add_defense_buff(false, _stacks(u, &"ward"))
 			u.item_state.erase(&"ward")
 		u.item_state.erase(&"overflow")
 		if has(u, WINDSTEP) and not u.item_state.has(&"windstep_used"):
@@ -1621,7 +1618,7 @@ static func _mage_after(battle: Object, u: Unit, a: Ability, cell: Vector2i) -> 
 static func on_support(battle: Object, u: Unit, a: Ability, allies: Array) -> void:
 	if not has(u, CONCORD):
 		return
-	var real: bool = a.get("cleanses") == true or int(a.get("restores_armor")) > 0 or int(a.get("restores_barrier")) > 0 \
+	var real: bool = a.get("cleanses") == true or int(a.get("armor_buff")) > 0 or int(a.get("barrier_buff")) > 0 \
 			or a.damage_dice != "" and a.get("heals") == true or a.item_effect in [&"heal", &"restore_armor", &"restore_barrier", &"cleanse"]
 	if not real:
 		return
@@ -1645,10 +1642,12 @@ static func _mage_hurt(victim: Unit, a: Ability, report: Dictionary) -> void:
 	if has(victim, REPRISAL):
 		var magical := a != null and a.damage_type == Ability.DamageType.MAGICAL
 		var counts := magical or group(victim) == Group.LIGHT
-		if int(report.get("to_core", 0)) > 0:
-			victim.item_state.erase(&"ward")
-		elif counts and int(report.get("to_defense", 0)) > 0:
+		var incoming := int(report.get("incoming", 0))
+		var cut_share := float(report.get("cut", 0)) / float(maxi(incoming, 1))
+		if counts and incoming > 0 and cut_share >= REPRISAL_CUT:
 			victim.item_state[&"ward"] = mini(_stacks(victim, &"ward") + 1, 3)
+		elif int(report.get("to_core", 0)) > 0:
+			victim.item_state.erase(&"ward")
 
 ## Overwound Spring's wind-up choice (the WIND button and the K key while aiming a charged cast). It stays as set
 ## for the battle. Enemies choose for themselves in extra_ticks.

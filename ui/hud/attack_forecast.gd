@@ -34,12 +34,14 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 	var crit := NOT_APPLICABLE
 	var chance_label := "Hit"
 	var chance_text := "Always hits"   # one line, in the die's own words
+	var need := -1   # an attack roll: the d20 face it needs (the decision panel says "NEED 10+ ON D20"); -1 otherwise
 	var note := "Damage %d-%d" % [dmg_min, dmg_max]
 	match ability.roll:
 		Ability.Roll.ATTACK:
 			var chance := Rules.hit_chance(attacker, defender, ability)
 			hit = Rules.chance_with_mode(Rules.d20_chance(attacker, defender, ability), mode)
 			chance_text = "Roll %+d vs AC %d (%d%%)" % [Rules.attack_bonus(attacker, defender, ability), Rules.armor_class(defender), hit]
+			need = Rules.need_for(attacker, defender, ability)
 			crit = Rules.chance_with_mode(mini(chance, Tuning.CRIT_ROLL), mode)
 		Ability.Roll.SAVE:
 			var save_bonus := defender.mod(ability.save_stat) + defender.prof
@@ -58,6 +60,7 @@ static func build(attacker: Unit, defender: Unit, ability: Ability, mode: int, a
 		"mode_name": Rules.mode_name(mode) if mode != Rules.Mode.NORMAL else "",
 		"chance_label": chance_label,
 		"chance_text": chance_text,
+		"need": need,
 		"hit": hit,
 		"crit": crit,
 		"dmg": dmg_avg,

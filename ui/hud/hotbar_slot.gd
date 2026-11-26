@@ -13,12 +13,18 @@ enum Kind { ACTION, GEAR }
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const HudStyle = preload("res://ui/hud/hud_style.gd")
+const Icons = preload("res://ui/shared/icons.gd")
 
 const THIN := 2
 const THICK := 4
 ## A slot this wide or less shows stacked 4-letter words; a wider one (the weapons) shows the whole name.
 const SMALL_LIMIT := 60.0
-const SMALL_FONT := 12
+## Cell names and key letters: 16 like all HUD text (owner, 2026-11-19, docs/ui/hud_style_rules.md 1). A 44 px cell holds 3
+## letters: a skill shows its sign (ui/shared/icons.gd), anything else a three-letter code (ui/shared/short_codes.gd), the
+## side buttons' convention (ESC BAG MAP).
+const NAME_FONT := 16
+## The key band at the top of a keyed cell; the sign or code sits under it, past a separator line (owner, 2026-11-17).
+const KEY_H := 16   # even: the band and the rule under it stay on the 2 px art grid
 ## A slot coming off cooldown.
 const READY_DELAY := 0.25
 const READY_RISE := 10.0
@@ -35,6 +41,9 @@ var accent: Color = Palette.INK
 var faint := false
 ## GEAR only: the item's active, as an index into unit.abilities, or -1. A click then aims it.
 var action_id := -1
+## The key that picks this cell in a fight ("Q"), drawn in its top-left corner. "" = none.
+var hotkey := ""
+var _key_rule: ColorRect   # the separator line under the key band
 var _count := 0   # GEAR only: how many are in the stack, or the charges it holds
 var _charged := false   # GEAR only: a count of charges, which shows from 1
 
@@ -58,6 +67,7 @@ var _label: Label
 var _cost: Label
 var _big := false
 
+
 func setup(p_kind: int, p_size: Vector2) -> void:
 	kind = p_kind
 	custom_minimum_size = p_size
@@ -78,7 +88,7 @@ func setup(p_kind: int, p_size: Vector2) -> void:
 	_big = p_size.x > SMALL_LIMIT
 	if _big:
 		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_font_size_override("font_size", SMALL_FONT)
+	_label.add_theme_font_size_override("font_size", NAME_FONT)   # every cell's name is a tag, the weapon cells too (docs/ui/hud_style_rules.md 1)
 	add_child(_label)
 	_cost = Label.new()
 	_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,8 +98,35 @@ func setup(p_kind: int, p_size: Vector2) -> void:
 	_cost.offset_right = -3
 	_cost.offset_bottom = -1
 	add_child(_cost)
+	_key_rule = ColorRect.new()
+	_key_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_rule.color = Palette.INK_LIGHT
+	_key_rule.position = Vector2(4, KEY_H)   # 2 px: one art pixel, like every other line in the HUD
+	_key_rule.size = Vector2(p_size.x - 8, 2)
+	_key_rule.visible = false
+	add_child(_key_rule)
 	pressed.connect(_on_pressed)
 	set_data({})
+
+## The key band: the top of a keyed cell, above the separator line.
+func key_band() -> Rect2:
+	return Rect2(0.0, 0.0, size.x if size.x > 0.0 else custom_minimum_size.x, float(KEY_H))
+
+## The key letter, centred in its band. Drawn, not a Label, so it never grows past the band.
+func _draw() -> void:
+	if hotkey == "":
+		return
+	var font := get_theme_default_font()
+	var band := key_band()
+	var baseline := band.position.y + (band.size.y + font.get_ascent(NAME_FONT) - font.get_descent(NAME_FONT)) * 0.5
+	draw_string(font, Vector2(band.position.x, baseline), hotkey, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, NAME_FONT, Palette.INK)
+
+func set_hotkey(text: String) -> void:
+	hotkey = text
+	queue_redraw()
+	_key_rule.visible = text != ""
+	_label.offset_top = float(KEY_H + 2) if text != "" else 0.0   # under the 2 px rule: the code fills the face under the band
+	_icon.offset_top = float(KEY_H + 2) if text != "" else 4.0   # the sign too
 
 ## Fills the slot. {} = a blank cell.
 func set_data(d: Dictionary) -> void:
@@ -121,7 +158,14 @@ func set_data(d: Dictionary) -> void:
 		tier_pips = d.get("tier_pips", [])
 		var tex: Texture2D = d.get("icon")
 		_icon.texture = tex
-		_label.text = "" if tex != null else String(d.get("long", d.get("short", "")) if _big else d.get("short", ""))
+		# No picture of its own: a skill shows its archetype's sign, 20 px at 1x, in its discipline's colour. Anything else
+		# shows its three-letter code (owner, 2026-11-19: glyphs only for skills).
+		var sign_tex: Texture2D = _tip.get("skill_icon") if tex == null else null
+		if sign_tex != null:
+			_icon.texture = sign_tex
+		var glyph := sign_tex != null or Icons.is_glyph(tex)   # a 20 px glyph stays 1x, whole pixels
+		_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED if glyph else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_label.text = "" if _icon.texture != null else String(d.get("long", d.get("short", "")) if _big else d.get("short", ""))
 		_cooldown = int(d.get("cooldown", 0))
 		action_id = int(d.get("action_id", -1))
 		_count = int(d.get("count", 0))
@@ -222,7 +266,8 @@ func _apply_style() -> void:
 	var dim := live and (faint or _locked or (kind == Kind.ACTION and not _usable) or (kind == Kind.GEAR and (not _has_item or _cooldown > 0)))
 	var border: Color = accent if live and not dim else Palette.INK_LIGHT
 	var text_color: Color = Palette.INK_LIGHT if dim else Palette.INK
-	var bg: Color = Palette.PANEL if live else Palette.BG
+	# An empty gear cell has the blank cell's grey face, like an empty skill cell (owner, 2026-11-19).
+	var bg: Color = Palette.PANEL if live and (kind != Kind.GEAR or _has_item) else Palette.BG
 	var width := THIN
 	if live and _cursor:
 		border = Palette.INK
@@ -244,3 +289,11 @@ func _apply_style() -> void:
 	_label.add_theme_color_override("font_color", text_color)
 	_cost.add_theme_color_override("font_color", text_color)
 	_icon.modulate = Color(1, 1, 1, 0.45) if dim else Color.WHITE
+	# A move glyph is ink: on an aimed cell's ink face it turns parchment so it still shows.
+	# A skill's sign takes its colour; a gear glyph (white, baked) is ink; a picture shows as it is.
+	var tint := Color.WHITE
+	if _icon.texture != null and _tip.get("skill_icon") == _icon.texture:
+		tint = _tip.get("skill_color", Palette.INK)
+	elif Icons.is_glyph(_icon.texture):
+		tint = Palette.INK
+	_icon.self_modulate = Palette.PANEL if live and _aiming and tint == Palette.INK else tint

@@ -51,7 +51,7 @@ static func _ability(out: Dictionary, key: String, unit: Unit) -> void:
 			effect.append("Accuracy: %s to hit." % (
 					"%+d%% (%d%% per point)" % [accuracy, Tuning.ACCURACY_PER_DEX] if live
 					else "+%d%% per point" % Tuning.ACCURACY_PER_DEX))
-			effect.append("Pierce: %s of your physical damage skips Physical Armor." % _rate(
+			effect.append("Pierce: your physical hits deal %s more, which Armor never cuts." % _rate(
 					unit.pierce_fraction(Ability.DamageType.PHYSICAL) if live else 0.0,
 					Tuning.PIERCE_PER_DEX, Tuning.PEN_MAX, live))
 			rules = ["Pierce ignores a negative mod. Accuracy does not, so a negative DEX lowers your hit chance."]
@@ -60,7 +60,7 @@ static func _ability(out: Dictionary, key: String, unit: Unit) -> void:
 					unit.fracture_threshold_bonus() if live else 0.0,
 					Tuning.FRACTURE_THRESHOLD_PER_CON, Tuning.FRACTURE_THRESHOLD_BONUS_MAX, live))
 		Ability.Stat.INT:
-			effect.append("Magic Pen: %s of your magical damage skips Magic Barrier." % _rate(
+			effect.append("Magic Pen: your magical hits deal %s more, which Barrier never cuts." % _rate(
 					unit.pierce_fraction(Ability.DamageType.MAGICAL) if live else 0.0,
 					Tuning.MAGIC_PEN_PER_INT, Tuning.PEN_MAX, live))
 		Ability.Stat.WIS:

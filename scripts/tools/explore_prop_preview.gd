@@ -6,10 +6,12 @@ extends Node3D
 ##  - Kits: assemblies of several models (synty_prop.gd with `pieces`: castle walls, gates, keeps);
 ##  - Interactables: interactable.gd (chest, gate, trader...).
 ## The props stand on a flat lawn of the game's stage (same light and look), with their footprint cells tinted by kind
-## (red = SOLID, amber = SEMI, none = DECOR). F hides the tint.
+## (red = SOLID, amber = SEMI, none = DECOR). F hides the tint. K (or Kit) shows the art migration test kit where a family has one
+## (scripts/tools/kit_props.gd); `EXPLORE_PROP_KIT=1` starts with it on.
 ## Run scenes/run/explore_prop_preview.tscn (F6). `EXPLORE_PROP=res://scenes/explore/props/...` opens that prop's family first. Writes nothing.
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const KitProps = preload("res://scripts/tools/kit_props.gd")
 
 const ROOT := "res://scenes/explore/props"
 const MOVE_SPEED := 14.0   # WASD, tiles per second
@@ -63,6 +65,7 @@ var searching := false
 var stage: Stage3D = null
 var tints: Array[Node3D] = []
 var tint_on := true
+var kit_on := false   # the art migration test kit (scripts/tools/kit_props.gd): K, or the Kit button
 
 
 func _ready() -> void:
@@ -71,6 +74,15 @@ func _ready() -> void:
 	$UI/Root/Bar/Row/Next.pressed.connect(_step.bind(1))
 	tint_button.toggled.connect(_set_tint)
 	tint_button.set_pressed_no_signal(tint_on)
+	kit_on = OS.get_environment("EXPLORE_PROP_KIT") == "1"
+	var kit := Button.new()
+	kit.name = "Kit"
+	kit.text = "Kit"
+	kit.toggle_mode = true
+	kit.focus_mode = Control.FOCUS_NONE
+	kit.set_pressed_no_signal(kit_on)
+	kit.toggled.connect(_set_kit)
+	tint_button.add_sibling(kit)
 	search.text_changed.connect(_filter)
 	search.text_submitted.connect(_on_search_submitted)
 	search.gui_input.connect(_on_search_input)
@@ -117,6 +129,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_step(1)
 			KEY_F:
 				tint_button.button_pressed = not tint_button.button_pressed
+			KEY_K:
+				($UI/Root/Bar/Row/Kit as Button).button_pressed = not kit_on
 			KEY_SLASH:
 				search.grab_focus()
 				search.edit()
@@ -366,6 +380,13 @@ func _step(by: int) -> void:
 		show_family(shown[posmod(at + by, shown.size())])
 
 
+## The test kit on or off: the family is drawn again, with kit models where a family has them.
+func _set_kit(on: bool) -> void:
+	kit_on = on
+	if current >= 0:
+		_build(families[current])
+
+
 func _set_tint(on: bool) -> void:
 	tint_on = on
 	for t in tints:
@@ -434,6 +455,8 @@ func _build(fam: Dictionary) -> void:
 		var origin := Vector2i(x0 - boxes[k].position.x, z0 - boxes[k].position.y + (row_d - boxes[k].size.y) / 2)
 		n.position = Stage3D.cell_to_world(origin, 0)
 		stage.add_child(n)
+		if kit_on:
+			KitProps.swap(n)
 		_add_tint(n, int(members[k]["kind"]))
 		var tag := Label3D.new()
 		tag.text = String(members[k]["label"]).trim_prefix("syn_")

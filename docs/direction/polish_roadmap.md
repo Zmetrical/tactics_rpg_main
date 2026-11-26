@@ -117,7 +117,7 @@ Time guesses are rough, for one owner working with Claude. Real numbers come aft
 ### M5. A place worth walking (1 to 2 weeks)
 **Why now:** the fights are settled, so pacing around them can be set.
 - **Draw the interest curve** from M2's notes: hook, rests, rising tension, peak. Fix the flat stretches.
-- **Road squares:** each offers a fight, a find, a choice or a view. No map changes: what happens on a square changes, not the map.
+- **Road squares:** at most 2 road scenes between two stops; the other squares are folded (passed, a tick each). The map is unchanged. Built 2026-11-17: `docs/decisions/exploration/2026-11-17-road-encounters.md`.
 - **Each fight's ground asks a question.** Check surfaces at the game's camera, which nobody has done yet.
 - Decide what the first 5 minutes show.
 

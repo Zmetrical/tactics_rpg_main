@@ -127,13 +127,20 @@ static func scaling_grade(attacker: Unit, ability: Ability) -> int:
 static var map: Object = null
 ## (user, ability, from, aim) -> bool, for Dash, Jump, Disengage and Pass, which need the fight's units. Battle sets it.
 static var move_aim := Callable()
-## (from, to) -> bool: thick smoke (Fogbank) stands between them, so nothing targets through. Battle sets it.
+## (from, to) -> bool: stone stands between them, so nothing targets through. Battle sets it.
 static var sight_block := Callable()
-## (from, to) -> bool: a Wind Wall stands between them: ranged attacks through it have Disadvantage. Battle sets it.
+## (from, to) -> bool: a storm with Wind Wall stands between them: ranged attacks through it have Disadvantage. Battle sets it.
 static var ranged_screen := Callable()
+## (user, ability, aim) -> bool: the unit there is Airborne (Glide) and this is melee, so it can't be hit. Battle sets it.
+static var melee_block := Callable()
 ## (user, aim) -> Vector2i: where a Bound skill starts, the tile of the user's channeled water nearest the aim, or (-999, -999)
 ## for none. Battle sets it.
 static var bound_origin := Callable()
+## (user, aim) -> Vector2i: the Pyromancer's fed tile, its fire within 2 nearest the aim, or (-999, -999). Battle sets it.
+static var feed_origin := Callable()
+## (user, ability, aim) -> int: what a Firebrand skill may aim at (Battle.duel_aim): -1 never, 1 always, 0 the usual range
+## rules decide. Battle sets it.
+static var duel_aim := Callable()
 
 ## How this attack works, if it is a weapon's own attack: Weapons.FORMS. {} for a skill or a spell.
 static func form_of(user: Unit, ability: Ability) -> Dictionary:
@@ -149,9 +156,12 @@ static func range_of(user: Unit, ability: Ability) -> int:
 	if ability.get("leaps") == true:   # Pounce: land within Move - 1, then strike the tile beyond; a tier leaps farther
 		return maxi(user.move_range + WeaponVariants.move_bonus(user) + int(ability.get("leap_bonus")), 2)
 	var weapon := user.weapon_for(ability)
+	var reach := user.reach_of(ability) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)   # a weapon-dice skill of range 0 reaches as the weapon does
 	if weapon != null and weapon.ability == ability:
-		return ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)
-	return user.reach_of(ability) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)   # a weapon-dice skill of range 0 reaches as the weapon does
+		reach = ability.range_tiles + ItemEffects.range_bonus(user) + WeaponVariants.range_bonus(user, ability) + planted_bonus(user, ability)
+	if reach > 1 and user.has_status(Tuning.STATUS_HEADWIND):
+		reach = maxi(reach - Tuning.HEADWIND_RANGE, 1)   # Headwind: a ranged attack reaches less, never under 1
+	return reach
 
 ## Planted: a shot (a skill that needs a Bow or Crossbow, or the bow's own attack) reaches farther.
 static func planted_bonus(user: Unit, ability: Ability) -> int:
@@ -164,17 +174,27 @@ static func planted_bonus(user: Unit, ability: Ability) -> int:
 
 ## Can `user`, standing on `from`, aim `ability` at `aim`? The one check for players, the AI and the tile preview.
 static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i, ignore_moved := false) -> bool:
-	if ability.get("bound") == true and ability.range_tiles > 0 and bound_origin.is_valid():
+	if ability.get("feeds") == true and feed_origin.is_valid():
+		from = feed_origin.call(user, aim)   # Feed: from the tile of your fire it eats
+		if from.x == -999:
+			return false
+	elif ability.get("bound") == true and ability.range_tiles > 0 and bound_origin.is_valid():
 		from = bound_origin.call(user, aim)   # a Bound skill starts from the caster's water
 		if from.x == -999:
 			return false
 	if move_aim.is_valid() and Opportunities.is_move_action(ability):
 		return move_aim.call(user, ability, from, aim)
+	if duel_aim.is_valid() and ability.get("duel") not in [null, &""]:
+		var verdict := int(duel_aim.call(user, ability, aim))
+		if verdict != 0:
+			return verdict > 0
 	var d := Grid.distance(from, aim)
 	if d > range_of(user, ability) + WeaponVariants.aim_range_bonus(user, ability, aim):
 		return false
 	if sight_block.is_valid() and bool(sight_block.call(from, aim)):
-		return false   # Fogbank: nothing targets through thick smoke
+		return false   # nothing targets through stone
+	if melee_block.is_valid() and bool(melee_block.call(user, ability, aim)):
+		return false   # Airborne: melee can't reach it
 	var form := form_of(user, ability)
 	if form.is_empty():
 		return true
@@ -280,8 +300,8 @@ static func weapon_condition(attacker: Unit, target: Unit, ability: Ability, all
 	var weapon := attacker.weapon_for(ability)
 	if attacker.status_in(&"washed_out") != &"":
 		return ""   # Washed Out: no Advantage from position
-	if ability.get("radiant") == true:   # the Firebrand's glare: a target facing it
-		return "facing your glare" if target.faces(attacker.cell) else ""
+	if ability.get("radiant") == true:   # the Firebrand: a target standing on fire (not oil), or Kindled
+		return "on fire" if target.standing_on == &"fire" or target.has_status(Tuning.STATUS_KINDLED) else ""
 	if ability.damage_type == Ability.DamageType.MAGICAL:
 		var school := _school_of(ability, weapon)
 		var on := _ground_condition(target, school)

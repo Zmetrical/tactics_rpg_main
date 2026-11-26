@@ -130,7 +130,13 @@ func _move_tabs_outside() -> void:
 
 ## editable false = preview only. stash_open shows the stash; a fight and a preview never show it.
 ## In a fight, call set_battle() first.
+## The page the next open() shows (1 = Skills, from the Skills button); -1 = whichever was last.
+var next_page := -1
+
 func open(unit: Unit, stash: Inventory, editable: bool, stash_open: bool = false) -> void:
+	if next_page >= 0:
+		_show_page.call_deferred(next_page)
+		next_page = -1
 	_unit = unit
 	_editable = editable
 	_stash_open = stash_open and editable and _battle == null

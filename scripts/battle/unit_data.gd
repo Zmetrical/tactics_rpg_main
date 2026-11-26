@@ -4,6 +4,8 @@ const Ability = preload("res://scripts/battle/ability.gd")
 const Item = preload("res://scripts/inventory/item.gd")
 
 @export var display_name: String = ""
+## The turn order's name when display_name doesn't fit its chip (TurnChip.chip_name). "" = worked out from display_name.
+@export var short_name: String = ""
 @export var max_hp: int = 10
 @export var ac: int = 10
 @export var prof: int = 2
@@ -12,12 +14,9 @@ const Item = preload("res://scripts/inventory/item.gd")
 @export var con_mod: int = 0
 @export var int_mod: int = 0
 @export var wis_mod: int = 0
-## Ablative defense pools (soak damage before Core Health) and damage resistance as a fraction:
-## 0.25 = 25% less damage of that type, negative = vulnerable.
+## Armor (physical) and Barrier (magic) in resistance points: a hit is cut by A / (A + 15); negative = vulnerable.
 @export var physical_armor: int = 0
 @export var magic_barrier: int = 0
-@export var physical_resistance: float = 0.0
-@export var magic_resistance: float = 0.0
 ## What enemies read this unit as (Weapons.Armor). A class overrides it (PartyUnit).
 @export var armor_type: int = 0
 ## The class a party member of this unit starts as (data/run/class_table.gd). Empty for enemies.

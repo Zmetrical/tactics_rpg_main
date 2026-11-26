@@ -19,9 +19,9 @@ A stat is a **mod**, not a score. "+1 STR" on an item or a level-up adds 1 to th
 | Stat | What it does | Per point | Cap |
 |---|---|---|---|
 | STR | Damage on STR weapons and skills (through the weapon's grade). Shred bonus: physical impact into Armor Shred | Grade x 1; +10% impact | Pen and Shred have no cap of their own |
-| DEX | Damage on DEX weapons and skills. Hit chance. Pierce: a share of physical damage skips Physical Armor | Grade x 1; +2% to hit; 5% pierce | Pierce 50% (`PEN_MAX`) |
+| DEX | Damage on DEX weapons and skills. Hit chance. Pierce: bonus damage, a share of the physical hit that Armor never cuts | Grade x 1; +2% to hit; 5% pierce | Pierce 50% (`PEN_MAX`) |
 | CON | Fracture bonus: magic impact needed per Fracture stack. Scales a few skills (Iron Rebuke) | +8% impact needed | 50% |
-| INT | Damage on INT staffs and spells. Magic Pen: a share of magic damage skips Magic Barrier | Grade x 1; 5% pen | Pen 50% |
+| INT | Damage on INT staffs and spells. Magic Pen: bonus damage, a share of the magic hit that Barrier never cuts | Grade x 1; 5% pen | Pen 50% |
 | WIS | Damage on WIS staffs and spells. Resolve: less impact taken, so stacks build slower. Saves | Grade x 1; -5% impact | Resolve 50% |
 
 - **Scaling bonus** = floor(stat mod x grade multiplier) + flat gear damage, once per hit, not doubled on a crit. The grade is the wielded weapon's (E 0.25 to S 2.0; a staff casts its own school at B or better).
@@ -32,7 +32,7 @@ A stat is a **mod**, not a score. "+1 STR" on an item or a level-up adds 1 to th
 | Number | What it does | Where it comes from |
 |---|---|---|
 | HP | Core Health. 0 is Down (party) or dead | Class unit data (Mage 18 to Fighter 32), +2 to +4 a level, items |
-| Physical Armor, Magic Barrier | Pools that soak damage of their type before HP | Class armor baseline (Unarmored 2/4, Mail 8/3, Plate 14/2), items |
+| Armor, Barrier | Resistance in points: a hit of that type is cut by A / (A + 15) | Class armor baseline (Unarmored 2/4, Mail 8/3, Plate 14/2), items |
 | AC | Hit chance against you: -3% per point above 10 | Unit data (12 to 16), items up to +2 |
 | Resistance | Scales a hit's damage down by type | Items only, up to `RESISTANCE_MAX` 90% |
 | SPD | How fast the turn clock fills (+SPD a tick, act at 100) | Unit data (10 to 12), items |

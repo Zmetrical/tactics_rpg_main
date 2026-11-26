@@ -27,7 +27,8 @@ The main scene is `scenes/run/title.tscn`. A new seed generates a world first, w
 | Scene (run with F6) | Use |
 |---|---|
 | `scenes/run/combat_preview.tscn` | Combat test bench: no world, no run, no save. Build new combat here first. |
-| `scenes/run/explore_scene_preview.tscn` | Browse every exploration scene. Set `EXPLORE_SCENE=<path>` to open one first. |
+| `scenes/run/explore_preview.tscn` | Exploration test bench: walk exits, jump to a location, open every run screen. No island build, never writes the save. |
+| `scenes/run/explore_scene_preview.tscn` | Browse every exploration scene. Set `EXPLORE_SCENE=<path>` to open one first. Tab opens the scene editor (`docs/exploration/set_dressing_rules.md` section 15). |
 | `scenes/run/explore_prop_preview.tscn` | Browse every exploration prop (scenery, kits, interactables) a family at a time, with footprints. Set `EXPLORE_PROP=<path>` to open its family first. |
 | `scenes/run/map_prefab_preview.tscn` | Browse the overview map's voxel prefabs (sites, set pieces, castle) with every variant and the footprint, pivot and door markers. Set `MAP_PREFAB=<name>` to open one first. |
 
@@ -50,7 +51,7 @@ godot --headless --path . -s res://scripts/tests/surface_test.gd
 | Rules and combat | `honest_rules_test`, `class_weapon_test`, `weapon_form_test`, `energy_economy_test`, `reaction_test`, `status_tier_test`, `skill_tier_test`, `warrior_skills_test`, `assassin_skills_test`, `skirmisher_skills_test`, `deadeye_skills_test`, `pathfinder_skills_test`, `thunderer_skills_test`, `windwalker_skills_test`, `tidecaller_skills_test`, `frostbinder_skills_test`, `firebrand_skills_test`, `pyromancer_skills_test`, `mender_skills_test`, `thornweaver_skills_test`, `earthshaper_skills_test`, `quakebreaker_skills_test`, `surface_test`, `combat_feel_test`, `death_test` |
 | Enemies and balance | `enemy_ai_test`, `balance_sim` (shape only), `gear_sim` |
 | Rewards, UI, story, sound | `reward_test`, `build_choice_test`, `ability_card_test`, `ability_card_live_test`, `found_test`, `sound_test` |
-| Exploration | `explore_test` (validator, `SEEDS=1,2,3`), `explore_tick_sim`, `scene_audit` |
+| Exploration | `explore_test` (validator, `SEEDS=1,2,3`), `explore_tick_sim`, `scene_audit`, `scene_editor_test` (`ALL=1`: every scene), `scene_editor_live_test` |
 | Board and rivals | `board_graph_test`, `board_world_test`, `board_sim_test`, `rival_unit_test`, `rival_fairness_test` |
 | Island generator | `overworld_castle_test`, `overworld_fog_test`, and the other `overworld_*_test` scripts |
 
@@ -97,6 +98,7 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/direction/game_design_criteria.md` | What the game must do to be good |
 | `docs/ui/ui_game_readability.md` | Interface and scene checklist |
 | `docs/ui/motion_rules.md` | Read before adding HUD or combat animation |
+| `docs/ui/spatial_ui.md` | Section 0: the run-screen layout rule (centre = the thing, left = the preview, right = the member). Read before adding or moving a screen |
 | `docs/exploration/set_dressing_rules.md` | Scenery: theme, banned list, scale, composition |
 | `docs/story/world_background.md` | Private lore. Never quote it in the game. |
 
@@ -125,6 +127,7 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/inventory/item_design.md` | Rules, prices and checklist for adding or balancing an item |
 | `docs/exploration/exploration_mode.md` | Exploration design and phases |
 | `docs/art/terrain_tileset.md`, `docs/art/unit_sprites.md` | Terrain tiles, unit sprites |
+| `workflow/art/` | Art workflow: character sheet to Blockbench model (style rules, palette, skills); exports land in `art/models/` |
 | `docs/make_zip.md` | Pack a light zip for an AI to read (`tools/make_zip.py`), what it leaves out, and deploy the `feature_patch.zip` it sends back (`tools/apply_patch.py`) |
 
 **Decisions.** `docs/decisions/` records the owner's choices and why, in folders by topic: `combat/`, `exploration/`, `party/`, `story/`, `audio/`, `direction/`. Don't re-ask what's answered there. A later file wins over an earlier one where it says so, and each lists what is assumed or open. These are history: for how the game works now, read `docs/features.md`.

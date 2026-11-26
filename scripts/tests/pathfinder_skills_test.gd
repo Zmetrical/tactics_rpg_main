@@ -29,6 +29,7 @@ func _init() -> void:
 	_test_hound()
 	_test_intercept()
 	_test_spooked()
+	_test_additions()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -85,7 +86,7 @@ func _test_catalog() -> void:
 		if s.archetype == &"pathfinder" and s.personal_to == "" and not s.is_hybrid():
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
-	_check("the Pathfinder has its 11", count == 11)
+	_check("the Pathfinder has its 16", count == 16)
 	for id: StringName in [&"snare_shot", &"briar_trap", &"oil_flask"]:
 		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
 	_check("Thorn Volley, the hybrid, stays", SkillCatalog.by_id(&"thorn_volley") != null)
@@ -192,3 +193,88 @@ func _test_spooked() -> void:
 	var before := Grid.distance(e.cell, u.cell)
 	b._spooked_step(e)   # what its turn start does
 	_check("spooked II: it backs 2 tiles away at its turn start", Grid.distance(e.cell, u.cell) == before + 2)
+
+func _shoot(b: Battle, u: Unit, id: StringName, cell: Vector2i, dir := Vector2i.ZERO) -> bool:
+	Rules.forced_d20 = 20
+	b.current = u
+	b.state = Battle.State.WAIT_INPUT
+	u.ap = 4.0
+	var a: Ability = u.weapon_for(null).ability if id == &"" else SkillCatalog.by_id(id)
+	var ok := b.use_ability(u, a, cell, false, null, dir)
+	Rules.forced_d20 = 0
+	return ok
+
+## The owner's additions of 2026-11-15: Boomerang Shot, Prey Circuit, Barbed Tether, Running Fire, Momentum.
+func _test_additions() -> void:
+	# Boomerang Shot
+	var u := _pathfinder(&"boomerang_shot")
+	var e := _bare(Unit.Side.ENEMY, Vector2i(5, 1))
+	var b := _arena([u, e])
+	_check("boomerang shot: shoots", _shoot(b, u, &"boomerang_shot", e.cell) and e.hp < 400)
+	var rebound: Array = b.board_objects.filter(func(o: Dictionary) -> bool: return o["kind"] == &"boomerang")
+	_check("boomerang shot: it rebounds to a tile between you", rebound.size() == 1 and rebound[0]["cell"] == Vector2i(3, 1))
+	var ap := u.ap
+	u.cell = Vector2i(3, 1)
+	b._catch_boomerang(u)
+	_check("boomerang shot: walking onto it catches it, AP back, cooldown reset", u.ap > ap and not u.on_cooldown(SkillCatalog.by_id(&"boomerang_shot")) and b.board_objects.is_empty())
+	_shoot(b, u, &"boomerang_shot", e.cell)
+	b._ranger_turn_end(u)
+	_check("boomerang shot: uncaught, it is gone when your turn ends", b.board_objects.is_empty())
+	# Prey Circuit
+	var p := _pathfinder(&"prey_circuit", Vector2i(1, 4))
+	var prey := _bare(Unit.Side.ENEMY, Vector2i(5, 4))
+	var near := _bare(Unit.Side.ENEMY, Vector2i(5, 5))
+	var passed := _bare(Unit.Side.ENEMY, Vector2i(3, 4))
+	var pb := _arena([p, prey, near, passed])
+	_check("prey circuit: marks the Prey and channels", _shoot(pb, p, &"prey_circuit", prey.cell) and pb.channels.has(p))
+	_check("prey circuit: again, free, picks the dash tile", _shoot(pb, p, &"prey_circuit", Vector2i(4, 4)) and pb._prey_of(p)["dash"] == Vector2i(4, 4))
+	_check("prey circuit: not a tile off the line", not _shoot(pb, p, &"prey_circuit", Vector2i(3, 6)))
+	Rules.forced_d20 = 20
+	for i in 3:
+		pb._tick_objects()
+	_check("prey circuit: every 3 ticks a stray hits the nearest other enemy near the Prey", near.hp < 400)
+	var passed_hp := passed.hp
+	for i in 6:
+		pb._tick_objects()
+	Rules.forced_d20 = 0
+	_check("prey circuit: at the end you dash", p.cell == Vector2i(4, 4) and not pb.channels.has(p))
+	_check("prey circuit: the enemy passed is pushed aside and becomes the Prey", passed.cell.x == 3 and passed.cell.y != 4 and passed.hp < passed_hp)
+	var q := _pathfinder(&"prey_circuit", Vector2i(1, 4))
+	var runner := _bare(Unit.Side.ENEMY, Vector2i(5, 4))
+	var qb := _arena([q, runner])
+	_shoot(qb, q, &"prey_circuit", runner.cell)
+	runner.cell = Vector2i(11, 8)
+	qb._tick_objects()
+	_check("prey circuit: out of range, the Prey is lost", not qb.channels.has(q) and qb.board_objects.is_empty())
+	# Barbed Tether
+	var t := _pathfinder(&"barbed_tether")
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var tb := _arena([t, mate, foe])
+	_check("barbed tether: past the ally to the first enemy", _shoot(tb, t, &"barbed_tether", Vector2i(3, 1)) and foe.hp < 400 and mate.hp == 400)
+	_check("barbed tether: you dart to a free tile 2 from it", Grid.distance(t.cell, foe.cell) == 2 and t.cell != Vector2i(1, 1))
+	var shred := foe.armor_shred_stacks
+	for i in 4:
+		tb._barbed_shred(t, foe)
+	_check("barbed: each of your hits builds 1 more Armor Shred, up to 3", foe.armor_shred_stacks == mini(shred + 3, Tuning.MAX_STACKS))
+	for i in Tuning.BARBED_TICKS:
+		tb._tick_objects()
+	_check("barbed: 12 ticks", tb.board_objects.is_empty())
+	# Running Fire
+	var r := _pathfinder(&"running_fire", Vector2i(1, 4))
+	var up1 := _bare(Unit.Side.ENEMY, Vector2i(2, 1))
+	var up2 := _bare(Unit.Side.ENEMY, Vector2i(3, 2))
+	var rb := _arena([r, up1, up2])
+	_check("running fire: run 2 tiles, shooting up the line after each", _shoot(rb, r, &"running_fire", Vector2i(3, 4), Vector2i(0, -1)) and r.cell == Vector2i(3, 4) and up1.hp < 400 and up2.hp < 400)
+	_check("running fire: not past its tiles", not _shoot(rb, r, &"running_fire", Vector2i(6, 4), Vector2i(0, -1)))
+	# Momentum
+	var m := _pathfinder(&"momentum")
+	var x := _bare(Unit.Side.ENEMY, Vector2i(4, 1))
+	var mb := _arena([m, x])
+	var rate := m.tiles_per_ap()
+	_check("momentum: taken", _shoot(mb, m, &"momentum", m.cell))
+	for i in 3:
+		_shoot(mb, m, &"", x.cell)
+	mb._ranger_turn_end(m)
+	mb._momentum_turn(m)
+	_check("momentum: +1 Move a hit on your next turn, up to 2", int(m.item_state.get(&"momentum_move_now", 0)) == 2 and m.tiles_per_ap() > rate)

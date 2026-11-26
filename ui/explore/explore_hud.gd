@@ -16,6 +16,10 @@ var _fader: ColorRect
 var _message := ""
 var _hover := ""
 var _msg_left := 0.0
+## The hotbar tab's log line (BattleUI.log_box()): set, every message and hover hint goes there, one line, the same box
+## as the battle log (owner, 2026-11-17). Null: the old floating line above the bar.
+var tab_log: Control = null
+var _sent := ""   # the message last handed to tab_log, so it is not replayed on every refresh
 
 
 func _ready() -> void:
@@ -101,6 +105,17 @@ func busy(text: String) -> void:
 
 func _show_line() -> void:
 	var text := _message if _message != "" else _hover
+	if tab_log != null:
+		_line_panel.visible = false
+		if _message != "":
+			if _message != _sent:
+				_sent = _message
+				tab_log.show_now("")
+				tab_log.push_line(_message)   # plays out a line at a time
+			return
+		_sent = ""
+		tab_log.show_now(_hover)   # a hover hint: at once, replacing what was there
+		return
 	_line_panel.visible = text != ""
 	_line.text = text
 	var wide := 0.0
@@ -112,6 +127,10 @@ func _show_line() -> void:
 
 
 ## Fade to black (to = 1) or in (to = 0). Awaitable.
+## Scene build-in: RunFlow's own cover takes over, so the HUD's black goes at once.
+func clear_fade() -> void:
+	_fader.color.a = 0.0
+
 func fade(to: float, time: float) -> void:
 	var t := create_tween()
 	t.tween_property(_fader, "color:a", to, time)

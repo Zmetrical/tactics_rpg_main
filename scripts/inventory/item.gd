@@ -39,8 +39,8 @@ const TYPE_NAMES: Dictionary = {0: "Weapon", 1: "Item", 7: "Consumable", 8: "Key
 @export var combine_gold: int = 0
 ## Stack size of this held item (consumables only; see stack_limit()).
 @export var count: int = 1
-## Health pools granted while worn: Physical Armor = physical health, Magic Barrier = magic health.
-## Armor gives Physical Armor, magical gear gives Magic Barrier. They add up across all worn gear.
+## Resistance points granted while worn: Armor cuts physical hits, Barrier cuts magic ones (Unit.resistance).
+## They add up across all worn gear.
 @export_group("Defense")
 @export var physical_armor: int = 0
 @export var magic_barrier: int = 0
@@ -58,8 +58,6 @@ const TYPE_NAMES: Dictionary = {0: "Weapon", 1: "Item", 7: "Consumable", 8: "Key
 @export var ap_max_bonus: float = 0.0
 ## Charged abilities land this fraction sooner (0.25 = 25% fewer ticks' wait).
 @export var charge_bonus: float = 0.0
-@export var physical_resist: float = 0.0
-@export var magic_resist: float = 0.0
 ## A labelled trade-off: a big upside and a real cost, always removable, nothing hidden.
 @export var cursed: bool = false
 @export var str_bonus: int = 0
@@ -70,8 +68,6 @@ const TYPE_NAMES: Dictionary = {0: "Weapon", 1: "Item", 7: "Consumable", 8: "Key
 @export var accuracy_bonus: int = 0
 @export var crit_range: int = 0
 @export var hp_regen: int = 0
-@export var armor_regen: int = 0
-@export var barrier_regen: int = 0
 ## Effects that aren't a number on a stat line. On while the item is in Primary or Main.
 @export var passives: Array[ItemPassive] = []
 
@@ -133,25 +129,21 @@ func stat_summary() -> String:
 	for i in stats.size():
 		if stats[i] != 0:
 			parts.append("%+d %s" % [stats[i], STAT_LABELS[i]])
-	for row: Array in [[accuracy_bonus, "accuracy"], [crit_range, "crit range"], [hp_regen, "HP regen"], [armor_regen, "armor regen"], [barrier_regen, "barrier regen"]]:
+	for row: Array in [[accuracy_bonus, "accuracy"], [crit_range, "crit range"], [hp_regen, "HP regen"]]:
 		if row[0] != 0:
 			parts.append("%+d %s" % [row[0], row[1]])
 	if ap_max_bonus != 0.0:
 		parts.append("%+d max AP" % roundi(ap_max_bonus))
 	if charge_bonus != 0.0:
 		parts.append("%+d%% charge speed" % roundi(charge_bonus * 100.0))
-	if physical_resist != 0.0:
-		parts.append("%+d%% physical resist" % roundi(physical_resist * 100.0))
-	if magic_resist != 0.0:
-		parts.append("%+d%% magic resist" % roundi(magic_resist * 100.0))
 	var text := ", ".join(parts)
 	return "Cursed: " + text if cursed else text
 
-## "+8 Physical Armor" for tooltips; empty when the item grants no defense.
+## "+8 Armor" for tooltips; empty when the item grants no defense.
 func defense_summary() -> String:
 	var parts: Array[String] = []
 	if physical_armor != 0:
-		parts.append("%+d Physical Armor" % physical_armor)
+		parts.append("%+d Armor" % physical_armor)
 	if magic_barrier != 0:
-		parts.append("%+d Magic Barrier" % magic_barrier)
+		parts.append("%+d Barrier" % magic_barrier)
 	return ", ".join(parts)

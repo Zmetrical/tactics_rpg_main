@@ -11,6 +11,10 @@ const ApBar = preload("res://ui/hud/ap_bar.gd")
 
 ## What sets the Borrow slot apart, on top of the usual gap.
 const BORROW_EXTRA_GAP := 8
+## The Borrow slot's "+": reading text (docs/ui/hud_style_rules.md 1).
+const PLUS_FONT := 16
+## The line before the Borrow slot: full ink, so it reads as a separator (owner, 2026-11-17).
+const BORROW_RULE_COLOR := Palette.INK
 const FLASH_TIME := 0.45
 
 var pips: Array = []            # own types, oldest first
@@ -94,6 +98,13 @@ func _slot_rect(index: int) -> Rect2:
 		x = int(size.x) - block_w
 	return Rect2(float(x), 0.0, float(block_w), size.y)
 
+## The 2 px line in the gap before the Borrow slot.
+func borrow_rule() -> Rect2:
+	var last := _slot_rect(Tuning.BATTERY_SLOTS - 1)
+	var borrow := _slot_rect(Tuning.BATTERY_SLOTS)
+	var mid := roundf((last.end.x + borrow.position.x) * 0.5)
+	return Rect2(mid - 1.0, 0.0, 2.0, size.y)
+
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or not enabled:
@@ -123,4 +134,5 @@ func _draw() -> void:
 		if _gain > 0.0 and i < pips.size() and i >= pips.size() - _gain_count:
 			draw_rect(rect.grow(-float(ApBar.BORDER)), Color(Palette.PANEL, _gain))
 		if i == Tuning.BATTERY_SLOTS:
-			draw_string(font, rect.position + Vector2(0.0, 18.0), "+", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Palette.INK if enabled and type >= 0 else Palette.INK_LIGHT)
+			draw_string(font, rect.position + Vector2(0.0, 18.0), "+", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, PLUS_FONT, Palette.INK if enabled and type >= 0 else Palette.INK_LIGHT)
+	draw_rect(borrow_rule(), BORROW_RULE_COLOR)   # the line that sets the Borrow slot apart (owner, 2026-11-17)

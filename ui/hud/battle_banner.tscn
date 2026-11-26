@@ -13,13 +13,9 @@ theme = ExtResource("1_theme")
 script = ExtResource("2_script")
 [node name="MapInfoStrip" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -280.0
+offset_left = 8.0
 offset_top = 8.0
-offset_right = 280.0
-grow_horizontal = 2
+offset_right = 568.0
 mouse_filter = 2
 [node name="MapInfo" type="Label" parent="MapInfoStrip"]
 unique_name_in_owner = true

@@ -255,7 +255,7 @@ func _test_battle_ground() -> void:
 	# Oil skill
 	_check("oil_flask_skill_cut_the_item_stays", SkillCatalog.by_id(&"oil_flask") == null and load("res://data/items/oil_flask.tres") != null)
 	# Riders
-	for pair: Array in [[&"thorn_touch", &"brambles"], [&"pebble_toss", &"rubble"]]:
+	for pair: Array in [[&"pebble_toss", &"rubble"]]:   # Thorn Touch was cut 2026-11-15
 		_check("skill_rider: %s" % pair[0], SkillCatalog.by_id(pair[0]).ground == pair[1])
 
 func await_move(b: Battle, u: Unit, cell: Vector2i) -> void:
@@ -333,7 +333,7 @@ func _test_opportunities() -> void:
 	var hp := far.hp
 	_check("engine_fires", b.use_ability(a, action, far.cell))
 	_check("engine_costs_2_ap", is_equal_approx(a.ap, ap - 2.0))
-	_check("engine_leaves_fire_and_hurts", b.field.surface_at(far.cell) == &"fire" and far.hp + far.physical_armor + far.magic_barrier <= hp + far.max_physical_armor + far.max_magic_barrier)
+	_check("engine_leaves_fire_and_hurts", b.field.surface_at(far.cell) == &"fire" and far.hp <= hp)
 	_check("single_use", b.opportunity["used"] and not a.abilities.has(action))
 	var u := _unit("fighter", P, Vector2i(4, 5))
 	var near := _unit("orc", E, Vector2i(6, 5))
@@ -367,13 +367,10 @@ func _test_opportunities() -> void:
 func _test_healing() -> void:
 	var E := Unit.Side.ENEMY
 	var P := Unit.Side.PLAYER
-	var mend := SkillCatalog.by_id(&"triage")   # Mend and Cleanse were cut on 2026-11-12: Triage and Purge
-	var cleanse := SkillCatalog.by_id(&"purge").at_tier(2)
-	_check("triage_is_rank_1_verdant", mend != null and mend.requirements.get(&"verdant") == 1 and mend.heals)
-	_check("purge_is_rank_2_verdant", cleanse != null and cleanse.requirements.get(&"verdant") == 2 and cleanse.purges == 2)
+	var mend := SkillCatalog.by_id(&"kindred_link")   # Triage and Purge were cut on 2026-11-15: Kindred Link heals now
+	_check("kindred_link_is_rank_1_verdant", mend != null and mend.requirements.get(&"verdant") == 1 and mend.heals)
 	var h := _unit("acolyte", P, Vector2i(2, 2))
 	h.learn(mend)
-	h.learn(cleanse)
 	h.ap = h.max_ap
 	for i in 4:
 		h.add_energy()
@@ -381,7 +378,7 @@ func _test_healing() -> void:
 	w.hp = 5
 	var foe := _unit("orc", E, Vector2i(9, 9))
 	var b := _battle([h, w, foe])
-	_check("triage_heals_the_lowest_ally", b.victims_at(h, mend, w.cell) == [w] and b.victims_at(h, mend, foe.cell) == [w])
+	_check("kindred_link_heals_the_ally_aimed_at", b.victims_at(h, mend, w.cell) == [w] and b.victims_at(h, mend, foe.cell).is_empty())
 	b.current = h
 	b.use_ability(h, mend, w.cell)
 	_check("mend_restores_hp", w.hp > 5 and w.hp <= w.max_hp)
@@ -390,14 +387,6 @@ func _test_healing() -> void:
 	h.cooldowns.clear()
 	b.use_ability(h, mend, w.cell)
 	_check("healing_stops_at_max", w.hp <= w.max_hp)
-	w.statuses[&"restrained"] = 2
-	w.statuses[&"wet"] = 2
-	h.ap = h.max_ap
-	h.cooldowns.clear()
-	for i in 4:
-		h.add_energy()
-	b.use_ability(h, cleanse, w.cell)
-	_check("cleanse_removes_bad_statuses", not w.has_status(&"restrained") and not w.has_status(&"wet"))
 	var p := _unit("war_priest", E, Vector2i(2, 2))
 	var hurt := _unit("orc", E, Vector2i(3, 2))
 	hurt.hp = 2

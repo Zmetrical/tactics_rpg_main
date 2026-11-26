@@ -212,7 +212,7 @@ func _test_roster() -> void:
 	var knight := Unit.new(load("res://data/units/knight.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("knight wears plate and a shield", knight.armor_type == 2 and Equipment.MAIN_SLOTS.any(func(s: int) -> bool: var it = knight.equipment.get_item(s); return it != null and it.off_hand_kind != &""))
 	var mage := Unit.new(load("res://data/units/hedge_mage.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"glare")) and mage.abilities.has(SkillCatalog.by_id(&"sandblast")))
+	_check("enemy_skills_are_learned_and_usable", mage.abilities.has(SkillCatalog.by_id(&"flame_sweep")) and mage.abilities.has(SkillCatalog.by_id(&"rolling_gust")))
 	var bandit := Unit.new(load("res://data/units/bandit.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	_check("bandit can Exploit with its dagger", bandit.abilities.has(SkillCatalog.by_id(&"exploit")))
 	_check("archer is a marksman", load("res://data/units/goblin_archer.tres").ai_role == &"marksman")
@@ -254,7 +254,6 @@ func _warlord_fight(g: Grid = null) -> Array:
 	var boss := _unit("orc_warlord", Unit.Side.ENEMY, Vector2i(5, 5), &"brawler")
 	boss.physical_armor = 0
 	boss.magic_barrier = 0
-	boss.physical_resistance = 0.0
 	var hero := _unit("fighter", Unit.Side.PLAYER, Vector2i(5, 6) if g == null else Vector2i(1, 0))
 	if g != null:
 		boss.cell = Vector2i(0, 0)

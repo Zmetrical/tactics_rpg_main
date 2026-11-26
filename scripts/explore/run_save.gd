@@ -28,7 +28,13 @@ static func has_save() -> bool:
 	return FileAccess.file_exists(PATH)
 
 
+## Preview scenes (scenes/run/explore_preview.tscn) turn saving off: they must never touch the player's run save.
+static var disabled := false
+
+
 static func delete() -> void:
+	if disabled:
+		return
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
@@ -36,6 +42,8 @@ static func delete() -> void:
 # --- Save ------------------------------------------------------------------------------------------------------------------
 
 static func save() -> Error:
+	if disabled:
+		return ERR_UNAVAILABLE
 	if not RunState.active or RunState.board == null or RunState.explore == null:
 		return ERR_UNAVAILABLE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ITEM_DIR))

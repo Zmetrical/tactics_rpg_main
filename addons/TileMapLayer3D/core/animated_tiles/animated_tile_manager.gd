@@ -234,7 +234,7 @@ func _on_delete_anim_tile_btn_pressed() -> void:
 		load_animated_tile_settings(current_texture, new_select_index)
 	else:
 		_load_default_ui_values()
-		settings.active_animated_tile = -1
+		settings.active_animated_tile = -1	
 
 
 func deselect_all() -> void:

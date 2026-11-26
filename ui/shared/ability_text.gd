@@ -13,6 +13,7 @@ const Weapons = preload("res://scripts/battle/weapons.gd")
 
 const Energy = preload("res://scripts/battle/energy.gd")
 const CostPips = preload("res://ui/hud/cost_pips.gd")
+const Icons = preload("res://ui/shared/icons.gd")
 
 ## Middle dot between the school and the subschool, and between range and cost.
 const DOT := "\u00b7"
@@ -38,20 +39,22 @@ static func scaling_line(u: Unit, a: Ability) -> String:
 		line += ": %+d damage" % Rules.scaling_bonus(u, a)
 	return line + "."
 
-## "Requires 2 Rogue." or "Requires 2 Cinder, 1 Torrent." for a learnable skill, with the unit's own ranks when `u` is
-## known: "(you: 2, 0)". "" for anything else.
+## "Requires 2 Rogue." or "Requires 2 Cinder, 1 Torrent." for a learnable skill. The unit's own ranks, "(you: 2, 0)", only
+## when `u` is known and falls short: a unit that meets it doesn't need telling (owner, 2026-11-19). "" for anything else.
 static func requirement_line(u: Unit, a: Ability) -> String:
 	if not a.has_method("all_requirements"):
 		return ""
 	var reqs: Dictionary = a.call("all_requirements")
 	var need: Array[String] = []
 	var have: Array[String] = []
+	var short := false
 	for d: StringName in reqs.keys():
 		need.append("%d %s" % [int(reqs[d]), Discipline.display_name(d)])
 		if u != null:
 			have.append(str(u.discipline_rank(d)))
+			short = short or u.discipline_rank(d) < int(reqs[d])
 	var line := "Requires " + ", ".join(need)
-	if u != null:
+	if short:
 		line += " (you: %s)" % ", ".join(have)
 	return line + "."
 
@@ -127,7 +130,7 @@ static func detail(u: Unit, a: Ability) -> String:
 		var magical := a.damage_type == Ability.DamageType.MAGICAL
 		dmg += " %s" % ("magical" if magical else "physical")
 		lines.append(dmg)
-		lines.append("Hits Magic Barrier, builds Fracture" if magical else "Hits Physical Armor, builds Armor Shred")
+		lines.append("Barrier cuts it, builds Fracture" if magical else "Armor cuts it, builds Armor Shred")
 	return "\n".join(lines)
 
 ## Highest tier this ability offers (1 for weapons and untiered abilities).
@@ -336,9 +339,9 @@ static func tier_lines(a: Ability) -> Array[String]:
 ## Everything an ability's hover card shows, as plain data (ui/hud/ability_card.gd draws it).
 ## Rules shared with other abilities are [Keyword]s, listed in "keywords" and drawn as their own cards while Alt is held.
 ##   title, subtitle   name and type line          banner  the card's colour: what the attack hits (Barrier blue, Armor grey)
-##   cost              pips beside the name        icon, initials  the art square
+##   cost              pips beside the name        icon, skill_icon, skill_color, initials  the art square
 ##   stat_rows         [label, value] pairs        pages, page_pips  one text page per tier, and the Energy pips on its tab
-##   strip             requirement and cooldown    footer  warnings, callers may add lines     hints  how to work the card
+##   strip, cooldown   requirement, cooldown turns footer  warnings, callers may add lines     hints  how to work the card
 static func tooltip(u: Unit, a: Ability, _can_act: bool = true) -> Dictionary:
 	var description := description_lines(a)
 	var with_weapon := weapon_lines(u, a)
@@ -362,17 +365,15 @@ static func tooltip(u: Unit, a: Ability, _can_act: bool = true) -> Dictionary:
 			pages.append(_plain(tiers[t - 1]) if t - 1 < tiers.size() else "")
 
 	var strip: Array[String] = []
-	for extra in [requirement_line(u, a), cooldown_line(u, a)]:
-		if extra != "":
-			strip.append(extra)
+	var requirement := requirement_line(u, a)
+	if requirement != "":
+		strip.append(requirement)
 	var footer: Array[String] = []
 	if u != null and u.on_cooldown(a):
 		footer.append("On cooldown: ready in %s" % turns_str(u.cooldown_left(a)))
 	elif u != null and not u.can_use(a):
 		footer.append("Not enough AP (have %s)" % ap_str(u.ap) if not u.can_afford(u.ap_cost_of(a)) else "Not enough Energy (have %d)" % u.energy_held())
-	var hints: Array[String] = []
-	if pages.size() > 1:
-		hints.append("1 2 3: tiers")
+	var hints: Array[String] = []   # the tier tabs say 1 2 3 themselves (owner, 2026-11-19: the hint was redundant)
 	if not keywords.is_empty():
 		hints.append("Alt: rules")
 
@@ -384,11 +385,14 @@ static func tooltip(u: Unit, a: Ability, _can_act: bool = true) -> Dictionary:
 		"banner": Palette.MAGIC_BARRIER if a.damage_type == Ability.DamageType.MAGICAL else Palette.PHYSICAL_ARMOR,
 		"cost": cost_pips(u, a),
 		"icon": weapon.icon if weapon != null and weapon.ability == a else null,
+		"skill_icon": Icons.skill_icon(a, weapon),
+		"skill_color": Icons.skill_color(a),
 		"initials": _initials(a.display_name),
 		"stat_rows": stat_rows(u, a),
 		"pages": pages,
 		"page_pips": page_pips,
 		"strip": strip,
+		"cooldown": a.cooldown_turns,
 		"footer": footer,
 		"hints": [("  ").join(hints)] if not hints.is_empty() else [],
 		"keywords": keywords,

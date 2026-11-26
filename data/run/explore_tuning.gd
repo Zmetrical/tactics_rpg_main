@@ -28,6 +28,9 @@ const ENC_DECAY := 0.6
 const ENC_FLOOR := 0.06
 const SAFE_TICKS := 6
 const ABYSS_ENC_MULT := 0.5
+## Road encounters (docs/decisions/exploration/2026-11-17-road-encounters.md): a road between two stops loads at most this many
+## scenes; its other squares are folded (passed without loading, still a tick each). scripts/explore/road_fold.gd.
+const ROAD_SCENES_MAX := 2
 ## Ambush (a lair springs, a band hunts you): smaller deployment zone, enemies act first.
 const AMBUSH_DEPLOY_RADIUS := 1
 ## Traps (12.3): a member this close to a hidden plate gives the party one WIS check per visit to notice it.

@@ -300,6 +300,12 @@ Same Stage3D camera: follows the leader (or the selected member) with ease; Q/E 
 
 ## 9. Ticks and transitions
 
+**Room changes are seamless** (rule first; `docs/decisions/2026-11-14-seamless-world.md`). Exploration is one live scene: no
+location reloads it. Walking off an exit grows a path of tiles while the next room builds ahead and rises; the room behind falls
+away; on arrival the world shifts so the new room sits at the origin (`explore_view._begin_crossing` .. `_arrive`). A wipe, a
+flee or a rebuild swaps the room in place (`_jump_to`). Run screens (shop, campfire, reward, events, inventory, level-up)
+are spatial panels beside their world thing (`docs/ui/spatial_ui.md`), opened by `RunFlow.go` through `explore_view.route`.
+
 ### 9.1 What a tick is (D7)
 
 `tick` = entering a different location. Combat, interacting, walking inside a scene and opening the overview never tick. Fleeing a fight ticks once (you arrive in the neighbour location).
@@ -378,6 +384,8 @@ The fight uses every battle rule unchanged (AP, hit chance, reactions, spells, s
 ---
 
 ## 11. Random encounters on path squares (D10)
+
+**Road encounters (2026-11-17):** a road between two stops loads at most 2 scenes; its other squares are folded and never roll (`scripts/explore/road_fold.gd`, `docs/decisions/exploration/2026-11-17-road-encounters.md`). The rules below apply to the road scenes that load.
 
 `scripts/explore/encounter_roll.gd` (static, pure). Tunables in `data/run/explore_tuning.gd`.
 

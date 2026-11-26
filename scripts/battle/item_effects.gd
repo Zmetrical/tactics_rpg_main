@@ -162,15 +162,13 @@ static func _apply_to(battle: Object, user: Unit, a: Ability, v: Unit) -> Dictio
 			battle.log_message.emit("%s heals %s for %d" % [user.unit_name, v.unit_name, int(healed["gain"])])
 			return healed
 		&"restore_armor":
-			var armor := mini(amount, v.max_physical_armor - v.physical_armor)
-			v.physical_armor += armor
-			battle.log_message.emit("%s restores %d Armor" % [v.unit_name, armor])
-			return _word_row(v, "+%d ARMOR" % armor)
+			v.add_defense_buff(true, amount)   # Armor Up: ids kept from when Armor was a pool
+			battle.log_message.emit("%s gains +%d Armor" % [v.unit_name, v.defense_buff(true)])
+			return _word_row(v, "+%d ARMOR" % v.defense_buff(true))
 		&"restore_barrier":
-			var barrier := mini(amount, v.max_magic_barrier - v.magic_barrier)
-			v.magic_barrier += barrier
-			battle.log_message.emit("%s restores %d Barrier" % [v.unit_name, barrier])
-			return _word_row(v, "+%d BARRIER" % barrier)
+			v.add_defense_buff(false, amount)
+			battle.log_message.emit("%s gains +%d Barrier" % [v.unit_name, v.defense_buff(false)])
+			return _word_row(v, "+%d BARRIER" % v.defense_buff(false))
 		&"gain_pip":
 			var kept := 0
 			for _i in maxi(amount, 1):
@@ -205,9 +203,8 @@ static func _apply_to(battle: Object, user: Unit, a: Ability, v: Unit) -> Dictio
 			var spent := charges(v)
 			v.item_state.erase(&"charges")
 			var mended: Dictionary = battle._heal(user, v, a, spent * amount)
-			var warded := mini(spent * amount, v.max_magic_barrier - v.magic_barrier)
-			v.magic_barrier += warded
-			battle.log_message.emit("%s spends %d charges: +%d HP, +%d Barrier" % [v.unit_name, spent, int(mended["gain"]), warded])
+			v.add_defense_buff(false, spent * amount)
+			battle.log_message.emit("%s spends %d charges: +%d HP, +%d Barrier" % [v.unit_name, spent, int(mended["gain"]), v.defense_buff(false)])
 			return mended
 		&"rally_ap":
 			v.item_state[&"rally_ap"] = amount
@@ -396,9 +393,9 @@ static func active_text(a: Ability) -> String:
 		&"heal":
 			line = around + "heal %d HP." % n if r > 0 else "Heals %d HP." % n
 		&"restore_armor":
-			line = around + "restore %d Physical Armor." % n if r > 0 else "Restores %d Physical Armor." % n
+			line = around + "gain +%d Armor for 2 turns." % n if r > 0 else "+%d Armor for 2 turns." % n
 		&"restore_barrier":
-			line = around + "restore %d Magic Barrier." % n if r > 0 else "Restores %d Magic Barrier." % n
+			line = around + "gain +%d Barrier for 2 turns." % n if r > 0 else "+%d Barrier for 2 turns." % n
 		&"gain_pip":
 			line = "Gain %d Energy of your type." % maxi(n, 1)
 		&"cleanse":
@@ -423,7 +420,7 @@ static func active_text(a: Ability) -> String:
 		&"rescue":
 			line = "Stands a Down ally up at %d%% HP, with no flask charge." % roundi(Tuning.RESCUE_HP_RATIO * 100.0)
 		&"spend_charges":
-			line = "Spends every charge: heal %d HP and restore %d Magic Barrier per charge." % [n, n]
+			line = "Spends every charge: heal %d HP and gain +%d Barrier for 2 turns per charge." % [n, n]
 		&"lifesteal_up":
 			line = "Until your next turn, this item's lifesteal is multiplied by %d." % n
 	if a.uses_per_battle == 1:
@@ -444,9 +441,9 @@ static func passive_text(p: ItemPassive) -> String:
 		&"aura_hp_regen":
 			return "Aura %d: allies +%d HP each turn." % [p.radius, whole]
 		&"aura_magic_resist":
-			return "Aura %d: allies +%d%% magic resist." % [p.radius, _percent(p.amount)]
+			return "Aura %d: allies +%d Barrier." % [p.radius, whole]
 		&"aura_physical_resist":
-			return "Aura %d: allies +%d%% physical resist." % [p.radius, _percent(p.amount)]
+			return "Aura %d: allies +%d Armor." % [p.radius, whole]
 		&"aura_enemy_slow":
 			return "Aura %d: enemies walk %d fewer tile%s per AP." % [p.radius, whole, "" if whole == 1 else "s"]
 		&"first_hit_less":
@@ -458,7 +455,7 @@ static func passive_text(p: ItemPassive) -> String:
 		&"shred_each_bolt":
 			return "Each landed physical hit adds %d Armor Shred." % whole
 		&"resist_down_on_hit":
-			return "A landed hit lowers the target's physical resist %d%% for %d turns, up to %d%%." % [_percent(p.amount), p.every, _percent(p.amount * p.max_charges)]
+			return "A landed hit lowers the target's Armor by %d for %d turns, down to -%d." % [whole, p.every, roundi(p.amount * p.max_charges)]
 		&"slow_every_n":
 			return "Every %s landed hit leaves the target Slow II %d turn%s." % [ORDINALS.get(p.every, "%dth" % p.every), whole, "" if whole == 1 else "s"]
 		&"lifesteal":
@@ -507,7 +504,7 @@ static func forecast_lines(attacker: Unit, target: Unit, a: Ability, all_units: 
 			lines.append("On hit: +%d Armor Shred" % roundi(bolt.amount))
 		var rust := passive(attacker, &"resist_down_on_hit")
 		if rust != null:
-			lines.append("On hit: physical resist -%d%% for %d turns" % [_percent(rust.amount), rust.every])
+			lines.append("On hit: Armor -%d for %d turns" % [roundi(rust.amount), rust.every])
 		var extra := advantage_bonus(attacker)
 		if extra > 0 and Rules.get_roll_mode(attacker, target, a, all_units) == Rules.Mode.ADV:
 			lines.append("Advantage: +%d damage" % extra)

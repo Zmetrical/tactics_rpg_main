@@ -11,7 +11,10 @@ const INFO := {
 	&"exposed": {"name": "Exposed I", "short": "EXPO", "text": "Attacks against this unit have Advantage."},
 	&"restrained": {"name": "Restrained I", "short": "RSTR", "text": "Attacks against this unit have Advantage."},
 	&"obscured": {"name": "Obscured I", "short": "OBSC", "text": "Attacks against this unit have Disadvantage."},
-	&"rusted": {"name": "Rusted I", "short": "RUST", "text": "An item's hits have lowered this unit's physical resist while this lasts."},
+	&"rusted": {"name": "Rusted I", "short": "RUST", "text": "An item's hits have lowered this unit's Armor while this lasts."},
+	&"dented_1": {"name": "Dented I", "short": "DNT1", "text": "-4 Armor."},
+	&"armor_up": {"name": "Armor Up", "short": "ARM+", "text": "Armor raised by a skill, plate or item. Only the highest Armor Up counts."},
+	&"barrier_up": {"name": "Barrier Up", "short": "BAR+", "text": "Barrier raised by a skill, plate or item. Only the highest Barrier Up counts."},
 	&"still": {"name": "Still", "short": "STIL", "text": "Gains no stacks and no bad statuses until its next turn."},
 	&"reflect": {"name": "Spines", "short": "SPIN", "text": "Melee attackers are hurt by a share of the damage they deal, until its next turn."},
 	&"wet": {"name": "Wet I", "short": "WET", "text": "Soaked. Some water and ice skills hit it harder."},
@@ -60,18 +63,21 @@ const INFO := {
 	&"linked_1": {"name": "Linked I", "short": "LNK1", "text": "Damage to it also deals 25% to the enemy it is tied to."},
 	&"linked_2": {"name": "Linked II", "short": "LNK2", "text": "Damage to it also deals 50% to the enemy it is tied to."},
 	&"insulated": {"name": "Insulated", "short": "INSL", "text": "Lightning passes it by, even in water."},
-	&"arcing": {"name": "Arcing", "short": "ARC", "text": "Its next weapon strike also runs through the target's water, hitting everyone else in it."},
+	&"reverb_1": {"name": "Reverb I", "short": "RVB1", "text": "The next lightning hit on it rings again 10 ticks later, for half."},
+	&"reverb_2": {"name": "Reverb II", "short": "RVB2", "text": "The next lightning hit on it rings again 10 ticks later, in full."},
 	&"held_1": {"name": "Held I", "short": "HLD1", "text": "Each tile it walks out of water costs one more."},
 	&"held_2": {"name": "Held II", "short": "HLD2", "text": "It can't leave the water on its next turn."},
-	&"hardwater": {"name": "Hardwater", "short": "HRDW", "text": "Its Magic Barrier soaks physical hits too."},
+	&"hardwater": {"name": "Hardwater", "short": "HRDW", "text": "Physical hits are cut by its Barrier when that is higher than its Armor."},
+	&"phantom": {"name": "Phantom", "short": "PHNT", "text": "Half the HP it loses stays as grey Phantom Health. If it hurts an enemy on its next turn, that becomes real HP; if not, it is lost."},
 	&"tidal_focus": {"name": "Tidal Focus", "short": "TDFC", "text": "Its next spell has Advantage against a Wet I target."},
-	&"siphon": {"name": "Siphon", "short": "SIPH", "text": "Its damage to Wet I enemies restores that much Barrier to its nearest ally."},
+	&"siphon": {"name": "Siphon", "short": "SIPH", "text": "Its damage to Wet I enemies gives its nearest ally that much Barrier Up, at most +6."},
 	&"chilled_1": {"name": "Chilled I", "short": "CLD1", "text": "Its AC counts 2 lower."},
 	&"chilled_2": {"name": "Chilled II", "short": "CLD2", "text": "Its AC counts 4 lower."},
 	&"frozen_3": {"name": "Frozen III", "short": "FRZ3", "text": "Loses its next turn, and attacks against it have Advantage. A boss gets Chilled II instead."},
 	&"brittle_1": {"name": "Brittle I", "short": "BRT1", "text": "The next physical hit on it deals 25% more."},
 	&"brittle_2": {"name": "Brittle II", "short": "BRT2", "text": "The next physical hit on it deals 50% more."},
 	&"encased": {"name": "Encased", "short": "ENCS", "text": "Takes no damage from the next hit before its next turn, and skips that turn."},
+	&"frost_shell": {"name": "Frost Shell", "short": "SHEL", "text": "In a shell with its own HP: it can't be targeted from range, heals 1d4 at the start of every unit's turn, and skips its next turn."},
 	&"transfixed_1": {"name": "Transfixed I", "short": "TRF1", "text": "At its turn start it turns to face the Firebrand."},
 	&"transfixed_2": {"name": "Transfixed II", "short": "TRF2", "text": "It turns to face the Firebrand and can't turn away on its turn."},
 	&"transfixed_3": {"name": "Transfixed III", "short": "TRF3", "text": "It loses its next turn, staring. A boss gets Transfixed II instead."},
@@ -110,13 +116,17 @@ const INFO := {
 	&"sunk_1": {"name": "Sunk I", "short": "SNK1", "text": "It counts as standing 1 height level lower."},
 	&"sunk_2": {"name": "Sunk II", "short": "SNK2", "text": "It counts as standing 2 height levels lower."},
 	&"ironhide": {"name": "Ironhide", "short": "IRON", "text": "+2 AC."},
-	&"earth_mantle": {"name": "Earth Mantle", "short": "MNTL", "text": "Its Physical Armor can go 50% over its max."},
 	&"stoneform": {"name": "Stoneform", "short": "STFM", "text": "Takes half damage, and can't walk."},
 	&"rooted": {"name": "Rooted", "short": "ROOT", "text": "Its feet are stone: it can't walk."},
+	&"tailwind": {"name": "Tailwind", "short": "TAIL", "text": "The wind at its back: more Move this turn."},
+	&"headwind": {"name": "Headwind", "short": "HEAD", "text": "Wind in its face: its ranged attacks reach 2 tiles less."},
+	&"combustible": {"name": "Combustible", "short": "CMBS", "text": "The next fire hit on it explodes round it, radius 1, growing to 3 with its turns."},
+	&"kindled": {"name": "Kindled", "short": "KNDL", "text": "It counts as standing on fire for a Firebrand's Advantage."},
+	&"barrage": {"name": "Barrage", "short": "BRG", "text": "Its shots hit several enemies in the lane in front of it, each for half, until it walks."},
+	&"airborne": {"name": "Airborne", "short": "AIR", "text": "Carried on the wind: it walks over units and ground, and melee can't hit it."},
 	&"burrowed": {"name": "Burrowed", "short": "BURR", "text": "Underground: it can't be targeted and can't act."},
 	&"hourglass": {"name": "Hourglass Armor", "short": "HGLS", "text": "Its next big physical hit lands slowly, over 6 ticks."},
-	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+10% physical and magic resistance."},
-	&"mending": {"name": "Mending", "short": "MEND", "text": "Restores 1d6 Armor, up to max, at the start of each of its turns."},
+	&"guarded": {"name": "Guarded", "short": "GURD", "text": "+4 Armor and +4 Barrier."},
 }
 
 static func _turns(n: int) -> String:
@@ -147,6 +157,9 @@ static func entries(u: Unit) -> Array[Dictionary]:
 		if turns <= 0:
 			continue
 		var info: Dictionary = INFO.get(id, {"name": String(id).capitalize(), "short": String(id).substr(0, 4).to_upper(), "text": ""})
+		if id == &"armor_up" or id == &"barrier_up":   # the points it gives right now
+			info = info.duplicate()
+			info["text"] = "+%d %s. %s" % [u.defense_buff(id == &"armor_up"), "Armor" if id == &"armor_up" else "Barrier", info["text"]]
 		out.append({
 			"id": out.size(), "short": info["short"], "usable": true, "cooldown": turns, "accent": _color_for(id),
 			"tip": {"title": info["name"], "subtitle": "STATUS", "body": info["text"], "footer": [_turns(turns)]},
@@ -176,7 +189,7 @@ const ITEM_STATES := [
 	[&"ember", "Ember Edge lit", "EMBR", "The next weapon attack this turn deals +6."],
 	[&"surge_lit", "Spellsurge", "SURG", "The next weapon attack this turn deals +2."],
 	[&"sunder_ac", "Sundered", "SUND", "-1 AC per stack: everyone hits this unit more often."],
-	[&"rampart", "Rampart", "RAMP", "Rampart Ledger stacks: the first landed weapon attack this turn turns them into Armor."],
+	[&"rampart", "Rampart", "RAMP", "Rampart Ledger stacks: the first landed weapon attack this turn turns them into Armor Up."],
 	[&"ward", "Ward", "WARD", "Reprisal Veil: the next skill or spell deals +2 a stack. A hit to HP clears them."],
 	[&"torment", "Tormented", "TORM", "Smolderglass: takes this much magic damage at its turn start. Being Wet ends it."],
 	[&"overflow", "Overflow", "OVFL", "Overflow Phial: the next skill or spell deals +3 a stack."],

@@ -2,6 +2,8 @@
 
 Owner's answers of 2026-11-11 on building the Windwalker ideas (`docs/backlog/windwalker_skills.md`), and the calls Claude made while building them. The owner's calls are marked; the rest are Claude's, open to the owner's check.
 
+**Superseded on 2026-11-14** by the owner's rework (`docs/decisions/combat/2026-11-14-windwalker-rework.md`): of these skills only Nudge, Gale Haul, Whirl and Gust Front are left as they were.
+
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Numbers (owner) | Built to Claude's tiered proposal in the backlog | | Playtests |

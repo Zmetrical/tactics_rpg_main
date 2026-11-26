@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/run/explore.tscn" id="1_explore"]
+[ext_resource type="Script" path="res://scripts/tools/capture_clip.gd" id="2_capture"]
+
+[node name="CaptureClip" instance=ExtResource("1_explore")]
+preview = true
+
+[node name="Capture" type="Node" parent="."]
+script = ExtResource("2_capture")

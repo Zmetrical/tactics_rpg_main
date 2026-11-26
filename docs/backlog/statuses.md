@@ -1,6 +1,6 @@
 # Backlog: new statuses
 
-The statuses the Vanguard and Sentinel reworks need (`docs/backlog/vanguard_skills.md`, `docs/backlog/sentinel_skills.md`), and the Rogue ideas below. **Built 2026-11-11:** Slow I to III, Vulnerable I to III, Challenged I to III, Guarded and Mending; from the Rogue ideas, Dragging I to III, Stiff Neck I and II, Flat-Footed I and II, Concealed, Lurking, Winded I and II, and Elusive; from the Ranger ideas, Sighted, Suppressed and Rattled I to III, Planted, Spotter, Spooked I to III, Long Eye, Trail and Closing In; from the Tempest ideas, Conductive I and II, Linked I and II, Insulated, Arcing, Pool, Pulse, Held Charge, Hollow Area, Arc, Charge, Thunder Orb, Ball Lightning, Thermal, Wind Wall, Wind Heading and Thick smoke; from the Torrent ideas, Held I and II, Hardwater, Tidal Focus, Spring, Moat, Bound, Chilled I and II, Frozen III, Brittle I and II, Encased, Consume Wet, Frostbite mark, Ice block, Transfixed I to III, Washed Out I and II, Blinded, Halo, Lighthouse, Shaded Eyes, Burning I and II, Engulfed III, Spreading I and II, Scorched I and II, Fireproof, Firebreak and Consume Burning; from the Verdant ideas, Wilted I and II, Healing, Lifebond, Ward Seed, Empowered, Pollen and Grove; Snared I to III, Disarmed I and II, Tangled I and II, Briar Ward and Bramble patch; from the Tremor ideas, Petrified I to III, Sunk I and II, Ironhide, Earth Mantle, Stoneform, Stone (walls) and Raised ground; and, from the Tremor rework of 2026-11-12, Rooted, Burrowed, Hourglass Armor, Worked Ground, the tremor, tunnels and Bedrock Knock's ring. Unsteady, Shaken, Cracked, Fissure, Quake zone, Overhang and Stone Skin were built and then removed: no skill uses them any more. The other ideas are not built. The names and tiers are the owner's, from 2026-11-08; the numbers are Claude's proposal. The rules they follow are in `docs/combat/status_design.md`. This is the full list of new statuses.
+The statuses the Vanguard and Sentinel reworks need (`docs/backlog/vanguard_skills.md`, `docs/backlog/sentinel_skills.md`), and the Rogue ideas below. **Built 2026-11-11:** Slow I to III, Vulnerable I to III, Challenged I to III, Guarded and Mending; from the Rogue ideas, Dragging I to III, Stiff Neck I and II, Flat-Footed I and II, Concealed, Lurking, Winded I and II, and Elusive; from the Ranger ideas, Sighted, Suppressed and Rattled I to III, Planted, Spotter, Spooked I to III, Long Eye, Trail and Closing In; from the Tempest ideas, Conductive I and II, Linked I and II, Insulated, Arcing, Pool, Pulse, Held Charge, Hollow Area, Arc, Charge, Thunder Orb, Ball Lightning, Thermal, Wind Wall, Wind Heading and Thick smoke (the last four removed with the Windwalker rework of 2026-11-14, which added Storm, Tailwind, Headwind and Airborne; Arcing and Charge removed with the Thunderer rework of 2026-11-15, which added Reverb I and II); from the Torrent ideas, Held I and II, Hardwater, Tidal Focus, Spring, Moat, Bound, Chilled I and II, Frozen III, Brittle I and II, Encased, Consume Wet, Frostbite mark, Ice block, Transfixed I to III, Washed Out I and II, Blinded, Halo, Lighthouse, Shaded Eyes, Burning I and II, Engulfed III, Spreading I and II, Scorched I and II, Fireproof, Firebreak and Consume Burning; from the Verdant ideas, Wilted I and II, Healing, Lifebond, Ward Seed, Empowered, Pollen and Grove; Snared I to III, Disarmed I and II, Tangled I and II, Briar Ward and Bramble patch; from the Tremor ideas, Petrified I to III, Sunk I and II, Ironhide, Earth Mantle, Stoneform, Stone (walls) and Raised ground; and, from the Tremor rework of 2026-11-12, Rooted, Burrowed, Hourglass Armor, Worked Ground, the tremor, tunnels and Bedrock Knock's ring; from the Frostbinder rework of 2026-11-12, Frost Shell and stuck shards. Ice block was removed with Ice Block. Unsteady, Shaken, Cracked, Fissure, Quake zone, Overhang and Stone Skin were built and then removed: no skill uses them any more. The other ideas are not built. The names and tiers are the owner's, from 2026-11-08; the numbers are Claude's proposal. The rules they follow are in `docs/combat/status_design.md`. This is the full list of new statuses.
 
 The rules that matter most here:
 
@@ -34,8 +34,8 @@ The rules that matter most here:
 
 | Status | Effect | Lasts | Comes from |
 |---|---|---|---|
-| Guarded | +10% physical and +10% magic resistance | Through its next turn | Guardian Leap |
-| Mending | Restores 1d6 Armor, up to max, at the start of each of its turns | 2 turns | Shore Up |
+| Guarded | +4 Armor and +4 Barrier (was +10% resistance before 2026-11-13) | Through its next turn | Guardian Leap |
+| Mending | Cut 2026-11-13: Shore Up gives +5 Armor Up for 3 turns instead (`docs/decisions/combat/2026-11-13-armor-barrier-as-resistance.md`) | | Shore Up |
 
 - **Guarded counts toward the 90% resistance cap** (`RESISTANCE_MAX`). It is the owner's new status of 2026-11-08; the name is Claude's.
 - **Mending** is from the owner's positive status ideas of 2026-11-07 (`docs/combat/status_design.md`, "Positive status ideas"). It works like the `armor_regen` item effect.
@@ -85,7 +85,21 @@ From the Deadeye and Pathfinder brainstorms of 2026-11-08 (`docs/backlog/deadeye
 | Watched Back | Good status | None | Attacks against it from behind lose the "from behind" bonus: no +10% to hit, no Dagger Advantage | No skill yet (Pathfinder) |
 | Settled | Mechanic | None | A unit is Settled while it has spent no AP on walking this turn | Unbroken Aim, Sidestep |
 | Quarry | Mechanic | None | The enemy the Deadeye damaged last. It changes when the Deadeye damages another | Unbroken Aim |
-| Sightline | Mechanic | None | The straight line of tiles from a unit to the first wall. Every unit on it is in the line | Bullseye Line |
+| Sightline | Mechanic | None | The straight line of tiles from a unit to the first wall. Every unit on it is in the line | Removed 2026-11-15 with Bullseye Line |
+| Seed | Mechanic (object) | None | A Thornweaver's 1-tile object, 30 ticks, walkable, at most 3; Sprout, Mass Sprout, Burrow Step and Harvest use it | Sow Seed, Seed Spit |
+| Sap | Mechanic (object) | None | Sap on a tile that bursts at +6 ticks, or at once when its Thornweaver steps on it | Sap Blob |
+| Swallowed / Cocooned | Mechanic | None | Off the board, held by a Thornweaver or Mender: it loses its turns and is digested or healed until put back | Pitcher Bloom, Cocoon |
+| Walk cut | Mechanic | None | Its next walk stops after one tile, until its turn ends | Sap Blob, Reaching Vine, Spore Burst |
+| Kindred link | Mechanic | None | A linked ally heals at its turn start while within 4 of the Mender, who has +2 Armor; the Mender's other heals heal it for half | Kindred Link |
+| Feed | Mechanic | None | The Pyromancer's Bound: while it channels, a skill eats a tile of its fire within 2 and works from it; the last tile ends the channel | Flame Burst, Ember Pursuit, Pyre Lance |
+| Burn stacks | Mechanic | None | Each fire hit on a Burning unit adds 1, at most 5 | The Pyromancer's fire |
+| Combustible | Bad status | None | At 5 Burn stacks. The next fire hit on it explodes round it, radius 1, then 2 and 3 with its turns, allies too | Burn stacks |
+| Kindled | Bad status | None | Counts as standing on fire for the Firebrand's Advantage | Kindle |
+| Barrage | Good status | None | Until it walks, its shots hit up to 4-6 enemies in the 3-wide lane in front of it, nearest first, each for half | Barrage Stance |
+| Barbed | Mechanic | None | For 12 ticks, the Pathfinder's hits on the unit build 1 more Armor Shred each, up to the skill's count | Barbed Tether |
+| Prey | Mechanic (channel) | None | Prey Circuit's mark: stray arrows near it, then the dash and the finishing shot | Prey Circuit |
+| Rebound tile | Mechanic | None | Boomerang Shot's tile: walk onto it before the turn ends to get the AP and Energy back and reset the cooldown | Boomerang Shot |
+| Momentum | Mechanic | None | Hits this turn become +1 Move each on the next turn, up to the skill's count | Momentum |
 | Drawn Time | Mechanic | None | A charged skill whose user picks how many ticks it charges, within a limit. Each extra tick adds damage, and the tile stays visible | Slow Draw |
 | Trail | Mechanic | None | The tiles the Pathfinder walked this turn, until its next turn. Skills that read it say what it does | Escape Route, Trail Runner |
 | Closing In | Mechanic | None | An enemy that ended a move within 2 tiles of an ally, nearer to it than it started | Overtake, Interdict Shot |
@@ -105,25 +119,30 @@ From the Windwalker and Thunderer brainstorms of 2026-11-08 and 2026-11-09 (`doc
 |---|---|---|---|---|
 | Windswept I / II | Bad status | I, II | Every push or pull moves it 1 / 2 tiles farther, through its next turn | No skill yet (Unmoor was cut) |
 | Anchored | Good status | None | It can't be pushed or pulled, through its next turn | No skill yet (Anchor was cut) |
-| Thermal | Surface | None | Units standing on it count as one height higher. Both sides | Thermal |
-| Wind Wall | Surface | None | Enemies of its caster can't walk through it; allies can. Ranged attacks through it have Disadvantage, both ways | Wind Wall |
+| Thermal | Surface | None | Units standing on it count as one height higher. Both sides | Removed 2026-11-14 with Thermal (Windwalker rework) |
+| Wind Wall | Surface | None | Enemies of its caster can't walk through it; allies can. Ranged attacks through it have Disadvantage, both ways | Removed 2026-11-14: Wind Wall is now a Bound skill on a storm |
 | Tied smoke | Surface | None | Smoke that covers one unit's tile and the tiles around it, and moves with that unit | No skill yet (Cloak of Mist was cut) |
 | Pulse | Mechanic | None | Every 10 ticks while a moving effect lasts, it acts once | Gust Front, Rolling Thunder |
 | Conductive I / II | Bad status | I, II | Lightning that hits it also hits each enemy within 1 / 2 tiles of it, even on dry ground | Lightning Rod |
 | Magnetized I / II | Bad status | I, II | At the end of its turn it is dragged 1 / 2 tiles toward the nearest other Magnetized enemy | No skill yet (Polarize is on the bench) |
 | Insulated | Good status | None | Lightning passes it by, even in water, through its next turn | Faraday Veil |
-| Arcing | Good status | None | Its next weapon strike also runs through the target's connected water, hitting every other unit in it, allies too | Borrowed Lightning |
-| Pool | Mechanic | None | A group of joined water tiles. Skills that name it hit or move all of it at once | Thunderhead, Ground Fault |
-| Held Charge | Mechanic | None | A charged spell that waits after its charge ends. The caster releases it as an Instant, or it lands by itself after a few more ticks. The marked tiles show the whole time | Thunderhead |
+| Arcing | Good status | None | Its next weapon strike also runs through the target's connected water, hitting every other unit in it, allies too | Removed 2026-11-15 with Borrowed Lightning (Thunderer rework) |
+| Reverb I / II | Bad status | I, II | The next lightning hit on it rings again 10 ticks later, for 50% (I) or 100% (II) of that hit. The ring builds no stacks and rings no further. It ends after one ring or at the end of its next turn | Tuning Fork |
+| Pool | Mechanic | None | A group of joined water tiles. Skills that name it hit or move all of it at once | Thunderhead, Ground Fault (both cut 2026-11-15; the water engine still uses joined tiles) |
+| Held Charge | Mechanic | None | A charged spell that waits after its charge ends. The caster releases it as an Instant, or it lands by itself after a few more ticks. The marked tiles show the whole time | Removed 2026-11-15 with Thunderhead |
 | Hollow Area | Mechanic | None | An area that skips its center tile | Eyewall |
 | Arc | Mechanic | None | Lightning that jumps from a struck unit to the nearest other unit within 2 tiles, then on again, up to a set number of jumps. Needs no water | Arc Jump |
 | Linked I / II | Bad status | I, II | Damage to it also deals 25% / 50% to the enemy it is tied to, through its next turn | Linked Current |
-| Charge | Mechanic | None | Stored by ending a turn without casting lightning, up to 3. Spent all at once | Discharge |
+| Charge | Mechanic | None | Stored by ending a turn without casting lightning, up to 3. Spent all at once | Removed 2026-11-15 with Discharge (Thunderer rework) |
 | Thunder Orb | Mechanic (object) | None | An orb that blocks its tile while its caster channels, then returns in a straight line to the caster | Thunder Orb |
-| Ball Lightning | Mechanic (object) | None | An orb that hits every unit within 1 tile at the start of each enemy turn, for a set number of ticks | Ball Lightning |
+| Ball Lightning | Mechanic (object) | None | An orb that hits every unit within 1 tile at the start of each enemy turn, for a set number of ticks | Removed 2026-11-15 with Ball Lightning |
 | Spill | Mechanic | None | Damage past what kills a unit carries on as a fresh hit to the next enemy in the same water, nearest first | No skill yet (Cascade is on the bench) |
-| Wind Heading | Mechanic | None | One wind direction for the whole board, shown on it. Effects that drift follow it | Drift Bank |
-| Thick smoke | Surface | None | Smoke that nothing can target through. Units in it are Obscured I, like any smoke. Both sides | Fogbank |
+| Wind Heading | Mechanic | None | One wind direction for the whole board, shown on it. Effects that drift follow it | Removed 2026-11-14: Drift Bank follows its storm |
+| Thick smoke | Surface | None | Smoke that nothing can target through. Units in it are Obscured I, like any smoke. Both sides | Removed 2026-11-14 with Fogbank |
+| Storm | Mechanic (object) | None | A Windwalker wind object that grows or moves on its own clock and hits units on its tiles. Bound skills change it | Hurricane, Tornado, Convergence, Rolling Gust, Fan Gale, Orbit Guard, Gust Front |
+| Tailwind | Good status | None | More Move, through its next turn | Tailwind |
+| Headwind | Bad status | None | Its attacks that reach more than 1 tile reach 2 less (never below 1), through its next turn | Headwind |
+| Airborne | Good status | None | Through its next turn: it walks over units and ground up to its glide tiles, melee can't target it, and it draws no opportunity attacks | Glide |
 
 ## Torrent ideas
 
@@ -132,14 +151,16 @@ From the Tidecaller brainstorm of 2026-11-09 (`docs/backlog/tidecaller_skills.md
 | Name | Kind | Tier | Effect | Used by |
 |---|---|---|---|---|
 | Held I / II | Bad status | I, II | I: stepping out of water costs it 2 AP a tile. II: it can't leave the water on its next turn | Undertow Hold |
-| Hardwater | Good status | None | Its Magic Barrier also soaks physical hits, through its next turn | Hardwater |
+| Hardwater | Good status | None | Physical hits on it are cut by its Barrier when that is higher than its Armor, through its next turn | Hardwater |
 | Tidal Focus | Good status | None | Its next spell has Advantage against a Wet I target | Tidal Focus |
 | Spring | Surface | None | Water on the caster's tile and the tiles around it, moving with the caster | Spring |
 | Moat | Surface | None | A ring of water that skips its center tile. Both sides | Moat |
-| Chilled I / II | Bad status | I, II | Its AC is 2 / 4 lower, through its next turn | Freeze Solid |
+| Chilled I / II | Bad status | I, II | Its AC is 2 / 4 lower, through its next turn. A Frostbinder shard attack on it spends it and resets its cooldown | Freeze Solid; Chilled I from shatters, Winter Heart, Ice Stream and Spread the Frost, on a Wet I enemy only (it takes the Wet I) |
 | Frozen III | Bad status | III | Loses its next turn; attacks against it have Advantage. A boss gets Chilled II instead | Freeze Solid |
 | Brittle I / II | Bad status | I, II | The next physical hit on it deals 25% / 50% more | Brittle |
 | Encased | Good status | None | Takes no damage from the next hit before its next turn, and skips that turn | Encase |
+| Frost Shell | Good status | None | A shell with its own HP takes hits first; it can't be targeted from range, heals 1d4 at the start of every unit's turn, and skips its next turn | Frost Shell |
+| Shards | Counter | None | Shards stuck in an enemy, up to 5; Shard Burst detonates them | Shard attacks |
 | Consume Wet | Mechanic | None | Some skills end a target's Wet I for a bigger effect | Flash Freeze |
 | Frostbite mark | Mechanic | None | A marked target; the next hit on it this round, from anyone, is one step up | Frostbite Mark |
 | Ice block | Mechanic (object) | None | Blocks its tile until the channel ends | Ice Block |
@@ -203,7 +224,7 @@ From the Earthshaper brainstorm of 2026-11-09 (`docs/backlog/earthshaper_skills.
 | Petrified I / II / III | Bad status | I, II, III | I: each AP walks 1 tile less. II: it can't walk. III: turned to stone, it loses its next turn but takes half damage until then; a boss gets Petrified II instead | Petrify |
 | Sunk I / II | Bad status | I, II | It counts as standing 1 / 2 height levels lower, through its next turn | Sink |
 | Ironhide | Good status | None | +2 AC, through its next turn | Ironhide |
-| Earth Mantle | Good status | None | Its Physical Armor can go 50% over its max until its next turn ends | Earth Mantle |
+| Earth Mantle | Cut 2026-11-13: the skill gives Armor Up of half the ally's own Armor instead | | Earth Mantle |
 | Stoneform | Good status | None | Takes half damage until its next turn, and can't walk on that turn | Stoneform |
 | Stone pillar, Earthen wall | Surface | None | Nothing walks or sees through them. A unit on a pillar counts as one height higher. Both sides | Stone Pillar, Earthen Wall |
 | Raised ground | Surface | None | Tiles one height level higher while the channel lasts. Both sides | Raise Ground |

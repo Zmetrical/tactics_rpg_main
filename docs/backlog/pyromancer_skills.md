@@ -4,7 +4,69 @@ Ideas gathered with the owner on 2026-11-09: the fire ideas from the old fire Fi
 
 The Pyromancer: the burner. Fire that spreads over the ground, damage over time, and combustion that cashes the burning in all at once (owner, 2026-11-09). Unlike the Firebrand, it is fire that keeps burning.
 
-18 ideas, the full list.
+## Rework (owner, 2026-11-15): Feed
+
+**Built 2026-11-15** to the proposal below, which the owner approved (`docs/decisions/combat/2026-11-15-pyromancer-rework.md`, `scripts/tests/pyromancer_skills_test.gd`). The owner also cut Cinder Dart, Ember Lash and Steam Burst: Sera and Ivo have new personal skills, Kindling Dart and Cinder Snap. The built kit is in `docs/combat/skill_list.md`; where it differs from the table below, the list is right.
+
+**Owner's calls of 2026-11-15:**
+
+- **Feed is the Pyromancer's Bound.** A Bound skill is usable only while you channel and needs a tile of your own fire within 2 of you. That tile goes out as you cast; the skill works from it (its range counts from that tile), and the channel goes on. If it was your last tile, the channel ends.
+- **Fire used up is the link to the Firebrand,** not Fireproof. The Firebrand has Advantage on fire only; the Pyromancer's tiles give it that, and the Pyromancer wants them for Feed too. The party chooses: keep the fire burning, or eat it.
+- **Combustible (new):** Burning builds Burn stacks. A unit at 5 is Combustible: the next fire hit on it explodes round it, radius 1, growing to 2 and 3 the longer it stays Combustible.
+- **Full replacement:** only the list below. All 18 old skills are cut, Fireproof, Combust and Burnout too. Ignite, Spreading Burn, Scorch, Wall of Flame and Flame Burst come back in the new list.
+- **Necrofite** is named **Necrofire**: a Burning target's Burning goes one step up.
+
+**Outside the kit (owner):** Cinder Dart, Ember Lash and Steam Burst are cut too. Sera gets Kindling Dart, Ivo Cinder Snap.
+
+### Words used below
+
+- **Fire** is the fire ground. **Your fire** is the fire you channel.
+- **Feed (Bound):** see above. "The fed tile" is the tile that went out.
+- **Burn stacks:** each fire hit on a Burning unit adds 1, at most 5. At 5 it is Combustible; the stacks are spent when it explodes.
+
+### The kit, the full list
+
+Magic, INT, a DEX save unless noted, its own dice. Fire hits allies too. A tier raises one number, +1 Energy a tier.
+
+| Skill | Group | Category | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Wall of Flame | Ground | Ground | 1 | 1 | 1 / 2 / 3 | 3 | 4 | Channel a 3-tile wall of fire across the line from you, 20 ticks | 30 ticks | 40 ticks | Channel length |
+| Gauntlet | Ground | Ground | 2 | 2 | 2 / 3 / 4 | 3 | 4 | Channel two parallel 3-tile walls of fire, a 1-tile lane between them, pointing away from you, 20 ticks | 30 ticks | 40 ticks | Channel length |
+| Slag Line | Ground | Ground | 1 | 1 | 1 / 2 / 3 | 2 | 4 | Channel a diagonal line of 5 fire tiles centred on the tile, 20 ticks | 30 ticks | 40 ticks | Channel length |
+| Brimstone Arc | Ground | Ground | 2 | 1 | 1 / 2 / 3 | 2 | 4 | Channel a half-ring of fire 2 behind the tile (away from you), 5 tiles, 20 ticks | 30 ticks | 40 ticks | Channel length |
+| Flame Burst | Bound | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | The fed tile | The fed tile erupts: 1d8 to every unit on it and next to it, allies too | 1d10 | 1d12 | Damage |
+| Ember Pursuit | Bound | Spell, Bound | 1 | 2 | 1 / 2 / 3 | 2 | 4 from the fed tile | 1d8 to a unit; if it is Burning, the blast jumps once to each other Burning enemy within 3 of it | 1d10 | 1d12 | Damage |
+| Pyre Lance | Bound | Spell, Bound | 2 | 2 | 1 / 2 / 3 | 2 | From the fed tile | A straight line of 5 tiles starting 2 from the fed tile, toward the aim: 1d8 to each unit on it, allies too | 1d10 | 1d12 | Damage |
+| Fireball | Damage | Spell, Area | 2 | 2 | 2 / 3 / 4 | 3 | 5 | Every unit within 2 of the tile (a diamond of 13), allies too: 1d6 | 1d8 | 1d10 | Damage |
+| Pillar Strike | Damage | Spell, Area | 1 | 2 | 1 / 2 / 3 | 2 | 5 | A plus of 5 tiles: 1d8, the centre one die step up | 1d10 | 1d12 | Damage |
+| Scorching Rays | Damage | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 5 | 3 rays, each on a tile within 2 of the aim, clicked in turn (the same tile again stacks): 1d6 each | 1d8 | 1d10 | Damage |
+| Hellring | Damage | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 5 | Every tile exactly 2 from the tile; the centre is safe: 1d8, allies too | 1d10 | 1d12 | Damage |
+| Dragon's Breath | Damage | Spell, Area | 2 | 2 | 2 / 3 / 4 | 3 | Ahead | A cone that starts 3 tiles out: rows 3, 4 and 5, 3, 5 and 7 wide; the first two rows are empty: 1d8, allies too | 1d10 | 1d12 | Damage |
+| Cook Off | Ignite | Spell | 2 | 2 | 1 / 2 / 3 | 3 | Within 4 of you | Every Burning enemy within 4 takes 1d6 for each step of its Burning (I 1, II 2, Engulfed III 3). No save | 1d8 | 1d10 | Damage |
+| Necrofire | Ignite | Spell | 1 | 1 | 1 / 2 / 3 | 2 | 5 | A Burning unit's Burning goes one step up (I to II, II to Engulfed III), through 1 / 2 / 3 more turns | 2 turns | 3 turns | Turns |
+| Fire Slide | Utility | Mobility, Bound | 1 | 1 | 1 / 2 / 3 | 2 | Your fire | Slide along a line of your fire to its far end, with no opportunity attacks. Not Feed: it eats nothing | | | Free (tiers raise nothing) |
+| Ember Shield | Utility | Guard | 1 | 1 | 1 / 2 / 3 | 2 | Self | Barrier equal to your fire tiles, at most 6 / 8 / 10, until your next turn | At most 8 | At most 10 | Most Barrier |
+| Smoulder Escape | Utility | Instant, Reaction | 2 | 1 (2 as a reaction) | 1 / 2 / 3 | 2 | Your fire within 4 / 5 / 6 | When a melee attack targets you, you jump to your nearest fire tile first; it misses | Within 5 | Within 6 | Reach |
+| Ignite | Stack payoff | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 5 | Unchanged: 1d6. Spends every Fracture: Burning I at 1-2, Burning II at 3-4, Engulfed III at 5 | 1d8 | 1d10 | Damage |
+| Spreading Burn | Stack payoff | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 5 | Unchanged: 1d6. Spends every Fracture: Spreading I at 1-2, Spreading II at 3 or more | 1d8 | 1d10 | Damage |
+| Scorch | Stack payoff | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 5 | Unchanged: 1d6. Spends every Fracture: Scorched I at 1-2, Scorched II at 3 or more | 1d8 | 1d10 | Damage |
+
+**Combustible** (bad, from Burn stacks): at 5 Burn stacks. The next fire hit on it explodes: 1d8 to every unit within 1 of it, allies too; 2 after its next turn, 3 after the one after. The stacks are spent.
+
+### Claude's readings, for the check
+
+- **Feed applies to the Bound group:** Flame Burst, Ember Pursuit and Pyre Lance. Fire Slide and Ember Shield read your fire but don't eat it; Smoulder Escape jumps onto it.
+- **Burning keeps its old rules** (its damage at its turn start, Engulfed III). Burn stacks are new, on top.
+- **Dragon's Breath:** the owner's "starts 2 tiles out, the first two rows are empty" reads as rows 1 and 2 empty, the cone on rows 3 to 5.
+- **Scorching Rays** takes 3 aim clicks, like a drawn path.
+- **Fire walls** go where the tiles are open; a unit standing there is in fire.
+
+### Open
+
+- **Cook Off and Necrofire need Burning,** which only Ignite gives in this kit. Spreading Burn spreads it.
+- **Fireproof is cut,** so the Firebrand can't stand in the fire safely any more.
+
+## Before the rework: 18 ideas, the full list
 
 | Skill | Tags | Effect |
 |---|---|---|

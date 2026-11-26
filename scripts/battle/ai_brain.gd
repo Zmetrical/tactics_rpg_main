@@ -154,13 +154,24 @@ static func plan_reaction(battle: Object, unit: Unit, defending: bool, physical:
 				continue
 			var pos := position_value(battle, unit, cell, w) - here - _path_burn(battle, route, unit.cell, cell)
 			for aim in _aims(battle, unit, a, cell, hostiles):
-				var value := _support_value(battle, unit, a, aim) if a.get("heals") == true and a.damage_dice == "" else _reaction_hit_value(battle, unit, cell, a, aim, w)
+				var value := _reaction_hit_value(battle, unit, cell, a, aim, w)
+				if a.get("heals") == true:
+					value = _support_value(battle, unit, a, aim) if a.damage_dice == "" else _reaction_heal_value(battle, unit, cell, a, aim)
 				if value > 0.0 and value + pos > best_score:
 					best_score = value + pos
 					best = {"cell": cell, "ability": a, "aim": aim, "score": best_score}
 	unit.stride = saved_stride
 	unit.moved = saved_moved
 	return best
+
+## A healing instant (Swift Bloom): the HP it would give the hurt ally on `aim`, once the aim is legal.
+static func _reaction_heal_value(battle: Object, unit: Unit, cell: Vector2i, a: Ability, aim: Vector2i) -> float:
+	var ally: Unit = battle.unit_at(aim)
+	if ally == null or ally.side != unit.side or not Rules.legal_aim(unit, a, cell, aim):
+		return 0.0
+	var faces := a.damage_dice.get_slice("d", 1).to_int()
+	var avg := (faces + 1) / 2.0 * maxi(a.damage_dice.get_slice("d", 0).to_int(), 1)
+	return minf(float(ally.max_hp - ally.hp), avg)
 
 ## Damage instants score like any attack, once the aim is legal from where it would stand.
 static func _reaction_hit_value(battle: Object, unit: Unit, cell: Vector2i, a: Ability, aim: Vector2i, w: Dictionary) -> float:
@@ -169,16 +180,16 @@ static func _reaction_hit_value(battle: Object, unit: Unit, cell: Vector2i, a: A
 	_restore(unit, saved)
 	return action_value(battle, unit, cell, a, aim, w) if legal else 0.0
 
-## What restoring Armor or Barrier, or a stat buff, gives the ally on `aim` right now.
+## What an Armor Up / Barrier Up, or a stat buff, gives the ally on `aim` right now: the points over the buff it has.
 static func _support_value(battle: Object, unit: Unit, a: Ability, aim: Vector2i) -> float:
 	var ally: Unit = battle.unit_at(aim)
 	if ally == null or ally.side != unit.side:
 		return 0.0
 	match a.item_effect:
 		&"restore_armor":
-			return float(mini(a.effect_amount, ally.max_physical_armor - ally.physical_armor))
+			return float(maxi(a.effect_amount - ally.defense_buff(true), 0))
 		&"restore_barrier":
-			return float(mini(a.effect_amount, ally.max_magic_barrier - ally.magic_barrier))
+			return float(maxi(a.effect_amount - ally.defense_buff(false), 0))
 		&"obscure":
 			return 0.0 if ally.has_status(battle.Tuning.STATUS_OBSCURED) else float(battle.Tuning.AI_BUFF_VALUE)
 		&"rally_ap":
@@ -189,8 +200,8 @@ static func _support_value(battle: Object, unit: Unit, a: Ability, aim: Vector2i
 				if ally.has_status(id):
 					bad += 1
 			return float(bad) * float(battle.Tuning.AI_BUFF_VALUE)
-	var value := float(mini(int(a.get("restores_armor")), ally.max_physical_armor - ally.physical_armor))
-	value += float(mini(int(a.get("restores_barrier")), ally.max_magic_barrier - ally.magic_barrier))
+	var value := float(maxi(int(a.get("armor_buff")) - ally.defense_buff(true), 0))
+	value += float(maxi(int(a.get("barrier_buff")) - ally.defense_buff(false), 0))
 	var buff: Variant = a.get("apply_status")
 	if buff != null and buff != &"" and not ally.has_status(buff):
 		value += float(battle.Tuning.AI_BUFF_VALUE)
@@ -472,7 +483,9 @@ static func _average(attacker: Unit, target: Unit, ability: Ability, units: Arra
 	if stepped and ability.roll == Ability.Roll.ATTACK:
 		bonus += Rules.ItemEffects.advantage_bonus(attacker)
 	var avg := maxf(parts[0].to_int() * (parts[1].to_int() + 1) / 2.0 + bonus, 0.0) * Rules.matchup_mult(attacker, target, ability)
-	return minf(avg, float(target.physical_armor)) if ability.get("armor_only") == true else avg   # Sunder Bolt can't kill
+	# Armor or Barrier cut it.
+	var by_armor: bool = ability.damage_type == Ability.DamageType.PHYSICAL
+	return avg * (1.0 - target.resistance(by_armor))
 
 ## `h`'s strongest usable attack on `target`, wherever each stands now. Cheap enough to call per cell.
 static func _power(h: Unit, target: Unit) -> float:

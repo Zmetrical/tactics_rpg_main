@@ -18,6 +18,7 @@ const Checks = preload("res://scripts/board/checks.gd")
 const Progression = preload("res://scripts/progression/progression.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
+const P = preload("res://data/run/progression_tuning.gd")
 
 var fails := 0
 
@@ -53,8 +54,8 @@ func _member(file: String) -> Object:
 
 func _test_stats() -> void:
 	var u := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
-	var base := {"move": u.move_range, "jump": u.jump, "spd": u.spd, "ac": u.ac, "hp": u.max_hp, "slots": u.skill_slots, "pr": u.physical_resistance, "mr": u.magic_resistance}
-	var ring := _gear({"move_bonus": 1, "jump_bonus": 1, "spd_bonus": 3, "ac_bonus": 2, "hp_bonus": 4, "memory_bonus": 1, "physical_resist": 0.1, "magic_resist": 0.15, "ap_max_bonus": 1.0, "damage_flat": 2})
+	var base := {"move": u.move_range, "jump": u.jump, "spd": u.spd, "ac": u.ac, "hp": u.max_hp, "slots": u.skill_slots, "pa": u.physical_armor, "mb": u.magic_barrier}
+	var ring := _gear({"move_bonus": 1, "jump_bonus": 1, "spd_bonus": 3, "ac_bonus": 2, "hp_bonus": 4, "memory_bonus": 1, "physical_armor": 4, "magic_barrier": 6, "ap_max_bonus": 1.0, "damage_flat": 2})
 	u.equipment.try_equip(ring)
 	_check("move_bonus", u.move_range == base["move"] + 1)
 	_check("jump_bonus", u.jump == base["jump"] + 1)
@@ -62,8 +63,8 @@ func _test_stats() -> void:
 	_check("ac_bonus", u.ac == base["ac"] + 2)
 	_check("hp_bonus", u.max_hp == base["hp"] + 4)
 	_check("memory_bonus", u.skill_slots == base["slots"] + 1)
-	_check("physical_resist", is_equal_approx(u.physical_resistance, base["pr"] + 0.1))
-	_check("magic_resist", is_equal_approx(u.magic_resistance, base["mr"] + 0.15))
+	_check("physical_armor", u.physical_armor == base["pa"] + 4)
+	_check("magic_barrier", u.magic_barrier == base["mb"] + 6)
 	var ap := u.ap
 	u.start_turn()
 	_check("ap_max_bonus", is_equal_approx(u.max_ap, 6.0))
@@ -73,7 +74,7 @@ func _test_stats() -> void:
 		u.equipment.unequip(slot)
 		u.equipment.try_equip(ring, slot)
 	u.equipment.unequip(slot)
-	_check("swapping_gear_changes_nothing_permanent", u.move_range == base["move"] and u.jump == base["jump"] and u.spd == base["spd"] and u.ac == base["ac"] and u.max_hp == base["hp"] and u.skill_slots == base["slots"] and is_equal_approx(u.physical_resistance, base["pr"]))
+	_check("swapping_gear_changes_nothing_permanent", u.move_range == base["move"] and u.jump == base["jump"] and u.spd == base["spd"] and u.ac == base["ac"] and u.max_hp == base["hp"] and u.skill_slots == base["slots"] and u.physical_armor == base["pa"])
 	var low := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	low.hp = 3
 	var kit_max := low.max_hp   # its kit may carry HP
@@ -210,7 +211,7 @@ func _test_gaps() -> void:
 	var armored := _member("fighter")
 	armored.equipment.try_equip(_item("iron_cuirass"))
 	var built := PartyUnit.build(armored, Vector2i.ZERO)
-	_check("party_units_start_fights_with_full_armor", built.max_physical_armor > 0 and built.physical_armor == built.max_physical_armor)
+	_check("party_units_wear_their_armor", built.physical_armor >= 8)
 	var mage_unit := Unit.new(load("res://data/units/mage.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
 	_check("negative_stat_can_still_equip: the Mage holds its staff", mage_unit.equipment.get_item(Equipment.Slot.PRIMARY) != null)
 	var m := _member("fighter")
@@ -281,6 +282,17 @@ func _test_tiers() -> void:
 	gold_node.layer = 2
 	var g := Loot.gold_for(gold_node, rng)
 	_check("a layer 2 battle pays 74 to 99", g >= 74 and g <= 99)
+	# Road encounters (docs/decisions/exploration/2026-11-17-road-encounters.md): folding leaves 1.25 times fewer road fight
+	# chances (scripts/tests/road_fold_pay.gd), so a road fight pays 1.25 times as much and the run total holds.
+	_check("a road fight pays EXP_BY_SOURCE ambush 8", int(P.EXP_BY_SOURCE[&"ambush"]) == 8)
+	_check("a road fight's gold is multiplied by 1.25", is_equal_approx(RunTuning.ROAD_GOLD_MULT, 1.25))
+	var r1 := RandomNumberGenerator.new()
+	r1.seed = 7
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 7
+	var room_gold := Loot.gold_for(gold_node, r1)
+	_check("a road fight pays its gold times ROAD_GOLD_MULT", Loot.gold_for(gold_node, r2, true) == roundi(room_gold * RunTuning.ROAD_GOLD_MULT))
+	_check("a room fight's pay is unchanged", int(P.EXP_BY_SOURCE[&"battle"]) == 10 and Loot.gold_for(gold_node, r1) >= 74)
 
 	# A full stash and full slots: the card stays open and the item is kept.
 	var keeper := Holder.new()

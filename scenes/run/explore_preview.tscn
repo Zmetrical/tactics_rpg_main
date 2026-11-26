@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/run/explore.tscn" id="1_explore"]
+[ext_resource type="Script" path="res://scripts/tools/explore_preview.gd" id="2_panel"]
+
+[node name="ExplorePreview" instance=ExtResource("1_explore")]
+preview = true
+
+[node name="PreviewTools" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Panel" type="Control" parent="PreviewTools"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_panel")

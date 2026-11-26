@@ -33,6 +33,7 @@ const Recruit = preload("res://scripts/progression/recruit_logic.gd")
 const ProgCfg = preload("res://data/run/progression_tuning.gd")
 const RivalCfg = preload("res://data/run/rival_tuning.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
+const AbilityText = preload("res://ui/shared/ability_text.gd")
 const PartyUnit = preload("res://scripts/progression/party_unit.gd")
 
 const DICE_EFFECTS: Array[StringName] = [&"double_die", &"short_die", &"fixed_die", &"lucky_die"]
@@ -160,6 +161,7 @@ func _grant_exp(notes: Array[String]) -> void:
 ## Level-up card (8.2): each member with unspent points picks a discipline (and a stat at levels 3 / 5 / 7). Points can be banked.
 func _level_up_cards() -> void:
 	for m in RunState.party:
+		card.set_meta(&"speaker", m)   # in exploration the card hangs beside this member (docs/ui/spatial_ui.md 4.6)
 		if m.growth_note != "":
 			await _notice("Level Up: %s" % Classes.name_of(m), "Experience tells.", m.growth_note)
 			m.growth_note = ""
@@ -196,18 +198,23 @@ func _level_up_cards() -> void:
 			var offer: Array = PartyUnit.skill_offer(m, rng)
 			if offer.is_empty():
 				break
+			# Three compact skill cards, the same card as the hotbar's (docs/ui/hud_style_rules.md 3), with their memory cost.
+			var who = PartyUnit.build(m, Vector2i.ZERO)
 			var opts: Array = []
-			var lines := PackedStringArray()
 			for sk in offer:
-				opts.append({"id": sk.skill_id, "label": sk.display_name})
-				lines.append("%s (%d memory): %s" % [sk.display_name, sk.memory_cost, String(sk.effect_text).replace("{dmg}", sk.damage_dice)])
+				var tip: Dictionary = AbilityText.tooltip(who, sk)
+				var rows: Array = (tip.get("stat_rows", []) as Array).duplicate()
+				rows.append(["Memory", str(sk.memory_cost)])
+				tip["stat_rows"] = rows
+				opts.append({"id": sk.skill_id, "label": sk.display_name, "card": tip})
 			opts.append({"id": &"later", "label": "Later"})
-			var pick: StringName = await _choose("New Skill: %s" % Classes.name_of(m), "\n".join(lines), "Take one. The others may come again.", opts)
+			var pick: StringName = await _choose("New Skill: %s" % Classes.name_of(m), "", "Take one. The others may come again.", opts)
 			if pick == &"later":
 				break
 			for sk in offer:
 				if sk.skill_id == pick:
 					PartyUnit.take_skill(m, sk)
+	card.remove_meta(&"speaker")
 	card.hide()
 
 ## Completes accepted quests whose room the player just cleared: their reward opens a lock for everyone (7.4).

@@ -22,6 +22,10 @@ The Pathfinder: mobility and peeling. It never stays in one place, and keeps ene
 
 - **Trail** is the tiles the Pathfinder walked this turn, until its next turn. It does nothing on its own; Escape Route and Trail Runner read it.
 
+## Additions (owner, 2026-11-15)
+
+**Built 2026-11-15:** Boomerang Shot, Prey Circuit, Barbed Tether, Running Fire and Momentum, to the owner's numbers (`docs/decisions/combat/2026-11-15-ranger-additions.md`). Momentum gives Move, not a sooner turn, because turn tempo is the Skirmisher's (owner). Barbed Tether's link is called Barbed, since Tether is a Pathfinder skill already (owner). Full list of this batch.
+
 ## Tiered proposal (Claude, 2026-11-11, for the owner's check)
 
 Ranks, costs, cooldowns and tiers for the 11 ideas, to `docs/combat/skill_design.md` rule 7: only stack payoffs put a status on, a skill does what its idea says, and a tier raises one number (+1 Energy a tier; a weapon strike's Base costs 0 and earns a pip). "Weapon" dice and range are the wielded weapon's. Every skill needs a Bow or Crossbow.

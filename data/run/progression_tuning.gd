@@ -7,7 +7,8 @@ const LEVEL_HP := 3                       # + max HP per level
 const STAT_LEVELS: Array[int] = [3, 5, 7] # + 1 stat mod point at these levels
 const EXP_DEPTH_SCALE := 0.25             # EXP x (1 + depth band x this)
 ## EXP per living unit by source (KO'd units get half). Rival: + RIVAL_EXP_PER_LEVEL x its average level.
-const EXP_BY_SOURCE := {&"ambush": 6, &"battle": 10, &"wander": 8, &"elite": 25, &"miniboss": 50, &"boss": 80, &"rival": 30}
+## ambush = a road fight: 6 x 1.25 for folded road squares (docs/decisions/exploration/2026-11-17-road-encounters.md).
+const EXP_BY_SOURCE := {&"ambush": 8, &"battle": 10, &"wander": 8, &"elite": 25, &"miniboss": 50, &"boss": 80, &"rival": 30}
 const RIVAL_EXP_PER_LEVEL := 5
 
 const PROMOTION_LEVEL := 4

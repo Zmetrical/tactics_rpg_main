@@ -51,12 +51,12 @@ Inside each discipline, skills belong to an archetype (`scripts/skills/disciplin
 | | | Skirmisher | Cheap hits that keep the unit moving |
 | | Ranger | Deadeye | Hit hard from far away, from height |
 | | | Pathfinder | Control the grid: traps, oil, Restrained |
-| Mage | Cinder | Firebrand | Close-range fire: sweeping arcs and flame around you |
-| | | Pyromancer | Fire on the ground: through oil, spreading, burning tiles |
+| Mage | Cinder | Firebrand | The duelist mage: Sweet Spot shapes at an exact distance, and orbs |
+| | | Pyromancer | Fire walls it eats with Feed, Burning that turns Combustible |
 | | Torrent | Tidecaller | Soak targets Wet, shield allies with Barrier |
 | | | Frostbinder | Ice and cold: finish what is Wet |
-| | Tempest | Thunderer | Lightning through water, and chains of it |
-| | | Windwalker | Wind and smoke: pushes, moving, the longest reach |
+| | Tempest | Thunderer | Lightning steered along paths, bounced and chained |
+| | | Windwalker | Storms that move on their own, and the wind to steer them and the units in them |
 | Acolyte | Verdant | Mender | Heals, Cleanse and buffs for allies |
 | | | Thornweaver | Brambles and vines: Restrain and hold the ground |
 | | Tremor | Earthshaper | Rubble and stone: shape the grid, harden allies |

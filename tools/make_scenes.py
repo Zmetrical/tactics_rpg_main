@@ -843,6 +843,39 @@ class Stamp:
                 if c in self.s.h and c not in self.s.reserved and c not in self.s.rim:
                     self.s.h[c] = level
 
+    def tier(self, x0, z0, x1, z1, level):
+        """A terrace: the story's own rectangle (corners in story cells) stands at `level`. The frame and the exits keep their height."""
+        for dz in range(self.sc(z0), self.sc(z1) + 1):
+            for dx in range(self.sc(x0), self.sc(x1) + 1):
+                c = self._cell(dx, dz)
+                self.s.story.add(c)
+                if c in self.s.h and c not in self.s.reserved and c not in self.s.rim:
+                    self.s.h[c] = level
+
+    def stream(self, points, width=2):
+        """Water along the story's own points (story cells, joined by straight runs). The builder turns it into a gully and puts a bridge where the road crosses."""
+        pts = [(self.sc(x), self.sc(z)) for x, z in points]
+        for a, b in zip(pts, pts[1:]):
+            n = max(abs(b[0] - a[0]), abs(b[1] - a[1]), 1)
+            for k in range(n + 1):
+                x = int(round(a[0] + (b[0] - a[0]) * k / float(n)))
+                z = int(round(a[1] + (b[1] - a[1]) * k / float(n)))
+                for w in range(width):
+                    c = self._cell(x + w, z)
+                    if c in self.s.h and c not in self.s.reserved and c not in self.s.rim:
+                        self.s.water.add(c)
+                        self.s.story.add(c)
+
+    def ring(self, fam, dx, dz, r, count, yaw=0):
+        """A circle of small props round (dx, dz): the etched rings of the hill shrine."""
+        import math
+        for i in range(count):
+            a = 2.0 * math.pi * i / count
+            self.n += 1
+            c = self._cell(self.sc(dx) + int(round(math.cos(a) * self.sc(r))), self.sc(dz) + int(round(math.sin(a) * self.sc(r))))
+            if c not in self.s.water:
+                place_fam(self.s, self.seed, fam, c, (yaw - self.rot) % 4, self.n, True)
+
     def yard(self, dx, dz, r=2):
         """The road comes here: its end, in front of the story."""
         self.s.road_to.append(self.at(dx, dz))
@@ -1212,6 +1245,43 @@ def rm_miniboss(p):
     p.put("firepit", 0, 3)
     p.yard(0, 6)
     p.fight_here(0, 3, 6, 3)
+
+
+def rm_hill_shrine(p):
+    """The pilgrims' hill shrine: three terraces climb to an arch in the rock, a spring runs down a gully beside the stair, a bridge crosses it.
+    Deserters hold the lower terrace and keep the braziers lit. The fight is on the lowest terrace, inside the stone ring."""
+    p.tier(-6, -8, 6, -4, 3)        # the shrine terrace
+    p.tier(-8, -3, 8, 0, 2)         # the ruined middle terrace
+    p.stream([(7, -8), (7, -4), (8, -1), (8, 3), (7, 5)], 2)      # spring, gully, lower pool
+    # The shrine: the old ruin in the rock behind, the arch in front of it, braziers lit on both sides.
+    p.put("old_ruin", 0, -7)
+    p.put("stone_arch", 0, -4, 0)
+    p.put("brazier", -3, -4)
+    p.put("brazier", 3, -4)
+    p.put("torch", -2, -3)
+    p.put("torch", 2, -3)
+    p.put("rock_cliff", -7, -7)
+    p.put("cliff_face", -7, -4)
+    p.put("rock_cliff", 6, -7)
+    p.ring("stone_pile", 0, -5, 2, 8)         # the dais
+    # The middle terrace: a broken wall along its edge with the stair through it, a fallen stretch, a spilled cart.
+    p.line("wall_small", (-8, 0), (5, 0), 3, 0, [(-4, 0), (1, 0)])
+    p.put("wall_pillar", -5, 0)
+    p.put("wall_pillar", -3, 0)
+    p.put("wall_pillar", 0, 0)
+    p.put("wall_pillar", 2, 0)
+    p.put("stone_stack", -6, -2)
+    p.put("stone_stack", -2, -2)
+    p.put("battle_banner", 4, -2)
+    p.put("cart_broken", -7, -1, 1)
+    # The lower terrace: the deserters' camp in the lee of the wall, and the matching ring on the ground.
+    p.put("tent_small", -6, 2)
+    p.put("camp_fire", -4, 3)
+    p.put("crate", -7, 3)
+    p.put("weapon_rack", -2, 2, 1)
+    p.ring("pebbles", 0, 5, 3, 12)            # the lower circle
+    p.yard(0, 1, 2)
+    p.fight_here(0, 5, 6, 3)
 
 
 def rm_campfire(p):
@@ -2028,6 +2098,39 @@ def build_room(region, node_type, table, n, kind="room"):
     return last
 
 
+HILL_SHRINE = (rm_hill_shrine, "dusk", ["The Hill Shrine", "The Pilgrims' Stair", "Braziers on the Hill"])
+HILL_SHRINE_REGION = "ruined_hill"   # written as room/ruined_hill/miniboss_3.tscn: scene_picker.gd finds it by file name, nothing to register
+
+
+def build_hill_shrine(n=2):
+    """A third miniboss room for the ruined hill, built to the same recipe as the others (rules 4): a story of terraces, a gully with a bridge, a fight at the foot."""
+    region, node_type = HILL_SHRINE_REGION, "miniboss"
+    _landmarks, base, fight, people = ROOMS[node_type]
+    hero, mood, titles = HILL_SHRINE
+    size = int(round(base * ROOM_GROW))
+    size += size % 2 == 0
+    last = None
+    for attempt in range(8):
+        seed = hsh(region, "hill_shrine", n, attempt)
+        s = Scene("%s_%d" % (node_type, n + 1), size, size, region, "room", "room", "none")
+        s.variant = n
+        c = size // 2
+        quarter = [size // 4, size // 2, size - 1 - size // 4]
+        for side in SIDES:
+            order = quarter if side in ("N", "E") else list(reversed(quarter))
+            for slot, k in enumerate(order):
+                strip = side_cells(s, side, k)
+                name = "%s%d" % (side, slot)
+                s.exits[name] = strip
+                s.entries[name] = entry_cells(strip, side)
+        s.theme = "hill_shrine"
+        # The story faces south, with its terraces behind it; a failed attempt mirrors it.
+        if compose(s, seed, "flat", hero, (c, c), 0, attempt % 2 == 1, mood, titles, fight, False, people, ROOM_GROW):
+            return s
+        last = s
+    return last
+
+
 # --- Writing -------------------------------------------------------------------------------------------------------------
 
 def xform(cell, level, yaw_steps=0):
@@ -2213,6 +2316,7 @@ def export_stamps():
             sets.append(("Road stories", region, name, fn, titles[0]))
     for name, (fn, _mood, titles) in ROOM_STORIES.items():
         sets.append(("Room stories", "", name, fn, titles[0]))
+    sets.append(("Room stories", "", "hill_shrine", HILL_SHRINE[0], HILL_SHRINE[2][0]))
     for name, fn, _mood, titles in CASTLE_STORIES:
         sets.append(("Castle stories", "castle", name, fn, titles[0]))
     out = []
@@ -2263,6 +2367,8 @@ def main():
                     continue
                 for n in range(ROOM_VARIANTS):
                     emit(build_room(region, node_type, ROOMS, n), os.path.join(OUT, "room", region, "%s_%d.tscn" % (node_type, n + 1)), stats)
+    if only in ("", "room", "shrine"):
+        emit(build_hill_shrine(), os.path.join(OUT, "room", HILL_SHRINE_REGION, "miniboss_3.tscn"), stats)
     if only in ("", "castle"):
         for ward in CASTLE_ROOMS:
             for n in range(ROOM_VARIANTS):

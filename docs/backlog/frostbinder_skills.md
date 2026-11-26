@@ -6,7 +6,44 @@ The Frostbinder: burst on one. It finishes the target that is Wet I, with ice an
 
 **How it plays:** like the Tidecaller, it channels its element (ice) and strikes from it with Bound skills (`docs/combat/skill_design.md`, rule 8). It is Torrent's offensive half: where the Tidecaller protects, the Frostbinder sets up the team's hits (Brittle, Frostbite Mark, Glaze, Iceshatter) and finishes the target itself.
 
-18 ideas, the full list.
+## Rework (owner, 2026-11-12): shards, Chilled resets and held skills; ice tiles and Bound cut
+
+**Built 2026-11-12** (`scripts/tests/frostbinder_skills_test.gd`).
+
+**The Frostbinder:** mid and long range (5 and 8), single target to area, tile based, quick cooldowns that reset, enemy only, with quick, held and channeled (lingering) skills on the tick timeline. Decisions: `docs/decisions/combat/2026-11-12-frostbinder-rework.md`.
+
+**The loop (the owner's mark-and-consume, as Irelia's Q):**
+
+1. **Wet first.** Chilled goes only on a Wet I enemy; it takes the Wet I away. The Wet comes from water and the Tidecaller.
+2. **A shard attack** hits one unit, then **shatters** in a small area (enemies only). The shatter chills every Wet I enemy it hits, except the main target.
+3. **Reset:** when a shard attack's main hit lands on a Chilled enemy, it spends the Chilled and that skill's cooldown resets. AP and Energy are still paid.
+4. **Stuck shards:** a shard that hits an enemy sticks in it, up to 5. Shard Burst detonates them.
+5. **Held skills** are strong Instants cast ahead of time. They grow while held, and you release them as a reaction (1 AP, your one reaction a round) when any hit brings an enemy to 3 or more Fracture. Unreleased, they fire on their own.
+
+**Cut:** Frost Field, Freeze the Pool, Icicle Burst, Deep Freeze, Cold Snap, Ice Block, Glide, Glaze and Shatterpoint (ice tiles and Bound). **Kept:** Flash Freeze, Freeze Solid, Brittle, Encase and Iceshatter; Iceshatter becomes a shard attack. **Cut later the same day (owner):** Absolute Zero, Cold Read, Needle Volley and Frostbite Mark. **Replaced by** (owner's picks from Claude's ideas, built 2026-11-12): Long Icicle, Splitting Shard, Pendulum Shard and Numbing Tether. 20 skills.
+
+**New skills, the full list.** The owner's ideas; the numbers are Claude's proposal, for the owner's check. A tier raises one number (+1 Energy a tier). Magic: INT, a DEX save.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Ice Shard | Spell, Shard | 1 | 2 | 1 / 2 / 3 | 2 | 5 | 1d8 to an enemy; it shatters in all 8 directions, 3 tiles each, 1d4 to the first enemy on each | 1d10 | 1d12 | Damage |
+| Cross Shatter | Spell, Shard | 2 | 2 | 1 / 2 / 3 | 2 | 8 | 1d8 to an enemy; shards fly up, down, left and right until a wall or an enemy: 1d6 to it | 1d10 / 1d8 | 1d12 / 1d10 | Damage |
+| Saltire Shatter | Spell, Shard | 2 | 2 | 1 / 2 / 3 | 2 | 8 | As Cross Shatter, on the 4 diagonals | 1d10 / 1d8 | 1d12 / 1d10 | Damage |
+| Shard Burst | Spell, Shard | 1 | 2 | 1 / 2 / 3 | 2 | 5 | Detonates every shard stuck in an enemy: 1d4 each to it, and the same to every enemy next to it. Needs a shard | 1d6 each | 1d8 each | Damage |
+| Hanging Spear | Spell, Held, Instant | 2 | 2, release 1 | 2 / 3 / 4 | 3 | 8, a line | A spear hangs along a line from you, 3 tiles, +1 tile every 2 ticks held (up to 8). Released: 1d10 to every enemy on it | 1d12 | 2d8 | Damage |
+| Hanging Hail | Spell, Held, Instant | 1 | 2, release 1 | 1 / 2 / 3 | 3 | 8 | Hail hangs over an enemy. Released: 1d6 to it, +1d4 for every 2 ticks held (up to +4d4) | 1d8 + | 1d10 + | Damage |
+| Sleeper Shard | Spell, Shard, Held, Instant | 2 | 2, release 1 | 1 / 2 / 3 | 3 | 8 | A shard sits in an enemy. Released, or at the start of its next turn: 1d6, +1d4 for every 2 ticks held (up to +3d4), and it shatters on the enemies next to it | 1d8 + | 1d10 + | Damage |
+| Winter Heart | Spell, Channel | 2 | 2 | 2 / 3 / 4 | 3 | 5 | Channel cold on a tile: 1x1, then 2x2 at +3 ticks, then 3x3 at +6, up to 9 ticks. Every 3 ticks, 1d6 to each enemy in it, and it chills Wet I enemies | 1d8 | 1d10 | Damage |
+| Ice Stream | Spell, Channel | 2 | 2 | 2 / 3 / 4 | 3 | A line of 8 | Channel a stream from you, the way you aim, up to 12 ticks. It pierces every enemy on it: 1d6 every 4 ticks, and it chills Wet I enemies | 1d8 | 1d10 | Damage |
+| Spread the Frost | Spell | 1 | 1 | 1 / 2 / 3 | 2 | 5 | Spend a Chilled enemy's Chilled: every Wet I enemy next to it is Chilled | Within 2 | Within 3 | Reach |
+| Frost Shell | Guard | 2 | 1 | 1 / 2 / 3 | 3 | 4 | Encase an ally in a shell with 8 HP until its next turn: it can't be targeted from range, walk or act, and it heals 1d4 at the start of every unit's turn | 12 HP | 16 HP | Shell HP |
+
+**Kept skills, changed:** Needle Volley (three needles that stick as shards and shatter like the rest; resets on Chilled) and Iceshatter (its shard sticks and shatters). The other seven are unchanged.
+
+- **Chilled from the shatter** is Chilled I, through the enemy's next turn. Freeze Solid still puts on Chilled II and Frozen III by its stacks.
+- **Rule 7 exception (owner):** the shatter, Winter Heart, Ice Stream and Spread the Frost put Chilled on without being stack payoffs.
+
+## Before the rework: 18 ideas, the full list
 
 | Skill | Tags | Effect |
 |---|---|---|

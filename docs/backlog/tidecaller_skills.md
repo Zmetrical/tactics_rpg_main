@@ -28,6 +28,25 @@ The Tidecaller: the protector through water. It shields allies with Magic Barrie
 | Saturate | Stack payoff | Spends Fracture: 1-2 stacks Wet I, 3 or more Wet I for 2 turns. Wet I with no water down |
 | Siphon | Restore | Damage you deal to a Wet I enemy restores that much Barrier to the nearest ally |
 
+## Rework (owner, 2026-11-12): linear water attacks, and the Whirlpool and Spout Lift cut
+
+**The Tidecaller:** mid range, linear AoE, tile based, heavy cooldowns, enemy only, heavy ticks, Bound skills and spread tiles. Its attacks hit enemies only, for magic damage, and **leave water** that the Tidecaller then holds, so its Bound skills work from it. Water left stays 12 ticks, and goes when an unbound skill lets the channel go, like any channel.
+
+**Cut:** the Bound Whirlpool (pull) and Spout Lift. **Built:** six new skills, to the owner's list. The numbers are Claude's proposal, for the owner's check.
+
+| Skill | Tags | Rank | AP | Energy | Cooldown | Range | Base | Tier 2 | Tier 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| Stream Beam | Light, Spell | 1 | 2 | 1 / 2 / 3 | 2 | A line of 5 | Pierces: 1d8 to the first enemy, a quarter less to each one behind. Leaves water on the line | 1d10 | 1d12 |
+| Splash | Light, Spell | 1 | 2 | 1 / 2 / 3 | 2 | 4 | A concave cup round the tile, open toward you, 5 tiles; the tile in front of it is safe. 1d6. Leaves water | 1d8 | 1d10 |
+| Whirlpool | Light, Spell, Tick | 2 | 2 | 1 / 2 / 3 | 2 | 4 | Water twirls round a tile, one tile a tick for 8 ticks: 1d6. The centre is safe. Leaves water on it and the 8 round it | 1d8 | 1d10 |
+| Waterspout | Heavy, Spell, Tick, Bound | 2 | 2 | 2 / 3 / 4 | 4 | 5 from your water | 4 random tiles of a 4x4, picked at the cast and shown, struck at +2, +4, +6, +8: 1d8 each. Leaves water | 1d10 | 1d12 |
+| Tsunami | Heavy, Spell, Tick, Bound | 2 | 2 | 2 / 3 / 4 | 4 | 5 from your water | A wave 6 wide and 3 deep rolls away from you, a row every 2 ticks: 1d8 once to each enemy, which it scoops along (1 tile a row). Leaves water | 1d10 | 1d12 |
+| Wave Collision | Heavy, Spell, Tick, Bound | 2 | 2 | 2 / 3 / 4 | 4 | 5 from your water | Two waves 7 long and 3 deep close on the tile from either side, scooping enemies to the middle: 1d8 on the way, half as much again at +8 where they meet. Leaves water | 1d10 | 1d12 |
+
+- **Phantom Tide** (added 2026-11-12, Buff, Bound, rank 2, 1 / 2 / 3 Energy, cooldown 3, an ally in your water, 1 AP): the **Phantom Health** buff. The ally has Phantom through its next turn (2 / 3 / 4 turns by tier): **half the HP it loses stays on its bar as a grey Phantom segment**, not real HP. **The ultimatum:** if it damages an enemy on its next turn, the Phantom turns into real HP at once. **The bleed:** if its turn ends with no such hit (it ran, hid or failed), the Phantom shatters for good. The Phantom also goes if the unit falls. It was written for the Skirmisher's melee strike; the Tidecaller's version counts any damaging hit, because its attacks are spells.
+- **Open:** the Tidecaller now has 22 skills (the Whirlpool name is reused for the twirl). Heavy skills are Bound, so they need your water down first; Stream Beam, Splash and Whirlpool are unbound and make the water themselves.
+- **Open:** the old Tidecaller outline below is kept for history; the cut skills are gone from the game.
+
 ## Tiered proposal (Claude, 2026-11-11, for the owner's check)
 
 Ranks, costs, cooldowns and tiers for the 17 ideas, to `docs/combat/skill_design.md` rules 7 and 8: only stack payoffs put a status on, a tier raises one number (+1 Energy a tier), Ground skills channel (the tier raises the duration). **Bound:** used only while the Tidecaller channels water, from a tile of that water (its range counts from the nearest one), without breaking the channel. **"In your water":** standing on a tile of the Tidecaller's own channeled water. Magic: INT, a DEX save unless named.

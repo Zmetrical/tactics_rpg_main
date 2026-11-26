@@ -49,11 +49,11 @@ func _test_spending() -> void:
 	u.fracture_stacks = 3
 	_check("3 stacks land Crippled", int(u.apply_cascading_status(Unit.StatusCategory.MAGICAL)["tier"]) == Unit.StatusTier.CRIPPLED)
 	_check("Crippled spends 3", u.fracture_stacks == 0)
-	var before := u.magic_resistance
+	var before := u.resistance(false)
 	u.armor_shred_stacks = 2
 	_check("2 stacks land Weakened", int(u.apply_cascading_status(Unit.StatusCategory.PHYSICAL)["tier"]) == Unit.StatusTier.WEAKENED)
 	_check("Weakened spends nothing", u.armor_shred_stacks == 2)
-	_check("Weakened lowers the other resistance", u.magic_resistance < before)
+	_check("Weakened lowers the other resistance", u.resistance(false) < before)
 
 
 func _test_effects() -> void:

@@ -9,18 +9,20 @@ extends Control
 ##      stage camera. Right of the sprite for the current unit (left for hover / target); near a screen edge it stays on its side, against the edge, and moves above the sprite if it would cover it.
 ## Display only: it ignores the mouse. Data comes in as UnitView dictionaries.
 
+const PanelRig = preload("res://ui/spatial/panel_rig.gd")
 const Palette = preload("res://ui/theme/gbc_palette.gd")
 const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const DiamondPortrait = preload("res://ui/hud/diamond_portrait.gd")
 const StatBar = preload("res://ui/hud/stat_bar.gd")
 const AbilityCard = preload("res://ui/hud/ability_card.gd")
+const Stage3D = preload("res://scripts/battle/stage_3d.gd")   # its screen_slide: where the pixel-snapped picture is drawn
 
 enum PanelSide { LEFT, RIGHT }
 enum SideMode { FIXED, MAP_CENTER, OPPOSITE }
 
 const FLAT_W := 320
-const H_BASE := 128
-## The frame's width, and how far the portrait reaches back over it. The armor and barrier bars stop short of the portrait.
+const H_BASE := 136   # 128 + 8: the Armor and Barrier bars are 18 px with their points inside
+## The frame's width, and how far the portrait reaches back over it. The Armor and Barrier meters stop short of the portrait.
 const FRAME_W := 252
 const PORTRAIT_OVERLAP := 44
 ## How far the HP bar runs past the frame's padding, and how much of it is under the portrait, on average.
@@ -101,6 +103,10 @@ var _fold_open := 1.0     # how much of the card shows, 0 to 1
 var _retiring := false   # the card is on its way out: nothing may interrupt that but feel_stop()
 var map_center := Callable()   # () -> Vector3, world position of the map centre
 var opposite_of: Control = null   # a UnitPanel3D
+## The layout rule's slot (docs/ui/spatial_ui.md 0, ui/spatial/panel_rig.gd): with a rig, this profile puts its diamond on
+## that slot around the member, so it lines up with the run screen's centre panel and preview and never moves when they do.
+var _rig := Callable()
+var _rig_slot := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -165,16 +171,20 @@ func set_view(view: Dictionary, same_unit: bool = false) -> void:
 	_hp.fill_color = Palette.hp_color(float(view["hp"]) / maxf(float(view["max_hp"]), 1.0))
 	var snap := not same_unit
 	_hp.set_values(view["hp"], view["max_hp"], snap)
-	_barrier.set_values(view["barrier"], view["max_barrier"], snap)
-	_armor.set_values(view["armor"], view["max_armor"], snap)
+	# Armor and Barrier are resistance, not pools: always full, their points inside.
+	_barrier.numbers_text = String(view.get("barrier_text", ""))
+	_armor.numbers_text = String(view.get("armor_text", ""))
+	_barrier.set_values(view["barrier"], view["max_barrier"], true)
+	_armor.set_values(view["armor"], view["max_armor"], true)
 	_armor.set_stacks(view["shred"], view["max_stacks"], same_unit)
 	_barrier.set_stacks(view["fracture"], view["max_stacks"], same_unit)
 
-## Marks what an attack would take off the bars (UnitView.forecast(): to_hp / to_barrier / to_armor). {} clears.
+## Marks what an attack would take off HP (UnitView.forecast(): to_hp). {} clears.
 func set_preview(forecast: Dictionary) -> void:
-	_hp.set_preview(int(forecast.get("to_hp", 0)))
-	_barrier.set_preview(int(forecast.get("to_barrier", 0)))
-	_armor.set_preview(int(forecast.get("to_armor", 0)))
+	if forecast.has("to_hp_min"):   # a range: the sure part dark, the maybe part a lighter shade (the face-off, owner 2026-11-18; no stripes, 2026-11-19)
+		_hp.set_preview_range(int(forecast["to_hp_min"]), int(forecast["to_hp_max"]))
+	else:
+		_hp.set_preview(int(forecast.get("to_hp", 0)))
 
 ## Hangs `node` under the card INSIDE the flat viewport, so the tilt shader bends it together with the card
 ## (the target panel's CONFIRM / CANCEL). `height` is the strip it needs under the card; the card keeps its own
@@ -194,6 +204,7 @@ func show_card(tip: Dictionary) -> void:
 	var shown := tip.duplicate()
 	shown["display_only"] = true
 	shown["hints"] = []   # nothing here takes keys
+	shown["compact"] = true   # the top only, so the board stays in view; Alt opens the rest (set_card_full)
 	_card = AbilityCard.new(shown)
 	_card.resized.connect(_fit_card)
 	_viewport.add_child(_card)
@@ -201,6 +212,11 @@ func show_card(tip: Dictionary) -> void:
 	_fold_open = 1.0
 	_apply_height()
 	_replace()
+
+## The face-off: the card's cost pulses while the player decides.
+func set_card_cost_pending(on: bool) -> void:
+	if _card != null and _card.has_method(&"set_cost_pending"):
+		_card.set_cost_pending(on)
 
 ## A wordy card with long gear lines can outgrow the portrait height. The viewport follows, so nothing is cut off.
 func _fit_card() -> void:
@@ -267,7 +283,7 @@ func feel_jolt(strength: int) -> void:
 	for swing: float in [1.0, -0.8, 0.5, -0.3, 0.0]:
 		t.tween_property(_screen, "position", Vector2(roundf(reach * swing), 0.0), FEEL_JOLT_STEP)
 
-## The blow missed this panel's unit: it sidesteps `dir` and comes back.
+## The blow missed this panel's unit: it sidesteps `dir` a	nd comes back.
 func feel_dodge(dir: float) -> void:
 	if _retiring:
 		return
@@ -365,6 +381,7 @@ func screen_rect() -> Rect2:
 var _placed_world := Vector3.INF
 var _placed_cam := Transform3D()
 var _placed_vp := Vector2.ZERO
+var _placed_avoid := Rect2()
 
 func _process(_delta: float) -> void:
 	if not _active or docked:
@@ -374,20 +391,27 @@ func _process(_delta: float) -> void:
 		var world: Vector3 = _anchor.call()
 		var cam := _camera.global_transform
 		var vp := get_viewport_rect().size
-		if world == _placed_world and cam == _placed_cam and vp == _placed_vp:
+		var avoid := _avoid_rect()   # the other panel grew or moved (a shop's item card opened): keep off it
+		if world == _placed_world and cam == _placed_cam and vp == _placed_vp and avoid == _placed_avoid and not _rig.is_valid():
 			return
 		_placed_world = world
 		_placed_cam = cam
 		_placed_vp = vp
+		_placed_avoid = avoid
 	_place()
 
 ## How many pixels of the card show below the profile.
 func _card_shown() -> int:
-	return roundi(maxf(_card.size.y, AbilityCard.CARD_H) * _fold_open) - CARD_TUCK if _card != null and _fold_open > 0.0 else 0
+	return roundi(_card.size.y * _fold_open) - CARD_TUCK if _card != null and _fold_open > 0.0 else 0
+
+## Alt held: the card's rules, tier pages and strip; let go: its compact top again.
+func set_card_full(on: bool) -> void:
+	if _card != null and _card.is_full() != on:
+		_card.set_compact(not on)
 
 func _apply_height() -> void:
 	var shown := maxi(_card_shown(), 0)
-	_height = H_BASE + shown
+	_height = H_BASE + shown	
 	var total := _height + _footer_h
 	_viewport.size = Vector2i(FLAT_W, total)
 	_flat.offset_bottom = -float(shown + _footer_h)   # the profile stays its own height; what's below it is the card or the footer strip
@@ -406,6 +430,9 @@ func _taper_now() -> float:
 	return 0.0 if docked else taper * float(H_BASE) / float(_height + _footer_h)
 
 func _place() -> void:
+	if _camera != null and _rig.is_valid():
+		_place_on_rig()
+		return
 	if _camera == null or not _anchor.is_valid():
 		return
 	var world: Vector3 = _anchor.call()
@@ -413,7 +440,7 @@ func _place() -> void:
 		visible = false
 		return
 	visible = true
-	var p := _camera.unproject_position(world)
+	var p := _camera.unproject_position(world) - Stage3D.screen_slide   # where it is drawn (the pixel snap slides the picture)
 	var half := absf((_camera.unproject_position(world + _camera.global_transform.basis.x * _half_world) - p).x)
 	var vp := get_viewport_rect().size
 	var left_x := p.x - half - GAP - FLAT_W
@@ -424,14 +451,16 @@ func _place() -> void:
 			side = PanelSide.RIGHT
 		elif side == PanelSide.RIGHT and right_x + FLAT_W > vp.x - MARGIN:
 			side = PanelSide.LEFT
-	var x := left_x if side == PanelSide.LEFT else right_x
 	var y := p.y - (LIFT + H_BASE * 0.5)   # by the profile: an opening card grows downward and leaves it where it is
+	side = avoid_side(side, left_x, right_x, y, size.y, vp, _avoid_rect())
+	var x := left_x if side == PanelSide.LEFT else right_x
 	x = clampf(x, MARGIN, maxf(vp.x - FLAT_W - MARGIN, MARGIN))
 	# Pushed against the screen edge it may now sit on the sprite: lift it clear (the sprite is square,
 	# so its half height is about its half width).
 	if x < p.x + half and x + FLAT_W > p.x - half:
-		var above := p.y - half - GAP - size.y
+		var above := p.y - half - GAP - size.y	
 		y = above if above >= MARGIN else p.y + half + GAP
+	y = clear_of(Rect2(x, y, FLAT_W, size.y), _avoid_rect())   # both sides blocked: above the other panel
 	var below := CARD_CLEAR_BELOW if _card != null else 0
 	y = clampf(y, MARGIN, maxf(vp.y - size.y - maxi(extra_below, below) - MARGIN, MARGIN))
 	position = Vector2(roundf(x), roundf(y))
@@ -454,6 +483,63 @@ func _apply_side() -> void:
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if portrait_right else HORIZONTAL_ALIGNMENT_RIGHT
 	for bar: StatBar in [_hp, _armor, _barrier]:
 		bar.set_mirrored(not portrait_right)
+
+## Where `opposite_of` sits, to stay off it; Rect2() when there is none. It can be another UnitPanel3D or a SpatialPanel
+## (a run screen, which has no is_active): a visible one is in the way.
+func _avoid_rect() -> Rect2:
+	if opposite_of == null or not opposite_of.visible:
+		return Rect2()
+	if opposite_of.has_method(&"is_active") and not opposite_of.call(&"is_active"):
+		return Rect2()
+	return Rect2(opposite_of.position, opposite_of.size)
+
+## `side`, unless that panel (at `y`, `h` tall, clamped to the screen) would cover `avoid` (the other panel and its open card) and
+## the other side would not. Rect2() = nothing to avoid.
+static func avoid_side(side: int, left_x: float, right_x: float, y: float, h: float, vp: Vector2, avoid: Rect2) -> int:
+	if avoid.size == Vector2.ZERO:
+		return side
+	var at := func(s: int) -> Rect2:
+		var x := clampf(left_x if s == PanelSide.LEFT else right_x, MARGIN, maxf(vp.x - FLAT_W - MARGIN, MARGIN))
+		return Rect2(x, y, FLAT_W, h)
+	if not at.call(side).intersects(avoid):
+		return side
+	var other := PanelSide.RIGHT if side == PanelSide.LEFT else PanelSide.LEFT
+	return other if not at.call(other).intersects(avoid) else side
+
+## The y for a panel at `r` that keeps it off `avoid`: its own y when clear, else above `avoid`'s top edge. A run screen in
+## the middle (owner, 2026-11-18) blocks both sides of the member standing over it, so the profile rises above it.
+static func clear_of(r: Rect2, avoid: Rect2) -> float:
+	if avoid.size == Vector2.ZERO or not r.intersects(avoid):
+		return r.position.y
+	return avoid.position.y - GAP - r.size.y
+
+## On the rig: this profile's diamond on `slot` (E: the member's right) around the member `rig` returns.
+func set_rig(rig: Callable, slot: int) -> void:
+	_rig = rig
+	_rig_slot = slot
+
+## The diamond icon's centre on screen: what the rig lines up.
+func diamond_point() -> Vector2:
+	return position + _portrait.position + Vector2.ONE * DiamondPortrait.SIZE * 0.5
+
+func _place_on_rig() -> void:
+	var world: Vector3 = _rig.call()
+	if _camera.is_position_behind(world):
+		visible = false
+		return
+	visible = true
+	var side := PanelSide.RIGHT if _rig_slot == PanelRig.Slot.E else PanelSide.LEFT
+	if side != _side or not _side_applied:
+		_side = side
+		_side_applied = true
+		_far_is_right = side == PanelSide.LEFT
+		_material.set_shader_parameter("far_is_right", _far_is_right)
+		_apply_side()
+	var d := PanelRig.point(PanelRig.member_point(_camera, world, Stage3D.screen_slide), _rig_slot)
+	var pos := d - (_portrait.position + Vector2.ONE * DiamondPortrait.SIZE * 0.5)
+	var vp := get_viewport_rect().size
+	pos.x = clampf(pos.x, MARGIN, maxf(vp.x - FLAT_W - MARGIN, MARGIN))
+	position = Vector2(roundf(pos.x), roundf(pos.y))
 
 func _choose_side(p: Vector2) -> PanelSide:
 	match side_mode:

@@ -119,23 +119,20 @@ func _energy_cap() -> void:
 	_check("the next turn makes another", a.battery.size() == 2)
 
 func _buffs() -> void:
-	var u := _with(_unit(), &"battle_hymn")
-	var before := u.mod(Ability.Stat.STR)
+	var u := _with(_unit(), &"swift_bloom")   # Battle Hymn was cut 2026-11-15: Swift Bloom is the support Instant now
 	var ally := _unit(Unit.Side.PLAYER, Vector2i(1, 0))
+	ally.hp = maxi(ally.max_hp - 6, 1)
+	var low := ally.hp
 	var b := _battle([u, ally], u)
 	u.battery.append(u.energy_type)
-	var used := b.use_ability(u, SkillCatalog.by_id(&"battle_hymn"), ally.cell)
+	var used := b.use_ability(u, SkillCatalog.by_id(&"swift_bloom"), ally.cell)
 	_check("a support instant can be used on an ally", used)
 	_check("own-turn cost is 2 AP", u.ap == 3.0)
-	_check("the buff raises the mod", ally.mod(Ability.Stat.STR) == before + 2)
-	ally.start_turn()
-	_check("it lasts through the ally's next turn", ally.mod(Ability.Stat.STR) == before + 2)
-	ally.start_turn()
-	_check("then it is gone", ally.mod(Ability.Stat.STR) == before)
+	_check("it heals the ally", ally.hp > low)
 	var ward := SkillDef.new()   # a Barrier-restoring Instant (Water Ward was cut on 2026-11-11)
 	ward.instant = true
 	ward.heals = true
-	ward.restores_barrier = 6
+	ward.barrier_buff = 6
 	ward.range_tiles = 4
 	ward.energy_cost = 1
 	ward.ap_cost = 2.0
@@ -144,12 +141,12 @@ func _buffs() -> void:
 	w.set_discipline_rank(&"torrent", 1)
 	w.learn(ward)
 	var hurt := _unit(Unit.Side.PLAYER, Vector2i(1, 0))
-	hurt.max_magic_barrier = 8
 	hurt.magic_barrier = 4
+	hurt.add_defense_buff(false, 8)
 	var b2 := _battle([w, hurt], w)
 	w.battery.append(w.energy_type)
 	b2.use_ability(w, ward, hurt.cell)
-	_check("restoring stops at the max", hurt.magic_barrier == 8)
+	_check("a lower Barrier Up never replaces a higher one", hurt.resist_points(false) == 12)
 
 func _instant(bonus: int, physical := false) -> Ability:
 	var a := _auto("1d1", Ability.DamageType.PHYSICAL if physical else Ability.DamageType.MAGICAL)
@@ -198,7 +195,18 @@ func _chain() -> void:
 	var big_one := _armed(Vector2i(1, 3), _instant(20))     # from 3 stacks past 5
 	var big_two := _armed(Vector2i(1, 4), _instant(20))
 	var big_three := _armed(Vector2i(1, 5), _instant(20))
-	var foe_healer := _with(_unit(Unit.Side.ENEMY, Vector2i(5, 2)), &"battle_hymn")
+	var foe_healer := _unit(Unit.Side.ENEMY, Vector2i(5, 2))
+	var hymn := SkillDef.new()   # a stat-buff Instant, as Battle Hymn was (cut 2026-11-15): the defensive answer here
+	hymn.instant = true
+	hymn.heals = true
+	hymn.apply_status = &"battle_hymn"
+	hymn.apply_status_turns = 2
+	hymn.range_tiles = 4
+	hymn.energy_cost = 1
+	hymn.ap_cost = 2.0
+	hymn.discipline = &"verdant"
+	foe_healer.set_discipline_rank(&"verdant", 1)
+	foe_healer.learn(hymn)
 	foe_healer.battery.append(foe_healer.energy_type)
 	var foe_mage := _armed(Vector2i(6, 2), _instant(1), Unit.Side.ENEMY)
 	var target := _unit(Unit.Side.ENEMY, Vector2i(3, 2), 500)
@@ -218,7 +226,7 @@ func _chain() -> void:
 
 ## The AI counts the activation and the walk: it won't plan what it can't finish.
 func _ai_purse() -> void:
-	var foe := _with(_unit(Unit.Side.ENEMY, Vector2i(1, 1)), &"spark")
+	var foe := _with(_unit(Unit.Side.ENEMY, Vector2i(1, 1)), &"flash")
 	foe.battery.append(foe.energy_type)
 	var far := _unit(Unit.Side.PLAYER, Vector2i(9, 1))   # 8 away, range 4: needs 4 tiles
 	var b := _battle([foe, far], far)
@@ -226,7 +234,7 @@ func _ai_purse() -> void:
 	_check("3 AP can't pay a walk as well", AiBrain.plan_reaction(b, foe, false, false).is_empty())
 	foe.ap = 5.0
 	var plan := AiBrain.plan_reaction(b, foe, false, false)
-	_check("5 AP pays for 1, a walk of 2 AP, and 2", not plan.is_empty() and plan["ability"] == SkillCatalog.by_id(&"spark"))
+	_check("5 AP pays for 1, a walk of 2 AP, and 2", not plan.is_empty() and plan["ability"] == SkillCatalog.by_id(&"flash"))
 	_check("a magical instant can't answer a Shred window", AiBrain.plan_reaction(b, foe, false, true).is_empty())
 	far.cell = Vector2i(3, 1)
 	foe.ap = 3.0

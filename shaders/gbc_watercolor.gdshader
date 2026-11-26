@@ -15,8 +15,19 @@ uniform sampler2D unit_mask : filter_nearest, repeat_disable;   // white where a
 uniform bool use_unit_mask = false;
 uniform bool debug_mask = false;
 uniform float paper_luma = 0.88;       // rendered brightness that is paper for any material
+uniform bool palette_on = true;   // debug switches (model_preview.gd): the colour ramps, and the cream paper highlights
+uniform bool paper_on = true;
 uniform float unit_saturation = 0.8;  // units keep their art but sit a little closer to the muted world
+// Figurines: 3D models whose mask copy is red (a sprite unit's is white). They get the wash's pixels, brightness steps and
+// crosshatch, but on their own colours: no ramp, no paper (model_preview.gd).
+uniform float figure_step = 0.09;     // brightness step, in luma
+uniform float figure_band = 0.30;     // how far from a step's edge the crosshatch reaches, in steps
 uniform float virtual_height = 340.0;
+// Pixel jitter (stage_3d.gd _snap_camera): the camera only moves in whole low-res pixels, so every edge keeps its pixels; the
+// finished picture is then slid by what was left over (snap_shift, in low-res pixels), so the motion stays smooth.
+// cam_cell: the camera's whole-pixel position, so the wash's checker / dither patterns stay on the world, not the screen.
+uniform vec2 snap_shift = vec2(0.0);
+uniform vec2 cam_cell = vec2(0.0);
 // Steps, as brightness over the material's base: deep | shade | base | light | highlight | paper.
 uniform float deep_below = 0.20;
 uniform float shade_below = 0.72;
@@ -29,6 +40,12 @@ uniform float hue_far = 0.60;          // from here on the pixel leans fully to 
 uniform float own_hue_max = 0.45;      // how far that lean goes
 uniform float deep_lift = 0.40;       // the deep step leans toward the shade step: dark, never near black
 uniform float detail_strength = 0.6;   // how much of the surface's own shading survives inside a step
+// Tilt-shift (trial): blur by screen height away from a sharp band, BEFORE the wash and pixel step, so far and near ground soften.
+// tilt_blur_px = 0: off. Units are never blurred.
+uniform float tilt_blur_px = 0.0;
+uniform float tilt_center = 0.52;      // screen y of the sharp band (0 top, 1 bottom)
+uniform float tilt_half = 0.16;        // half the band's height
+uniform float tilt_falloff = 0.30;     // past the band until full blur
 
 const int RAMP_COUNT = 8;
 const vec3 RAMPS[40] = vec3[40](
@@ -57,6 +74,24 @@ const vec3 POP = vec3(0.965, 0.961, 0.863);     // #f6f5dc
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
 // 4x4 crosshatch: one diagonal fills first, then the other, then the gaps.
+// The render at `uv`, blurred by `amount` (0..1) of tilt_blur_px: a 3x3 Gaussian-ish kernel at a wide step, as the old tilt-shift.
+vec3 tilt_sample(sampler2D tex, vec2 uv, vec2 texel, float amount) {
+	if (amount < 0.02) {
+		return textureLod(tex, uv, 0.0).rgb;
+	}
+	vec2 s = texel * tilt_blur_px * amount;
+	vec3 sum = textureLod(tex, uv, 0.0).rgb * 4.0;
+	sum += textureLod(tex, uv + vec2(s.x, 0.0), 0.0).rgb * 2.0;
+	sum += textureLod(tex, uv - vec2(s.x, 0.0), 0.0).rgb * 2.0;
+	sum += textureLod(tex, uv + vec2(0.0, s.y), 0.0).rgb * 2.0;
+	sum += textureLod(tex, uv - vec2(0.0, s.y), 0.0).rgb * 2.0;
+	sum += textureLod(tex, uv + s, 0.0).rgb;
+	sum += textureLod(tex, uv - s, 0.0).rgb;
+	sum += textureLod(tex, uv + vec2(s.x, -s.y), 0.0).rgb;
+	sum += textureLod(tex, uv + vec2(-s.x, s.y), 0.0).rgb;
+	return sum / 16.0;
+}
+
 const float HATCH[16] = float[16](
 	 0.0, 10.0, 14.0,  4.0,
 	11.0,  2.0,  6.0, 15.0,
@@ -64,6 +99,9 @@ const float HATCH[16] = float[16](
 	 5.0,  8.0,  9.0,  1.0);
 
 vec3 wash(vec3 c, vec2 cell_id) {
+	if (!palette_on) {
+		return c;
+	}
 	if (distance(c, INK) < 0.035) {
 		return INK;
 	}
@@ -71,7 +109,7 @@ vec3 wash(vec3 c, vec2 cell_id) {
 		return PAPER;   // the backdrop
 	}
 	float l = max(dot(c, LUMA), 0.02);
-	if (l > 0.955) {
+	if (paper_on && l > 0.955) {
 		return POP;
 	}
 	vec2 hue = vec2(c.r, c.b) / max(c.g, 0.02);
@@ -94,7 +132,7 @@ vec3 wash(vec3 c, vec2 cell_id) {
 		ivec2 p = ivec2(mod(cell_id, 4.0));
 		rel += ((HATCH[p.y * 4 + p.x] + 0.5) / 16.0 - 0.5) * 2.0 * hatch_width;
 		// Past paper_luma it is paper whatever the hue picked: the road's pale yellow is close to foliage, and no leaf is this bright.
-		value_step = rel >= PAPER_ABOVE[ramp] || l > paper_luma ? 5 : (rel < base_below ? 2 : (rel < light_below ? 3 : 4));
+		value_step = paper_on && (rel >= PAPER_ABOVE[ramp] || l > paper_luma) ? 5 : (rel < base_below ? 2 : (rel < light_below ? 3 : 4));
 	}
 	vec3 step_col;
 	if (value_step == 5) {
@@ -113,20 +151,41 @@ vec3 wash(vec3 c, vec2 cell_id) {
 	return mix(step_col, clamp(own, 0.0, 1.0), own_hue_max * smoothstep(hue_near, hue_far, best));
 }
 
+// A figurine's pixel: its brightness snapped to steps, crosshatched only near a step's edge as the wash does, its own hue kept.
+vec3 figure_wash(vec3 c, vec2 cell_id) {
+	if (distance(c, INK) < 0.035) {
+		return INK;   // its outline: solid, not stepped or crosshatched
+	}
+	float l = max(dot(c, LUMA), 0.02);
+	ivec2 p = ivec2(mod(cell_id, 4.0));
+	float hatch = (HATCH[p.y * 4 + p.x] + 0.5) / 16.0 - 0.5;
+	float s = floor(l / figure_step + 0.5 + hatch * 2.0 * figure_band) * figure_step;
+	vec3 col = clamp(c / l * max(s, figure_step * 0.5), 0.0, 1.0);
+	return mix(vec3(dot(col, LUMA)), col, unit_saturation);
+}
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	float cell = max(floor(res.y / virtual_height + 0.5), 1.0);
-	vec2 cell_id = floor(FRAGCOORD.xy / cell);
+	vec2 px = SCREEN_UV * res + snap_shift * cell;   // the slide: this screen pixel shows the snapped picture this far over
+	vec2 suv = px / res;
+	vec2 cell_id = floor(px / cell);
 	vec2 uv = (cell_id + 0.5) * cell / res;
+	vec2 world_cell = cell_id + cam_cell;
 	vec3 col;
-	if (use_unit_mask && (textureLod(unit_mask, SCREEN_UV, 0.0).r > 0.5 || textureLod(unit_mask, uv, 0.0).r > 0.5)) {
-		col = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;   // a unit, or a cell whose sample would leak a unit's colour around it
+	vec3 cell_mask = use_unit_mask ? textureLod(unit_mask, uv, 0.0).rgb : vec3(0.0);
+	if (cell_mask.r > 0.5 && cell_mask.g < 0.5) {
+		col = figure_wash(textureLod(screen_tex, uv, 0.0).rgb, world_cell);   // a red mask: a figurine, at the wash's pixel size
+	} else if (use_unit_mask && (textureLod(unit_mask, suv, 0.0).g > 0.5 && textureLod(unit_mask, suv, 0.0).r > 0.5
+			|| cell_mask.r > 0.5 && cell_mask.g > 0.5)) {   // white only: raw pixels beside a figurine showed as a lime fringe
+		col = textureLod(screen_tex, suv, 0.0).rgb;   // a unit, or a cell whose sample would leak a unit's colour around it
 		col = mix(vec3(dot(col, LUMA)), col, unit_saturation);
 	} else {
-		col = wash(textureLod(screen_tex, uv, 0.0).rgb, cell_id);
+		float tilt = tilt_blur_px > 0.0 ? smoothstep(0.0, tilt_falloff, max(abs(SCREEN_UV.y - tilt_center) - tilt_half, 0.0)) : 0.0;
+		col = wash(tilt_sample(screen_tex, uv, SCREEN_PIXEL_SIZE, tilt), world_cell);
 	}
 	if (debug_mask) {
-		col = vec3(textureLod(unit_mask, SCREEN_UV, 0.0).r);
+		col = vec3(textureLod(unit_mask, suv, 0.0).r);
 	}
 	COLOR = vec4(col, 1.0);
 }

@@ -10,6 +10,8 @@ const HOLD := 0.75
 const RISE_TIME := 0.14
 const TYPE_CPS := 110.0
 const TOP_GAP := 6.0
+## Where it drops to: just under the turn order, centred at the top (owner, 2026-11-18). BattleUI sets it.
+var top_y := TOP_GAP
 
 var _label: Label
 var _tween: Tween = null
@@ -37,7 +39,7 @@ func announce(text: String, color: Color) -> void:
 	position = Vector2(roundf((get_viewport_rect().size.x - size.x) * 0.5), hidden_y)
 	_tween = create_tween()
 	_tween.set_ignore_time_scale(true)
-	_tween.tween_property(self, "position:y", TOP_GAP, DROP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "position:y", top_y, DROP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.parallel().tween_property(_label, "visible_ratio", 1.0, float(text.length()) / TYPE_CPS)
 	_tween.tween_interval(HOLD)
 	_tween.tween_property(self, "position:y", hidden_y, RISE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)

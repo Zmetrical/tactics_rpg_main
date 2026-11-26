@@ -16,6 +16,9 @@ signal lock_mode_changed(lock_on_unit: bool)
 ## The player pressed WIND: Overwound Spring's wind-up on (true) or off.
 signal wind_changed(on: bool)
 
+const EffectChip = preload("res://ui/hud/effect_chip.gd")
+## Where the effect chips go: the hotbar's strip on top of the tab (BattleUI sets it). Null: no chips.
+var chip_strip: HBoxContainer = null
 @onready var _title: Label = %FcTitle
 @onready var _hit: Label = %FcHit
 @onready var _dmg: Label = %FcDmg
@@ -37,8 +40,9 @@ var _advantage: Label
 var _disadvantage: Label
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS   # hover shows the full roll (tooltip_text)
 	visible = false
+	_build_rows()
 	_advantage = _edge_label(Palette.ACCENT)
 	_disadvantage = _edge_label(Palette.HP_RED)
 	var group := ButtonGroup.new()   # exactly one of TILE / UNIT is always down
@@ -83,10 +87,9 @@ func show_forecast(fc: Dictionary) -> void:
 	# Ability selected, no target yet ("aim"): the small box with the damage range, the prompt and (charged casts) the
 	# TILE / UNIT choice. Target picked: the log-sized box with one number per row (chance, crit, damage), nothing else.
 	var aim := bool(fc.get("aim", false))
-	custom_minimum_size = Vector2(460, 0) if aim else Vector2(702, 136)
 	_hit.visible = not aim
 	_dmg.visible = not aim and not bool(fc.get("no_damage", false))   # the hover box is just the name and the prompt; an item's active says what it does in the foot
-	_title_sep.visible = not aim   # line between the action name and its numbers
+	_title_sep.visible = false   # two columns: no rule between the name and its numbers
 	_crit.visible = not aim
 	_hp.visible = false   # the target panel already shows the target's HP
 	_hit.text = String(fc.get("chance_text", ""))
@@ -94,43 +97,101 @@ func show_forecast(fc: Dictionary) -> void:
 	_dmg.text = "DMG %d" % int(fc["dmg_min"]) if int(fc["dmg_min"]) == int(fc["dmg_max"]) else "DMG %d-%d" % [int(fc["dmg_min"]), int(fc["dmg_max"])]
 	var lockable := bool(fc.get("lockable", false))
 	_lock_row.visible = lockable and aim
-	# Aiming: the prompt. Target picked: why the numbers are what they are (Rules.explain) and any warning.
-	# Advantage and Disadvantage get their own colour, a line per source, above everything else that moved the numbers.
-	var foot: Array[String] = []
-	var up: Array[String] = []
-	var down: Array[String] = []
+	# Three one-line rows (owner, 2026-11-17): the action, the roll, the damage. Aiming, no target yet: the action and the
+	# prompt. Everything that moved the numbers is an effect chip on top of the tab, its full text on hover.
+	var lines: Array[String] = []
 	for line in String(fc["foot"]).split("\n", false):
-		if line.begins_with("Advantage: "):
-			up.append("\u25b2 " + line)
-		elif line.begins_with("Disadvantage: "):
-			down.append("\u25bc " + line)
-		else:
-			foot.append(line)
-	if not up.is_empty() and not down.is_empty():
-		foot.push_front("They cancel out")
-	_advantage.text = "\n".join(up)
-	_advantage.visible = not up.is_empty()
-	_disadvantage.text = "\n".join(down)
-	_disadvantage.visible = not down.is_empty()
+		lines.append(line)
+	# One line, as a rule (owner, 2026-11-17): the action, the chance, the damage. The full roll is on hover.
+	var chance := ""
+	var pct := RegEx.create_from_string("\\d+%").search(_hit.text)
+	if pct != null:
+		chance = pct.get_string()
+	var one := [title]
+	if aim:
+		if lines.size() > 0:
+			one.append(String(lines[0]).to_upper())   # the prompt
+		lines = []
+	else:
+		if chance != "":
+			one.append(chance)
+		if _dmg.visible:
+			one.append(_dmg.text)
+	_title.text = "   ".join(one)
+	tooltip_text = "\n".join([title, _hit.text, _dmg.text]) if not aim else title
+	_hit.visible = false
+	_dmg.visible = false
+	var has_up := lines.any(func(l: String) -> bool: return l.begins_with("Advantage: "))
+	var has_down := lines.any(func(l: String) -> bool: return l.begins_with("Disadvantage: "))
+	if has_up and has_down:
+		lines.push_front("They cancel out")
+	lines.sort_custom(func(a: String, b: String) -> bool: return _chip_rank(a) < _chip_rank(b))
 	if int(fc["extra_targets"]) > 0:
-		foot.append("+%d MORE" % int(fc["extra_targets"]))
-	_foot.text = "\n".join(foot)
-	_foot.visible = _foot.text != ""
-	_sep.visible = _foot.visible or _advantage.visible or _disadvantage.visible   # line between the numbers and what moved them
+		lines.append("+%d more targets" % int(fc["extra_targets"]))
+	# Chips only for what matters to this attack; the rest goes on the line's hover, under the roll.
+	var chips: Array[String] = []
+	var rest: Array[String] = []
+	for line in lines:
+		(chips if EffectChip.important(line) else rest).append(line)
+	_set_chips(chips)
+	if not rest.is_empty():
+		tooltip_text += "\n" + "\n".join(rest)
+	_advantage.visible = false
+	_disadvantage.visible = false
+	_foot.visible = false
+	_sep.visible = false
 	visible = true
 
 func _edge_label(color: Color) -> Label:
 	var l := Label.new()
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", color)
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.visible = false
-	_sep.get_parent().add_child(l)
-	_sep.get_parent().move_child(l, _foot.get_index())
+	_foot.get_parent().add_child(l)
+	_foot.get_parent().move_child(l, _foot.get_index())
 	return l
+
+## Three one-line rows in the tab: the action, the roll, the damage. No wrapping, so nothing clips vertically; a row too
+## long ends in dots. The separators and the reason lines give way to the effect chips.
+func _build_rows() -> void:
+	var rows: VBoxContainer = _title.get_parent()
+	rows.add_theme_constant_override("separation", 1)   # 17 px labels + 1: the tab's 18 px pitch (Hotbar.TAB_LINE_H)
+	var numbers: VBoxContainer = _hit.get_parent()
+	numbers.add_theme_constant_override("separation", 1)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT   # like the log line: the tab reads the same either way
+	for l: Label in [_title, _hit, _dmg]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title_sep.visible = false
+	_sep.visible = false
+
+## The line (tests): one label, the tab's one line.
+func row_labels() -> Array:
+	return [_title]
+
+## Advantage first, then Disadvantage, then the rest in their order.
+func _chip_rank(line: String) -> int:
+	if line.begins_with("Advantage: "):
+		return 0
+	if line.begins_with("Disadvantage: "):
+		return 1
+	return 2
+
+func _set_chips(lines: Array[String]) -> void:
+	if chip_strip == null:
+		return
+	for c in chip_strip.get_children():
+		chip_strip.remove_child(c)
+		c.queue_free()
+	for line in lines:
+		chip_strip.add_child(EffectChip.make(line))
 
 func hide_forecast() -> void:
 	visible = false
 	_last = {}
+	_set_chips([])
 
 func _refresh_lock() -> void:
 	_lock_tile.set_pressed_no_signal(not _lock_on_unit)

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://ui/hud/stat_bar.gd" id="5_bar"]
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_skew"]
 shader = ExtResource("3_shader")
-shader_parameter/panel_size = Vector2(320, 128)
+shader_parameter/panel_size = Vector2(320, 136)
 shader_parameter/lift = 16.0
 shader_parameter/taper = 0.16
 shader_parameter/far_is_right = true
@@ -27,7 +27,7 @@ unique_name_in_owner = true
 transparent_bg = true
 gui_disable_input = true
 canvas_item_default_texture_filter = 0
-size = Vector2i(320, 128)
+size = Vector2i(320, 136)
 render_target_update_mode = 3
 [node name="Flat" type="PanelContainer" parent="Viewport"]
 unique_name_in_owner = true
@@ -74,10 +74,10 @@ mouse_filter = 2
 script = ExtResource("5_bar")
 caption = "AR"
 plate = true
-bar_height = 8.0
+bar_height = 18.0
 numbers_width = 64.0
-numbers_on_pips = true
-pip_gap = 8.0
+numbers_inside = true
+pip_gap = 2.0
 [node name="BarrierBar" type="Control" parent="Viewport/Flat/Info"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -85,10 +85,10 @@ mouse_filter = 2
 script = ExtResource("5_bar")
 caption = "BR"
 plate = true
-bar_height = 8.0
+bar_height = 18.0
 numbers_width = 64.0
-numbers_on_pips = true
-pip_gap = 8.0
+numbers_inside = true
+pip_gap = 2.0
 [node name="TeamTag" type="Label" parent="Viewport/Flat/Info"]
 unique_name_in_owner = true
 visible = false

@@ -33,6 +33,10 @@ The Quakebreaker: the caster-breaker. Quakes that tear the ground and build Frac
 
 **The Tremor school (owner, 2026-11-12):** mid range, heavy cooldowns, friendly fire and tick sequences. A magic class (WIS) whose damage is physical: Physical Armor takes it, but its hits build Fracture, not Armor Shred. A tick-sequence hit is telegraphed and lands with no roll: step out of it to dodge. Tremor cooldowns sit at 3 to 4 and are exempt from the catalog's 2.0 average (they keep their own, about 3).
 
+## Additions (owner, 2026-11-15)
+
+**Built 2026-11-15:** Fault Field, Thump and Drag Fault, to the owner's numbers (`docs/decisions/combat/2026-11-15-tremor-additions.md`, `docs/combat/skill_list.md`). Full list of this batch.
+
 ## Rework (owner, 2026-11-12): the skills that replace the list above
 
 **The Quakebreaker:** mid range, big areas that hit every unit on their tiles, heavy cooldowns, waves and tick sequences, and Instants that fire off its own waves. Ground and sand-time. The owner's list is the full list; the numbers are Claude's proposal, for the owner's check. A tier raises one number (+1 Energy a tier). A **wave** is any of the Quakebreaker's tick-sequence hits.

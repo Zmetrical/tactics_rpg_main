@@ -4,6 +4,56 @@ Ideas gathered with the owner on 2026-11-09: Claude's 60 proposals from `docs/pr
 
 The Thornweaver: the catcher. It roots one enemy in vines and holds it for the party, with brambles and thorns. Unlike the Earthshaper, it grabs the unit itself.
 
+## Rework (owner, 2026-11-15): the catcher, with Seeds, Sap and swallowing
+
+**Built 2026-11-15** to the proposal below, which the owner approved (`docs/decisions/combat/2026-11-15-verdant-rework.md`). The owner replaced the kit on 2026-11-15. The owner gave the numbers of the full rows; the numbers of the one-line ideas and the readings are Claude's proposal, for the owner's check.
+
+**Identity (owner):** the catcher. Mid range (4-5), small and linear areas (a 2x2 patch, a 4-tile line), tiles plus grabbing the unit, cooldowns 2-3, friendly fire (brambles and bursts catch both sides), delayed ticks (6-10), WIS magic with small damage and strong control. The Earthshaper owns first-enemy hits and the Tidecaller linear areas, so most of its skills work on tiles or grab the unit; Spore Burst is the one exception.
+
+**Owner's answers of 2026-11-15:** the one-line ideas that read as variants become rules of their parent (Vine Reel in Reaching Vine, Double Leash in Leash, Acid Pitcher in Pitcher Bloom); Mass Sprout, Rescue Vine, Bramble Bloom, Overgrowth and Parasite Seed are skills of their own. Thorn Touch, Mor's personal skill, is replaced. The War Priest uses Grasping Roots in place of Snag.
+
+**Kept, unchanged:** Hedge Line, Bramble Patch, Grasping Roots, Creeping Vines, Vine Lasso, Lash Back, Snare, Disarm, Vine Link, and Thorn Burst, which Mirror Thorn names. **Cut:** Barbed Hold, Pull Together, Grapple, Briar Ward, Hold for the Party, Snag, Barbs, Thorn Harvest (Harvest replaces it), Strangling Growth, Untangle and Thorn Touch.
+
+### Words used below
+
+- **A Seed** (Sow Seed): a 1 HP object on a free tile, 30 ticks; anyone can walk over it; at most 3 of yours.
+- **Sap** (Sap Blob): a blob left on a unit's tile that bursts later.
+- **Swallowed** (Pitcher Bloom): off the board, in the pitcher; it takes damage and loses its turns until spat out.
+
+### New skills, the full list
+
+The owner's numbers where the owner gave them. Magic, WIS, a DEX save unless noted. A tier raises one number, +1 Energy a tier.
+
+| Skill | Category | Rank | AP | Energy | Cooldown | Range | Base | Tiers raise |
+|---|---|---|---|---|---|---|---|---|
+| Pitcher Bloom | Grab | 2 | 2 | 2 / 3 / 4 | 4 | 1 | Swallow an adjacent Restrained I enemy (spending it): it leaves the board, takes 1d4 at each of its turns and loses them, +1 for each Fracture it carried when swallowed (Acid Pitcher). Use again (1 AP) to spit it onto a free tile within 3. A boss is spat out after 1 turn | Spit range 3 / 4 / 5 |
+| Leash | Stack payoff, Denial | 2 | 1 | 1 / 2 / 3 | 2 | 3 | Link to an enemy within 3. At the end of its next turn, if it is still within 3, the tether snaps and spends every Fracture: Snared I at 1-2, II at 3-4, III at 5. If it walks out, nothing. Two Leashes on one enemy (yours or an ally Thornweaver's) snap together for Snared III (Double Leash) | Link range 3 / 4 / 5 |
+| Mirror Thorn | Buff | 2 | 1 | 1 / 2 / 3 | 2 | 4 | Link to an ally until your next turn: your next Hedge Line, Thorn Burst or Bramble Patch also lands from that ally's tile, same offset and direction, at half damage, for 1 AP more | Link range 4 / 5 / 6 |
+| Sow Seed | Seed | 1 | 1 | 0 / 1 / 2 | 1 | 4 | A Seed on a free tile, 30 ticks, at most 3 | Ticks 30 / 40 / 50 |
+| Sprout | Seed, Instant | 2 | 1 | 1 / 2 / 3 | 2 | 3 | When an enemy takes damage from you, or is pushed or pulled, each of your Seeds within 3 of it blooms and beams 1d4 at it 2 ticks later, no roll; the Seeds wither | Damage 1d4 / 1d6 / 1d8 |
+| Mass Sprout | Seed | 1 | 1 | 1 / 2 / 3 | 1 | Your Seeds | Every Seed of yours blooms at once: 2 to every enemy within 1 of it, no roll; the Seeds wither | Damage 2 / 3 / 4 |
+| Taproot | Tick, Displacement | 2 | 2 | 1 / 2 / 3 | 2 | 4 | Mark an enemy's tile, a circle of radius 2, 8 ticks. When the time ends, or the moment it steps outside, it is yanked back to the mark and takes 1d6 | Damage 1d6 / 1d8 / 1d10 |
+| Sap Blob | Spell, Tick | 2 | 2 | 1 / 2 / 3 | 2 | 3 | 1d4 to a unit. Sap stays on its tile and bursts at +6 ticks: 1d8 to every unit within 1, allies too; each enemy hit has its walk end. If you step on the Sap first, it bursts at once, this cooldown resets, and you restore 1d4 HP if it hit an enemy | Burst 1d8 / 1d10 / 1d12 |
+| Reaching Vine | Spell, Line | 2 | 2 | 1 / 2 / 3 | 2 | A line of 4 | 1d6 to each enemy on it; their walks end. If it crosses your Sap, you charge to the Sap along it, dragging the enemies on it with you. If not, you are reeled to the tile beside the farthest enemy it hit (Vine Reel) | Damage 1d6 / 1d8 / 1d10 |
+| Spore Burst | Spell | 1 | 2 | 1 / 2 / 3 | 2 | A line, 5 | Flies down a line and bursts on the first unit: 1d6 to it and every unit next to it, allies too. Enemies hit have their walks end; it clears smoke and Obscured I from them | Damage 1d6 / 1d8 / 1d10 |
+| Rescue Vine | Displacement | 1 | 1 | 1 / 2 / 3 | 2 | 5 | An ally is pulled 3 tiles toward you, with no opportunity attacks | Tiles 3 / 4 / 5 |
+| Bramble Bloom | Bound | 1 | 1 | 1 / 2 / 3 | 2 | Your brambles | A tile of your brambles flowers for the rest of the channel: a unit that ends its turn on it takes 1d4, both sides | Damage 1d4 / 1d6 / 1d8 |
+| Overgrowth | Bound | 2 | 1 | 1 / 2 / 3 | 2 | Your brambles | All your brambles spread 1 tile in every direction, onto open tiles | Spread 1 / 1 / 2, and the new tiles last 10 / 20 / 20 ticks more |
+| Parasite Seed | Spell | 2 | 1 | 1 / 2 / 3 | 2 | 4 | Attach a Seed to an enemy until the end of its next turn: the first time it takes damage, the Seed blooms for 1d6 more, no roll | Damage 1d6 / 1d8 / 1d10 |
+| Burrow Step | Mobility | 1 | 1 | 1 / 2 / 3 | 2 | 6 | Swap places with one of your Seeds, with no opportunity attacks | Range 6 / 8 / 10 |
+| Harvest | Bound | 2 | 2 | 1 / 2 / 3 | 4 | A line of 4 | Every bramble tile and Seed of yours on the line is used up: each deals 1d6 to the units next to it; your Bound cooldowns reset | Damage 1d6 / 1d8 / 1d10 |
+
+**Mor's personal skill: Seed Spit** (replaces Thorn Touch): 1d4 to a unit within 5, and a Seed drops on the nearest free tile beside it (one of your 3).
+
+### Claude's readings, for the check
+
+- **Swallowed units** keep their place in the turn order but lose each turn, and take the pitcher's damage then. Nothing can target them. If the Thornweaver falls, the pitcher spits them out on the nearest free tile.
+- **Seeds** are objects, not ground: anything can walk over them, a hit on the tile breaks them.
+- **Mirror Thorn's echo** lands from the ally's tile with the same offset from it as from you, before the original's channel starts.
+- **Reaching Vine's line** runs straight from you toward the aim.
+
+## Before the rework
+
 **How it plays:** it channels brambles (a surface that gives Restrained I to units standing in it, both sides), pulls enemies into them, and grabs and strikes from them with Bound skills. Its payoffs hold one enemy harder (Snared), take its weapon away (Disarm), or tie two together (Vine Link). Fire burns through brambles: the Pyromancer, on either side, is its weakness.
 
 20 ideas, the full list.

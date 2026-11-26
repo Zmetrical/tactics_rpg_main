@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Settings: the volume sliders and the window, owned by the Sound autoload so they open on every screen (F10, or the title's and pause menu's
+## Settings: the volume sliders, the window and the camera lens, owned by the Sound autoload so they open on every screen (F10, or the title's and pause menu's
 ## Settings button).
 
 const GameSettings = preload("res://scripts/run/game_settings.gd")
@@ -47,6 +47,12 @@ func setup(sound: Node) -> void:
 		GameSettings.toggle_fullscreen()
 		window.text = GameSettings.window_label())
 	box.add_child(window)
+	var lens := Button.new()
+	lens.text = GameSettings.camera_label()
+	lens.pressed.connect(func() -> void:
+		GameSettings.toggle_camera()
+		lens.text = GameSettings.camera_label())
+	box.add_child(lens)
 	var close := Button.new()
 	close.text = "Close"
 	close.pressed.connect(hide)

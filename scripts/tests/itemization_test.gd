@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/itemization_test.gd  Expect FAILS 0.
 ## Item model and equipment slots (docs/inventory/itemization.md). Pure logic, never touches the run save.
+const HotbarSlot = preload("res://ui/hud/hotbar_slot.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const Equipment = preload("res://scripts/inventory/equipment.gd")
@@ -146,7 +147,7 @@ func _test_battle_slots() -> void:
 	plates_8.ability = active
 	var str_item := _stat_item(Ability.Stat.STR, 1)
 	var base_str := u.mods[Ability.Stat.STR]
-	_check("Mail baseline", u.max_physical_armor == 8 and u.max_magic_barrier == 3)
+	_check("Mail baseline", u.physical_armor == 8 and u.magic_barrier == 3)
 	u.ap = 0.0
 	_check("no AP, no swap", not battle.swap_weapons(u))
 	_check("refused swap changes nothing", u.equipment.get_item(Equipment.Slot.PRIMARY) == sword)
@@ -154,12 +155,11 @@ func _test_battle_slots() -> void:
 	_check("swap costs 1 AP", battle.swap_weapons(u) and is_equal_approx(u.ap, 3.0))
 	_check("empty primary after swap is allowed", u.equipment.get_item(Equipment.Slot.PRIMARY) == null)
 	u.equipment.try_equip(plates_8, Equipment.Slot.MAIN_1)
-	u.physical_armor = u.max_physical_armor
-	_check("plates raise the ceiling", u.max_physical_armor == 16)
+	_check("plates add their Armor", u.physical_armor == 16)
 	_check("moving out costs 1 AP", battle.move_item(u, Equipment.Slot.MAIN_1, Equipment.Slot.BACK_1) and is_equal_approx(u.ap, 2.0))
-	_check("ceiling drops and clamps", u.physical_armor == 8)
+	_check("moving out takes it off", u.physical_armor == 8)
 	battle.move_item(u, Equipment.Slot.BACK_1, Equipment.Slot.MAIN_1)
-	_check("moving back never refills", u.physical_armor == 8 and u.max_physical_armor == 16)
+	_check("moving back puts it on", u.physical_armor == 16)
 	_check("stat item feeds mods", _mod_with(u, str_item, Ability.Stat.STR) == base_str + 1)
 	var twin := _test_unit(&"fighter")
 	twin.spend(active)
@@ -184,22 +184,15 @@ func _test_battle_slots() -> void:
 	var regen := Item.new()
 	regen.item_type = Item.ItemType.MAIN
 	regen.hp_regen = 3
-	regen.armor_regen = 2
-	regen.barrier_regen = 1
 	u.equipment.try_equip(regen, Equipment.Slot.MAIN_4)
 	u.hp = 10
-	u.physical_armor = 5
-	u.magic_barrier = 0
 	u.start_turn()
-	_check("regen at turn start", u.hp == 13 and u.physical_armor == 7 and u.magic_barrier == 1)
-	u.physical_armor = u.max_physical_armor - 1
-	u.start_turn()
-	_check("regen stops at the maximum", u.physical_armor == u.max_physical_armor)
+	_check("regen at turn start", u.hp == 13)
 	var enemy := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i.ZERO)
 	var goblin_data: UnitData = load("res://data/units/goblin.tres")
 	for slot in Equipment.ALL_SLOTS:
 		enemy.equipment.unequip(slot)
-	_check("no class, no baseline", enemy.max_physical_armor == goblin_data.physical_armor and enemy.max_magic_barrier == goblin_data.magic_barrier)
+	_check("no class, no baseline", enemy.physical_armor == goblin_data.physical_armor and enemy.magic_barrier == goblin_data.magic_barrier)
 	var foe := Unit.new(load("res://data/units/goblin.tres"), Unit.Side.ENEMY, Vector2i(1, 0))
 	var probe := Ability.new()
 	probe.accuracy = 50
@@ -317,9 +310,7 @@ func _bare(side: int, cell: Vector2i) -> Unit:
 	u._uncapped_hp = 40
 	u.max_hp = 40
 	u.hp = 40
-	u.max_physical_armor = 10
 	u.physical_armor = 0
-	u.max_magic_barrier = 10
 	u.magic_barrier = 0
 	u.ap = 4.0
 	return u
@@ -518,10 +509,10 @@ func _test_actives() -> void:
 	doer.ap = 6.0
 	var chalk := _give(doer, _active(&"restore_armor", 8))
 	b.use_ability(doer, chalk, doer.cell)
-	_check("restore armor adds its amount", doer.physical_armor == 8)
+	_check("restore armor gives its amount as Armor Up", doer.defense_buff(true) == 8)
 	var ward := _give(doer, _active(&"restore_barrier", 20))
 	b.use_ability(doer, ward, doer.cell)
-	_check("restore barrier stops at the maximum", doer.magic_barrier == 10)
+	_check("restore barrier gives Barrier Up", doer.defense_buff(false) == 20)
 	var vial := _give(doer, _active(&"gain_pip", 1))
 	b.use_ability(doer, vial, doer.cell)
 	_check("gain pip adds own Energy", doer.battery == [doer.energy_type] and not doer.earned_energy)
@@ -626,6 +617,46 @@ func _test_hotbar_clicks() -> void:
 	bar.swap_requested.connect(func() -> void: swaps.append(true))
 	bar.show_data(UnitView.hotbar(u, true))
 	bar.set_mode(bar.Mode.READY, true)
+	# Skill keys (owner, 2026-11-19: Q and E turn the camera, so no skill sits on them): weapon block 1 2 over 3 4, skill
+	# block A S D F G H over Z X C V B N; the danger view moved from V to W. Each cell shows its key.
+	_check("cells show their keys", bar._weapon_slots[0].hotkey == "1" and bar._weapon_slots[3].hotkey == "4" and bar._spell_slots[0].hotkey == "A" and bar._spell_slots[5].hotkey == "H" and bar._spell_slots[6].hotkey == "Z" and bar._spell_slots[11].hotkey == "N")
+	_check("no skill key turns the camera (Q, E) or is the danger view (W)", not (bar.WEAPON_KEYS + bar.SPELL_KEYS).any(func(k: String) -> bool: return k in ["Q", "E", "W"]))
+	var view_src := FileAccess.get_file_as_string("res://scripts/battle/battle_view.gd")   # read, not loaded: it needs RunState
+	_check("the danger view is W", view_src.contains("const DANGER_KEY := KEY_W"))
+	_check("while aiming a tiered spell, 1 2 3 are its tiers before they are weapon keys", view_src.find("_aim_tier_key(event)") >= 0 and view_src.find("_aim_tier_key(event)") < view_src.find("if hud.handle_input(event):"))
+	# Owner, 2026-11-17: the keys sit on a strip above the cells, not inside them, and names keep whole words up to 6 letters.
+	# Owner, 2026-11-17 (screenshot): the key sits inside the cell, in a top band with a separator line, the name below it.
+	var keyed: HotbarSlot = bar._spell_slots[0]
+	_check("a cell's key sits inside its top band", keyed.key_band().position.y == 0.0 and keyed.key_band().size.y <= HotbarSlot.KEY_H + 1 and keyed.hotkey == "A")
+	_check("a separator line splits the key from the name", keyed._key_rule != null and keyed._key_rule.visible and keyed._label.offset_top >= HotbarSlot.KEY_H)
+	_check("names keep whole words", UnitView._short("Corner Flare") == "CORNER
+FLARE" and UnitView._short("Fire Bolt") == "FIRE
+BOLT")
+	_check("a long word is cut to 6", UnitView._short("Lightning Arc") == "LIGHTN
+ARC")
+	var fighter := Unit.new(load("res://data/units/fighter.tres"), Unit.Side.PLAYER, Vector2i.ZERO)
+	fighter.ap = 5.0   # a fresh turn: its actions are affordable
+	bar.show_data(UnitView.hotbar(fighter, true))
+	var first_usable: HotbarSlot = null
+	for s2: HotbarSlot in bar._action_slots:
+		if s2.is_usable():
+			first_usable = s2
+			break
+	_check("a unit has a usable action cell to key", first_usable != null)
+	if first_usable != null:
+		bar.press_hotkey(OS.find_keycode_from_string(first_usable.hotkey))
+		_check("its key picks it, like a click", chosen == [first_usable.key])
+	chosen.clear()
+	var blank: HotbarSlot = null
+	for s2: HotbarSlot in bar._action_slots:
+		if s2.is_blank():
+			blank = s2
+			break
+	_check("a blank cell's key does nothing", blank == null or (not bar.press_hotkey(OS.find_keycode_from_string(blank.hotkey)) and chosen.is_empty()))
+	bar.set_mode(bar.Mode.LOCKED, true)
+	_check("a locked bar ignores keys", not bar.press_hotkey(KEY_1) and chosen.is_empty())
+	bar.set_mode(bar.Mode.READY, true)
+	bar.show_data(UnitView.hotbar(u, true))
 	var draught_id: int = u.abilities.find(u.equipment.get_item(Equipment.Slot.MAIN_1).ability)
 	bar._on_gear_picked(Equipment.Slot.MAIN_1)
 	_check("clicking an active's cell aims it", chosen == [draught_id] and gear.is_empty())
@@ -745,13 +776,13 @@ func _test_passives() -> void:
 	var resist := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
 	var ward := _bare(Unit.Side.PLAYER, Vector2i(2, 1))
 	b = _arena([resist, ward, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
-	_wear(ward, _passive(&"aura_physical_resist", 0.5, 2))
-	_wear(ward, _passive(&"aura_magic_resist", 0.25, 2))
+	_wear(ward, _passive(&"aura_physical_resist", 15, 2))   # 15 points: half
+	_wear(ward, _passive(&"aura_magic_resist", 5, 2))   # 5 points: a quarter
 	resist.take_damage(10, Ability.DamageType.PHYSICAL)
 	_check("physical aura reduces the hit", resist.hp == 35)
 	resist.take_damage(8, Ability.DamageType.MAGICAL)
 	_check("magic aura reduces the hit", resist.hp == 29)
-	ward.physical_resistance = 0.8
+	ward.physical_armor = 1000
 	_check("resistance stays capped", is_equal_approx(resist.resistance(true), 0.5) and is_equal_approx(ward.resistance(true), Tuning.RESISTANCE_MAX))
 
 	var slowed := _bare(Unit.Side.ENEMY, Vector2i(1, 1))
@@ -792,9 +823,9 @@ func _test_passives() -> void:
 	attacker.hp = 20
 	_hit(b, attacker, victim, 10)
 	_check("lifesteal heals 20% of core damage", attacker.hp == 22)
-	victim.physical_armor = 10
+	victim.physical_armor = 1000
 	_hit(b, attacker, victim, 10)
-	_check("lifesteal: nothing through to Core, no heal", attacker.hp == 22)
+	_check("lifesteal: a hit Armor cuts to 1 heals nothing", attacker.hp == 22)
 	var magic_strike := _strike(10)
 	magic_strike.damage_type = Ability.DamageType.MAGICAL
 	Rules.forced_d20 = 15
@@ -840,7 +871,7 @@ func _test_passives() -> void:
 	b.current = tally
 	tally.hp = 30
 	b.use_ability(tally, tally_active, tally.cell)
-	_check("charges spend per charge", tally.hp == 32 and tally.magic_barrier == 2 and ItemEffects.charges(tally) == 0)
+	_check("charges spend per charge", tally.hp == 32 and tally.defense_buff(false) == 2 and ItemEffects.charges(tally) == 0)
 	b.ability_used.emit(caster, skill, tally.cell)
 	ItemEffects.on_battle_start(tally)
 	_check("charges reset each battle", ItemEffects.charges(tally) == 0)
@@ -903,14 +934,15 @@ func _test_passives() -> void:
 	attacker = rows[0]
 	victim = rows[1]
 	b = rows[2]
-	_wear(attacker, _passive(&"resist_down_on_hit", 0.05, 0, 2, 3))
+	_wear(attacker, _passive(&"resist_down_on_hit", 2, 0, 2, 3))
+	var armor0 := victim.resist_points(true)
 	_hit(b, attacker, victim, 1)
-	_check("a hit lowers physical resist 5%", is_equal_approx(victim.resistance(true), -0.05))
+	_check("a hit lowers Armor by 2", victim.resist_points(true) == armor0 - 2)
 	_hit(b, attacker, victim, 1, 5)
-	_check("it stops at 15%", is_equal_approx(victim.resistance(true), -0.15))
+	_check("it stops at -6", victim.resist_points(true) == armor0 - 6)
 	victim.start_turn()
 	victim.start_turn()
-	_check("it wears off after 2 turns", is_equal_approx(victim.resistance(true), 0.0))
+	_check("it wears off after 2 turns", victim.resist_points(true) == armor0)
 
 	rows = _pair()
 	attacker = rows[0]
@@ -1080,8 +1112,8 @@ func _test_ai_items() -> void:
 	_check("the AI restores armor through support scoring", plan3["ability"] == plate)
 	_give(mender, _active(&"heal", 10, 3))
 	wounded.hp = 8
-	wounded.physical_armor = wounded.max_physical_armor
-	mender.physical_armor = mender.max_physical_armor
+	wounded.add_defense_buff(true, 8)
+	mender.add_defense_buff(true, 8)
 	b._run_ai(mender)
 	_check("the AI really uses it: the ally is healed", wounded.hp > 8)
 

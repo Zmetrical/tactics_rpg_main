@@ -40,7 +40,7 @@ func _ready() -> void:
 	RunUi.label(box, "Gear worn")
 	for member in RunState.party:
 		var names: Array[String] = []
-		for slot in Equipment.ARMOR_SLOTS + Equipment.GEAR_SLOTS:
+		for slot in Equipment.MAIN_SLOTS:   # worn items (itemization: the six main slots; the backpack is not worn)
 			var item = member.equipment.get_item(slot)
 			if item != null:
 				names.append(item.display_name)

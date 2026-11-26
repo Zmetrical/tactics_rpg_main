@@ -11,10 +11,11 @@ const FRAME_PX := 6
 const FRAME_SIZE := 26
 const FRAME_CORNER := 12
 ## Side content margin of every box and tab. Shared so tab edges line up with the box below.
-const MARGIN_X := 10.0
+const MARGIN_X := 8.0   # frames pad 8, the HUD's section gap (docs/ui/hud_style_rules.md 2)
+const MARGIN_Y := 8.0
 
 ## The unit panel's frame, with a tighter content margin than the theme's 16 / 12.
-static func frame(margin_x: float = MARGIN_X, margin_y: float = 10.0) -> StyleBoxTexture:
+static func frame(margin_x: float = MARGIN_X, margin_y: float = MARGIN_Y) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = FRAME_TEXTURE
 	sb.texture_margin_left = FRAME_CORNER

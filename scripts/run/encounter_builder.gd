@@ -25,7 +25,7 @@ const BOSS_MAP := "res://scenes/maps/ridge/large/spine.tscn"
 const BOSS_ESCORTS := 3
 ## The warlord's own defence: plate stops weapons, so without a barrier magic alone made the last fight trivial.
 const BOSS_HP_BONUS := 25
-const BOSS_BARRIER := 55
+const BOSS_BARRIER := 6   # Barrier points: 29% off magic
 
 ## Enemy stats grow per layer of depth.
 const HP_PER_LAYER := 0.10
@@ -124,8 +124,7 @@ static func scale_enemy(u: Unit, enemy_scale: Dictionary) -> void:
 		u.stun_resist = true
 		u.max_hp += BOSS_HP_BONUS
 		u.hp = u.max_hp
-		u.max_magic_barrier += BOSS_BARRIER
-		u.magic_barrier = u.max_magic_barrier
+		u.magic_barrier += BOSS_BARRIER
 		# The Abyss (board spec 11.3): after ABYSS_START_ROUND the boss grows each round.
 		var ab: float = float(enemy_scale.get("abyss", 0.0))
 		if ab > 0.0:

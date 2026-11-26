@@ -9,11 +9,15 @@ extends Node3D
 ## Sandbox: the picked skill's whole archetype on the real battle view, aimed anywhere, at dummies that stand still: one caster, one ally, three
 ## enemies. Free mode (on) refills AP, Energy, cooldowns and the dummies' HP at each of the caster's turns (docs/decisions/combat/2026-11-12-combat-preview-sandbox.md).
 ## Full fight: pick a party and enemies, and play the real BattleView with its whole HUD, turn order and enemy AI. The AI can play your party, to watch.
+## Tempest (the Thunderer): each skill's board is laid for it, so picking one shows its shape: the fork's fan with units in it, the chain's jumps numbered,
+## Bridge's line, Carom's bounce, the drawn path of Trident and Winding Bolt, Rebound's exit, Eyewall's ring, Picket Line's allies (docs/decisions/combat/2026-11-15-thunderer-rework.md).
 ## The attacker is the class that suits the ability's stat. A skill keeps the weapon picked last if it can use it, else takes the first it can.
-## Debug: COMBAT_PREVIEW_PICK=<part of a name> opens that entry, COMBAT_PREVIEW_SHOT=<path> uses it once and saves a picture, COMBAT_PREVIEW_TEST=1 uses every entry and prints the count,
+## Debug: COMBAT_PREVIEW_PICK=<part of a name> opens that entry, COMBAT_PREVIEW_SHOT=<path> uses it once and saves a picture
+## (COMBAT_PREVIEW_FRAMES=<n> also saves n frames 0.1 s apart while it plays), COMBAT_PREVIEW_TEST=1 uses every entry and prints the count, COMBAT_PREVIEW_USE=1 uses the picked one and prints its log,
 ## COMBAT_PREVIEW_FIGHT=<path> runs a full fight with the AI on both sides and saves pictures of the attack preview and the roll,
-## COMBAT_PREVIEW_SANDBOX=1 opens the Sandbox on the picked skill, uses it once on the tile it would aim at, and prints what happened.
+## COMBAT_PREVIEW_SANDBOX=1 opens the Sandbox on the picked skill, uses it once on the tile it would aim at, and prints what happened; a value ending in .png also saves a picture of the board once it has played.
 ## COMBAT_PREVIEW_HINTS=<path> stands a Fighter beside an enemy and saves what hovering a tile and aiming at it look like. COMBAT_PREVIEW_WEAPON=<item file> arms it first.
+const AttackForecast = preload("res://ui/hud/attack_forecast.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
 const AbilityText = preload("res://ui/shared/ability_text.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
@@ -37,6 +41,9 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 const SkillDef = preload("res://scripts/skills/skill_def.gd")
 const Weapons = preload("res://scripts/battle/weapons.gd")
+const SpellGeo = preload("res://scripts/spells/spell_geometry.gd")
+const PreviewScenes = preload("res://scripts/tools/preview_scenes.gd")
+const Icons = preload("res://ui/shared/icons.gd")
 
 const ITEMS := "res://data/items"
 const THEME := "res://ui/theme/tactics_theme.tres"
@@ -54,7 +61,7 @@ const MAX_OF_ONE := 3
 ## Same shape as SETUP, for the full fight.
 const FIGHT_SETUP := [
 	["level", "Party level", ["1", "4", "7"]],
-	["terrain", "Terrain", ["Flat", "Hills", "Oil and water"]],
+	["terrain", "Scene", ["Flat", "Hills", "Oil and water"]],   # then every scene (PreviewScenes), in a drop-down
 	["pilot", "Your party is played by", ["You", "The AI"]],
 	["die_fight", "Force the die", ["Random", "20 crit", "1 miss"]],
 ]
@@ -63,7 +70,7 @@ const MAP := Vector2i(11, 7)
 const TARGET_CELL := Vector2i(6, 3)
 const MAX_GAP := 5          # how far back a long reach stands, so both ends stay in frame
 const TOUGH_HP := 500       # Target HP "Tough": lives through any hit, so its statuses can be read
-const GUARD_POINTS := 10    # Target guard: the pool the choice fills
+const GUARD_POINTS := 10    # Target guard: the Armor or Barrier points the choice gives
 const LOG_LINES := 12
 const ATTACKER_BY_STAT := {Ability.Stat.INT: "mage", Ability.Stat.WIS: "acolyte", Ability.Stat.DEX: "ranger"}
 
@@ -73,7 +80,7 @@ const SETUP := [
 	["hp", "Target HP", ["Full", "Under half", "Tough"]],
 	["guard", "Target guard", ["None", "Armor", "Barrier"]],
 	["stacks", "Shred + Fracture", ["0", "1", "3", "5"]],
-	["status", "Target status", ["None", "Exposed", "Wet"]],
+	["status", "Target status", ["None", "Exposed", "Wet", "Chilled"]],
 	["ground", "Under target", ["None", "Oil", "Fire", "Water", "Ice", "Smoke", "Brambles", "Rubble"]],
 	["side", "Attack from", ["Front", "Behind"]],
 	["height", "Attacker stands", ["Level", "Higher", "Lower"]],	
@@ -83,10 +90,18 @@ const SETUP := [
 	["moved", "Attacker moved", ["No", "Yes"]],
 	["wearer", "Item worn by", ["Attacker", "Target"]],
 	["die", "Force the die", ["Random", "20 crit", "1 miss"]],
+	# The bench's own setup (owner, 2026-11-19): where, who casts, at what level, and at whom. Kept last: rows above are read by
+	# their place (SETUP[0] is the armor row).
+	["scene", "Scene", [PreviewScenes.FLAT]],   # then every scene (PreviewScenes), in a drop-down
+	["caster", "Caster", ["Auto", "Fighter", "Ranger", "Mage", "Acolyte", "Knight", "War priest"]],
+	["caster_level", "Caster level", ["1", "4", "7"]],
+	["target_unit", "Target", ["Orc", "Goblin", "Goblin archer", "Bandit", "Deserter", "Crossbowman", "Hedge mage", "Knight", "War priest", "Orc warlord"]],
+	["extra", "Extra targets", ["0", "1", "2"]],
 ]
 
 ## How the setup rows fold into accordions: title, the SETUP keys it holds. A row no group names lands in the last one, so a new row is never lost.
 const SETUP_GROUPS := [
+	["Setup", ["scene", "caster", "caster_level", "target_unit", "extra"]],
 	["Target", ["armor", "hp", "guard", "stacks", "status", "ground"]],
 	["Positions", ["side", "height", "ally", "foe", "other"]],
 	["Attack", ["moved", "wearer", "die"]],
@@ -164,6 +179,9 @@ var weapon: Item = null
 var gear: Item = null                 # the item picked on the Items tab, worn in Main 1
 var skill: Ability = null
 var choice := {}                      # SETUP key -> the picked choice's text
+var bench_scene := {}                 # the One skill bench's scene (PreviewScenes.load_scene), {} for the flat field
+var bench_offset := Vector2i.ZERO     # where the bench's 11x7 window sits in that scene
+var scene_picks := {}                 # "scene" / "terrain" -> [OptionButton, its labels]
 var groups: Array[Dictionary] = []    # the list's accordion sections, in the order they were first needed
 var group_at := {}                    # section title -> its place in groups
 var tier_heads: Array[Dictionary] = []   # tier labels inside the item accordions and archetype labels inside the skill ones: {label, entries}, shown while an entry under them is
@@ -214,6 +232,13 @@ const SANDBOX_HP := 999
 const SANDBOX_CASTER := Vector2i(3, 5)
 const SANDBOX_ALLY := Vector2i(3, 6)
 const SANDBOX_ENEMIES: Array[Vector2i] = [Vector2i(5, 5), Vector2i(10, 4), Vector2i(8, 7), Vector2i(9, 7)]
+## A leap needs room to be seen (owner, 2026-11-20: "the preview unit is always close to each other"): a leaping strike's dummy
+## stands this far off, and a leap to an ally (Guardian Leap) gets an ally dummy here.
+const SANDBOX_LEAP_ENEMY := Vector2i(7, 5)
+const SANDBOX_LEAP_ALLY := Vector2i(6, 6)
+## A Sandbox in a scene (the Scene choice): the whole scene is the board and the cells above sit this far into it, in the
+## scene's best window for them (PreviewScenes.window). Zero on the flat field.
+var sandbox_at := Vector2i.ZERO
 var fight_turns := 0
 var party_count := {"fighter": 1, "ranger": 1, "mage": 1, "acolyte": 1}
 var enemy_count := {"goblin": 2, "crossbowman": 1, "orc": 1}
@@ -226,19 +251,35 @@ func _ready() -> void:
 	_filter("")
 	if entries.is_empty():
 		return
+	var scene_env := OS.get_environment("COMBAT_PREVIEW_SCENE")   # "River Valley: Battle 1": both modes use that scene
+	if scene_env != "":
+		choice["scene"] = scene_env
+		choice["terrain"] = scene_env
+		_show_scene_choice("scene", scene_env)
+		_show_scene_choice("terrain", scene_env)
 	var pick := OS.get_environment("COMBAT_PREVIEW_PICK").to_lower()
-	var at := entries.find_custom(func(e: Dictionary) -> bool: return pick != "" and String(e["words"]).contains(pick))
+	var at := entries.find_custom(func(e: Dictionary) -> bool: return pick != "" and String(e.get("short", "")).to_lower() == pick)   # an exact name first: "Tether" is not Barbed Tether
+	if at < 0:
+		at = entries.find_custom(func(e: Dictionary) -> bool: return pick != "" and String(e["words"]).contains(pick))
 	show_entry(maxi(at, 0))
 	if OS.get_environment("COMBAT_PREVIEW_SANDBOX") != "":
 		_sandbox_check()
 	elif OS.get_environment("COMBAT_PREVIEW_HINTS") != "":
 		_hint_shots(OS.get_environment("COMBAT_PREVIEW_HINTS"))
+	elif OS.get_environment("COMBAT_PREVIEW_SOAK") != "":
+		_soak()
+	elif OS.get_environment("COMBAT_PREVIEW_CONFIRM") != "":
+		_confirm_shot(OS.get_environment("COMBAT_PREVIEW_CONFIRM"))
 	elif OS.get_environment("COMBAT_PREVIEW_FIGHT") != "":
 		_fight_shots(OS.get_environment("COMBAT_PREVIEW_FIGHT"))
 	elif OS.get_environment("COMBAT_PREVIEW_TEST") != "":
 		_test_all()
+	elif OS.get_environment("COMBAT_PREVIEW_USE") != "":
+		_use_once()
 	elif OS.get_environment("COMBAT_PREVIEW_SHOT") != "":
 		_shot(OS.get_environment("COMBAT_PREVIEW_SHOT"))
+	elif OS.get_environment("COMBAT_PREVIEW_TABS") != "":
+		_tabs_check()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -359,6 +400,14 @@ func _add_entry(e: Dictionary) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.pressed.connect(show_entry.bind(i))
+	if e.has("skill"):   # the skill's glyph beside its name, as on its card (ui/shared/icons.gd), at half size
+		var glyph := Icons.skill_icon(e["skill"])
+		if glyph != null:
+			b.icon = glyph
+			b.add_theme_constant_override("icon_max_width", 20)
+			var tint := Icons.skill_color(e["skill"])
+			for state in ["icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+				b.add_theme_color_override(state, tint)
 	e["kind"] = "gear" if e.has("gear") else ("weapon" if e.has("item") else "skill")
 	var g := _group_index(String(e["group"]))
 	(groups[g]["body"] as Control).add_child(b)
@@ -555,9 +604,19 @@ func _setup_arena() -> void:
 	_force_die(choice["die"])
 	var ab := _action()
 	var gap := clampi(ab.range_tiles, 1, MAX_GAP)
+	if ab.get("tremor_kind") in [&"thump", &"drag_fault"]:
+		gap = 4   # the Fault Field reaches 3 from the caster: its edge stands beside the target, so the hit reaches it
+	if ab.get("leaps") == true and ab.get("heals") != true:
+		gap = 4   # a leaping strike (Pounce): it leaps over the gap to the target, so it starts well back (owner, 2026-11-20)
 	if ab.get("tremor_kind") in [&"boulder", &"slab"]:
 		gap = 4   # they start beside the caster and roll on to the target   # a weapon's shape and minimum range are read by the rules from here on
 	var at := TARGET_CELL - Vector2i(gap, 0)
+	if DUEL_STAND.has(ab.get("duel")):   # a Firebrand shape reaches only so far ahead: stand where the target is on its Sweet Spot
+		at = TARGET_CELL - DUEL_STAND[ab.get("duel")]
+	if THUNDER_STAND.has(ab.get("skill_id")):   # a Thunderer shape that needs another spot to show: a bounce, a drawn path, a chain
+		at = THUNDER_STAND[ab.get("skill_id")]
+	if WIND_STAND.has(ab.get("skill_id")):   # Return Gust: far enough that the target's bolt is a ranged attack
+		at = WIND_STAND[ab.get("skill_id")]
 	var grid := Grid.new()
 	for x in MAP.x:
 		for y in MAP.y:
@@ -566,37 +625,79 @@ func _setup_arena() -> void:
 		grid.set_tile(at, 1)
 	elif choice["height"] == "Lower":
 		grid.set_tile(TARGET_CELL, 1)
-	attacker = _unit(ATTACKER_BY_STAT.get(ab.stat, "fighter"), Unit.Side.PLAYER, at, grid)
+	# A scene: the bench's field is the scene's best window around the tiles it stands on (PreviewScenes.window).
+	var scene_pick := PreviewScenes.find(String(choice.get("scene", PreviewScenes.FLAT)))
+	bench_scene = {}
+	bench_offset = Vector2i.ZERO
+	if scene_pick["path"] != "":
+		var sc := PreviewScenes.load_scene(scene_pick, 2)
+		var must: Array[Vector2i] = [TARGET_CELL, at, TARGET_CELL + Vector2i(0, 1), TARGET_CELL + Vector2i(0, -1)]
+		var o := PreviewScenes.window(sc["grid"], sc["size"], MAP, must) if sc["valid"] else Vector2i(-1, -1)
+		if o.x < 0:
+			_log("Scene: %s has no open 11x7 stretch for the bench, so the flat field." % scene_pick["label"] if sc["valid"] else "Scene: %s" % sc["why"])
+		else:
+			bench_scene = sc
+			bench_offset = o
+			grid = PreviewScenes.cut(sc["grid"], o, MAP)
+			if choice["height"] == "Higher":
+				grid.set_tile(at, grid.height_at(TARGET_CELL) + 1)
+			elif choice["height"] == "Lower":
+				grid.set_tile(TARGET_CELL, grid.height_at(at) + 1)
+	var caster_file: String = ATTACKER_BY_STAT.get(ab.stat, "fighter") if choice.get("caster", "Auto") == "Auto" \
+			else String(choice["caster"]).to_lower().replace(" ", "_")
+	attacker = _caster(caster_file, at, grid)
 	attacker.equipment.limit_label = ""   # any weapon can be tried in any hands
 	attacker.equipment.unequip(Equipment.Slot.PRIMARY)
 	attacker.equipment.unequip(Equipment.Slot.SECONDARY)
 	attacker.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
 	attacker.facing = Vector2i(1, 0)
+	if THUNDER_STAND.has(ab.get("skill_id")):
+		var toward := TARGET_CELL - at
+		attacker.facing = Vector2i(signi(toward.x), 0) if absi(toward.x) >= absi(toward.y) else Vector2i(0, signi(toward.y))
 	attacker.ap = attacker.max_ap
 	attacker.moved = choice["moved"] == "Yes"
-	target = _unit("orc", Unit.Side.ENEMY, TARGET_CELL, grid)
+	target = _unit(_target_file(), Unit.Side.ENEMY, TARGET_CELL, grid)
 	_apply_target_setup()
 	_wear_gear()
 	units = [attacker, target]
+	for k in int(choice.get("extra", "0")):   # more targets: beside the first, then on its other side
+		var cell: Vector2i = TARGET_CELL + ([Vector2i(0, 1), Vector2i(0, -1)][k] as Vector2i)
+		if grid.is_walkable(cell):
+			units.append(_unit(_target_file(), Unit.Side.ENEMY, cell, grid))
 	if choice["other"] != "None":
-		units.append(_unit("goblin", Unit.Side.ENEMY, TARGET_CELL + (Vector2i(1, 0) if choice["other"] == "Behind target" else Vector2i(0, 1)), grid))
-	if choice["ally"] == "Yes" or _is_support(ab):
-		var ally := _unit("fighter", Unit.Side.PLAYER, at + Vector2i(0, 1), grid)
+		var other_cell := TARGET_CELL + (Vector2i(1, 0) if choice["other"] == "Behind target" else Vector2i(0, 1))
+		if not units.any(func(u: Unit) -> bool: return u.cell == other_cell):   # an extra target may stand there already
+			units.append(_unit("goblin", Unit.Side.ENEMY, other_cell, grid))
+	if choice["ally"] == "Yes" or _is_support(ab) or ab.item_effect == &"rescue":
+		var ally_cell := at + (Vector2i(2, 2) if ab.get("leaps") == true else Vector2i(0, 1))   # Guardian Leap: an ally to leap to
+		if not grid.is_walkable(ally_cell):
+			ally_cell = at + Vector2i(0, 1)
+		var ally := _unit("fighter", Unit.Side.PLAYER, ally_cell, grid)
 		ally.hp = maxi(ally.max_hp / 2, 1)   # something for a heal, a cleanse or a buff to show
 		ally.physical_armor = 0
 		ally.statuses[&"restrained"] = 2
 		ally.statuses[&"guarded"] = 2
+		if ab.item_effect == &"rescue":   # Last Light lifts a Down ally
+			ally.hp = 0
+			ally.go_down(2)
 		units.append(ally)
 	if choice["foe"] == "Yes":
 		units.append(_unit("goblin", Unit.Side.ENEMY, at + Vector2i(0, -1), grid))
+	if not (ab.get("shard") in [null, &""]):   # a shard skill: enemies where its shards go, so the shatter shows
+		for off: Vector2i in SHARD_FOES:
+			if not units.any(func(u: Unit) -> bool: return u.cell == TARGET_CELL + off):
+				units.append(_unit("goblin", Unit.Side.ENEMY, TARGET_CELL + off, grid))
 	stage = Stage3D.new()
 	stage.name = "Stage"
 	add_child(stage)
 	stage.build_map(grid, MAP)
-	var paint := GroundPaint.new()
-	paint.name = "GroundPaint"
-	stage.add_child(paint)
-	paint.paint(stage, grid, &"RIVER_VALLEY", [], 1, "noon", MAP)
+	if bench_scene.is_empty():
+		var paint := GroundPaint.new()
+		paint.name = "GroundPaint"
+		stage.add_child(paint)
+		paint.paint(stage, grid, &"RIVER_VALLEY", [], 1, "noon", MAP)
+	else:
+		PreviewScenes.dress(stage, bench_scene, grid, bench_offset, MAP)
 	for u in units:
 		stage.add_unit(u)
 	var rng := RandomNumberGenerator.new()
@@ -605,13 +706,13 @@ func _setup_arena() -> void:
 	battle.log_message.connect(_log)
 	battle.ground_changed.connect(_draw_ground)
 	battle.unit_stepped.connect(func(u: Unit, c: Vector2i) -> void:   # pushes, pulls and slides move on the bench too, at the cast's impact
-		if director != null and director.busy:
+		if director != null and (director.busy or director.casting):
 			stage.hold_where_drawn(u)
 			held_steps.append([u, c, u.height])
 		else:
 			stage.move_unit(u))
-	battle.tremor_landed.connect(func(cells: Array) -> void: director.tremor_hit(cells))
-	battle.tremor_shot.connect(func(a: Vector2i, b: Vector2i) -> void: director.tremor_shot(a, b))
+	battle.tremor_landed.connect(func(cells: Array, ab: Ability) -> void: director.tremor_hit(cells, ab))
+	battle.tremor_shot.connect(func(a: Vector2i, b: Vector2i, ab: Ability) -> void: director.tremor_shot(a, b, ab))
 	_put_ground()
 	director = CombatDirector.new()
 	held_steps.clear()
@@ -646,9 +747,18 @@ func _setup_arena() -> void:
 			stage.release_rest(row[0])
 			stage.move_unit(row[0], row[1], row[2])
 		held_steps.clear())
-	if ab.item_effect == &"":   # lay what the skill needs now (its wall, ground, rubble), so picking it shows it, not only Use
+	if ab.item_effect == &"":   # lay what the skill needs now (its wall, ground, rubble, orbs), so picking it shows it, not only Use
 		_prep_tremor(ab)
 		_prep_ground(ab)
+		_prep_orbs(ab)
+		_prep_pyro(ab)
+		_prep_torrent(ab)
+		_prep_tempest(ab)
+		_prep_wind(ab)
+		_prep_stacks(ab)
+		_prep_smoke(ab)
+		_prep_path(ab)
+		_prep_thorn(ab)
 		_draw_ground()
 	_show_card()
 	_show_log()
@@ -667,6 +777,24 @@ func _show_profiles(same: bool) -> void:
 	target_panel.set_view(UnitView.build(target), same)
 
 
+## The bench's target: the Target row's unit file.
+func _target_file() -> String:
+	return String(choice.get("target_unit", "Orc")).to_lower().replace(" ", "_")
+
+
+## The caster at the Caster level row's level: level 1 is the class as it starts; higher, a party member as the run makes one
+## (rolled growth, a skill a level), so its stats are a real level's.
+func _caster(file: String, cell: Vector2i, grid: Grid) -> Unit:
+	var level := int(choice.get("caster_level", "1"))
+	if level <= 1:
+		return _unit(file, Unit.Side.PLAYER, cell, grid)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([file, level])   # the same caster each Reset
+	var u: Unit = PartyUnit.build(_party_member(file, level, rng), cell)
+	u.height = grid.height_at(cell)
+	return u
+
+
 func _unit(file: String, side: int, cell: Vector2i, grid: Grid) -> Unit:
 	var u := Unit.new(load("res://data/units/%s.tres" % file), side, cell)
 	u.height = grid.height_at(cell)
@@ -682,13 +810,13 @@ func _apply_target_setup() -> void:
 			target.hp = TOUGH_HP
 		"Under half":
 			target.hp = maxi(target.max_hp / 2 - 1, 1)
-	target.max_physical_armor = GUARD_POINTS if choice["guard"] == "Armor" else 0
-	target.physical_armor = target.max_physical_armor
-	target.max_magic_barrier = GUARD_POINTS if choice["guard"] == "Barrier" else 0
-	target.magic_barrier = target.max_magic_barrier
+	target.physical_armor = GUARD_POINTS if choice["guard"] == "Armor" else 0
+	target.magic_barrier = GUARD_POINTS if choice["guard"] == "Barrier" else 0
 	target.armor_shred_stacks = int(choice["stacks"])
 	target.fracture_stacks = int(choice["stacks"])
-	if choice["status"] != "None":
+	if choice["status"] == "Chilled":   # the Frostbinder's shard skills spend it: the hit resets their cooldown
+		target.statuses[&"chilled_1"] = 2
+	elif choice["status"] != "None":
 		target.statuses[StringName(String(choice["status"]).to_lower())] = 2
 
 
@@ -703,7 +831,18 @@ func _put_ground() -> void:
 	_draw_ground()
 
 
+var _ground_waiting := false   # a ground change arrived mid-animation: drawn once the animation is over
+
+## As in a fight (BattleView._on_ground_changed): what a cast or a landing lays appears once its animation is done.
 func _draw_ground() -> void:
+	if _ground_waiting:
+		return
+	if director != null and (director.busy or director.effects_running > 0):
+		_ground_waiting = true
+		var start := Time.get_ticks_msec()
+		while (director.busy or director.effects_running > 0) and Time.get_ticks_msec() - start < 4000 and is_inside_tree():
+			await get_tree().process_frame
+		_ground_waiting = false
 	var drawn := {}
 	for c: Vector2i in battle.field.tiles:
 		drawn[c] = battle.field.tiles[c]["id"]
@@ -719,6 +858,9 @@ func _draw_ground() -> void:
 ## follows the ground laid for it.
 const HL_RANGE := Color(0.9, 0.12, 0.12, 0.55)
 const HL_AREA := Color(0.75, 0.0, 0.05, 0.85)
+const HL_SWEET := Color(0.9, 0.0, 0.0, 1.0)   # a Firebrand spell's Sweet Spots
+const HL_ORIGIN := Color(1.0, 0.8, 0.0, 0.9)   # where the skill starts when not from the caster
+const HL_ECHO := Color(0.3, 0.9, 1.0, 0.45)   # BattleView's: the tiles a shard crosses
 const HL_CURRENT := Color(1.0, 1.0, 0.3, 0.5)
 const HL_PENDING := Color(0.75, 0.0, 0.05, 0.85)   # a Tremor sequence's tiles still to land, with their ticks left
 ## The bench plays a tick sequence at this many seconds a tick.
@@ -734,18 +876,37 @@ func _draw_aim() -> void:
 		if grid.is_aim_tile(c) and Rules.legal_aim(attacker, ab, attacker.cell, c):
 			colors[c] = HL_RANGE
 	var aim := _aim_cell(ab)
+	if ab.get("duel") == &"throw":
+		battle._aim_dir = ORB_THROW_LANDING - aim   # Orb Throw's second click, as Use will make it
+	var thunder: Dictionary = _thunder_shape(ab, aim)   # the Thunderer's fan, bounce, path, ring: tiles no unit stands on too
+	for c: Vector2i in thunder.get("cells", []):
+		if grid.is_aim_tile(c):
+			colors[c] = HL_ECHO
 	var shaped: Array[Vector2i] = battle.aim_cells(attacker, ab, aim)
 	if shaped.is_empty():
 		for c: Vector2i in grid.heights.keys():
 			if Grid.distance(aim, c) <= maxi(ab.area_radius, ab.effect_radius):
 				shaped.append(c)
 		shaped.append_array(Rules.hit_cells(attacker, ab, attacker.cell, aim))   # a weapon's shape
+	if _flag(ab, "hollow"):
+		shaped.erase(aim)   # Eyewall spares its center
 	for c: Vector2i in shaped:
 		if grid.is_aim_tile(c):
 			colors[c] = HL_AREA
 	if ab.get("aims_tile") != true and ab.item_effect == &"":
 		for u: Unit in battle.victims_at(attacker, ab, aim):   # whoever a unit-picking shape takes
 			colors[u.cell] = HL_AREA
+	for c: Vector2i in battle.aim_sweet(attacker, ab, aim):
+		if grid.is_aim_tile(c):
+			colors[c] = HL_SWEET
+	for c: Vector2i in battle.aim_origins(attacker, ab, aim):
+		colors[c] = HL_ORIGIN
+	var shards := battle.shard_preview(attacker, ab, aim)   # where its shards fly, whom they reach
+	for c: Vector2i in shards.get("paths", []):
+		if grid.is_aim_tile(c) and colors.get(c) != HL_AREA:
+			colors[c] = HL_ECHO
+	for c: Vector2i in shards.get("hits", []):
+		colors[c] = HL_AREA
 	var pending: Array = battle.sequence_cells()
 	if not pending.is_empty():   # while a sequence plays, show only what is still to land
 		colors.clear()
@@ -756,39 +917,114 @@ func _draw_aim() -> void:
 	stage.set_highlights(colors)
 	if director != null:
 		director.show_tremor(battle.tremor_props())
-	stage.set_cast_labels(battle.tremor_marks())
+	var labels: Array = battle.tremor_marks() + (battle.aim_marks(attacker, ab, aim) if pending.is_empty() else [])
+	if pending.is_empty() and battle.shard_preview(attacker, ab, aim).get("reset", false):
+		labels.append({"cell": aim, "text": "READY"})   # Chilled: the hit spends it and the skill is ready again
+	if pending.is_empty():
+		labels.append_array(thunder.get("marks", []))
+	stage.set_cast_labels(labels)
 
 
 func _is_support(ab: Ability) -> bool:
-	return ab.get("heals") == true or ab.get("cleanses") == true or ItemEffects.ON_ALLIES.has(ab.item_effect)
+	return ab.get("heals") == true or ab.get("cleanses") == true or ItemEffects.ON_ALLIES.has(ab.item_effect) 			or ab.get("verdant") in [&"cocoon", &"mirror"]   # Cocoon, Mirror Thorn: the ally beside you
 
 
 func _aim_cell(ab: Ability) -> Vector2i:
 	if ItemEffects.ON_SELF.has(ab.item_effect):
 		return attacker.cell
+	if ab.item_effect == &"rescue":
+		return attacker.cell + Vector2i(0, 1)   # the Down ally (_setup_arena)
+	if ab.get("tremor_kind") in [&"thump", &"drag_fault"]:   # a tile of the caster's Fault Field, the one nearest the target
+		var field: Array = battle.own_fault(attacker)
+		if not field.is_empty():
+			field.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return Grid.distance(x, TARGET_CELL) < Grid.distance(y, TARGET_CELL))
+			return field[0]
+	var thunder_aim := _thunder_aim(ab)
+	if thunder_aim != NO_CELL:
+		return thunder_aim
+	var wind_aim := _wind_aim(ab)
+	if wind_aim != NO_CELL:
+		return wind_aim
 	if ab.range_tiles == 0 and ab.get("weapon_dice") != true:
 		return attacker.cell   # a guard, a buff on yourself, or a skill around you
 	if _is_support(ab):
+		if ab.get("leaps") == true:   # Guardian Leap: the ally stands off where it can be leapt to (_setup_arena)
+			for u: Unit in units:
+				if u.side == attacker.side and u != attacker:
+					return u.cell
 		return attacker.cell + Vector2i(0, 1)
+	if ab.get("verdant") == &"leap":
+		return _free_near(TARGET_CELL)   # Leaf Leap: a free tile in its reach
+	match ab.get("verdant"):   # the Thornweaver's (_prep_thorn laid what they need)
+		&"seed":
+			return _free_near(TARGET_CELL)   # Sow Seed: a free tile
+		&"rescue":
+			for d: Vector2i in [Vector2i(0, 3), Vector2i(0, -3), Vector2i(-3, 0), Vector2i(3, 0)]:   # Rescue Vine: the ally 3 away
+				var c := attacker.cell + d
+				var u := battle.unit_at(c)
+				if u != null and u.side == attacker.side:
+					return c
+			return _thorn_ally_far()
+		&"burrow":
+			var seeds: Array = battle.seeds_of(attacker)
+			return seeds[0]["cell"] if not seeds.is_empty() else TARGET_CELL
 	if ab.get("board_object") in [&"ball", &"block"]:
 		return _free_near(TARGET_CELL)   # Ball Lightning, Ice Block: on a free tile
+	if int(ab.get("tentacle") if ab.get("tentacle") != null else 0) > 0:   # Water Tentacle: from your water beside the target
+		var best := Vector2i(-999, -999)
+		for g: Vector2i in battle.own_ground(attacker):
+			if g != TARGET_CELL and (best.x == -999 or Grid.distance(g, TARGET_CELL) < Grid.distance(best, TARGET_CELL)):
+				best = g
+		if best.x != -999:
+			return best
+	if ab.get("tremor_kind") == &"whirlpool":
+		return TARGET_CELL - Vector2i(1, 0)   # the whirl runs round the aim; its centre is safe. Below the target was 5 away: out of range
+	match ab.get("pyro"):
+		&"hellring":
+			return TARGET_CELL - Vector2i(2, 0)   # the ring 2 out takes the target; its centre is safe
+		&"cook", &"shield":
+			return attacker.cell
+		&"slide":
+			return attacker.cell + Vector2i(0, 3)   # the far end of the line _prep_pyro laid
+	match ab.get("duel"):   # the Firebrand: the orb its skill works on (_prep_orbs laid it), or a free tile
+		&"aura_orb", &"nova_orb", &"hop":
+			return _free_near(TARGET_CELL)
+		&"throw", &"recall", &"step", &"decoy", &"closing", &"flicker", &"wheel_nova":
+			var orbs: Array = battle.orbs_of(attacker, &"nova_orb" if ab.get("duel") == &"wheel_nova" else &"")
+			return orbs[0]["cell"] if not orbs.is_empty() else TARGET_CELL
+		&"twin":
+			var nova: Array = battle.orbs_of(attacker, &"nova_orb")
+			return _free_near(nova[0]["cell"]) if not nova.is_empty() else TARGET_CELL
+		&"rush":
+			return TARGET_CELL + Vector2i(1, 0)   # through the target, to the tile behind it
 	match ab.get("tremor_kind"):   # Tremor skills with a shape of their own
 		&"boulder", &"slab":
 			return attacker.cell + Vector2i(1, 0)   # from beside the caster, toward the target
-		&"pull_wall":
-			return attacker.cell + Vector2i(6, 0)   # the stone _prep_tremor raised behind the target
-		&"push_wall":
-			return attacker.cell + Vector2i(2, 0)   # the stone _prep_tremor raised before it
+		&"push_pull_wall":
+			return attacker.cell + Vector2i(2, 0)   # the stone _prep_tremor raised before the target
 		&"dive", &"excavation":
 			return _free_near(TARGET_CELL)
 		&"shaft":
 			return attacker.cell + Vector2i(0, 1)   # the tile _prep_tremor raised a level
-	if _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone") or _flag(ab, "aim_own_ice"):
+	if _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone"):
 		return _own_ground_near(TARGET_CELL)   # Flame Burst, Thorn Burst, Shrapnel: a tile of the caster's ground
 	var moves: Variant = ab.get("moves_user")
+	if moves == &"behind":
+		return TARGET_CELL   # Shadowstep: aimed at the enemy, it steps to the tile behind it
+	if moves == &"sidestep":
+		return _free_near(attacker.cell)   # Sidestep: a free tile beside you, in its reach
+	if moves == &"overtake":
+		return TARGET_CELL   # Overtake: aimed at the enemy Closing In (_prep_path)
+	if moves == &"trail":
+		var trail: Array = attacker.item_state.get(&"trail", [])
+		return trail[trail.size() - 1] if not trail.is_empty() else attacker.cell   # Escape Route: the far end of its Trail
+	if ab.get("around_ally") == true:
+		return PATH_ALLY_AT   # Disengage Volley: the ally beside the target
+	if ab.get("ranger_kind") == &"running":
+		return _run_lane(2)   # Running Fire: two free tiles in a straight line
 	if moves != null and moves != &"":
 		var own := _own_ground_near(TARGET_CELL)
-		return own if moves in [&"to_own_fire", &"to_own_stone", &"glide"] and own.x != -999 else _free_near(TARGET_CELL)
+		return own if moves in [&"to_own_fire", &"to_own_stone"] and own.x != -999 else _free_near(TARGET_CELL)
 	if ab.get("guard") != null and ab.get("guard") != &"" or (ab.range_tiles == 0 and ab.get("weapon_dice") != true):
 		return attacker.cell   # a guard, or a skill around the caster
 	if ab.get("aims_tile") == true and ab.get("ground") == &"stone":
@@ -831,8 +1067,6 @@ func _prep_needs(ab: Ability) -> void:
 		under = &"oil"
 	elif ab.get("flashover") == true:
 		under = &"fire"
-	elif ab.get("shatters") == true:
-		under = &"ice"
 	elif ab.get("board_object") == &"head":
 		under = &"water"
 	elif ab.get("wind") != null and ab.get("wind") != &"" and String(ab.display_name).contains("Cinder Drive"):
@@ -846,6 +1080,12 @@ func _prep_needs(ab: Ability) -> void:
 		target.add_status(&"restrained", 2)
 	if ab.get("needs_wet") == true:
 		target.add_status(&"wet", 2)
+	if ab.get("frost_kind") == &"burst" and int(target.item_state.get(&"shards", 0)) <= 0:
+		target.item_state[&"shards"] = 3   # Shard Burst: as if three shards were stuck in it
+		_log("(First: 3 shards in the target.)")
+	if ab.get("frost_kind") == &"spread" and target.status_in(&"chilled") == &"":
+		target.add_status(&"chilled_1", 2)   # Spread the Frost: a Chilled target
+		_log("(First: the target is Chilled.)")
 	if int(ab.get("stride_needed") if ab.get("stride_needed") != null else 0) > 0:
 		attacker.item_state[&"stride"] = int(ab.get("stride_needed"))
 	if int(ab.get("spread_needed") if ab.get("spread_needed") != null else 0) > 0:
@@ -860,7 +1100,7 @@ func _prep_needs(ab: Ability) -> void:
 				cells.append(TARGET_CELL + Vector2i(x, y))
 		attacker.item_state[&"last_quake"] = {"cells": cells, "dice": "2d6"}   # as if a Rock Fall had just landed
 
-## What a Tremor skill needs on the board: rubble under the target (Fault Spike), stone at the right distance (Pull / Push Wall),
+## What a Tremor skill needs on the board: rubble under the target (Fault Spike), stone at the right distance (Push-Pull Wall),
 ## a tile of another height (Shaft).
 func _prep_tremor(ab: Ability) -> void:
 	_prep_needs(ab)
@@ -868,26 +1108,510 @@ func _prep_tremor(ab: Ability) -> void:
 		battle.field.apply(&"rubble", [TARGET_CELL])
 		battle._ground_changed()
 	match ab.get("tremor_kind"):
-		&"pull_wall", &"push_wall":
-			var at := attacker.cell + Vector2i(6 if ab.get("tremor_kind") == &"pull_wall" else 2, 0)
+		&"push_pull_wall":
+			var at := attacker.cell + Vector2i(2, 0)
 			if not battle.own_stone(attacker).has(at):
 				battle._start_channel(attacker, SkillCatalog.by_id(&"stone_wall"), at)
 				_log("(First: Stone Wall, so %s has its stone.)" % ab.display_name)
 		&"shaft":
 			battle.grid.set_tile(attacker.cell + Vector2i(0, 1), battle.grid.height_at(attacker.cell) + 1)
 
+## Where the caster stands for a Firebrand shape, back from the target, so the target is on the shape's Sweet Spot aimed at it.
+## Pyre Rush: 2 back, so the dash crosses the target to the free tile behind. Crossfire: 4 back, so your line meets the orb's on it.
+const DUEL_STAND := {
+	&"pincer": Vector2i(3, 3), &"sweep": Vector2i(2, 0), &"corner": Vector2i(2, 0), &"ring": Vector2i(2, 0), &"crescent": Vector2i(2, 0),
+	&"wheel": Vector2i(3, 0), &"boomerang": Vector2i(3, 0), &"spiral": Vector2i(3, 0), &"roast": Vector2i(3, 0), &"fanning": Vector2i(4, 0),
+	&"crossfire": Vector2i(4, 0), &"rush": Vector2i(2, 0),
+}
+
+## Torrent's needs, read off the skills' text: Flash Freeze, and the channels that chill (Winter Heart, Ice Stream, Numbing
+## Tether), want the target Wet I so their extra shows; Spread the Frost wants it Chilled with a Wet enemy beside it.
+## Laid fresh before each use.
+func _prep_torrent(ab: Ability) -> void:
+	var wet: bool = int(ab.get("consumes_wet_steps") if ab.get("consumes_wet_steps") != null else 0) > 0 or _flag(ab, "needs_wet") \
+			or ab.get("frost_kind") in [&"heart", &"stream", &"tether", &"spread"]
+	if wet and not target.has_status(Tuning.STATUS_WET):
+		target.add_status(Tuning.STATUS_WET, 2)
+		_log("(First: the target is Wet, so %s shows its extra.)" % ab.display_name)
+	if ab.get("frost_kind") == &"spread":
+		target.statuses.erase(Tuning.STATUS_WET)
+		if target.status_in(&"chilled") == &"":
+			target.add_status(&"chilled_1", 2)
+		var beside := TARGET_CELL + Vector2i(0, 1)
+		var other: Unit = battle.unit_at(beside)
+		if other == null:
+			other = _unit("goblin", Unit.Side.ENEMY, beside, battle.grid)
+			battle.units.append(other)
+			units.append(other)
+			stage.add_unit(other)
+		other.add_status(Tuning.STATUS_WET, 2)
+
+## --- Tempest: the Thunderer ---------------------------------------------------------------------------------------------
+## Where a Thunderer's caster stands when the default (its range back from the target) doesn't fit its shape. Carom aims up and left
+## through the target, meets the top edge and bounces back down; the paths start at the top left; the chain and the wire need the
+## chain close (a wire snaps past 6 tiles); Picket Line stands near both its allies.
+const THUNDER_STAND := {
+	&"carom": Vector2i(8, 5), &"trident": Vector2i(2, 1), &"winding_bolt": Vector2i(2, 1), &"picket_line": Vector2i(4, 3),
+	&"arc_jump": Vector2i(4, 3), &"crescendo": Vector2i(4, 3), &"live_wire": Vector2i(4, 3),
+}
+const NO_CELL := Vector2i(-999, -999)
+## The ends of the 3 legs Trident and Winding Bolt draw on the bench: east 3, south 2, east 3, through the target.
+const THUNDER_PATH: Array[Vector2i] = [Vector2i(5, 1), Vector2i(5, 3), Vector2i(8, 3)]
+## Rebound's exit on the bench: left of the line, so the bolt bends off the target's row. A unit straight on is spared.
+const REBOUND_EXIT := Vector2i(0, -1)
+## Picket Line's two allies (the second within 5 of the first), with the target on the line between them.
+const PICKET_ENDS: Array[Vector2i] = [Vector2i(6, 1), Vector2i(6, 5)]
+## The chain Arc Jump, Crescendo and Live Wire run along: an enemy, an ally, an enemy, each within 2 of the last and no nearer one to skip.
+const THUNDER_CHAIN := [["goblin", Unit.Side.ENEMY, Vector2i(7, 3)], ["fighter", Unit.Side.PLAYER, Vector2i(8, 4)], ["goblin", Unit.Side.ENEMY, Vector2i(8, 5)]]
+## The units each Thunderer skill reaches besides the target: file, side, cell. Allies stand where the skill hits them too.
+const THUNDER_CAST := {
+	&"forked_lightning": [["goblin", Unit.Side.ENEMY, Vector2i(7, 2)], ["goblin", Unit.Side.ENEMY, Vector2i(8, 4)], ["fighter", Unit.Side.PLAYER, Vector2i(8, 2)]],
+	&"bridge": [["goblin", Unit.Side.ENEMY, Vector2i(9, 3)], ["fighter", Unit.Side.PLAYER, Vector2i(7, 3)]],
+	&"eyewall": [["goblin", Unit.Side.ENEMY, Vector2i(5, 3)], ["goblin", Unit.Side.ENEMY, Vector2i(5, 4)]],
+	&"carom": [["goblin", Unit.Side.ENEMY, Vector2i(1, 2)]],
+	&"trident": [["goblin", Unit.Side.ENEMY, Vector2i(8, 3)]],
+	&"winding_bolt": [["goblin", Unit.Side.ENEMY, Vector2i(8, 3)], ["fighter", Unit.Side.PLAYER, Vector2i(5, 2)]],
+	&"rebound": [["goblin", Unit.Side.ENEMY, Vector2i(6, 1)], ["goblin", Unit.Side.ENEMY, Vector2i(7, 3)]],
+	&"thunderclap": [["goblin", Unit.Side.ENEMY, Vector2i(7, 4)], ["fighter", Unit.Side.PLAYER, Vector2i(6, 5)]],
+	&"picket_line": [["fighter", Unit.Side.PLAYER, Vector2i(6, 1)], ["fighter", Unit.Side.PLAYER, Vector2i(6, 5)]],
+	&"rolling_thunder": [["fighter", Unit.Side.PLAYER, Vector2i(7, 3)], ["goblin", Unit.Side.ENEMY, Vector2i(8, 3)]],
+	&"linked_current": [["goblin", Unit.Side.ENEMY, Vector2i(6, 4)]],
+	&"arc_jump": THUNDER_CHAIN, &"crescendo": THUNDER_CHAIN, &"live_wire": THUNDER_CHAIN,
+}
+
+func _thunderer(ab: Ability) -> SkillDef:
+	if ab is SkillDef and (ab as SkillDef).archetype == &"thunderer":
+		return ab as SkillDef
+	return null
+
+
+## A Thunderer skill's needs, laid fresh before each use: the units its shape reaches (THUNDER_CAST), its drawn path, a Conductive
+## target for Thunderclap's burst, Fracture for the three payoffs. The extras are tough, so a skill can be used again and again.
+func _prep_tempest(ab: Ability) -> void:
+	var s := _thunderer(ab)
+	if s == null:
+		return
+	for row: Array in THUNDER_CAST.get(s.skill_id, []):
+		var at: Vector2i = row[2]
+		if battle.unit_at(at) != null:
+			continue
+		var u := _unit(String(row[0]), int(row[1]), at, battle.grid)
+		u.max_hp = TOUGH_HP
+		u.hp = TOUGH_HP
+		battle.units.append(u)
+		units.append(u)
+		stage.add_unit(u)
+	if s.path_leg > 0:
+		battle.aim_path = THUNDER_PATH.duplicate()
+	else:
+		battle.aim_path = []
+	battle._aim_dir = _thunder_dir(ab)   # the second click, so the aim and the forecast read it as Use will (Rebound's exit)
+	if s.locks_on and s.clap_burst != "" and target.status_in(&"conductive") == &"":
+		target.add_status(&"conductive_1", 2)
+		_log("(First: the target is Conductive, so %s's burst shows.)" % ab.display_name)
+	var payoff: Variant = ab.get("stacks")
+	if payoff is Array and not (payoff as Array).is_empty() and target.fracture_stacks == 0:
+		target.fracture_stacks = 3
+		_log("(First: 3 Fracture on the target, so %s has something to spend.)" % ab.display_name)
+
+
+## --- Tempest: the Windwalker ----------------------------------------------------------------------------------------
+## Gale Haul, Tailwind and Wind Glide work on an ally: one stands here, off to the side (Gale Haul pulls it in beside you).
+const WIND_ALLY_OFFSET := Vector2i(2, 2)
+## The Bound skills on a storm need one: a Tornado planted 3 ahead of the caster (Orbit also a Hurricane 2 below it, its
+## eye), going down; Surf's ally stands beside the Tornado's foot.
+const WIND_STORM_OFFSET := Vector2i(3, 0)
+const WIND_EYE_OFFSET := Vector2i(0, 2)
+const WIND_SURF_OFFSET := Vector2i(0, 2)
+## Return Gust: the caster stands 4 back, so the target's bolt at it is a ranged attack the gust can blow back.
+const WIND_STAND := {&"return_gust": Vector2i(2, 3)}
+
+func _windwalker(ab: Ability) -> SkillDef:
+	return ab as SkillDef if ab is SkillDef and (ab as SkillDef).archetype == &"windwalker" else null
+
+## A Windwalker skill's needs, laid fresh before each use: the ally for an ally skill, a storm for a Bound skill on one.
+func _prep_wind(ab: Ability) -> void:
+	var s := _windwalker(ab)
+	if s == null:
+		return
+	if s.wind in [&"haul", &"tailwind", &"glide"]:
+		_bench_ally(attacker.cell + WIND_ALLY_OFFSET)
+	if s.storm_mod == &"":
+		return
+	var tornado_at := attacker.cell + WIND_STORM_OFFSET
+	if s.storm_mod == &"surf":
+		_bench_ally(tornado_at + WIND_SURF_OFFSET)
+	var has := func(sk: StringName) -> bool: return battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"storm" and o["sk"] == sk and o["owner"] == attacker)
+	var was: bool = director.enabled
+	director.enabled = false   # laid quietly: the storm stands there, its cast doesn't play
+	if s.storm_mod == &"orbit" and not has.call(&"hurricane"):
+		_bench_storm(&"hurricane", tornado_at + WIND_EYE_OFFSET, Vector2i(0, 1))
+	if not has.call(&"tornado"):
+		_bench_storm(&"tornado", tornado_at, Vector2i(1, 0))   # toward the target: Anchor's Rooted, Counterspin's pull reach it
+	director.enabled = was
+	_log("(First: a Tornado, so %s has a storm to work on.)" % ab.display_name)
+
+## A skill that can only be aimed at a target with stacks on it (Chain Drag, Challenge: 3 Armor Shred): the target gets at
+## least that many, laid fresh before each use (the use spends them), so the skill can always be watched.
+func _prep_stacks(ab: Ability) -> void:
+	var need := int(ab.get("needs_stacks")) if ab.get("needs_stacks") != null else 0
+	if need <= 0 or target == null or Battle.has_needed_stacks(ab, target):
+		return
+	if Battle.uses_shred(ab):
+		target.armor_shred_stacks = maxi(target.armor_shred_stacks, need)
+	else:
+		target.fracture_stacks = maxi(target.fracture_stacks, need)
+	_log("(First: %d stacks on the target, so %s can be used.)" % [need, ab.display_name])
+
+## Vanish needs a free Smoke tile: one is laid where the bench aims it, beside the target.
+func _prep_smoke(ab: Ability) -> void:
+	if ab.get("moves_user") != &"to_smoke":
+		return
+	var c := _free_near(TARGET_CELL)
+	if battle.field.tiles.has(c) and battle.field.tiles[c].get("id") == &"smoke":
+		return
+	battle.field.tiles[c] = {"id": &"smoke", "ticks": 20}
+	battle.field.revision += 1
+	battle._ground_changed()
+	_log("(First: Smoke beside the target, so %s has somewhere to go.)" % ab.display_name)
+
+## The Pathfinder's needs, laid fresh before each use: a Trail for Escape Route, an enemy Closing In on an ally for Overtake,
+## an ally beside the target for Disengage Volley.
+const PATH_ALLY_AT := TARGET_CELL + Vector2i(0, 1)
+
+func _prep_path(ab: Ability) -> void:
+	var moves: Variant = ab.get("moves_user")
+	if moves == &"trail":
+		var lane := _run_lane(2)
+		if lane != attacker.cell:
+			var d := (lane - attacker.cell) / 2
+			attacker.item_state[&"trail"] = [attacker.cell + d, lane]
+			_log("(First: a Trail walked behind you, so Escape Route has somewhere to go.)")
+	if moves == &"overtake" or ab.get("around_ally") == true:
+		_bench_ally(PATH_ALLY_AT)
+		var ally := battle.unit_at(PATH_ALLY_AT)
+		if moves == &"overtake" and ally != null:
+			target.item_state[&"closing_in"] = ally
+			_log("(First: an ally, and the target Closing In on it.)")
+
+## The Thornweaver's needs, laid fresh before each use: a Seed for Burrow Step, Seeds round the target for Mass
+## Sprout, an ally 3 away for Rescue Vine, the target Restrained for Pitcher Bloom.
+func _thorn_ally_far() -> Vector2i:
+	for d: Vector2i in [Vector2i(0, 3), Vector2i(0, -3), Vector2i(-3, 0), Vector2i(3, 0)]:
+		if battle._free_tile(attacker.cell + d):
+			return attacker.cell + d
+	return attacker.cell + Vector2i(0, 1)
+
+func _prep_thorn(ab: Ability) -> void:
+	match ab.get("verdant"):
+		&"burrow":
+			if battle.seeds_of(attacker).is_empty():
+				battle._add_seed(attacker, _free_near(TARGET_CELL), 30)
+				_log("(First: a Seed, so %s has one.)" % ab.display_name)
+		&"mass_sprout":
+			if battle.seeds_of(attacker).is_empty():
+				for d: Vector2i in [Vector2i(0, 1), Vector2i(0, -1)]:
+					if battle._free_tile(TARGET_CELL + d):
+						battle._add_seed(attacker, TARGET_CELL + d, 30)
+				_log("(First: Seeds round the target, so Mass Sprout has some.)")
+		&"rescue":
+			_bench_ally(_thorn_ally_far())
+		&"pitcher":
+			if target != null and target.is_alive() and not target.has_status(&"restrained") and target.item_state.get(&"held_by") == null:
+				target.add_status(&"restrained", 2)
+				_log("(First: the target is Restrained, so Pitcher Bloom can swallow it.)")
+
+## A tile `n` free tiles away from the attacker in a straight line (the first direction that is clear), or its own tile.
+func _run_lane(n: int) -> Vector2i:
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		var ok := true
+		for k in range(1, n + 1):
+			if not battle._free_tile(attacker.cell + d * k):
+				ok = false
+				break
+		if ok:
+			return attacker.cell + d * n
+	return attacker.cell
+
+## A tough ally of the caster's on `at`, unless one stands there.
+func _bench_ally(at: Vector2i) -> void:
+	if battle.unit_at(at) != null:
+		return
+	var u := _unit("fighter", Unit.Side.PLAYER, at, battle.grid)
+	u.max_hp = TOUGH_HP
+	u.hp = TOUGH_HP
+	battle.units.append(u)
+	units.append(u)
+	stage.add_unit(u)
+
+## Plants the caster's storm `sk` (the catalog's skill of that storm) on `at`, going `dir`, with Energy and AP paid for it.
+func _bench_storm(sk: StringName, at: Vector2i, dir: Vector2i) -> void:
+	var skill: SkillDef = null
+	for x: SkillDef in SkillCatalog.all():
+		if x.archetype == &"windwalker" and x.get("storm") == sk:
+			skill = x
+			break
+	if skill == null:
+		return
+	attacker.ap = attacker.max_ap
+	attacker.battery.clear()
+	for i in Tuning.BATTERY_SLOTS:
+		attacker.add_energy()
+	battle.current = attacker
+	battle.state = Battle.State.WAIT_INPUT
+	battle._aim_dir = dir
+	battle._use_storm(attacker, skill, at, dir, 1)
+
+## Where a Windwalker skill is aimed on the bench: the ally, the storm, or Surf's ally beside it.
+func _wind_aim(ab: Ability) -> Vector2i:
+	var s := _windwalker(ab)
+	if s == null:
+		return NO_CELL
+	if s.wind in [&"haul", &"tailwind", &"glide"]:
+		return attacker.cell + WIND_ALLY_OFFSET
+	if s.wind == &"whirl":
+		return TARGET_CELL - Vector2i(1, 0)   # beside the target, so it steps round the tile
+	if s.storm_mod == &"surf":
+		return attacker.cell + WIND_STORM_OFFSET + WIND_SURF_OFFSET
+	if s.storm_mod != &"":
+		return attacker.cell + WIND_STORM_OFFSET
+	return NO_CELL
+
+## Sprout fires on its own: Seeds beside the target, then a weapon hit on it makes them bloom and beam at it.
+func _sprout_bench(ab: Ability) -> void:
+	if not attacker._innate_abilities.has(ab):   # it fires from the caster's own kit: known and memorized
+		attacker._innate_abilities.append(ab)
+	if not attacker._memorized.has(ab):
+		attacker._memorized.append(ab)
+	attacker._rebuild_abilities()
+	attacker.ap = attacker.max_ap
+	attacker.reacted = false
+	attacker.battery.clear()
+	for i in Tuning.BATTERY_SLOTS:
+		attacker.add_energy()
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(0, -1)]:
+		if battle._seed_at(attacker, TARGET_CELL + d).is_empty() and battle.grid.is_walkable(TARGET_CELL + d):
+			battle._add_seed(attacker, TARGET_CELL + d, 30)
+	_log("--- %s ---" % ab.display_name)
+	_log("(Seeds beside the target, then a weapon hit on it.)")
+	use_button.disabled = true
+	director.clear_rolls()
+	battle.current = attacker
+	battle.state = Battle.State.WAIT_INPUT
+	var die := Rules.forced_d20
+	if die == 0:
+		Rules.forced_d20 = 15   # the setup hit lands, so the Seeds bloom; Force the die still wins when set
+	battle._resolve(attacker, weapon.ability, [target], TARGET_CELL)
+	Rules.forced_d20 = die
+	_draw_ground()
+	if not director.busy:
+		_on_finished()
+
+
+## What an item's active needs before it does anything: Tally charges to spend.
+func _prep_item(ab: Ability) -> void:
+	if ab.item_effect == &"spend_charges" and ItemEffects.charges(attacker) <= 0:
+		attacker.item_state[&"charges"] = 3   # three enemy skills' worth (charge_on_enemy_skill)
+		_log("(First: 3 charges on the Tally, so %s has some to spend.)" % ab.display_name)
+
+
+## Return Gust is a reaction: the target throws a bolt at the caster, and the gust blows it back on its own.
+func _return_gust_bench(ab: Ability) -> void:
+	if not attacker._innate_abilities.has(ab):   # it fires from the caster's own kit: known and memorized
+		attacker._innate_abilities.append(ab)
+	if not attacker._memorized.has(ab):
+		attacker._memorized.append(ab)
+	attacker._rebuild_abilities()
+	attacker.ap = attacker.max_ap
+	attacker.reacted = false
+	attacker.battery.clear()
+	for i in Tuning.BATTERY_SLOTS:
+		attacker.add_energy()
+	var bolt := SkillCatalog.by_id(&"far_bolt")
+	if bolt == null:
+		_log("No bolt to throw at the caster.")
+		return
+	_log("--- %s ---" % ab.display_name)
+	_log("(The target throws a bolt at the caster.)")
+	use_button.disabled = true
+	director.clear_rolls()
+	target.ap = target.max_ap
+	for i in Tuning.BATTERY_SLOTS:
+		target.add_energy()
+	battle.current = target
+	battle.state = Battle.State.WAIT_INPUT
+	battle._resolve(target, bolt, [attacker], attacker.cell)
+	battle.current = attacker
+	if not director.busy:
+		_on_finished()
+
+
+## Where a Thunderer skill is aimed on the bench: the end of a drawn path, Picket Line's first ally, Eyewall's ring round the unit beside the target.
+func _thunder_aim(ab: Ability) -> Vector2i:
+	var s := _thunderer(ab)
+	if s == null:
+		return NO_CELL
+	if s.path_leg > 0:
+		return THUNDER_PATH[THUNDER_PATH.size() - 1]
+	match s.skill_id:
+		&"picket_line":
+			return PICKET_ENDS[0]
+		&"eyewall":
+			return TARGET_CELL - Vector2i(1, 0)
+	return NO_CELL
+
+
+## The second click: Rebound's exit, Picket Line's second ally (as a step from the first). ZERO when the skill has none.
+func _thunder_dir(ab: Ability) -> Vector2i:
+	var s := _thunderer(ab)
+	if s == null:
+		return Vector2i.ZERO
+	if s.rebound_share > 0.0:
+		return REBOUND_EXIT
+	if s.skill_id == &"picket_line":
+		return PICKET_ENDS[1] - PICKET_ENDS[0]
+	return Vector2i.ZERO
+
+
+## What a Thunderer skill draws, besides the units it hits: {"cells": tiles it covers, "marks": [{cell, text}]}. The fork's fan (3 wide,
+## then 5, away from the caster), Carom's bounced line, the drawn path with its legs numbered, Rebound's flight, the chain's jumps in order,
+## Bridge's line, Eyewall's ring (its center marked spared), Thunderclap's reach, Picket Line's line, Storm Cell's reach, a roll's tiles.
+func _thunder_shape(ab: Ability, aim: Vector2i) -> Dictionary:
+	var s := _thunderer(ab)
+	if s == null:
+		return {}
+	var cells: Array = []
+	var marks: Array = []
+	var hit: Array = battle.victims_at(attacker, s, aim)
+	var d := Battle.dir8(aim - attacker.cell)
+	if s.fork_depth > 0:
+		var across := Vector2i(-d.y, d.x)
+		for k in range(1, s.fork_depth + 1):
+			for j in range(-mini(k, 2), mini(k, 2) + 1):
+				cells.append(aim + d * k + across * j)
+	elif s.carom_tiles > 0:
+		cells = battle.carom_path(attacker.cell, d, s.carom_tiles, s.carom_bounces)
+	elif s.path_leg > 0:
+		cells = battle.bolt_path(attacker, s, aim)
+		for i in battle.aim_path.size():
+			marks.append({"cell": battle.aim_path[i], "text": "leg %d" % (i + 1)})
+	elif s.rebound_share > 0.0:
+		var way: Vector2i = battle.rebound_exit(attacker, aim)
+		var c := aim
+		for _k in Tuning.REBOUND_TILES:
+			c += way
+			if battle._bolt_blocked(c):
+				break
+			cells.append(c)
+	elif s.arc_jumps > 0:
+		for i in hit.size():
+			marks.append({"cell": (hit[i] as Unit).cell, "text": str(i + 1)})
+	elif s.bridges:
+		if hit.size() >= 2:
+			cells = SpellGeo.line((hit[0] as Unit).cell, (hit[hit.size() - 1] as Unit).cell)
+	elif s.hollow:
+		for c: Vector2i in battle.grid.heights.keys():
+			var dist := Grid.distance(c, aim)
+			if dist >= 1 and dist <= s.area_radius:
+				cells.append(c)
+		marks.append({"cell": aim, "text": "spared"})
+	elif s.clap_reach > 0:
+		for c: Vector2i in battle.grid.heights.keys():
+			if Grid.distance(c, aim) <= s.clap_reach:
+				cells.append(c)
+	elif s.skill_id == &"picket_line":
+		cells = SpellGeo.line(PICKET_ENDS[0], PICKET_ENDS[1]).filter(func(c: Vector2i) -> bool: return c != PICKET_ENDS[1])
+	elif s.board_object == &"cell":
+		for c: Vector2i in battle.grid.heights.keys():
+			if Grid.distance(c, aim) <= 2:   # a bolt falls on the unit nearest the mark within 2 of it
+				cells.append(c)
+	elif s.board_object == &"roll":
+		for k in s.object_ticks:
+			cells.append(aim + d * k)
+	if cells.is_empty() and marks.is_empty():
+		return {}
+	return {"cells": cells, "marks": marks}
+
+
+## The Pyromancer's needs: Cook Off and Necrofire want the target Burning; Fire Slide a straight line of your fire from you to
+## slide along. Laid fresh before each use.
+func _prep_pyro(ab: Ability) -> void:
+	match ab.get("pyro"):
+		&"cook", &"necro":
+			if target.status_in(&"burning") == &"":
+				target.add_status(&"burning_1", 2)
+				_log("(First: the target is Burning, so %s has one.)" % ab.display_name)
+		&"slide":
+			var line: Array = []
+			for k in range(1, 4):
+				line.append(attacker.cell + Vector2i(0, 1) * k)
+			for c: Vector2i in line:
+				battle.field._set_fire(c)
+			if not battle.channels.has(attacker):
+				battle.channels[attacker] = []
+			for c: Vector2i in line:
+				if not (battle.channels[attacker] as Array).has(c):
+					(battle.channels[attacker] as Array).append(c)
+			battle.field.revision += 1
+
+## Shard skills' extra enemies, from the target: one straight down 2 (Cross Shatter, Ice Shard), one diagonal 2 (Saltire
+## Shatter, Ice Shard), one diagonal 1 (Splitting Shard, the splash shards).
+const SHARD_FOES: Array[Vector2i] = [Vector2i(0, 2), Vector2i(2, -2), Vector2i(1, 1)]
+
+## The Frostbinder's held skills: on the bench they grow HELD_BENCH_TICKS ticks, then are let go. Its channels play
+## FROST_CHANNEL_TICKS ticks, so their hits show.
+const HELD_FROST: Array[StringName] = [&"spear", &"hail", &"sleeper", &"pendulum"]
+const HELD_BENCH_TICKS := 6
+const FROST_CHANNEL_TICKS := 12
+
+## Where Orb Throw lands on the bench: beside the target, so the blast takes it.
+const ORB_THROW_LANDING := TARGET_CELL + Vector2i(0, 1)
+
+## A Firebrand skill that works on an orb needs that orb down: laid fresh before each use, where the skill reaches the target.
+## Orb Throw's orb waits beside you, Recall's behind the target on your line, Closing Nova's and Flicker Lines' beside it,
+## Wheel Nova's 2 off it, Crossfire's across your line from it.
+func _prep_orbs(ab: Ability) -> void:
+	if not ab is SkillDef or (ab as SkillDef).duel == &"":
+		return
+	var aura := SkillCatalog.by_id(&"conjure_aura_orb") as SkillDef
+	var nova := SkillCatalog.by_id(&"conjure_nova_orb") as SkillDef
+	var put := func(s: SkillDef, at: Vector2i) -> void:
+		if battle.orbs_of(attacker, s.duel).any(func(o: Dictionary) -> bool: return o["cell"] == at):
+			return
+		battle.place_orb(attacker, s, at)
+	match (ab as SkillDef).duel:
+		&"throw":
+			put.call(aura, attacker.cell + Vector2i(1, 1))
+		&"recall":
+			put.call(aura, TARGET_CELL + Vector2i(1, 0))
+		&"step", &"decoy":
+			put.call(aura, TARGET_CELL - Vector2i(1, 0))
+		&"closing", &"flicker":
+			put.call(aura, TARGET_CELL + Vector2i(1, 0))
+		&"wheel_nova":
+			put.call(nova, TARGET_CELL + Vector2i(0, 2))   # the first Pulse's half-ring takes the target
+		&"twin":
+			put.call(nova, TARGET_CELL + Vector2i(0, 2))
+		&"crossfire":
+			put.call(nova, TARGET_CELL + Vector2i(0, -2))   # its line runs down through the target
+		_:
+			return
+	battle.board_objects = battle.board_objects.filter(func(o: Dictionary) -> bool: return not o.get("twin", false))
+
 ## A Bound skill (or one aimed at the caster's ground) needs that ground down: channel the archetype's first Ground skill first,
 ## around the ally for a support skill, else beside the target.
 func _prep_ground(ab: Ability) -> void:
 	var needs := _flag(ab, "bound") or _flag(ab, "aim_own_fire") or _flag(ab, "aim_own_brambles") or _flag(ab, "aim_own_stone") 			or _flag(ab, "needs_in_grove") or _flag(ab, "grove_allies") or int(ab.get("rockslide") if ab.get("rockslide") != null else 0) > 0 			or int(ab.get("edge_pull") if ab.get("edge_pull") != null else 0) > 0 or _flag(ab, "quake_enemies") or _flag(ab, "harvest")
 	var moves: Variant = ab.get("moves_user")
-	if moves in [&"to_own_fire", &"to_own_stone", &"glide"]:
+	if moves in [&"to_own_fire", &"to_own_stone"]:
 		needs = true
 	if not needs or not battle.own_ground(attacker).is_empty() or not ab is SkillDef:
 		return
 	var ground: SkillDef = null
 	for s: SkillDef in SkillCatalog.all():
 		if s.archetype == (ab as SkillDef).archetype and s.personal_to == "" and s.channel_ticks > 0 and s.ground != &"":
+			if _flag(ab, "bound") and (ab as SkillDef).archetype == &"quakebreaker" and s.ground != &"fault":
+				continue   # a Quakebreaker's Bound skills work from the Fault Field ("a tile of your field"), not Tremor Pulse
 			if ab.get("rockslide") != null and int(ab.get("rockslide")) > 0 and s.ground != &"raised":
 				continue   # Rockslide wants raised ground
 			if (_flag(ab, "quake_enemies") and s.ground != &"quake") or (int(ab.get("edge_pull") if ab.get("edge_pull") != null else 0) > 0 and s.ground != &"fissure"):
@@ -897,6 +1621,15 @@ func _prep_ground(ab: Ability) -> void:
 	if ground == null:
 		return
 	var center := attacker.cell + Vector2i(0, 1) if _is_support(ab) else TARGET_CELL
+	if ab.get("wind") in [&"grasp", &"crest"]:
+		center = TARGET_CELL - Vector2i(2, 0)   # Grasping Tide, Wave Crest work on an enemy next to your water, not in it
+	if _flag(ab, "feeds"):
+		center = attacker.cell + Vector2i(1, 0)   # Feed eats a tile of your fire within 2 of you
+	if (ab as SkillDef).skill_id in [&"grasping_roots", &"creeping_vines"]:   # they reach a unit near the brambles, not in them
+		for d: Vector2i in [Vector2i(0, 2), Vector2i(0, -3), Vector2i(2, 0), Vector2i(-3, 0)]:
+			if battle.grid.has_tile(TARGET_CELL + d) and battle.grid.has_tile(TARGET_CELL + d + Vector2i(1, 1)):
+				center = TARGET_CELL + d
+				break
 	if ground.ground == &"stone":
 		center = _free_near(TARGET_CELL)
 	elif ground.ground == &"raised" or ground.ground == &"quake":
@@ -926,6 +1659,23 @@ func use() -> void:
 	if not is_item:
 		_prep_tremor(ab)
 		_prep_ground(ab)
+		_prep_orbs(ab)
+		_prep_pyro(ab)
+		_prep_torrent(ab)
+		_prep_tempest(ab)
+		_prep_wind(ab)
+		_prep_stacks(ab)
+		_prep_smoke(ab)
+		_prep_path(ab)
+		_prep_thorn(ab)
+	if ab.get("retaliates") == &"return_gust":
+		_return_gust_bench(ab)
+		return
+	if ab.get("retaliates") == &"sprout":
+		_sprout_bench(ab)
+		return
+	if is_item:
+		_prep_item(ab)
 	var cell := _aim_cell(ab)
 	var victims: Array = [] if is_item else battle.victims_at(attacker, ab, cell)
 	if not is_item and _needs_real_use(ab, victims):
@@ -963,6 +1713,14 @@ func _real_use(ab: Ability, cell: Vector2i) -> void:
 	director.clear_rolls()
 	var d := cell - attacker.cell
 	var dir := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+	if ab.get("duel") == &"throw":
+		dir = ORB_THROW_LANDING - cell   # Orb Throw's second click: where the orb lands, beside the target
+	elif int(ab.get("tentacle") if ab.get("tentacle") != null else 0) > 0 and cell != TARGET_CELL:
+		var t := TARGET_CELL - cell   # Water Tentacle's direction: from its water tile toward the target
+		dir = Vector2i(signi(t.x), 0) if absi(t.x) >= absi(t.y) else Vector2i(0, signi(t.y))
+	var thunder_dir := _thunder_dir(ab)   # Rebound's exit, Picket Line's second ally: the second click
+	if thunder_dir != Vector2i.ZERO:
+		dir = thunder_dir
 	if not battle.use_ability(attacker, ab, cell, false, null, dir if dir != Vector2i.ZERO else Vector2i(1, 0)):
 		_log("Nothing happened: the reason is above.")
 		use_button.disabled = false
@@ -971,12 +1729,28 @@ func _real_use(ab: Ability, cell: Vector2i) -> void:
 	if battle.is_charging(attacker):
 		battle._resolve_cast(battle.pending_cast_of(attacker))   # a charge lands at once here
 	_draw_ground()
+	var pulse_left := 0   # Flicker Lines, Wheel Nova: play on to the orb's next Pulse, which is what they change
+	if ab.get("duel") in [&"flicker", &"wheel_nova"]:
+		for o: Dictionary in battle.orbs_of(attacker):
+			pulse_left = maxi(pulse_left, int(o["pulse"]))
+	var held: bool = ab.get("frost_kind") in HELD_FROST
+	if held or ab.get("frost_kind") in [&"heart", &"stream", &"tether"]:
+		pulse_left = HELD_BENCH_TICKS if held else FROST_CHANNEL_TICKS   # a held skill grows a while, a channel hits on its ticks
 	for _t in 60:   # a tick sequence, boulder, slab or slide plays out tick by tick, slowly enough to watch
-		if not battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] in [&"seq", &"boulder", &"wallmove", &"seesaw", &"dive", &"slide", &"sand"]):
+		if pulse_left <= 0 and not battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] in [&"seq", &"boulder", &"wallmove", &"seesaw", &"dive", &"slide", &"sand", &"cell", &"wire", &"orb", &"roll", &"burst", &"ring", &"picket", &"storm"]):   # storms play out too: Orbit's circling, Surf's ride
 			break
+		pulse_left -= 1
 		if is_inside_tree() and OS.get_environment("COMBAT_PREVIEW_TEST") == "":
 			await get_tree().create_timer(BENCH_TICK_TIME).timeout
 		battle._tick_objects()
+		if ab.get("board_object") == &"picket" and _t % 5 == 4 and battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] == &"picket"):
+			_log("(An enemy turn begins.)")   # its line strikes at the start of an enemy's turn: the bench gives one every 5 ticks,
+			battle._objects_on_turn(target)   # after the cast has played, so each strike can be seen
+		_draw_ground()
+	if held:   # the bench lets it go, as 1 AP would in a fight
+		for o: Dictionary in battle.board_objects.duplicate():
+			if o["kind"] == &"held" and o["owner"] == attacker:
+				battle._release_held(o)
 		_draw_ground()
 	if not director.busy:
 		_on_finished()
@@ -1068,9 +1842,11 @@ func _recipe_node(item: Item, ink: Color, depth := 0) -> Control:
 					show_entry.call_deferred(at))   # later: the click's own box is rebuilt by the pick
 	var text := VBoxContainer.new()
 	node.add_child(text)
-	if item.icon != null:
+	if Icons.item_icon(item) != null:
 		var pic := TextureRect.new()
-		pic.texture = item.icon
+		pic.texture = Icons.double(Icons.item_icon(item))
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.self_modulate = Color("2f2620") if Icons.is_glyph(pic.texture) else Color.WHITE
 		pic.custom_minimum_size = Vector2(32.0, 32.0)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1254,6 +2030,9 @@ func _add_setup_row(parent: Control, row: Array, resets_arena := true) -> void:
 	var label := _plain(String(row[1]))
 	label.custom_minimum_size.x = 190.0
 	line.add_child(label)
+	if row[0] in ["scene", "terrain"]:   # the row's own choices, then every scene: too many for buttons, a drop-down
+		_add_scene_choice(line, row, resets_arena)
+		return
 	var flow := HFlowContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(flow)
@@ -1273,6 +2052,38 @@ func _add_setup_row(parent: Control, row: Array, resets_arena := true) -> void:
 				_refresh_setup_notes()
 				_setup_arena())
 		flow.add_child(b)
+
+
+## A drop-down: the row's choices, then every scene (PreviewScenes.options), by region.
+func _add_scene_choice(line: HBoxContainer, row: Array, resets_arena: bool) -> void:
+	var labels: Array[String] = []
+	labels.assign(row[2])
+	for o: Dictionary in PreviewScenes.options():
+		if not labels.has(o["label"]):
+			labels.append(o["label"])
+	choice[row[0]] = labels[0]
+	var pick := OptionButton.new()
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick.fit_to_longest_item = false
+	for text in labels:
+		pick.add_item(text)
+	pick.item_selected.connect(func(i: int) -> void:
+		choice[row[0]] = labels[i]
+		if resets_arena:
+			_refresh_setup_notes()
+			_setup_arena())
+	line.add_child(pick)
+	scene_picks[row[0]] = [pick, labels]
+
+
+## Shows `label` as picked in the `key` drop-down (a debug switch set the scene before the panel was drawn).
+func _show_scene_choice(key: String, label: String) -> void:
+	if not scene_picks.has(key):
+		return
+	var at: int = (scene_picks[key][1] as Array).find(label)
+	if at >= 0:
+		(scene_picks[key][0] as OptionButton).select(at)
 
 
 func _panel(parent: Control, rect: Rect2, full_height: bool) -> PanelContainer:
@@ -1334,6 +2145,8 @@ func _build_fight_ui() -> void:
 	bar_root.theme = shell.theme
 	top.add_child(bar_root)
 	tabs = HBoxContainer.new()
+	# Top centre: the tabs show only outside a fight (bench, setup), where no turn order is up and the catalog panel owns
+	# the top left. In a fight they hide, and the fight tools take the top left.
 	tabs.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tabs.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tabs.offset_top = 8.0
@@ -1352,14 +2165,16 @@ func _build_fight_ui() -> void:
 	free_button.toggled.connect(func(on: bool) -> void: free_button.text = "Free mode: %s" % ("On" if on else "Off"))
 	free_button.focus_mode = Control.FOCUS_NONE
 	free_button.visible = false
-	free_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	free_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	free_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	free_button.grow_horizontal = Control.GROW_DIRECTION_END
+	free_button.offset_left = 8.0
 	free_button.offset_top = 44.0
 	bar_root.add_child(free_button)
 	page_row = HBoxContainer.new()   # Sandbox only: page the kit through the hotbar
 	page_row.visible = false
-	page_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	page_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	page_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	page_row.grow_horizontal = Control.GROW_DIRECTION_END
+	page_row.offset_left = 8.0
 	page_row.offset_top = 80.0
 	bar_root.add_child(page_row)
 	_button(page_row, "< Prev", func() -> void: _sandbox_turn_page(-1))
@@ -1367,8 +2182,9 @@ func _build_fight_ui() -> void:
 	page_row.add_child(page_label)
 	_button(page_row, "Next >", func() -> void: _sandbox_turn_page(1))
 	_build_sandbox_tools(bar_root)
-	end_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)   # the top corners belong to the turn order and the charging spells
-	end_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	end_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)   # top left: the turn order owns the top centre now, the charging spells the top right
+	end_button.grow_horizontal = Control.GROW_DIRECTION_END
+	end_button.offset_left = 8.0
 	end_button.offset_top = 8.0
 	bar_root.add_child(end_button)
 
@@ -1441,7 +2257,13 @@ func start_fight() -> void:
 	end_button.visible = true
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var grid := _fight_grid()
+	var scene_pick := PreviewScenes.find(String(choice["terrain"]))
+	var sc := PreviewScenes.load_scene(scene_pick, party_files.size()) if scene_pick["path"] != "" else {}
+	if not sc.is_empty() and not sc["valid"]:
+		fight_note.text = "That scene doesn't load: %s" % sc["why"]
+		sc = {}
+	var grid: Grid = sc["grid"] if not sc.is_empty() else _fight_grid()
+	var map_size: Vector2i = sc["size"] if not sc.is_empty() else FIGHT_MAP
 	if RunState.bag == null:
 		RunState.bag = Inventory.new()
 	view = BattleScene.instantiate()
@@ -1450,20 +2272,25 @@ func start_fight() -> void:
 	add_child(view)
 	view.prepare_external()
 	var fight_stage: Stage3D = view.stage
-	fight_stage.build_map(grid, FIGHT_MAP)
-	var paint := GroundPaint.new()
-	paint.name = "GroundPaint"
-	fight_stage.add_child(paint)
-	paint.paint(fight_stage, grid, &"RIVER_VALLEY", [], 1, "noon", FIGHT_MAP)
+	fight_stage.build_map(grid, map_size)
+	if sc.is_empty():
+		var paint := GroundPaint.new()
+		paint.name = "GroundPaint"
+		fight_stage.add_child(paint)
+		paint.paint(fight_stage, grid, &"RIVER_VALLEY", [], 1, "noon", FIGHT_MAP)
+	else:
+		PreviewScenes.dress(fight_stage, sc, grid, Vector2i.ZERO, map_size)
+		view.prop_records = sc["map"].grid_props   # what blocks, burns and can be hit, as in a real fight
+	var spots := _fight_spots(grid, map_size, sc, party_files.size(), enemy_files.size())
 	var fighters: Array[Unit] = []
 	var level := int(choice["level"])
 	for i in party_files.size():
-		var member := PartyUnit.build(_party_member(party_files[i], level, rng), Vector2i(2, 2 + i))
+		var member := PartyUnit.build(_party_member(party_files[i], level, rng), spots["party"][i])
 		member.skill_slots += 1   # the test party always has an instant to react with, beside its rolled skills
 		member.grant_role_instant()
 		fighters.append(member)
 	for i in enemy_files.size():
-		var e := Unit.new(load("res://data/units/%s.tres" % enemy_files[i]), Unit.Side.ENEMY, Vector2i(12 - i / FIGHT_MAP.y, 1 + i % (FIGHT_MAP.y - 2)))
+		var e := Unit.new(load("res://data/units/%s.tres" % enemy_files[i]), Unit.Side.ENEMY, spots["enemies"][i])
 		if e.data.resource_path == EncounterBuilder.BOSS_UNIT:
 			EncounterBuilder.scale_enemy(e, {})
 		fighters.append(e)
@@ -1487,6 +2314,44 @@ func start_fight() -> void:
 				b._run_ai(u))
 		if b.current != null and b.current.side == Unit.Side.PLAYER and not b.presenting:
 			b._run_ai(b.current)
+
+
+## Where each side starts: a scene's own start tiles first (party, enemies), then the nearest free tiles to them; the flat
+## field's two columns as before.
+func _fight_spots(grid: Grid, size: Vector2i, sc: Dictionary, party: int, enemies: int) -> Dictionary:
+	if sc.is_empty():
+		var p: Array[Vector2i] = []
+		var e: Array[Vector2i] = []
+		for i in party:
+			p.append(Vector2i(2, 2 + i))
+		for i in enemies:
+			e.append(Vector2i(12 - i / FIGHT_MAP.y, 1 + i % (FIGHT_MAP.y - 2)))
+		return {"party": p, "enemies": e}
+	var taken := {}
+	var pick := func(wanted: Array, count: int, fallback: Vector2i) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		var pool: Array[Vector2i] = []
+		for c: Vector2i in wanted:
+			if grid.is_walkable(c) and not taken.has(c) and not pool.has(c):
+				pool.append(c)
+		var near: Vector2i = pool[0] if not pool.is_empty() else fallback
+		var rest: Array[Vector2i] = []
+		for y in size.y:
+			for x in size.x:
+				var c := Vector2i(x, y)
+				if grid.is_walkable(c) and not pool.has(c):
+					rest.append(c)
+		rest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Grid.distance(a, near) < Grid.distance(b, near))
+		pool.append_array(rest)
+		for c: Vector2i in pool:
+			if out.size() >= count:
+				break
+			if not taken.has(c):
+				taken[c] = true
+				out.append(c)
+		return out
+	return {"party": pick.call(sc["players"], party, Vector2i(1, size.y / 2)),
+		"enemies": pick.call(sc["enemies"], enemies, Vector2i(size.x - 2, size.y / 2))}
 
 
 func _picked(files: Array[String], counts: Dictionary) -> Array[String]:
@@ -1563,6 +2428,21 @@ func start_sandbox(picked: Ability = null) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var grid := _fight_grid()
+	var map_size := FIGHT_MAP
+	sandbox_at = Vector2i.ZERO
+	var scene_pick := PreviewScenes.find(String(choice.get("scene", PreviewScenes.FLAT)))
+	var sc := PreviewScenes.load_scene(scene_pick, 2) if scene_pick["path"] != "" else {}
+	if not sc.is_empty():
+		var must: Array[Vector2i] = [SANDBOX_CASTER, SANDBOX_ALLY, SANDBOX_LEAP_ENEMY, SANDBOX_LEAP_ALLY]
+		must.append_array(SANDBOX_ENEMIES)
+		var o := PreviewScenes.window(sc["grid"], sc["size"], FIGHT_MAP, must) if sc["valid"] else Vector2i(-1, -1)
+		if o.x < 0:
+			_log("Scene: %s has no open stretch for the Sandbox, so the flat field." % scene_pick["label"] if sc["valid"] else "Scene: %s" % sc["why"])
+			sc = {}
+		else:
+			grid = sc["grid"]
+			map_size = sc["size"]
+			sandbox_at = o
 	if RunState.bag == null:
 		RunState.bag = Inventory.new()
 	view = BattleScene.instantiate()
@@ -1571,26 +2451,38 @@ func start_sandbox(picked: Ability = null) -> void:
 	add_child(view)
 	view.prepare_external()
 	var fight_stage: Stage3D = view.stage
-	fight_stage.build_map(grid, FIGHT_MAP)
-	var paint := GroundPaint.new()
-	paint.name = "GroundPaint"
-	fight_stage.add_child(paint)
-	paint.paint(fight_stage, grid, &"RIVER_VALLEY", [], 1, "noon", FIGHT_MAP)
-	var caster := _unit(ATTACKER_BY_STAT.get(picked.stat, "fighter"), Unit.Side.PLAYER, SANDBOX_CASTER, grid)
+	fight_stage.build_map(grid, map_size)
+	if sc.is_empty():
+		var paint := GroundPaint.new()
+		paint.name = "GroundPaint"
+		fight_stage.add_child(paint)
+		paint.paint(fight_stage, grid, &"RIVER_VALLEY", [], 1, "noon", FIGHT_MAP)
+	else:
+		PreviewScenes.dress(fight_stage, sc, grid, Vector2i.ZERO, map_size)
+		view.prop_records = sc["map"].grid_props   # what blocks, burns and can be hit, as in a real fight
+	var caster := _unit(ATTACKER_BY_STAT.get(picked.stat, "fighter"), Unit.Side.PLAYER, SANDBOX_CASTER + sandbox_at, grid)
 	caster.equipment.limit_label = ""
 	caster.equipment.unequip(Equipment.Slot.PRIMARY)
 	caster.equipment.unequip(Equipment.Slot.SECONDARY)
 	caster.equipment.try_equip(weapon, Equipment.Slot.PRIMARY)
 	caster.facing = Vector2i(1, 0)
 	_sandbox_learn(caster, picked)
-	var dummy := _sandbox_dummy(Unit.Side.ENEMY, SANDBOX_ENEMIES[0], grid)
+	var dummy := _sandbox_dummy(Unit.Side.ENEMY, _sandbox_enemy_cell(picked) + sandbox_at, grid)
+	var need := int(picked.get("needs_stacks")) if picked.get("needs_stacks") != null else 0
+	if need > 0:   # Chain Drag, Challenge: the stacks they spend are on the dummy already
+		if Battle.uses_shred(picked):
+			dummy.armor_shred_stacks = maxi(dummy.armor_shred_stacks, need)
+		else:
+			dummy.fracture_stacks = maxi(dummy.fracture_stacks, need)
 	var fighters: Array[Unit] = [caster, dummy]
+	if picked.get("leaps") == true and picked.get("heals") == true:   # Guardian Leap: an ally far enough to leap to
+		fighters.append(_sandbox_dummy(Unit.Side.PLAYER, SANDBOX_LEAP_ALLY + sandbox_at, grid))
 	for u in fighters:
 		fight_stage.add_unit(u)
 	view.external_ended.connect(_on_fight_ended, CONNECT_ONE_SHOT)
 	view.begin_external(grid, fighters, rng)
 	var b = view.battle
-	b.idle_units = [dummy]
+	b.idle_units = fighters.filter(func(u: Unit) -> bool: return u != caster)
 	b.turn_started.connect(func(u: Unit) -> void:
 		if u == caster and free_button.button_pressed:
 			_sandbox_refill(caster, b.idle_units))
@@ -1599,6 +2491,15 @@ func start_sandbox(picked: Ability = null) -> void:
 			_sandbox_refill.call_deferred(caster, []))
 	if b.current == caster and free_button.button_pressed:
 		_sandbox_refill(caster, b.idle_units)
+
+## Where the Sandbox's first enemy dummy stands for `picked` (before sandbox_at): far off for a leaping strike, so the leap
+## shows; beside you for a skill that works round you (Challenge); else two tiles off.
+func _sandbox_enemy_cell(picked: Ability) -> Vector2i:
+	if picked.get("leaps") == true and picked.get("heals") != true:
+		return SANDBOX_LEAP_ENEMY
+	if picked.get("around_self") == true:
+		return SANDBOX_CASTER + Vector2i(1, 0)
+	return SANDBOX_ENEMIES[0]
 
 ## A training dummy: high HP, never walks or acts (Battle.idle_units), turns pass at once.
 func _sandbox_dummy(side: int, cell: Vector2i, grid: Grid) -> Unit:
@@ -1687,8 +2588,8 @@ func _build_sandbox_tools(root: Control) -> void:
 	_button(time, "Pass 1 tick", func() -> void: _sandbox_ticks(1))
 	_button(time, "Pass 5 ticks", func() -> void: _sandbox_ticks(5))
 	for row: Array in [["HP", [["-10", "hp", -10], ["+10", "hp", 10], ["1", "hp_set", 1], ["Full", "hp_full", 0]]],
-			["Armor", [["-5", "armor", -5], ["+5", "armor", 5], ["0", "armor_set", 0], ["Full", "armor_full", 0]]],
-			["Barrier", [["-5", "barrier", -5], ["+5", "barrier", 5], ["0", "barrier_set", 0], ["Full", "barrier_full", 0]]],
+			["Armor", [["-5", "armor", -5], ["+5", "armor", 5], ["0", "armor_set", 0], ["10", "armor_set", GUARD_POINTS]]],
+			["Barrier", [["-5", "barrier", -5], ["+5", "barrier", 5], ["0", "barrier_set", 0], ["10", "barrier_set", GUARD_POINTS]]],
 			["Shred", [["-1", "shred", -1], ["+1", "shred", 1], ["0", "shred_set", 0], ["5", "shred_set", 5]]],
 			["Fracture", [["-1", "fracture", -1], ["+1", "fracture", 1], ["0", "fracture_set", 0], ["5", "fracture_set", 5]]]]:
 		var line := HBoxContainer.new()
@@ -1723,8 +2624,8 @@ func _process(_delta: float) -> void:
 		tool_target.text = "Tile %d,%d: empty" % [c.x, c.y] if view.battle != null and view.battle.grid.has_tile(c) else "Hover a map tile"
 		return
 	var marks: Array = u.statuses.keys().map(func(id: StringName) -> String: return Tuning.status_name(id))
-	tool_target.text = "%s\nHP %d/%d  Armor %d/%d  Barrier %d/%d\nShred %d  Fracture %d\n%s" % [u.unit_name, u.hp, u.max_hp,
-			u.physical_armor, u.max_physical_armor, u.magic_barrier, u.max_magic_barrier, u.armor_shred_stacks, u.fracture_stacks,
+	tool_target.text = "%s\nHP %d/%d  Armor %d  Barrier %d\nShred %d  Fracture %d\n%s" % [u.unit_name, u.hp, u.max_hp,
+			u.resist_points(true), u.resist_points(false), u.armor_shred_stacks, u.fracture_stacks,
 			", ".join(marks) if not marks.is_empty() else "No statuses"]
 
 ## The unit on the last map tile hovered, or null.
@@ -1781,22 +2682,14 @@ func _sandbox_edit(what: String, n: int) -> void:
 			u.hp = clampi(n, 1, u.max_hp)
 		"hp_full":
 			u.hp = u.max_hp
-		"armor":
-			u.max_physical_armor = maxi(u.max_physical_armor, u.physical_armor + n)
-			u.physical_armor = maxi(u.physical_armor + n, 0)
+		"armor":   # points; below 0 it takes more
+			u.physical_armor += n
 		"armor_set":
 			u.physical_armor = n
-		"armor_full":
-			u.max_physical_armor = maxi(u.max_physical_armor, 10)
-			u.physical_armor = u.max_physical_armor
 		"barrier":
-			u.max_magic_barrier = maxi(u.max_magic_barrier, u.magic_barrier + n)
-			u.magic_barrier = maxi(u.magic_barrier + n, 0)
+			u.magic_barrier += n
 		"barrier_set":
 			u.magic_barrier = n
-		"barrier_full":
-			u.max_magic_barrier = maxi(u.max_magic_barrier, 10)
-			u.magic_barrier = u.max_magic_barrier
 		"shred":
 			u.armor_shred_stacks = clampi(u.armor_shred_stacks + n, 0, Tuning.MAX_STACKS)
 		"shred_set":
@@ -1832,6 +2725,35 @@ func end_fight() -> void:
 
 # --- Debug ----------------------------------------------------------------------------------------------------------------
 
+## COMBAT_PREVIEW_SCENE=<scene label> (as the Scene drop-down names it) sets both modes' scene before any of the above runs.
+## COMBAT_PREVIEW_TABS=1: clicks the tabs as a player does (Full fight, then One skill, through the viewport) and prints
+## what shows; COMBAT_PREVIEW_TABS_FIGHT=1 plays a short fight and ends it first. A value ending in .png saves the bench.
+func _tabs_check() -> void:
+	for _i in 10:   # the window and the GUI settle before the first click
+		await get_tree().process_frame
+	var buttons: Array = tabs.get_children()
+	_click_at((buttons[1] as Control).get_global_rect().get_center())
+	for _i in 3:
+		await get_tree().process_frame
+	print("tabs: Full fight shows the setup: %s" % [fight_setup.visible and not bench_root.visible])
+	if OS.get_environment("COMBAT_PREVIEW_TABS_FIGHT") != "":
+		start_fight()
+		for _i in 60:
+			await get_tree().process_frame
+		end_fight()
+		for _i in 5:
+			await get_tree().process_frame
+	_click_at((buttons[0] as Control).get_global_rect().get_center())
+	for _i in 3:
+		await get_tree().process_frame
+	print("tabs: One skill shows the bench: %s" % [bench_root.visible and not fight_setup.visible and stage != null])
+	var shot := OS.get_environment("COMBAT_PREVIEW_TABS")
+	if shot.ends_with(".png"):
+		for _i in 10:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(shot)
+	get_tree().quit()
+
 func _sandbox_check() -> void:
 	await get_tree().process_frame
 	start_sandbox()
@@ -1852,21 +2774,38 @@ func _sandbox_check() -> void:
 	var ab: Ability = caster.abilities.filter(func(a: Ability) -> bool: return a == skill)[0] if caster.abilities.has(skill) else null
 	var ground := caster.abilities.filter(func(a: Ability) -> bool: return a != skill and a.get("channel_ticks") != null and int(a.get("channel_ticks")) > 0)
 	if not ground.is_empty():
-		print("sandbox: lays ground first: ", b.use_ability(caster, ground[0], SANDBOX_ENEMIES[0] - Vector2i(1, 0)))
+		print("sandbox: lays ground first: ", b.use_ability(caster, ground[0], SANDBOX_ENEMIES[0] + sandbox_at - Vector2i(1, 0)))
 		print("sandbox: right after the cast: presenting %s, field tiles %d, stage surfaces shown %d" % [b.presenting, b.field.tiles.size(),
 				view.stage._surface_pool.filter(func(q: MeshInstance3D) -> bool: return q.visible).size()])
 		caster.ap = caster.max_ap
 		caster.cooldowns.clear()
 		while caster.battery.size() < Tuning.BATTERY_SLOTS:
 			caster.add_energy()
-	var aim: Vector2i = SANDBOX_ENEMIES[0]
+	var aim: Vector2i = _sandbox_enemy_cell(skill) + sandbox_at
 	if ab != null and ab.get("heals") == true:
-		aim = SANDBOX_ALLY
+		aim = (SANDBOX_LEAP_ALLY if ab.get("leaps") == true else SANDBOX_ALLY) + sandbox_at
+	elif ab != null and ab.get("around_self") == true:
+		aim = caster.cell   # Challenge works round you
+	elif ab != null and ab.get("aims_tile") == true and not Rules.legal_aim(caster, ab, caster.cell, aim):
+		for c: Vector2i in b.grid.heights.keys():   # a tile skill that can't take the dummy's tile: the nearest tile it can
+			if Rules.legal_aim(caster, ab, caster.cell, c) and (not Rules.legal_aim(caster, ab, caster.cell, aim) or Grid.distance(c, caster.cell) < Grid.distance(aim, caster.cell)):
+				aim = c
 	print("sandbox: use %s on %s -> %s" % [skill.display_name, aim, b.use_ability(caster, ab, aim) if ab != null else "not known"])
 	for i in 900:
 		if not b.presenting and not b.input_locked() and b.state == b.State.WAIT_INPUT:
 			break
 		await get_tree().process_frame
+	print("sandbox: orbs shown %s, held %d/%d, board %s" % [view.director._duel_orbs.keys(), view.director._spawn_hold, view.director._orb_hold, b.tremor_props().map(func(p: Dictionary) -> String: return "%s@%s" % [p["kind"], p["cell"]])])
+	for n: Node in view.director._fx_root.get_children():   # what the effects left standing once the skill has played
+		if n is Node3D and (n as Node3D).visible and (n as Node3D).global_position.y > -1.0:
+			var body: Node = n.get_child(0) if n.get_child_count() > 0 else n
+			var mat: Variant = body.get("material_override")
+			print("sandbox: effect left: %s at %s, colour %s" % [n.get_class(), (n as Node3D).global_position, mat.albedo_color if mat != null else "none"])
+	var picture := OS.get_environment("COMBAT_PREVIEW_SANDBOX")
+	if picture.ends_with(".png"):   # COMBAT_PREVIEW_SANDBOX=<path>.png: a picture of the board once the skill has played
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(picture)
+		print("sandbox: picture %s" % picture)
 	for round in 4:   # end the caster's turn a few times: the dummies' turns pass between
 		b.end_turn()
 		for i in 300:
@@ -1882,11 +2821,24 @@ func _shot(path: String) -> void:
 	choice["stacks"] = "5"
 	_setup_arena()
 	use()
+	var frames := int(OS.get_environment("COMBAT_PREVIEW_FRAMES"))   # COMBAT_PREVIEW_FRAMES=<n>: a strip of n frames, 0.1 s apart, to judge timing
+	for f in frames:
+		await get_tree().create_timer(0.1).timeout
+		var img := get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png("%s_f%02d.png" % [path.get_basename(), f])
 	await get_tree().create_timer(0.45).timeout
-	get_viewport().get_texture().get_image().save_png(path.get_basename() + "_rolling.png")
-	while director.busy:
+	var rolling := get_viewport().get_texture().get_image()
+	if rolling != null:   # headless: no picture, only the log below
+		rolling.save_png(path.get_basename() + "_rolling.png")
+	while director.busy or use_button.disabled:   # a tick sequence plays on after the cast
 		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(path)
+	for line: String in log_lines:
+		print("combat preview: log: %s" % line)
+	await get_tree().create_timer(0.7).timeout   # what stays on the board (a storm, an orb) has a moment to show
+	var done := get_viewport().get_texture().get_image()
+	if done != null:
+		done.save_png(path)
 	print("combat preview: shot %s" % path)
 	get_tree().quit()
 
@@ -1902,10 +2854,15 @@ func _fight_shots(path: String) -> void:
 	choice["die_fight"] = OS.get_environment("COMBAT_PREVIEW_DIE") if OS.get_environment("COMBAT_PREVIEW_DIE") != "" else "Random"
 	choice["level"] = "4"
 	start_fight()
+	if OS.get_environment("COMBAT_PREVIEW_LOG") != "":   # debug: the battle log opened, to see it fill turn by turn
+		await get_tree().create_timer(0.5).timeout
+		if view != null:
+			view.hud._bar.toggle_log()
 	var n := 0
 	var with_profile := 0
 	var without := 0
 	var last := {}   # one picture an action
+	var log_shot := false
 	var left := 120.0
 	while left > 0.0 and view != null:
 		await get_tree().create_timer(0.25).timeout
@@ -1918,12 +2875,209 @@ func _fight_shots(path: String) -> void:
 					print("combat preview: no profile for %s, turn of %s, tick %d, shows %s, locked %s on %s, showing %s, active %s, paired %s, state %s, attack_active %s" % [e["unit"].unit_name, view.battle.current.unit_name if view.battle.current != null else "nobody", fight_turns, e["shows"], h._hover.is_locked(), h._locked.unit_name if h._locked != null else "-", h._hover.is_showing(), h._active.unit_name if h._active != null else "-", h._paired_attacker.unit_name if h._paired_attacker != null else "-", h.state_name(), h._attack_active])
 				else:
 					with_profile += 1
+		if view != null and OS.get_environment("COMBAT_PREVIEW_LOG") != "" and not log_shot and left < 90.0 and not view.hud.decision_panel().is_open() and view.hud._bar.modulate.a > 0.95:
+			log_shot = true   # debug: one picture of the opened log between attacks
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s_log.png" % path)
 		if view != null and n < FIGHT_SHOTS and not view.director._rolls.is_empty() and not view.director._rolling and view.director._rolls[0]["face"] != last:
 			last = view.director._rolls[0]["face"]
 			n += 1
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%d.png" % [path, n])
 	print("combat preview: fight ran %.0f s, %d turns, %d pictures, %s, rolls with a profile %d, MISSING %d" % [120.0 - left, fight_turns, n, fight_note.text if view == null else "still going", with_profile, without])
+	get_tree().quit()
+
+
+## COMBAT_PREVIEW_SOAK=1: plays the player's side through REAL input events (keys and mouse clicks on the board, as a
+## player would) against the AI, and prints the whole state whenever a turn stops moving for STUCK_S seconds. A bug hunt:
+## owner 2026-11-19, "skills get stuck, I cannot select or target a unit".
+const STUCK_S := 6.0
+
+func _soak() -> void:
+	print("soak: start")
+	await get_tree().create_timer(0.5).timeout
+	show_fight_setup()
+	choice["pilot"] = "You"
+	choice["level"] = "4"
+	start_fight()
+	var left := 240.0
+	var last_sig := ""
+	var still := 0.0
+	var stucks := 0
+	var actions := 0
+	while left > 0.0 and view != null and view.battle != null and view.battle.state != Battle.State.ENDED:
+		await get_tree().create_timer(0.25).timeout
+		left -= 0.25
+		var b = view.battle
+		var h = view.hud
+		if int(left * 4.0) % 10 == 0:
+			_soak_dump("t=%.1f actions %d" % [240.0 - left, actions])
+		var sig := "%s|%d|%s|%.1f|%s" % [h.state_name(), b.state, b.current.unit_name if b.current != null else "-", b.current.ap if b.current != null else 0.0, b.current.cell if b.current != null else Vector2i.ZERO]
+		if sig == last_sig:
+			still += 0.25
+		else:
+			still = 0.0
+			last_sig = sig
+		var mine: bool = b.current != null and b.current.side == 0
+		if mine and still >= STUCK_S:
+			stucks += 1
+			_soak_dump("STUCK %d" % stucks)
+			still = -30.0   # one dump per stall
+			if stucks >= 3:
+				break
+		if h._reaction_answer.is_valid() and still >= 1.0:   # a reaction question, on any turn: answer it as a player would (Enter)
+			var dp = h.decision_panel()
+			print("soak reaction: panel open %s, own keys %s, buttons %s, confirm '%s', heading '%s'" % [dp.is_open(), dp._own_keys, dp._confirm.get_parent().visible, dp._confirm.text, dp._heading.text])
+			_key(KEY_ENTER)
+			continue
+		if not mine:
+			if h._log.is_holding() and still >= 3.0:   # an enemy attack's last line waits for a press, as a player gives it
+				_soak_dump("enemy hold")
+				_key(KEY_ENTER)
+			continue
+		# The player's moves, in input events only.
+		if h.decision_panel().is_open() and h.decision_panel()._own_keys:
+			_key(KEY_ENTER)
+		elif h._log.is_busy():
+			_click_at(Vector2(960, 300))
+		elif h.state_name() == "ROOT_MENU" and view._player_turn() and b.state == Battle.State.WAIT_INPUT:
+			var foe = _soak_foe(b)
+			var weapon = b.current.weapon_for(null).ability
+			if foe != null and b.current.can_use(weapon) and Rules.legal_aim(b.current, weapon, b.current.cell, foe.cell) and actions % 4 != 3:
+				_key(KEY_1)
+			else:
+				h._bar._end_btn.pressed.emit()   # END TURN, then Enter on its question
+				await get_tree().create_timer(0.2).timeout
+				_key(KEY_ENTER)
+			actions += 1
+		elif h.state_name() == "TARGET_SELECT" and view._player_turn():
+			var foe = _soak_foe(b)
+			if foe == null or b.targeting_ability == null or not Rules.legal_aim(b.current, b.targeting_ability, b.current.cell, foe.cell):
+				_key(KEY_ESCAPE)   # nothing in reach: back out (then the menu ends the turn)
+			else:
+				var at: Vector2 = view.stage.camera.unproject_position(view.stage.cell_top(foe.cell))
+				_click_at(at)
+		elif h.state_name() == "CONFIRM":
+			_key(KEY_ENTER)
+	_soak_dump("END (stucks %d, actions %d, %.0f s)" % [stucks, actions, 240.0 - left])
+	get_tree().quit()
+
+func _soak_foe(b):
+	var best = null
+	for u in b.units:
+		if u.is_alive() and u.side != b.current.side:
+			if best == null or u.cell.distance_to(b.current.cell) < best.cell.distance_to(b.current.cell):
+				best = u
+	return best
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		get_viewport().push_input(e)
+
+## A click as the window would deliver it (into the viewport: GUI first, then the board's _unhandled_input), the mouse
+## moved there first so the board's own cell lookup sees it. No warp of the real pointer.
+func _click_at(pos: Vector2) -> void:
+	get_viewport().warp_mouse(pos)   # push_input does not move the viewport's mouse position, which the board's cell lookup reads
+	var m := InputEventMouseMotion.new()
+	m.position = pos
+	m.global_position = pos
+	get_viewport().push_input(m)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		get_viewport().push_input(e)
+
+func _soak_dump(tag: String) -> void:
+	var b = view.battle if view != null else null
+	var h = view.hud if view != null else null
+	if b == null or h == null:
+		print("soak %s: no fight" % tag)
+		return
+	print("soak %s: hud %s face %s | battle state %d targeting %s presenting %s locked %s windows %s reacting %s | busy %s player_turn %s | log busy %s attack_active %s | decision open %s result %s reaction %s prompt %s | bar mode %d alpha %.2f | target panel %s | current %s ap %.1f" % [
+		tag, h.state_name(), h._face_state(), b.state, b.targeting_ability.display_name if b.targeting_ability != null else "-", b.presenting,
+		b.input_locked(), b.windows_active, b.reacting.unit_name if b.reacting != null else "-", view._busy(), view._player_turn(),
+		h._log.is_busy(), h._attack_active, h.decision_panel().is_open(), h._result_mode, h._reaction_answer.is_valid(),
+		view.reaction_prompt.visible, h._bar.mode, h._bar.modulate.a, h._target_panel.is_open(),
+		b.current.unit_name if b.current != null else "-", b.current.ap if b.current != null else 0.0])
+
+
+## COMBAT_PREVIEW_CONFIRM=<path>: a fight you play; on your first turn, picks the nearest foe with your weapon as the board
+## does (BattleView._open_confirm), so the decision panel is up; saves the picture, then quits.
+func _confirm_shot(path: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	show_fight_setup()
+	choice["pilot"] = "You"
+	choice["level"] = "4"
+	start_fight()
+	var left := 60.0
+	while left > 0.0 and (view == null or view.battle == null or view.battle.current == null or view.battle.current.side != 0
+			or view.battle.state != Battle.State.WAIT_INPUT or view.director.busy or view.hud.state_name() != "ROOT_MENU"):
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	if left <= 0.0:
+		print("combat preview: no player turn came up")
+		get_tree().quit(1)
+		return
+	if OS.get_environment("CONFIRM_OPEN_STATS") != "":   # debug: the stats panel with something on the unit, a status picked
+		var me = view.battle.current
+		me.armor_shred_stacks = 2
+		me.statuses[&"burning"] = 2
+		view._open_equipment(me)
+		await get_tree().create_timer(0.6).timeout
+		view.member_panels.call(me, &"stats", view.battle, me)
+		await get_tree().create_timer(0.8).timeout
+		var host_page = view.get_children().filter(func(n) -> bool: return n.has_method("open_in_fight"))[0]._page
+		if host_page != null and host_page.has_method("status_cells") and not host_page.status_cells().is_empty():
+			host_page.status_cells()[1].picked.emit(0)
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path)
+		get_tree().quit()
+		return
+	if OS.get_environment("CONFIRM_OPEN_BAG") != "":   # debug: the unit's own panel in a standalone fight (spatial, not the old window)
+		view._open_equipment(view.battle.current)
+		await get_tree().create_timer(0.9).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path)
+		print("combat preview: bag shot, old window %s" % view.equipment_window.visible)
+		get_tree().quit()
+		return
+	if OS.get_environment("CONFIRM_QUIT_EARLY") != "":   # debug: quit on the turn, before any target is picked
+		print("combat preview: quitting at the player's turn")
+		get_tree().quit()
+		return
+	var cur = view.battle.current
+	var a = cur.weapon_for(null).ability
+	var foe = null
+	for u in view.battle.units:
+		if u.is_alive() and u.side != cur.side and (foe == null or u.cell.distance_to(cur.cell) < foe.cell.distance_to(cur.cell)):
+			foe = u
+	view.hud._on_action_picked(cur.abilities.find(a))
+	await get_tree().process_frame
+	var rows: Array[Dictionary] = [AttackForecast.build(cur, foe, a, Rules.Mode.NORMAL, view.battle.units)]
+	view._open_confirm(cur, a, foe.cell, rows, 1)
+	await get_tree().create_timer(0.8).timeout
+	var chips: Array = view.hud.decision_panel()._chips.get_children()
+	print("combat preview: decision chips %s, foot %s" % [chips.size(), str(rows[0].get("explain", []))])
+	if not chips.is_empty():
+		chips[0].mouse_entered.emit()   # the face-off: a hovered chip lights its source
+	else:
+		view.hud.chip_source.emit("High ground: +2")   # no chip this time: the board's rings, as a high-ground chip would light
+	await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("combat preview: confirm shot, state %s, decision open %s" % [view.hud.state_name(), view.hud.decision_panel().is_open()])
+	if OS.get_environment("CONFIRM_BACK_OUT") != "":
+		view.hud._target_panel.choose(1)
+		await get_tree().create_timer(0.4).timeout
+		print("combat preview: backed out, state %s" % view.hud.state_name())
 	get_tree().quit()
 
 
@@ -2010,6 +3164,22 @@ func _hint_shots(path: String) -> void:
 
 
 ## Every entry, used once with the animation off, in the toughest setup and the plainest: a line of text per failure.
+## COMBAT_PREVIEW_USE=1: uses the picked entry once on the bench, plays it out, prints the log and the target's HP, and quits.
+func _use_once() -> void:
+	await get_tree().process_frame
+	use()
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 30000:   # by the clock: headless frames run far faster than the bench's tick timers
+		var waiting := battle.board_objects.any(func(o: Dictionary) -> bool: return o["kind"] in [&"seq", &"held", &"frost_channel", &"boulder", &"picket", &"cell", &"wire", &"orb", &"roll", &"storm"])
+		if not director.busy and not use_button.disabled and not waiting:   # a held skill's release comes after the button is back
+			break
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(2.0).timeout   # what is still playing (a fall, a landing) plays out
+	for l: String in log_lines:
+		print("combat preview log: ", l)
+	print("combat preview: target HP %d/%d" % [target.hp, target.max_hp])
+	get_tree().quit()
+
 func _test_all() -> void:
 	var used := 0
 	var bad := 0

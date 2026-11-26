@@ -1,5 +1,7 @@
 # Thunderer skills: decisions
 
+**Superseded 2026-11-15** by the rework, `docs/decisions/combat/2026-11-15-thunderer-rework.md`. Kept for the record.
+
 Owner's answers of 2026-11-11 on building the Thunderer ideas (`docs/backlog/thunderer_skills.md`), and the calls Claude made while building them. The owner's calls are marked; the rest are Claude's, open to the owner's check.
 
 | Decision | Choice | Why | Revisit when |

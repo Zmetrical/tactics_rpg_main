@@ -152,12 +152,12 @@ Every archetype has its own identity, never shared: two archetypes may share a r
 | Rogue / Skirmisher | Hit-and-run: cheap hits every turn, never standing still. Open: the duelist reading | The Assassin picks one target; the Skirmisher wears down whoever is near |
 | Ranger / Deadeye | The marksman: stays put and deals high damage | The Pathfinder moves to win; the Deadeye wins by not moving |
 | Ranger / Pathfinder | Mobility and peeling: never stays in one place, and keeps enemies off its allies | The Windwalker moves others; the Pathfinder moves itself and shoots enemies off its allies |
-| Tempest / Thunderer | Burst across many: lightning that chains from enemy to enemy. Water and smoke carry it farther, but it is not a water or air school | The Frostbinder bursts one target; the Thunderer bursts a group |
-| Tempest / Windwalker | Utility: moves units with wind and hides them in smoke | The Pathfinder moves itself; the Windwalker moves everyone else |
+| Tempest / Thunderer | Burst across many by aiming: long bolts, drawn paths, bounces, growing chains and strikes on the tick timeline. It needs no water or smoke | The Frostbinder bursts one target; the Thunderer bursts a group |
+| Tempest / Windwalker | Utility: plants storms that move on their own and steers them, moving units with wind | The Pathfinder moves itself; the Windwalker moves everyone else |
 | Torrent / Tidecaller | The protector through water: shields allies with Barrier and soaks enemies Wet for others | The Mender heals HP; the Tidecaller prevents the damage, and sets up |
-| Torrent / Frostbinder | Burst on one: finishes the target that is Wet | The Thunderer spreads; the Frostbinder focuses |
-| Cinder / Firebrand | The radiant battlemage: stands in the fight, glowing. Glare blinds enemies facing it, heat flashes burn around it, and its light clears smoke (owner, 2026-11-09) | The Pyromancer is fire on the ground, from afar; the Firebrand is light around itself, up close |
-| Cinder / Pyromancer | The burner: fire that spreads over the ground, damage over time, and combustion that cashes the burning in at once (owner, 2026-11-09) | The Firebrand is light up close; the Pyromancer is fire that keeps burning |
+| Torrent / Frostbinder | Shards from range: hits one target and shatters around it, chilling what is Wet, and resets its cooldowns on the Chilled; held ice it drops when an ally builds Fracture (owner, 2026-11-12) | The Thunderer chains enemy to enemy; the Frostbinder shatters out from one |
+| Cinder / Firebrand | The duelist mage: no ground and no channel; it fights at an exact distance so the enemy stands on the Sweet Spot, with orbs that extend and detonate its spells (owner, 2026-11-15) | The Pyromancer is fire on the ground, from afar; the Firebrand is a shape in front of it, up close |
+| Cinder / Pyromancer | The burner: fire on the ground that its Bound skills eat (Feed), Burning that stacks to Combustible, and big fire shapes from afar (owner, 2026-11-15) | The Firebrand is a shape up close that wants the fire burning; the Pyromancer eats it |
 | Verdant / Mender | The enchanter: heals, cleanses and buffs | The Tidecaller shields before the hit; the Mender mends after it |
 | Verdant / Thornweaver | The catcher: roots one enemy in vines and holds it for the party | The Earthshaper blocks the way; the Thornweaver grabs the unit |
 | Tremor / Earthshaper | Terrain and disengage: raises stone to block paths and hardens allies | The Quakebreaker breaks the ground; the Earthshaper builds it |
@@ -171,12 +171,12 @@ Every archetype has its own identity, never shared: two archetypes may share a r
 | Rogue / Skirmisher | Cheap hits that keep the unit moving | Low cost, short cooldown, the Dagger's walk-away |
 | Ranger / Deadeye | Hit hard from far away | Range, height, the Bow and Crossbow conditions |
 | Ranger / Pathfinder | Mobility and peeling: keep moving, and keep enemies off its allies | Its own movement, shots at enemies that close in, Overwatch |
-| Tempest / Thunderer | Lightning and chains of it | Lightning and chains; it interacts with water and smoke but doesn't make them (owner, 2026-11-09) |
-| Tempest / Windwalker | Wind and smoke: pushes, moving, the longest reach | Wind, smoke, range |
+| Tempest / Thunderer | Lightning: paths, bounces and chains | Lightning steered by the caster: paths, bounces, chains and delayed strikes (owner's rework, 2026-11-15) |
+| Tempest / Windwalker | Storms that move on their own, and the wind to steer them and the units in them | Wind, storms, smoke |
 | Torrent / Tidecaller | Soak targets Wet, shield allies with Barrier | Wet, water, Barrier |
-| Torrent / Frostbinder | Ice and cold: finish what is Wet | Cold, ice, payoffs against Wet |
-| Cinder / Firebrand | Radiance around you: glare, heat flashes, light that clears smoke | Light, facing, smoke and Obscured, allies facing it (`docs/decisions/combat/2026-11-09-firebrand-radiance.md`) |
-| Cinder / Pyromancer | Spreading fire, burning tiles, damage over time, combustion | Fire, oil, Burning, channeled fire, charge |
+| Torrent / Frostbinder | Shards, Chilled resets, held ice: finish what is Wet | Wet into Chilled, shards stuck in enemies, Fracture thresholds |
+| Cinder / Firebrand | Sweet Spot shapes up close, and orbs | Distance, Sweet Spots, orbs, standing on fire (`docs/decisions/combat/2026-11-15-firebrand-rework.md`) |
+| Cinder / Pyromancer | Fire walls, Feed, Burning and Combustible | Fire, channeled fire, Burning, Burn stacks (`docs/decisions/combat/2026-11-15-pyromancer-rework.md`) |
 | Verdant / Mender | Heals, Cleanse and buffs for allies | Healing, Cleanse, buffs |
 | Verdant / Thornweaver | Brambles and vines: Restrain and hold the ground | Brambles, Restrained |
 | Tremor / Earthshaper | Rubble and stone: shape the grid, harden allies | Rubble, buffs |

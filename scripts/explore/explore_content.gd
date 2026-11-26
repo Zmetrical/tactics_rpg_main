@@ -59,7 +59,7 @@ var _fight_marker: Node3D = null
 func setup(p_view) -> void:
 	view = p_view
 	card = CARD_SCENE.instantiate()
-	view.get_node("UI").add_child(card)
+	view._screens.attach_card(card)   # a speech panel beside whoever speaks (docs/ui/spatial_ui.md 4.4)
 	director = TurnDirector.new()
 	director.name = "ContentHandlers"
 	add_child(director)
@@ -165,7 +165,7 @@ func _place_crystals() -> void:
 
 
 func _register(n: Node3D, rec: Dictionary) -> void:
-	view.stage.add_child(n)
+	view.stage.active_room.dressing_root.add_child(n)
 	rec["node"] = n
 	rec["kind"] = n.get(&"interact_kind")
 	if rec["action"] != &"climb":
@@ -238,7 +238,7 @@ func _read_scenery() -> void:
 		var c: Vector2i = _opportunity["cells"][0]
 		var holder := Node3D.new()
 		holder.position = Stage3D.cell_to_world(c, view.grid.height_at(c))
-		view.stage.add_child(holder)
+		view.stage.active_room.dressing_root.add_child(holder)
 		_add_marker(holder, {}, 1.6, UseMarker.FIGHT)   # stays up in a fight: this is where it matters
 		_fight_marker = holder
 
@@ -259,7 +259,7 @@ func _place_scene_uses() -> void:
 			var at: Vector2i = rec["cells"][0]
 			var holder := Node3D.new()
 			holder.position = Stage3D.cell_to_world(at, view.grid.height_at(at))
-			view.stage.add_child(holder)
+			view.stage.active_room.dressing_root.add_child(holder)
 			var entry := {"node": holder, "kind": kind, "action": &"scene_use", "use_kind": kind, "cells": rec["cells"], "use": use, "grid_id": -1}
 			_add_marker(holder, entry, float(row[2]), UseMarker.USABLE)
 			props.append(entry)

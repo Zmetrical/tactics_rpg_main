@@ -20,6 +20,31 @@ uniform vec2 prop_mask_tiles = vec2(1.0);   // the map size in tiles, which the 
 uniform float prop_dither_strength = 0.7;   // share of dark pixels at the prop's base
 uniform float prop_shade = 0.55;            // the tile's own colour, darker: one step below it after the filter
 
+// Pattern from a tile sheet (art migration test, scripts/tools/model_preview.gd "Pack tiles"): the tile keeps its painted colour and takes only
+// the sheet tile's light and dark, as its luminance over the rect's mean. Off by default. Rects in 16 px tiles: (x, y, width, height).
+uniform bool detail_on = false;
+uniform sampler2D detail_atlas : source_color, filter_nearest, repeat_disable;
+uniform ivec4 detail_grass_rect = ivec4(0, 0, 1, 1);
+uniform ivec4 detail_road_rect = ivec4(0, 0, 1, 1);
+uniform float detail_grass_mean = 0.5;   // linear luminance of the rect's tiles, measured once in model_preview.gd
+uniform float detail_road_mean = 0.5;
+uniform float detail_strength = 1.0;
+
+// Auto-tiling (model_preview.gd, from the tiles picked in its "Tile picker" tool), one set for the ground and one for the road. Each tile
+// is four 8 px quarters; a quarter looks at its two sides and the corner between them and takes the same quarter of the middle, edge,
+// outer or inner corner tile. auto_tiles: 13 for the ground, then 13 for the road, each middle, edges N S W E, outer corners
+// NW NE SW SE, inner corners NW NE SW SE, as (column, row) in 16 px tiles.
+uniform bool auto_ground_on = false;
+uniform bool auto_road_on = false;
+uniform sampler2D auto_ground_atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D auto_road_atlas : source_color, filter_nearest, repeat_disable;
+uniform ivec2 auto_tiles[26];
+uniform ivec2 auto_extra[16];        // other middle tiles (flowers), 8 for the ground then 8 for the road
+uniform ivec2 auto_extra_count = ivec2(0);   // ground, road
+uniform float auto_extra_share = 0.12;       // share of the middle cells that show one
+uniform sampler2D auto_mask : filter_nearest, repeat_disable;   // one texel per map cell: bits N E S W NE SE SW NW = that neighbour is the same surface
+uniform vec2 auto_mean = vec2(0.5);          // linear luminance of each middle tile: ground, road
+
 const float BAYER[16] = float[16](
 	 0.0,  8.0,  2.0, 10.0,
 	12.0,  4.0, 14.0,  6.0,
@@ -71,13 +96,57 @@ vec3 bled_tile_color(vec3 tile, vec2 frag) {
 	return bayer_at(frag) < road_share ? road_color.rgb : ground_color.rgb;
 }
 
+// Which sheet tile this pixel reads: set 0 = the ground, 1 = the road.
+ivec2 auto_tile(int set, vec2 cellw, ivec2 q) {
+	int m = int(texelFetch(auto_mask, ivec2(cellw), 0).r * 255.0 + 0.5);
+	bool east = q.x >= 8;
+	bool south = q.y >= 8;
+	bool h = (m & (east ? 2 : 8)) != 0;
+	bool v = (m & (south ? 4 : 1)) != 0;
+	bool d = (m & (south ? (east ? 32 : 64) : (east ? 16 : 128))) != 0;
+	int corner = (south ? 2 : 0) + (east ? 1 : 0);
+	int base = set * 13;
+	if (!h && !v) {
+		return auto_tiles[base + 5 + corner];
+	} else if (!v) {
+		return auto_tiles[base + (south ? 2 : 1)];
+	} else if (!h) {
+		return auto_tiles[base + (east ? 4 : 3)];
+	} else if (!d) {
+		return auto_tiles[base + 9 + corner];
+	}
+	int extras = set == 0 ? auto_extra_count.x : auto_extra_count.y;
+	if (extras > 0 && hash12(cellw + 3.3) < auto_extra_share) {
+		return auto_extra[set * 8 + int(hash12(cellw + 5.9) * float(extras))];
+	}
+	return auto_tiles[base];
+}
+
 void fragment() {
 	float pixel = max(floor(VIEWPORT_SIZE.y / virtual_height + 0.5), 1.0);
 	vec2 frag = floor(FRAGCOORD.xy / pixel);
-	vec3 tile = bled_tile_color(COLOR.rgb, frag);
+	bool is_road = distance(COLOR.rgb, road_color.rgb) < 0.02;
+	bool auto_tiled = detail_on && (is_road ? auto_road_on : auto_ground_on);
+	vec3 tile = auto_tiled ? COLOR.rgb : bled_tile_color(COLOR.rgb, frag);   // auto tiles draw their own edge
 	vec3 col = mix(tile / 12.92, pow((tile + 0.055) / 1.055, vec3(2.4)), step(0.04045, tile));
-	// Only on green ground: roads and stone stay flat.
-	if (tile.g > tile.r * 1.05 && tile.g > tile.b * 1.3) {
+	bool green = tile.g > tile.r * 1.05 && tile.g > tile.b * 1.3;
+	vec2 cellw = floor(world_pos.xz + 0.5);
+	if (auto_tiled) {
+		ivec2 q = clamp(ivec2(floor((tile_pos + 0.5) * 16.0)), ivec2(0), ivec2(15));
+		ivec2 sheet_px = auto_tile(is_road ? 1 : 0, cellw, q) * 16 + q;
+		vec3 d = is_road ? texelFetch(auto_road_atlas, sheet_px, 0).rgb : texelFetch(auto_ground_atlas, sheet_px, 0).rgb;
+		float mean = is_road ? auto_mean.y : auto_mean.x;
+		col *= mix(1.0, dot(d, vec3(0.2126, 0.7152, 0.0722)) / mean, detail_strength);
+	} else if (detail_on) {
+		ivec4 r = green ? detail_grass_rect : detail_road_rect;
+		ivec2 pick = ivec2(int(hash12(cellw + 1.7) * float(r.z)), int(hash12(cellw + 9.1) * float(r.w)));
+		ivec2 q = clamp(ivec2(floor((tile_pos + 0.5) * 16.0)), ivec2(0), ivec2(15));
+		vec3 d = texelFetch(detail_atlas, (r.xy + pick) * 16 + q, 0).rgb;
+		float lum = dot(d, vec3(0.2126, 0.7152, 0.0722));
+		col *= mix(1.0, lum / (green ? detail_grass_mean : detail_road_mean), detail_strength);
+	}
+	// Only on green ground: roads and stone stay flat. The sheet's pattern replaces the marks.
+	if (green && !detail_on) {
 		vec2 cell = floor(world_pos.xz / grid_size);
 		if (hash12(cell) < density) {
 			vec2 jitter = vec2(hash12(cell + 17.0), hash12(cell + 41.0)) * (grid_size - texel * 3.0);

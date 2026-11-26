@@ -38,18 +38,25 @@ func _fighter() -> Unit:
 
 func _test_resistance() -> void:
 	var u := _fighter()
-	u.magic_resistance = -0.1
-	_check("Weakened raises damage", int(u.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 11)
+	u.magic_barrier = 0
+	u.barrier_delta = -Tuning.WEAKENED_POINTS
+	_check("Weakened raises damage", int(u.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 12)
 	var f := _fighter()
-	f.magic_resistance = Tuning.RESISTANCE_MIN
+	f.magic_barrier = -1000
 	_check("floor is 1.5x", int(f.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 15)
-	_check("zero resistance changes nothing", int(_fighter().take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 10)
+	var z := _fighter()
+	z.magic_barrier = 0
+	_check("zero Barrier changes nothing", int(z.take_damage(10, Ability.DamageType.MAGICAL)["after_resistance"]) == 10)
+	var a := _fighter()
+	a.physical_armor = 15
+	_check("15 Armor halves a physical hit", int(a.take_damage(10)["after_resistance"]) == 5)
+	_check("the curve: 14 points cut 48%", roundi(Unit.cut_for(14) * 100.0) == 48)
 	var d := _fighter()
-	d.magic_resistance = Tuning.RESISTANCE_MIN
+	d.magic_barrier = -1000
 	var spell := Ability.new()
 	spell.damage_type = Ability.DamageType.MAGICAL
-	var split: Dictionary = UnitView._soak(d, spell, 10)
-	_check("forecast matches real damage at the floor", int(split["armor"]) + int(split["barrier"]) + int(split["hp"]) == 15)
+	var core: int = UnitView._core_damage(d, spell, 10)
+	_check("forecast matches real damage at the floor", core == 15 and int(d.take_damage(10, Ability.DamageType.MAGICAL)["to_core"]) == core)
 
 func _member(path: String) -> Object:
 	var m := ActorScript.Member.new()

@@ -31,6 +31,27 @@ static func _size_for(count: int) -> Vector2:
 	return Vector2(count * PIP + maxi(count - 1, 0) * GAP, PIP)
 
 ## The pips light up white and fade back.
+## The face-off (owner, 2026-11-18): while the player decides, the cost about to be paid pulses softly; off stops it.
+const PENDING_PERIOD := 0.9
+var _pending: Tween = null
+
+func set_pending(on: bool) -> void:
+	if on == is_pending():
+		return
+	if _pending != null:
+		_pending.kill()
+		_pending = null
+	if not on:
+		_set_flash(0.0)
+		return
+	_pending = create_tween().set_loops()
+	_pending.set_ignore_time_scale(true)
+	_pending.tween_method(_set_flash, 0.0, 0.5, PENDING_PERIOD * 0.5).set_trans(Tween.TRANS_SINE)
+	_pending.tween_method(_set_flash, 0.5, 0.0, PENDING_PERIOD * 0.5).set_trans(Tween.TRANS_SINE)
+
+func is_pending() -> bool:
+	return _pending != null and _pending.is_valid()
+
 func flash() -> void:
 	var t := create_tween()
 	t.set_ignore_time_scale(true)

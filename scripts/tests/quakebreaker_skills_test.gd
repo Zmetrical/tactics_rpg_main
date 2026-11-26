@@ -26,6 +26,7 @@ func _init() -> void:
 	_test_tremor()
 	_test_instants()
 	_test_support()
+	_test_additions()
 	print("FAILS %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -79,7 +80,7 @@ func _test_catalog() -> void:
 		if s.archetype == &"quakebreaker" and s.personal_to == "" and not s.is_hybrid():
 			count += 1
 			_check("%s is tiered" % s.display_name, s.max_tier == 3)
-	_check("the Quakebreaker has its 24", count == 24)
+	_check("the Quakebreaker has its 27", count == 27)
 	for id: StringName in [&"fissure", &"quake_zone", &"fault_line", &"epicenter", &"aftershock", &"grind", &"disrupt", &"groundbreaker", &"shatter_focus", &"faultfinder", &"funnel_wave"]:
 		_check("%s is cut" % id, SkillCatalog.by_id(id) == null)
 	for id: StringName in [&"unsteady_1", &"shaken_2", &"cracked_1"]:
@@ -113,20 +114,24 @@ func _test_moves() -> void:
 
 func _test_waves() -> void:
 	var u := _breaker([&"wavefront", &"closing_fault", &"fan_quake", &"resonance_trap", &"creeping_fault", &"collision_waves", &"bedrock_knock", &"counter_tide", &"echo_quake"], Vector2i(1, 4))
-	var ring := _bare(Unit.Side.ENEMY, Vector2i(6, 4))
-	var b := _arena([u, ring])
+	var ring := _bare(Unit.Side.ENEMY, Vector2i(6, 4))   # 2 out on a straight lane from the wavefront's tile
+	var diag := _bare(Unit.Side.ENEMY, Vector2i(5, 5))   # 2 out, off the lanes
+	var b := _arena([u, ring, diag])
 	_use(b, u, &"wavefront", Vector2i(4, 4))
 	_ticks(b, 2)
-	_check("wavefront: radius 1 first, 2 tiles out is not hit yet", ring.hp == 400)
+	_check("wavefront: radius 1 first, 2 tiles out is not hit yet", diag.hp == 400)
 	_ticks(b, 2)
-	_check("wavefront: radius 2 at +4", ring.hp < 400)
+	_check("wavefront: radius 2 at +4 hits off the lanes", diag.hp < 400)
+	_check("wavefront: a straight lane is a safe tile", ring.hp == 400)
 	var front := b.aim_cells(u, SkillCatalog.by_id(&"wavefront"), Vector2i(6, 5))
-	_check("aim: wavefront shows its 3 rings, not the centre", front.size() >= 20 and not front.has(Vector2i(6, 5)))
-	_check("aim: fan quake shows its cone", b.aim_cells(u, SkillCatalog.by_id(&"fan_quake"), u.cell + Vector2i(1, 0)).size() == 15)
-	ring.hp = 400
+	_check("aim: wavefront shows its 3 rings with the lanes cut, not the centre", front.size() >= 12 and front.size() <= 16 and not front.has(Vector2i(6, 5)) and not front.has(Vector2i(8, 5)))
+	_check("aim: fan quake shows its cone with a safe middle lane", b.aim_cells(u, SkillCatalog.by_id(&"fan_quake"), u.cell + Vector2i(1, 0)).size() == 13)
+	_check("aim: closing fault skips the ring 2 from the centre", not b.aim_cells(u, SkillCatalog.by_id(&"closing_fault"), Vector2i(6, 4)).has(Vector2i(8, 4)))
+	_check("aim: collision waves is a plus, corners safe", b.aim_cells(u, SkillCatalog.by_id(&"collision_waves"), Vector2i(5, 4)).size() == 5)
+	diag.hp = 400
 	_check("echo quake: the last tiles again 6 ticks later", _use(b, u, &"echo_quake", u.cell))
 	_ticks(b, 6)
-	_check("echo quake: it hits", ring.hp < 400)
+	_check("echo quake: it hits", diag.hp < 400)
 	ring.hp = 400
 	_use(b, u, &"closing_fault", Vector2i(6, 4))
 	_ticks(b, 5)
@@ -243,3 +248,46 @@ func _test_support() -> void:
 	_check("hourglass armor: the big hit doesn't land at once", a.hp == 400)
 	_ticks(b, 6)
 	_check("hourglass armor: it lands over 6 ticks", a.hp == 370)
+
+## The owner's additions of 2026-11-15: Fault Field, Thump, Drag Fault.
+func _test_additions() -> void:
+	var u := _breaker([&"fault_field", &"thump", &"drag_fault"], Vector2i(5, 5))
+	var foe := _bare(Unit.Side.ENEMY, Vector2i(5, 3))
+	var next := _bare(Unit.Side.ENEMY, Vector2i(6, 3))
+	var corner := _bare(Unit.Side.ENEMY, Vector2i(6, 2))
+	var crack := _bare(Unit.Side.ENEMY, Vector2i(7, 7))
+	var mate := _bare(Unit.Side.PLAYER, Vector2i(9, 5))
+	var b := _arena([u, foe, next, corner, crack, mate])
+	u.armor_delta = -4
+	_check("fault field: a channel within 3 of you", _use(b, u, &"fault_field", u.cell) and b.own_fault(u).size() == 25)
+	_check("fault field: lost Armor comes back", u.armor_delta > -4)
+	b._slide(u, Vector2i(1, 0), 2, null)
+	_check("fault field: you are Anchored", u.cell == Vector2i(5, 5))
+	u.statuses[&"stun"] = 1
+	b._check_channels()
+	_check("fault field: Stunned doesn't break it", b.channels.has(u))
+	u.statuses.erase(&"stun")
+	_check("fault field: an enemy's walk ends stepping onto it", b._fault_stops(foe, Vector2i(5, 9), Vector2i(5, 8)))
+	_check("fault field: or off it", b._fault_stops(foe, Vector2i(8, 5), Vector2i(9, 5)) and not b._fault_stops(foe, Vector2i(5, 7), Vector2i(5, 6)))
+	_check("fault field: allies walk free", not b._fault_stops(mate, Vector2i(9, 5), Vector2i(8, 5)))
+	_check("thump: only on your field", not _use(b, u, &"thump", Vector2i(12, 5)))
+	_check("thump: Bound, it keeps the field", _use(b, u, &"thump", foe.cell) and b.channels.has(u))
+	_ticks(b, 2)
+	_check("thump: +2, the tile and the 4 beside it; the corners are safe", foe.hp < 400 and next.hp < 400 and corner.hp == 400)
+	b.current = u
+	b.state = Battle.State.WAIT_INPUT
+	u.ap = 4.0
+	u.battery = [u.energy_type, u.energy_type, u.energy_type] as Array[int]
+	u.cooldowns.clear()
+	_check("drag fault: from a field tile, the way clicked", b.use_ability(u, SkillCatalog.by_id(&"drag_fault"), Vector2i(5, 7), false, null, Vector2i(1, 0)))
+	_ticks(b, 2)
+	var one := crack.hp
+	_check("drag fault: +2, the 3-tile crack", one < 400)
+	_ticks(b, 4)
+	_check("drag fault: it pulses at +4 and +6 too", crack.hp < one and b.board_objects.filter(func(o: Dictionary) -> bool: return o["kind"] == &"seq").is_empty())
+	var f := _breaker([&"fault_field"], Vector2i(5, 5))
+	var fb := _arena([f])
+	_use(fb, f, &"fault_field", f.cell)
+	f.hp = 0
+	fb._check_channels()
+	_check("fault field: death breaks it", not fb.channels.has(f) and not f.item_state.has(&"fault_field"))

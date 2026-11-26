@@ -5,7 +5,7 @@ const CombatTuning = preload("res://scripts/battle/combat_tuning.gd")
 
 enum Roll { ATTACK, SAVE, AUTO }
 enum Stat { STR, DEX, CON, INT, WIS }
-## Which defense pool soaks the hit (Physical Armor vs Magic Barrier) and which impact pool it feeds.
+## Which points cut the hit (Armor vs Barrier) and which impact pool it feeds.
 enum DamageType { PHYSICAL, MAGICAL }
 ## Scaling grade of `stat` into damage. NONE = no scaling, then E (weakest) up to S (strongest). See CombatTuning.GRADE_MULTIPLIER.
 enum Grade { NONE, E, D, C, B, A, S }

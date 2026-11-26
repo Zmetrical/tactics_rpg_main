@@ -4,7 +4,70 @@ Ideas gathered with the owner on 2026-11-08 and 2026-11-09: Claude's proposals, 
 
 The Thunderer: burst across many. Lightning that chains from enemy to enemy; water and smoke carry it farther, but it is not a water or air school (owner, 2026-11-09). Unlike the Frostbinder, it bursts a group.
 
-17 ideas, the full list.
+## Rework (owner, 2026-11-15): long range, paths, bounces and ticks
+
+**Built 2026-11-15, all 20,** to the numbers below, which the owner approved (`docs/decisions/combat/2026-11-15-thunderer-rework.md`, `scripts/tests/thunderer_skills_test.gd`). The owner replaced the kit with this list on 2026-11-15.
+
+**The Thunderer after the rework:** it still bursts a group, but by aiming: long bolts, bolts steered along a drawn path, bolts that bounce off walls and units, chains that grow, and strikes that land on the tick timeline. It needs no water or smoke any more.
+
+**Kept from the old kit, unchanged:** Eyewall, Arc Jump, Bridge, Thunder Orb, Rolling Thunder, Faraday Veil, Lightning Rod and Linked Current. **New:** Far Bolt, Storm Cell, Carom, Trident, Winding Bolt, Forked Lightning, Crescendo, Live Wire, Rebound, Thunderclap, Picket Line and Tuning Fork. **Cut:** Crowd Surge, Thunderhead, Ground Fault, Smoke Arc, Resonance, Sheet Lightning, Discharge, Ball Lightning and Borrowed Lightning. With them go Charge (Discharge's store) and Arcing (Borrowed Lightning's status), which nothing else uses. No unit data uses a cut skill. Spark (the Arcane role's Instant) and Storm Surge (the Tempest + Torrent hybrid) are cut too (owner): Arcane enemies get Flash as their role Instant. 20 skills.
+
+### Words used below
+
+- **8 directions:** the 4 grid lines and the 4 diagonals. An aim click picks the one nearest the line from the caster to the clicked tile.
+- **Path aim** (Trident, Winding Bolt): click the end of each of the 3 legs in turn (owner: always 3). Each leg is straight, in one of 8 directions, up to its tiles, through no wall. Esc takes back the last leg.
+- **A unit "on the path" or "on the line"** is hit once per cast, however often the bolt crosses it.
+
+### New and changed skills, the full list
+
+Magic: INT, a DEX save unless named, its own dice. A tier raises one number, +1 Energy a tier. **Lightning** is any Thunderer skill and Spark, as before.
+
+| Skill | Group | Category | Rank | AP | Energy | Cooldown | Memory | Range | Base | Tier 2 | Tier 3 | Tiers raise |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Far Bolt | Long range | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 8 | 1d8, +1 for each tile past 2 it travels, at most +3 | At most +4 | At most +6 | Most added |
+| Storm Cell | Long range | Spell, Channeled | 2 | 2 | 1 / 2 / 3 | 3 | 2 | 7 | Mark a unit's tile and channel 30 ticks. Each Pulse a bolt falls on the unit nearest the mark within 2 of it, allies too: 1d6 | 40 ticks | 50 ticks | Channel length |
+| Carom | Long range | Spell, Line | 2 | 2 | 1 / 2 / 3 | 2 | 2 | A line, 8 directions | It bounces off walls and the map edge, up to 2 bounces, 8 tiles in all: 1d6 once to every unit on the way, allies too | 10 tiles | 12 tiles | Length |
+| Trident | Path | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1 | Path aim: 3 legs of up to 3 | The bolt stops on the first unit it meets: 2d6 | 2d8 | 2d10 | Damage |
+| Winding Bolt | Path | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 2 | Path aim: 3 legs of up to 3 | 1d6 once to every unit on the path, allies too | Legs of 4 | Legs of 5 | Leg length |
+| Forked Lightning | Fork / Area | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | 1d6 to the target. A fan behind it, away from you, 2 rows deep (3 wide, then 5): 1d6 to each unit in it, allies too | 3 rows | 4 rows | Depth (still at most 5 wide) |
+| Eyewall | Fork / Area | Spell, Area | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | Unchanged: 2d6 to every unit within 1 of a tile, but not on it | 2d8 | 2d10 | Damage |
+| Arc Jump | Chain | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | Unchanged: 1d8, then 3 jumps to the nearest other unit within 2, each for half. Allies count | 4 jumps | 5 jumps | Jumps |
+| Bridge | Chain | Spell | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | Unchanged: the target, its nearest fellow within 4, and every unit on the line between, allies too: 2d6 | 2d8 | 2d10 | Damage |
+| Crescendo | Chain | Spell | 2 | 2 | 1 / 2 / 3 | 3 | 2 | 5 | 1d4, then 3 jumps to the nearest other unit within 2, each one die step up (1d6, 1d8, 1d10). Allies count | 4 jumps | 5 jumps | Jumps |
+| Live Wire | Chain | Spell, Channeled | 2 | 2 | 1 / 2 / 3 | 3 | 2 | 5 | Wire an enemy and channel 30 ticks. Each Pulse the wire grows one link to the nearest unwired unit within 2 of the last link, allies too, and every linked unit takes 1d4. It snaps when a link stands more than 6 from you. When the channel ends, the last link takes 2d6; if that hits, this cooldown is 1 turn shorter, once | 40 ticks | 50 ticks | Channel length |
+| Rebound | Bounce | Spell | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | Any unit, ally too: 1d8. A second click picks its exit, left, right or straight on: it flies 3 tiles and hits the first unit for 150% of the roll, allies too, never you | 1d10 | 1d12 | Damage |
+| Thunder Orb | Bounce | Spell, Channeled | 2 | 1 | 1 / 2 / 3 | 3 | 2 | A line, 5 | Unchanged: 1d4 out; 5 ticks later 2d6 back to every unit on the way | 2d8 back | 2d10 back | Return damage |
+| Thunderclap | Tick | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | 2 | 5 | Locks on a unit. 5 ticks later it takes 2d8, and every other unit within 2 takes half that roll, allies too. A Conductive enemy it struck bursts 5 ticks later: 1d6 to every unit within 1 | 2d10 | 2d12 | Damage |
+| Rolling Thunder | Tick | Spell, Charged | 2 | 2 | 1 / 2 / 3 | 3 | 2 | Beside you | Unchanged: lands after 3 ticks, rolls 1 tile a Pulse, 1d10 to whoever stands there, allies too | 4 tiles | 5 tiles | Length |
+| Picket Line | Friendly fire | Spell | 2 | 1 | 1 / 2 / 3 | 3 | 2 | An ally within 5, then a second ally within 5 of it | For 20 ticks, at the start of each enemy's turn, every unit on the line between them takes 1d6, allies too. The line follows them and snaps past 6 tiles apart | 30 ticks | 40 ticks | Length |
+| Faraday Veil | Friendly fire | Guard | 2 | 1 | 1 / 2 / 3 | 3 | 2 | 4, radius 1 | Unchanged: allies within 1 of a tile are Insulated through their next turn | Radius 2 | Radius 3 | Radius |
+| Lightning Rod | Fracture payoff | Stack payoff | 1 | 2 | 1 / 2 / 3 | 2 | 1 | 5 | Unchanged: 1d6; spends every Fracture: Conductive I at 1-2, II at 3 or more | 1d8 | 1d10 | Damage |
+| Linked Current | Fracture payoff | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | Unchanged: 1d6; spends every Fracture: Linked I at 1-2, II at 3 or more | 1d8 | 1d10 | Damage |
+| Tuning Fork | Fracture payoff | Stack payoff | 2 | 2 | 1 / 2 / 3 | 2 | 2 | 5 | 1d6; spends every Fracture: Reverb I at 1-2, Reverb II at 3 or more | 1d8 | 1d10 | Damage |
+
+**New status, Reverb I / II** (bad, from Tuning Fork, the owner's text): the next lightning hit on it rings again 10 ticks later, for 50% (I) or 100% (II) of that hit. The ring builds no stacks and rings no further. It ends after one ring or at the end of its next turn.
+
+### Claude's readings of the owner's text, for the check
+
+- **Far Bolt** counts tiles from the caster to the target; range 8 so the bonus can fill.
+- **Storm Cell's mark** stays on the tile, not the unit. Using another skill ends the channel, as for every channel; walking keeps it.
+- **Carom** hits each unit once even when it bounces back over it. A unit doesn't stop it.
+- **Trident** uses the same path aim as Winding Bolt, but stops on the first unit and hits it harder. It can bend round your allies to reach an enemy behind them.
+- **Forked Lightning's fan** opens along the line from you to the target (on a diagonal, along the diagonal).
+- **Crescendo** jumps like Arc Jump: never back to a unit it already hit.
+- **Live Wire "if that lands"** means the 2d6 deals damage (wire hits roll flat, like every Thunderer board object, so there is no save). Letting the channel go by using another skill also ends it with the last hit. Snapping, or losing the channel, ends it with none.
+- **Rebound's exit** is a second click on a tile beside the target: left or right of the line from you, or straight on past it.
+- **Thunderclap** reads Conductive as Lightning Rod puts it on. The burst is not lightning, so it doesn't ring a Reverb or set off Conductive again.
+- **Picket Line's ends** (the two allies) are not hit. The line counts the tiles between them, as Bridge's does.
+
+### Open
+
+- **Storm Cell, Live Wire, Picket Line and the burst roll flat, with no save,** like the other Thunderer board objects.
+- **The Thunderer has no Fracture builder now** (Sheet Lightning was it). Its three payoffs read Fracture other skills build: Tremor, weapon hits and allies.
+- **Path aim is a new aim step.** The forecast shows who the path hits; the legs aren't drawn on the board yet.
+- **Five skills hit allies by design** (Storm Cell, Carom, Winding Bolt, Forked Lightning, Picket Line), on top of the kept ones. Check a group fight doesn't punish the player more than the enemy.
+
+## Before the rework: 17 ideas, the full list
 
 | Skill | Category | Effect |
 |---|---|---|

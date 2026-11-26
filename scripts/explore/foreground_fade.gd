@@ -17,7 +17,7 @@ var _wait := 0.0
 func setup(stage: Stage3D, grid) -> void:
 	_stage = stage
 	_grid = grid
-	for n in stage.find_children("*", "Node3D", true, false):
+	for n in stage.active_room.find_children("*", "Node3D", true, false):   # this room only: another may stand beside it
 		if n is SyntyProp:
 			var h: float = KIT_HEIGHT if not (n as SyntyProp).pieces.is_empty() else (n as SyntyProp).height
 			if h >= TALL:
@@ -42,8 +42,10 @@ func _process(delta: float) -> void:
 		targets.append(_stage.cell_top(hover))
 	var right := cam.global_basis.x
 	for p: Dictionary in _props:
+		if not is_instance_valid(p["node"]):   # check before the typed read: a fallen room frees its props while this runs
+			continue
 		var node: Node3D = p["node"]
-		if not is_instance_valid(node):
+		if not node.is_inside_tree():
 			continue
 		var base := node.global_position
 		var hides := false

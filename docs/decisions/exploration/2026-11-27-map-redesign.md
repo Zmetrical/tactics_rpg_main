@@ -52,3 +52,13 @@ Assumed or deferred while building:
 - Forced moves other than a weapon push (waves, slides, throws) stop at a deck edge and deal no fall damage.
 - The Knight jumps 2 with the rest of the Fighter line; orcs jump 2.
 - Pushes now deal fall damage on plain ground too (a drop of 2 or more).
+
+## Owner review of the first composed keep (2026-11-27)
+| Decision | Choice | Why |
+|---|---|---|
+| Mountains | Not props: rock is landscape, built as tiles like the ground | Owner |
+| Ground | Drawn by the existing auto tiles (grass, dry, stone, road, cliff sides), a surface per tile; reusable presets of heights and surfaces (`data/explore/landscape_presets.json`). The block models built first are removed | Owner: use the auto-tile system already set up, with less grass |
+| Hanging ivy | Removed, tufts only | **Read as** the "flags" the owner saw too many of |
+| Repeated grave crosses | Removed | **Read as** the repeated "shrines"; this room is not a shrine |
+| Ground colour | The standard ground paint, as in the existing scenes; the deeper "rich" override tried for the keep is removed. Rock round the map is grass-topped | Owner: "I already have a system", the rock tile should be grass |
+| Upper floor | A broken second floor on arches over the flooded cellar | Owner: a partial upper platform for spectacle |

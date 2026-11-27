@@ -12,6 +12,7 @@ var heights: Dictionary = {}  # Vector2i -> int
 var walls: Dictionary = {}    # Vector2i -> true
 var ladders: Dictionary = {}  # Vector2i -> Array of the cells a ladder reaches from it
 var bare: Dictionary = {}     # cells whose block is not drawn: a structure's model stands there
+var surface: Dictionary = {}  # cell -> "grass" / "dry" / "stone" where it differs from the region's ground (ground paint)
 ## Prop layers (see grid_prop.gd). Each maps cell -> prop id, so one prop can be removed later.
 var blocked: Dictionary = {}       # nobody can stand on or walk through it
 var solid: Dictionary = {}         # stops projectiles (line of effect)

@@ -94,6 +94,8 @@ static func grow_over_lanes(stage: Stage3D, grid, scene, region: StringName, use
 		if h % 100 >= 45:
 			continue
 		var n := (load("res://scenes/explore/props/syn_%s.tscn" % props[h % props.size()]) as PackedScene).instantiate() as Node3D
-		n.position = Stage3D.cell_to_world(c, grid.height_at(c))
+		# off the tile's centre, or an overgrown lane reads as one plant planted per tile
+		var off := Vector3(float(h / 7 % 61) - 30.0, 0.0, float(h / 431 % 61) - 30.0) / 100.0
+		n.position = Stage3D.cell_to_world(c, grid.height_at(c)) + off
 		n.rotation.y = float(h % 4) * PI / 2.0
 		stage.active_room.dressing_root.add_child(n)

@@ -43,11 +43,6 @@ KIT = {
     "wall_mid": (SOLID, box(1), [("broken_wall_mid", 0, 0, 0)]),
     "wall_high": (SOLID, box(1), [("broken_wall_high", 0, 0, 0)]),
     "rubble": (SEMI, box(1), [("rubble_slope", 0, 0, 0)]),
-    "crag_tall": (SOLID, box(3, 3), [("cliff_spire_tall", 0, 0, 0)]),
-    "crag_mid": (SOLID, box(3, 3), [("cliff_spire_mid", 0, 0, 0)]),
-    "crag_small": (SOLID, box(1), [("cliff_spire_small", 0, 0, 0)]),
-    "cliff": (SOLID, [(0, 0), (1, 0)], [("cliff_face", 0.5, 0, 0)]),
-    "cliff_high": (SOLID, [(0, 0), (1, 0)], [("cliff_face", 0.5, 0, 0), ("cliff_face", 0.5, 4.1, 0)]),
     "boulders": (SEMI, box(1), [("boulder_pile", 0, 0, 0)]),
     "pine": (SOLID, box(1), [("cliff_pine", 0, 0, 0)]),
     "cypress": (SEMI, box(1), [("cypress", 0, 0, 0)]),
@@ -75,8 +70,12 @@ GATEHOUSE = {
 }
 HOUSE = {"heights": {(x, z): 3 for x in (0, 1, 2) for z in (0, 1, 2)}, "decks": {}, "ladders": [], "props": [("s_house", 1, 1)]}
 
-for _name in ("s_tower_w", "s_tower_e", "s_gate_deck", "s_gate_stairs", "s_ladder", "s_house"):
+for _name in ("s_tower_w", "s_tower_e", "s_gate_deck", "s_gate_stairs", "s_ladder", "s_house", "m_parapet_n", "m_parapet_s",
+              "m_parapet_w", "m_parapet_e", "m_stair_face", "m_crest_tall", "m_crest_mid", "m_crest_low"):
     KIT[_name] = (DECOR, [(0, 0)], [(_name, 0, 0, 0)])
+for _name in ("m_window", "m_pier", "m_window_tall"):
+    KIT[_name] = (SOLID, [(0, 0)], [(_name, 0, 0, 0)])
+KIT["m_gable"] = (SOLID, box(3), [("m_gable", 0, 0, 0)])
 
 
 def write_structure_prop(name, level):
@@ -87,6 +86,39 @@ def write_structure_prop(name, level):
     M.write_prop(os.path.join(PROPS, "map_%s_%d.tscn" % (name, level)), "res://scripts/explore/synty_prop.gd",
                  "".join(p.capitalize() for p in name.split("_")),
                  [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])), ("pieces", json.dumps(rows)), ("piece_scale", repr(s))])
+
+
+# Loose ground cover: each variant holds a few plants off the tile's centre, so a run of them never reads as one per tile.
+SYNTY = "res://art/explore/synty/"
+TUFT = SYNTY + "fantasykingdom/SM_Env_Grass_Tuft_01.fbx"
+SHORT = SYNTY + "pnb_meadow_forest/SM_Env_Grass_Short_Clump_01.fbx"
+FLOWER = SYNTY + "fantasykingdom/SM_Env_Flowers_01.fbx"
+PEBBLES = SYNTY + "pnb_enchanted_forest/SM_Env_Rock_Pebbles_01.fbx"
+SCATTER = {   # (model, x, z in piece units: x 0.6 tiles, yaw)
+    "a": ((TUFT, -0.45, -0.3, 20), (TUFT, 0.35, 0.45, 200)),
+    "b": ((TUFT, 0.5, -0.45, 110),),
+    "c": ((SHORT, -0.3, 0.35, 60), (TUFT, 0.4, -0.25, 300)),
+    "d": ((FLOWER, 0.25, 0.2, 0), (TUFT, -0.5, -0.45, 150)),
+    "e": ((PEBBLES, -0.3, 0.25, 40),),
+}
+
+
+def scatter_cover(s, grass_share=0.16, stone_share=0.05):
+    """Grass, flowers and pebbles strewn over the free ground, thicker against walls and rocks. Decor only: nothing blocks."""
+    for k, rows in SCATTER.items():
+        M.write_prop(os.path.join(PROPS, "map_scatter_%s.tscn" % k), "res://scripts/explore/synty_prop.gd", "Scatter" + k.upper(),
+                     [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])),
+                      ("pieces", json.dumps([[m, {}, "", x, 0.0, z, yaw] for m, x, z, yaw in rows])), ("piece_scale", "0.6")])
+    for c in sorted(s.h):
+        if c in s.taken or c in s.road or c in s.bare or c in s.reserved:
+            continue
+        beside = any((c[0] + dx, c[1] + dz) in s.taken for dx, dz in M.DIRS.values())
+        grass = s.surfaces.get(c) == "grass"
+        share = (grass_share if grass else stone_share) * (1.8 if beside else 1.0)
+        if M.hsh(s.name, "cover", c[0], c[1]) % 1000 >= share * 1000:
+            continue
+        kind = "abcd"[M.hsh(s.name, "kind", c[0], c[1]) % 4] if grass else "e"
+        s.props.append(("res://scenes/explore/props/map_scatter_%s.tscn" % kind, c, M.hsh(s.name, "yaw", c[0], c[1]) % 4, "Scatter%d" % len(s.props)))
 
 
 def walkable_from_exits(s, jump):
@@ -126,7 +158,7 @@ class Map:
                 s.entries["%s%d" % (side, slot)] = M.entry_cells(strip, side)
         for n in s.exits:
             s.reserved |= set(s.exits[n]) | set(s.entries[n])
-        s.decks, s.ladders, s.bare = {}, [], set()
+        s.decks, s.ladders, s.bare, s.surfaces = {}, [], set(), {}
         self.s = s
         self.refused = False
 
@@ -149,15 +181,17 @@ class Map:
             write_structure_prop(name, level)
             s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (name, level), c, 0, "%s%d" % (name.title().replace("_", ""), len(s.props))))
 
-    def check_floors(self):
+    def check_floors(self, must=None):
+        """Every deck walkable, and every cell of `must` (default: the bare cells) reachable with jump 2."""
         s = self.s
+        must = [c for c in (s.bare if must is None else must) if c[0] < 1000 and c in s.h]
         walk, jumped = walkable_from_exits(s, 1), walkable_from_exits(s, 2)
         decks = [(x, z, 1) for x, z in s.decks]
         low = [c for c in decks if c not in walk]
-        tall = [c for c in s.bare if c[0] < 1000 and c + (0,) not in jumped]
+        tall = [c for c in must if c + (0,) not in jumped]
         if low or tall:
             raise ValueError("%s: unreachable deck %s, structure %s" % (s.name, low[:4], tall[:4]))
-        print("%s: %d structure cells need jump 2" % (s.name, len([c for c in s.bare if c[0] < 1000 and c + (0,) not in walk])))
+        print("%s: %d structure cells need jump 2" % (s.name, len([c for c in must if c + (0,) not in walk])))
 
     def land(self, x0, z0, x1, z1, level):
         """A rectangle of ground at `level`, corners included. Exits and entries stay at the base."""
@@ -332,85 +366,360 @@ def keep_1():
     m.finish((21, 21))
 
 
-# --- Ruined hill miniboss: "The Broken Keep". Half the first draft's size, everything placed for the story: the siege engine --
-# --- stands south of the breach it made, deserters camp in the yard, the defenders lie to the west, the lord's hall is up the --
-# --- steps. Painted with village_basin ground (grass and earth): ruined_hill's tan washes out to paper. -----------------------
+# --- Landscape: heights and a surface a tile, drawn by the game's auto tiles -------------------------------------------------
+
+PRESETS_FILE = os.path.join(M.ROOT, "data", "explore", "landscape_presets.json")
+
+
+class Land:
+    """Cells -> "<surface><level>": g grass, d dry ground, s stone, r road, "w0" water (a hole). Painted by shapes, in order.
+    The game draws them: terrain blocks, and the owner's picked auto tiles over each surface (kit_ground.gd)."""
+
+    def __init__(self, w, d, fill="g1"):
+        self.c = {(x, z): fill for x in range(w) for z in range(d)}
+        with open(PRESETS_FILE, encoding="utf-8") as f:
+            self.presets = json.load(f)
+
+    def put(self, code, *cells):
+        for c in cells:
+            if c in self.c:
+                self.c[c] = code
+
+    def rect(self, code, x0, z0, x1, z1):
+        self.put(code, *[(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)])
+
+    def stamp(self, name, x, z):
+        for dz, row in enumerate(self.presets[name]):
+            for dx, code in enumerate(row.split()):
+                if code != "..":
+                    self.put(code, (x + dx, z + dz))
+
+
+def lay_land(m, land):
+    """Writes the land into the scene: heights, holes for water, each tile's surface, and the road."""
+    s = m.s
+    names = {"g": "grass", "d": "dry", "s": "stone"}
+    for c, code in land.c.items():
+        if code[0] == "w":
+            s.h.pop(c, None)
+            continue
+        s.h[c] = int(code[1:])
+        if code[0] == "r":
+            s.road.add(c)
+        else:
+            s.surfaces[c] = names[code[0]]
+
+
+# --- Ruined hill miniboss: "The Broken Keep", composed. ----------------------------------------------------------------------
+# One hill with a story, front to back. Outside: broken ground and the siege wreck. The gate arch in the breached wall,
+# the path up to the heart: a round stepped dais with the old arch still standing on it, where the warlord waits. The
+# deserters' camp west of it, a flooded cellar with a broken bridge east. Behind: the lord's hall on its terrace under
+# tall windows, rock rising either side. Height everywhere: wall walk and tower, a walkway with a broken end, a perch.
 
 def miniboss_1():
-    m = Map("miniboss_1", 25, "village_basin", "miniboss", "The Broken Keep", "noon")
-    # the hill: the hall's terrace at the back, a plinth under each tower, a spur of high ground east
-    m.land(0, 0, 24, 7, 2)
-    m.land(7, 8, 9, 8, 2)
-    m.land(15, 8, 17, 8, 2)
-    m.land(8, 0, 10, 2, 3)
-    m.land(14, 0, 16, 2, 3)
-    m.land(21, 8, 24, 10, 2)
-    # trodden earth: up from the breach, across the camp, through the arch to the hall
-    m.road((9, 24), (9, 20), (11, 16), (12, 13), (12, 8), (12, 5), width=3)
-    m.road((10, 15), (15, 14), width=5)
-    m.road((2, 12), (7, 14), (11, 14), width=1)
-    m.road((17, 14), (22, 12), (24, 12), width=1)
-    # the lord's hall: gable and window, walls standing to the sides, two great towers at the back
-    m.put("rose_window", 12, 5)
-    for x, kind in ((9, "wall_mid"), (10, "wall_high"), (14, "wall_high"), (15, "wall_mid")):
-        m.put(kind, x, 3)
-    for z, kind in ((4, "wall_mid"), (5, "wall_low")):
-        m.put(kind, 8, z, 1)
-        m.put(kind, 16, z, 1)
-    m.put("tower_broken", 9, 1)
-    m.put("tower_stump", 15, 1)
-    m.put("crag_mid", 2, 2)
-    m.put("crag_small", 22, 2)
-    # the inner wall along the terrace's edge, its gate arch still standing
-    m.put("great_arch", 12, 8)
-    for x, kind in ((7, "wall_low"), (8, "wall_mid"), (9, "wall_high"), (15, "wall_high"), (16, "wall_mid"), (17, "wall_low")):
-        m.put(kind, x, 8)
-    # the side towers
-    m.put("tower_tall", 1, 9)
-    m.put("tower_stump", 23, 15)
-    # the outer wall, and the breach in it
-    for x, kind in ((0, "wall_mid"), (1, "wall_high"), (2, "wall_mid"), (3, "wall_mid"), (4, "wall_low"), (8, "wall_low"),
-                    (14, "wall_low"), (15, "wall_mid"), (16, "wall_mid"), (20, "wall_mid"), (21, "wall_high"), (22, "wall_mid"), (23, "wall_low")):
-        m.put(kind, x, 20)
-    for x, z in ((8, 19), (10, 20), (8, 17)):
+    m = Map("miniboss_1", 23, "village_basin", "miniboss", "The Broken Keep", "noon")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    land = Land(23, 21)
+    # rock rising behind and at the corners, ragged
+    land.rect("g5", 0, 0, 22, 1)
+    land.rect("g6", 0, 0, 3, 1)
+    land.stamp("crag", 0, 0)
+    land.rect("g6", 20, 0, 22, 2)
+    land.rect("g4", 21, 3, 22, 4)
+    land.put("g5", (22, 3), (20, 3), (0, 4))
+    land.put("g3", (1, 4), (0, 5), (21, 5), (22, 6), (19, 0), (6, 0), (16, 0))
+    land.put("g4", (4, 0), (5, 1), (16, 1), (7, 0), (15, 0))
+    land.put("g6", (9, 0), (13, 0))
+    # Ground in whole patches: the auto tiles edge each patch, so a lone tile reads as a square stuck on.
+    # the hall's terrace: flags, with one broken-out earth patch a side and moss-grass at its far corners
+    land.rect("s3", 5, 1, 18, 5)
+    land.rect("g3", 5, 4, 7, 5)
+    land.rect("g3", 16, 4, 18, 5)
+    land.rect("g3", 17, 1, 18, 2)
+    land.rect("g3", 17, 0, 19, 0)
+    # steps up to it, and the paved court round the heart
+    land.rect("s2", 10, 6, 12, 6)
+    land.rect("s1", 8, 7, 14, 13)
+    land.rect("g1", 13, 13, 14, 13)
+    # the paths
+    land.rect("r1", 10, 14, 11, 20)
+    land.rect("r1", 1, 15, 9, 15)
+    land.rect("r1", 12, 15, 22, 15)
+    # the flooded cellar east, a stone lip on its near side, grass grown by the water
+    land.stamp("pond", 17, 9)
+    land.rect("w0", 19, 10, 20, 13)
+    land.put("w0", (18, 11), (18, 12), (21, 11), (21, 12))
+    land.rect("s1", 17, 8, 22, 8)
+    land.rect("g1", 21, 13, 22, 14)
+    land.rect("g1", 16, 13, 17, 14)
+    # the perch the Fighter jumps to, and its step
+    land.put("s2", (19, 7))
+    land.put("g2", (19, 6))
+    # outside the wall: churned earth and rock
+    land.stamp("ledge", 0, 19)
+    land.put("g2", (20, 19), (21, 19), (22, 18), (14, 20), (5, 18))
+    land.put("g3", (21, 20), (22, 19), (22, 20))
+    # grass left only in the corners nobody walks
+    land.rect("g1", 0, 9, 1, 12)
+    land.rect("g1", 21, 6, 22, 7)
+    lay_land(m, land)
+    # built stone: the wall walk and its tower, the perch, the walkway's pillar, the round dais
+    built = {(x, z): 5 for x in (3, 4) for z in (2, 3)}
+    built.update({(22, 8): 5, (22, 9): 4, (22, 10): 3, (22, 11): 2})
+    built.update({(18, 4): 4, (18, 3): 5, (5, 3): 5, (3, 12): 2, (3, 13): 2, (7, 8): 4})
+    built.update({(3, z): 4 if z <= 8 else 3 for z in range(4, 12)})
+    for dx, dz in [(x, z) for x in range(-2, 3) for z in range(-2, 3) if abs(x) + abs(z) <= 3]:
+        built[(11 + dx, 10 + dz)] = 3 if abs(dx) + abs(dz) <= 1 else 2
+    for c, level in built.items():
+        s.h[c] = level
+        s.bare.add(c)
+        s.taken.add(c)
+        s.road.discard(c)
+        s.surfaces.pop(c, None)
+        write_structure_prop("m_block%d" % level, level)
+        s.props.append(("res://scenes/explore/props/map_m_block%d_%d.tscn" % (level, level), c, 0, "Block%d" % len(s.props)))
+    s.taken -= {(10, 9), (11, 9), (12, 9), (9, 10), (13, 10)}   # the arch and braziers stand on the dais
+
+    s.exits = {"N1": M.side_cells(s, "N", 18), "S1": M.side_cells(s, "S", 11), "W1": M.side_cells(s, "W", 16), "E1": M.side_cells(s, "E", 16)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def on_ground(name, x, z, level):
+        write_structure_prop(name, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (name, level), (x, z), 0, "%s%d" % (name.title().replace("_", ""), len(s.props))))
+
+    def on_top(name, x, z):
+        s.props.append(("res://scenes/explore/props/map_%s.tscn" % name, (x, z), 0, "%s%d" % (name.title().replace("_", ""), len(s.props))))
+
+    # the walkway out over the yard, broken off; the bridge over the cellar, its middle gone
+    for x in (4, 5, 6):
+        s.decks[(x, 8)] = 4
+        s.bare.add((x + 1000, 8))
+        on_ground("m_deck4", x, 8, M.BASE)
+    on_ground("m_deck_lip", 8, 8, M.BASE)
+    # the hall's upper floor: it comes out of the back wall on arches, joined to the west tower, its middle fallen in so
+    # the round window and the dais stay in view
+    def hang(name, x, z, yaw=0):   # a piece of the hall: its zero is the ground, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(name, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (name, level), (x, z), yaw, "%s%d" % (name.title().replace("_", ""), len(s.props))))
+
+    for x in list(range(6, 9)) + list(range(14, 18)):
+        for z in (2, 3):
+            s.decks[(x, z)] = 6
+            s.bare.add((x + 1000, z))
+            hang("m_floor6", x, z)
+    for name, x in (("m_bay2", 6), ("m_bay1", 8), ("m_bay2", 14), ("m_bay2", 16)):
+        hang(name, x, 3)
+    hang("m_break6", 9, 2)
+    hang("m_break6", 13, 2, 2)
+    for x in (6, 7, 15, 16):
+        hang("m_parapet6", x, 3)
+    hang("m_slab_down", 9, 3)
+    # the viaduct over the east field, its end broken off short of the dais; a stair climbs it from the map's edge
+    for x in range(15, 22):
+        s.decks[(x, 8)] = 6
+        s.bare.add((x + 1000, 8))
+        hang("m_floor6", x, 8)
+    for name, x in (("m_via2", 15), ("m_via2", 17), ("m_via2", 19), ("m_via1", 21)):
+        hang(name, x, 8)
+    hang("m_break6", 15, 8, 2)
+    for x in (17, 18, 20):
+        hang("m_parapet6", x, 8)
+    # the flooded cellar's bridge, its middle gone
+    for x in (18, 21):
+        s.decks[(x, 11)] = 2
+        s.bare.add((x + 1000, 11))
+        on_ground("m_deck2", x, 11, M.BASE)
+    on_top("m_parapet_w", 3, 2)
+    # what is left of the wall that stood along the walk's outer side
+    for z, kind in ((3, "mid"), (4, "tall"), (5, "tall"), (6, "mid"), (7, "low"), (8, "tall"), (9, "mid"), (10, "low"), (11, "low")):
+        on_top("m_crest_" + kind, 3, z)
+    for x in (3, 4):
+        on_top("m_parapet_n", x, 2)
+    for x in (6, 7, 15, 16, 18):
+        on_top("m_parapet_s", x, 5)
+    for x, z in [(x, 5) for x in (10, 11, 12)] + [(x, 6) for x in (10, 11, 12)] + [(3, 12), (3, 13)]:
+        on_top("m_stair_face", x, z)
+    # the hall's back wall
+    for x, kind in ((6, "m_pier"), (7, "m_window_tall"), (8, "m_window_tall"), (9, "m_pier"), (13, "m_pier"), (14, "m_window_tall"), (15, "m_pier")):
+        m.put(kind, x, 1)
+    m.put("m_gable", 11, 1)
+    m.put("tower_broken", 20, 3)
+    m.put("brazier", 9, 4)
+    m.put("brazier", 13, 4)
+    # the heart: the old arch on the dais, the fallen stones round it
+    m.put("great_arch", 11, 9)
+    m.put("brazier", 9, 10)
+    m.put("brazier", 13, 10)
+    for x, z in ((14, 13), (7, 7)):
         m.put("rubble", x, z)
-    for x, z in ((10, 18), (7, 18)):
-        m.put("stone_stack", x, z)
-    # what broke it
-    m.put("catapult", 9, 22)
-    m.put("spike_wall", 15, 22)
-    # the deserters' camp in the yard
-    m.put("tent", 17, 11)
-    m.put("tent_small", 20, 14)
-    m.put("firepit", 15, 14)
-    m.put("battle_banner", 14, 11)
-    m.put("crate_stack", 19, 11)
-    m.put("barrel", 18, 16)
-    m.put("weapon_rack", 17, 17)
-    # the defenders' graves under the west wall
-    for x, z in ((3, 15), (5, 15), (3, 17)):
-        m.put("grave_cross", x, z)
-    m.put("gravestone", 5, 17)
-    # what grew back, at the edges only
-    for x, z in ((4, 1), (0, 3), (20, 1), (24, 3), (21, 3), (3, 9), (23, 9)):
+    # the outer wall, the gate, the breach
+    for x, kind in ((3, "wall_high"), (4, "wall_mid"), (5, "wall_low"), (6, "wall_mid"), (7, "wall_mid"), (8, "wall_low"), (9, "wall_high"), (13, "wall_high"),
+                    (14, "wall_mid"), (18, "wall_low"), (19, "wall_mid"), (20, "wall_high")):
+        m.put(kind, x, 17)
+    for x, z in ((15, 17), (16, 17), (17, 18), (16, 18)):
+        m.put("rubble", x, z)
+    m.put("catapult", 6, 19)
+    m.put("spike_wall", 17, 20)
+    # what is left of two lost buildings, drawn by their footings: an L below the water
+    for x, z, kind, yaw in ((15, 11, "wall_low", 1), (15, 12, "wall_mid", 1), (15, 14, "wall_high", 0), (16, 14, "wall_mid", 0), (17, 14, "wall_low", 0),
+                            (21, 14, "wall_low", 0)):
+        m.put(kind, x, z, yaw)
+    m.put("rubble", 20, 14)
+    # the camp west of the heart: one banner
+    m.put("tent", 6, 12)
+    m.put("firepit", 9, 14)
+    m.put("battle_banner", 8, 14)
+    m.put("crate_stack", 4, 14)
+    m.put("barrel", 4, 16)
+    # trees and boulders where the rock meets the yard
+    for x, z in ((1, 4), (6, 0), (16, 0), (22, 6), (0, 9), (22, 14), (1, 20), (21, 19)):
         m.put("pine", x, z)
-    for x, z in ((8, 7), (16, 7), (2, 15), (21, 17)):
+    for x, z in ((1, 7),):
         m.put("cypress", x, z)
-    for x, z in ((4, 4), (19, 4), (3, 21), (21, 22)):
-        m.put("bush_small", x, z)
-    for x, z in ((6, 9), (4, 16), (6, 19), (13, 19), (21, 18), (18, 6), (6, 4), (13, 9), (16, 21)):
-        m.put("grass_tuft", x, z)
-    # a lane to every exit: the game paints only the way to the exits in use (location_dress.gd used_road). No cells are cut
-    # away: the ground paint fills a hole with water.
-    for k in (6, 12, 18):
-        m.road((k, 24), (k, 21), (11, 15), width=1)
-        m.road((k, 0), (k, 6), (12, 12), width=1)
-        m.road((0, k), (5, k), (11, 14), width=1)
-        m.road((24, k), (19, k), (13, 14), width=1)
-    m.finish((12, 13), arena_r=4, planting=False)
+    for x, z in ((16, 13), (19, 15), (3, 18)):
+        m.put("boulders", x, z)
+    # what must be climbable: wall walk and tower, the terrace, the dais, the perch, the walkway's pillar
+    climb = [(3, z) for z in range(2, 14)] + [(4, 2), (4, 3)] + [(x, z) for x in range(5, 17) for z in (3, 4)] + [(11, 10), (18, 3), (18, 4), (7, 8), (22, 8), (22, 11)]
+    m.check_floors([c for c in climb if c not in s.blocked])
+    scatter_cover(s)
+    s.arena_c = (11, 12)
+    m.finish((11, 12), arena_r=4, planting=False)
 
 
-# --- The structures' test map: a gatehouse to walk under, climb and fight on, and a house roof only a Fighter reaches. -------
+# --- The Broken Keep, compact and tall: the same story on a third of the ground, the masses scaled up (FF Tactics proportion). ----
+
+def miniboss_2():
+    m = Map("miniboss_2", 15, "village_basin", "miniboss", "The Broken Keep (tall)", "noon")
+    s = m.s
+    land = Land(15, 15)
+    land.rect("g3", 0, 0, 14, 4)
+    land.put("g5", (0, 0), (14, 0), (14, 1))
+    land.rect("g2", 6, 5, 8, 5)
+    land.rect("r1", 6, 11, 8, 14)
+    land.rect("r1", 0, 13, 14, 13)
+    land.rect("w0", 10, 8, 11, 9)
+    lay_land(m, land)
+    built = {(x, z): 5 for x in (1, 2) for z in (1, 2)}
+    built.update({(12, 2): 5, (13, 2): 4})   # the stair to the east wing
+    built.update({(1, 3): 4, (1, 4): 4, (1, 5): 3, (1, 6): 3, (1, 7): 2, (1, 8): 2})   # the west walk, stepping down
+    built.update({(13, 6): 5, (13, 7): 4, (13, 8): 3, (13, 9): 2})                     # the stair up to the viaduct
+    built.update({(x, 11): 3 for x in list(range(0, 5)) + list(range(10, 15))})        # the rampart across the front
+    built.update({(5, 11): 4, (9, 11): 4})                                              # the gate stumps, a step above it
+    built.update({(2, 10): 2, (12, 10): 2})                   # and the steps up it
+    for dx, dz in [(x, z) for x in range(-2, 3) for z in range(-2, 3) if abs(x) + abs(z) <= 2]:
+        built[(7 + dx, 7 + dz)] = 3 if abs(dx) + abs(dz) <= 1 else 2
+    for c, level in built.items():
+        s.h[c] = level
+        s.bare.add(c)
+        s.taken.add(c)
+        s.road.discard(c)
+        s.surfaces.pop(c, None)
+        write_structure_prop("m_block%d" % level, level)
+        s.props.append(("res://scenes/explore/props/map_m_block%d_%d.tscn" % (level, level), c, 0, "Block%d" % len(s.props)))
+    s.taken -= {(6, 7), (7, 7), (8, 7)}   # the arch stands on the dais
+
+    s.exits = {"N1": M.side_cells(s, "N", 12), "S1": M.side_cells(s, "S", 7), "W1": M.side_cells(s, "W", 13), "E1": M.side_cells(s, "E", 13)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def prop(stem, x, z, yaw=0):
+        s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), yaw, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
+
+    def hang(name, x, z, yaw=0):
+        level = s.h.get((x, z), 0)
+        write_structure_prop(name, level)
+        prop("map_%s_%d" % (name, level), x, z, yaw)
+
+    def big(name, x, z, k, cells=(), yaw=0):
+        """A kit piece (or a KIT assembly) drawn k times its size; `cells` are the offsets it stands on and blocks."""
+        parts = KIT[name][2] if name in KIT else [(name, 0, 0, 0)]
+        sc = M.KIT_SCALE
+        stem = "map_big_%s_%d" % (name, round(k * 100))
+        M.write_prop(os.path.join(PROPS, stem + ".tscn"), "res://scripts/explore/synty_prop.gd", "".join(p.capitalize() for p in stem.split("_")),
+                     [("kind", SOLID if cells else DECOR), ("footprint", M.vec_array(list(cells) or [(0, 0)])),
+                      ("pieces", json.dumps([["res://art/kit/props/map/%s.gltf" % mm, {}, "", px / sc, py / sc, pz / sc, 0] for mm, px, py, pz in parts])),
+                      ("piece_scale", repr(round(sc * k, 3)))])
+        for ox, oz in cells:
+            s.taken.add((x + ox, z + oz))
+            s.blocked.add((x + ox, z + oz))
+            s.road.discard((x + ox, z + oz))
+        prop(stem, x, z, yaw)
+
+    # the hall: a floor each side on arches, the middle fallen, the great gable and two-storey windows over it
+    for x in (3, 4, 10, 11):
+        for z in (1, 2):
+            s.decks[(x, z)] = 6
+            s.bare.add((x + 1000, z))
+            hang("m_floor6", x, z)
+    for x in (3, 10):
+        hang("m_bay2", x, 2)
+    hang("m_break6", 5, 1)
+    hang("m_break6", 9, 1, 2)
+    for x in (3, 4, 10, 11):
+        hang("m_parapet6", x, 2)
+    hang("m_slab_down", 5, 2)
+    big("m_gable", 7, 0, 1.1, [(-1, 0), (0, 0), (1, 0)])
+    for x in (3, 4, 10):
+        big("m_window_tall", x, 0, 1.05, [(0, 0)])
+    for x in (5, 9):
+        big("m_pier", x, 0, 1.15, [(0, 0)])
+    # the corner tower: its top floor is fought on, reached by the east stair and from the viaduct
+    for c in [(x, z) for x in (12, 13, 14) for z in (3, 4, 5)]:
+        s.h[c] = 6
+        s.bare.add(c)
+        s.taken.add(c)
+        s.road.discard(c)
+        s.surfaces.pop(c, None)
+    hang("m_keeptower", 13, 4)
+    for x in (1, 2):
+        prop("map_m_parapet_n", x, 1)
+    # the west walk's broken wall
+    for z, kind in ((3, "mid"), (4, "tall"), (5, "tall"), (6, "mid"), (7, "tall"), (8, "low")):
+        big("m_crest_" + kind, 1, z, 1.4)
+    # the viaduct over the east side
+    for x in (10, 11, 12):
+        s.decks[(x, 6)] = 6
+        s.bare.add((x + 1000, 6))
+        hang("m_floor6", x, 6)
+        hang("m_parapet6", x, 6)
+    hang("m_via2", 10, 6)
+    hang("m_via1", 12, 6)
+    hang("m_break6", 9, 6, 2)
+    # the heart and the way in
+    big("great_arch", 7, 7, 1.15, [(-1, 0), (1, 0)])
+    # the gate: its arch is down, two stumps of the gatehouse stand over the rampart
+    for x in (5, 9):
+        big("m_pier", x, 11, 0.85)
+    for x in list(range(0, 5)) + list(range(10, 15)):
+        prop("map_m_parapet_s", x, 11)
+    for x, z in ((2, 10), (12, 10), (6, 9), (7, 9), (8, 9)):
+        prop("map_m_stair_face", x, z)
+    m.put("brazier", 4, 4)
+    m.put("brazier", 9, 9)
+    # the camp west, the wreck outside
+    m.put("tent_small", 3, 7, 1)
+    m.put("firepit", 4, 9)
+    m.put("battle_banner", 5, 10)
+    m.put("crate_stack", 2, 9)
+    m.put("rubble", 3, 12)
+    m.put("rubble", 10, 12)
+    m.put("rubble", 14, 8)
+    m.put("pine", 0, 6)
+    m.put("pine", 14, 10)
+    m.put("pine", 4, 14)
+    m.put("boulders", 10, 14)
+    climb = [(1, z) for z in range(1, 9)] + [(12, 3), (13, 4), (14, 5)] + [(12, 2), (13, 2)] + [(13, z) for z in range(6, 10)] + [(2, 11), (12, 11), (7, 7)]
+    m.check_floors(climb)
+    scatter_cover(s)
+    s.arena_c = (7, 9)
+    m.finish((7, 9), arena_r=3, planting=False)
+
+
+# --- The structures' test map: a gatehouse to walk under, climb and fight on. -------
 
 def gate_test():
     m = Map("gate_test", 17, "village_basin", "gate_test", "The Gate Test", "noon")
@@ -421,10 +730,27 @@ def gate_test():
     s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
     s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
     m.structure(GATEHOUSE, 3, 4)
-    m.structure(HOUSE, 13, 9)
     m.road((7, 14), (7, 8), (7, 0), width=3)
     m.road((0, 11), (7, 11), width=1)
     m.check_floors()
+    m.finish((7, 9), arena_r=3, planting=False)
+
+
+# --- The shop test: the timber house on its own, for the rest and shop places (entering a building comes later). --------------
+
+def shop_test():
+    m = Map("shop_test", 15, "village_basin", "shop_test", "The Shop Test", "noon")
+    s = m.s
+    s.exits = {"N1": M.side_cells(s, "N", 7), "S1": M.side_cells(s, "S", 7), "W1": M.side_cells(s, "W", 10)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+    m.structure(HOUSE, 6, 3)
+    m.put("market_stall", 11, 8)
+    m.put("barrel_stack", 11, 4)
+    m.put("crate_stack", 4, 4)
+    m.put("well", 4, 9)
+    m.road((7, 14), (7, 6), width=3)
+    m.road((0, 10), (7, 10), width=1)
     m.finish((7, 9), arena_r=3, planting=False)
 
 
@@ -432,4 +758,6 @@ if __name__ == "__main__":
     write_kit_props()
     keep_1()
     miniboss_1()
+    miniboss_2()
     gate_test()
+    shop_test()

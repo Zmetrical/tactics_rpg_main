@@ -42,12 +42,19 @@ uniform bool auto_ground_on = false;
 uniform bool auto_road_on = false;
 uniform sampler2D auto_ground_atlas : source_color, filter_nearest, repeat_disable;
 uniform sampler2D auto_road_atlas : source_color, filter_nearest, repeat_disable;
-uniform ivec2 auto_tiles[26];
-uniform ivec2 auto_extra[16];        // other middle tiles (flowers), 8 for the ground then 8 for the road
-uniform ivec2 auto_extra_count = ivec2(0);   // ground, road
+uniform ivec2 auto_tiles[52];
+// Sets 2 and 3: two more grounds, for tiles painted alt_color_a / alt_color_b (a tile's own surface, ground_paint.gd).
+uniform bool auto_a_on = false;
+uniform bool auto_b_on = false;
+uniform sampler2D auto_a_atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D auto_b_atlas : source_color, filter_nearest, repeat_disable;
+uniform vec4 alt_color_a = vec4(-1.0);
+uniform vec4 alt_color_b = vec4(-1.0);
+uniform ivec2 auto_extra[32];        // other middle tiles (flowers), 8 for the ground then 8 for the road
+uniform ivec4 auto_extra_count = ivec4(0);   // by set
 uniform float auto_extra_share = 0.12;       // share of the middle cells that show one
 uniform sampler2D auto_mask : filter_nearest, repeat_disable;   // one texel per map cell: bits N E S W NE SE SW NW = that neighbour is the same surface
-uniform vec2 auto_mean = vec2(0.5);          // linear luminance of each middle tile: ground, road
+uniform vec4 auto_mean = vec4(0.5);          // linear luminance of each middle tile, by set
 
 const float BAYER[16] = float[16](
 	 0.0,  8.0,  2.0, 10.0,
@@ -119,7 +126,7 @@ ivec2 auto_tile(int set, vec2 cellw, ivec2 q) {
 	} else if (!d) {
 		return auto_tiles[base + 9 + corner];
 	}
-	int extras = set == 0 ? auto_extra_count.x : auto_extra_count.y;
+	int extras = auto_extra_count[set];
 	if (extras > 0 && hash12(cellw + 3.3) < auto_extra_share) {
 		return auto_extra[set * 8 + int(hash12(cellw + 5.9) * float(extras))];
 	}
@@ -130,7 +137,8 @@ void fragment() {
 	float pixel = max(floor(VIEWPORT_SIZE.y / virtual_height + 0.5), 1.0);
 	vec2 frag = floor(FRAGCOORD.xy / pixel);
 	bool is_road = distance(COLOR.rgb, road_color.rgb) < 0.02;
-	bool auto_tiled = detail_on && (is_road ? auto_road_on : auto_ground_on);
+	int set = is_road ? 1 : distance(COLOR.rgb, alt_color_a.rgb) < 0.02 ? 2 : distance(COLOR.rgb, alt_color_b.rgb) < 0.02 ? 3 : 0;
+	bool auto_tiled = detail_on && (set == 1 ? auto_road_on : set == 2 ? auto_a_on : set == 3 ? auto_b_on : auto_ground_on);
 	vec3 tile = auto_tiled ? COLOR.rgb : bled_tile_color(COLOR.rgb, frag);   // auto tiles draw their own edge
 	vec3 col = mix(tile / 12.92, pow((tile + 0.055) / 1.055, vec3(2.4)), step(0.04045, tile));
 	bool green = tile.g > tile.r * 1.05 && tile.g > tile.b * 1.3;
@@ -144,9 +152,10 @@ void fragment() {
 		col = mix(base / 12.92, pow((base + 0.055) / 1.055, vec3(2.4)), step(0.04045, base));
 	} else if (auto_tiled) {
 		ivec2 q = clamp(ivec2(floor((tile_pos + 0.5) * 16.0)), ivec2(0), ivec2(15));
-		ivec2 sheet_px = auto_tile(is_road ? 1 : 0, cellw, q) * 16 + q;
-		vec3 d = is_road ? texelFetch(auto_road_atlas, sheet_px, 0).rgb : texelFetch(auto_ground_atlas, sheet_px, 0).rgb;
-		float mean = is_road ? auto_mean.y : auto_mean.x;
+		ivec2 sheet_px = auto_tile(set, cellw, q) * 16 + q;
+		vec3 d = set == 1 ? texelFetch(auto_road_atlas, sheet_px, 0).rgb : set == 2 ? texelFetch(auto_a_atlas, sheet_px, 0).rgb
+				: set == 3 ? texelFetch(auto_b_atlas, sheet_px, 0).rgb : texelFetch(auto_ground_atlas, sheet_px, 0).rgb;
+		float mean = auto_mean[set];
 		col *= mix(1.0, dot(d, vec3(0.2126, 0.7152, 0.0722)) / mean, detail_strength);
 	} else if (detail_on) {
 		ivec4 r = green ? detail_grass_rect : detail_road_rect;

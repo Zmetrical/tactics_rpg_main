@@ -81,6 +81,10 @@ func _draw_tests() -> void:
 	_check("a ray from above picks the deck", Stage3D.pick_cell(Vector3(2, 10, 1), down, g) == up)
 	_check("and the ground when the deck is skipped", Stage3D.pick_cell(Vector3(2, 10, 1), down, g, {up: true}) == Vector2i(2, 1))
 	_check("a deck's mask bit does not widen the ground mask", KitGround.ground_mask(g, []).get_width() == 5)
+	# a tile with no surface of its own is the region's ground: no edge between it and a tile named so
+	g.surface[Vector2i(2, 0)] = "grass"
+	_check("unnamed ground joins the named", int(KitGround.ground_mask(g, [], "grass").get_pixel(1, 0).r * 255.0 + 0.5) & 2 != 0)
+	_check("and stays apart from another ground", int(KitGround.ground_mask(g, [], "dry").get_pixel(1, 0).r * 255.0 + 0.5) & 2 == 0)
 
 
 func _battle(g: Grid, a_cell: Vector2i, b_cell: Vector2i) -> Array:

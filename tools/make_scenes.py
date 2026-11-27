@@ -2179,6 +2179,10 @@ def write_scene(s, path):
             cells += [x, z, 4 if v == WALL else v if v < 4 else v + 1]   # GridMap item 4 is the wall
     for (x, z), v in sorted(getattr(s, "decks", {}).items()):   # layer y = 1: the first int is x | y << 16
         cells += [x + 65536, z, v if v < 4 else v + 1]
+    for name in ("grass", "dry", "stone"):   # ground surfaces that differ from the region's (ground paint, auto tiles)
+        at = sorted(c for c, v in getattr(s, "surfaces", {}).items() if v == name)
+        if at:
+            body.insert(len(body) - 1, "metadata/surface_%s = PackedVector2Array(%s)" % (name, ", ".join("%d, %d" % c for c in at)))
     if getattr(s, "bare", None):
         body.insert(len(body) - 1, "metadata/bare = PackedVector2Array(%s)" % ", ".join("%d, %d" % ((c[0], c[1])) for c in sorted(s.bare)))
     body.append('[node name="Tiles" type="GridMap" parent="."]')

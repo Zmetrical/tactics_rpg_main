@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/explore/synty_prop.gd" id="1_s"]
+[node name="ScatterC" type="Node3D"]
+script = ExtResource("1_s")
+kind = 2
+footprint = Array[Vector2i]([Vector2i(0, 0)])
+pieces = [["res://art/explore/synty/pnb_meadow_forest/SM_Env_Grass_Short_Clump_01.fbx", {}, "", -0.3, 0.0, 0.35, 60], ["res://art/explore/synty/fantasykingdom/SM_Env_Grass_Tuft_01.fbx", {}, "", 0.4, 0.0, -0.25, 300]]
+piece_scale = 0.6
+metadata/hand_edited = false

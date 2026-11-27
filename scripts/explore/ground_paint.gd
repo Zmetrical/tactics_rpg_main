@@ -89,6 +89,8 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 			col = (look["road"] as Color).lerp(col, 0.35 if edge > 0 else 0.0)
 		if Stage3D.WATERCOLOR:
 			col = _wash_tone(tones[0], road.has(c))
+			if grid.surface.has(c) and not road.has(c):
+				col = {"grass": WASH_GRASS, "dry": WASH_TAN, "stone": WASH_STONE}[grid.surface[c]]
 			mm.set_instance_custom_data(i, _bleed_sides(grid, road, c))
 		mm.set_instance_color(i, col)
 	var inst := MultiMeshInstance3D.new()
@@ -111,7 +113,7 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 			mesh.surface_set_material(s, side)
 	_paint_water(grid, look, map_size)
 	if Stage3D.WATERCOLOR and KitProps.enabled:
-		KitGround.apply(stage, grid, _wash, road_cells, WASH_GRASS, WASH_STONE, WASH_SIDE_STONE)
+		KitGround.apply(stage, grid, _wash, road_cells, WASH_GRASS, WASH_STONE, WASH_SIDE_STONE, WASH_TAN)
 	_apply_light(stage, look, Regions.MOODS.get(mood, Regions.MOODS["noon"]))
 	# Depth precision for the far camera of a big scene, so the paint never fights the block tops.
 	stage.camera.near = 3.0

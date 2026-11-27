@@ -24,10 +24,15 @@ const FAMILY_GAP := 2      # tiles between two props of a family
 const TABS: Array[String] = ["Scenery", "Kits", "Interactables", "Map kit"]
 const SyntyProp = preload("res://scripts/explore/synty_prop.gd")
 const MAP_ROOT := "res://art/kit/props/map"
+const PRESETS := "res://data/explore/landscape_presets.json"
+const GroundPaint = preload("res://scripts/explore/ground_paint.gd")
+const SURFACE_OF := {"g": "grass", "d": "dry", "s": "stone"}
 ## Map kit groups, one button each: the first group with a word found in the piece's name wins.
 const MAP_GROUPS: Array = [
+	["keep modules", ["m_"]],
+	["walkable structures", ["s_"]],
 	["bridges", ["plank_bridge", "bridge"]],
-	["mountains", ["cliff", "cave", "rock_arch", "boulder", "cypress"]],
+	["trees & rocks", ["pine", "boulder", "cypress"]],
 	["water", ["waterfall", "stepping", "reeds", "bank"]],
 	["village & timber", ["gatehouse", "house", "stilt", "fence"]],
 	["towers", ["tower"]],
@@ -185,14 +190,65 @@ func _scan() -> void:
 
 
 func _scan_map_kit() -> void:
+	var presets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PRESETS))
+	for preset: String in presets:
+		entries.append({"path": PRESETS + "::" + preset, "label": preset, "family": "1 landscape presets", "kind": 2, "cells": 1,
+				"height": "-", "model": preset, "tab": TABS[3], "group": "Map kit", "words": ("%s landscape presets map kit" % preset).to_lower(),
+				"rows": presets[preset]})
 	for file in ResourceLoader.list_directory(MAP_ROOT):
 		if not file.ends_with(".gltf"):
 			continue
 		var label := file.trim_suffix(".gltf")
 		var group: String = MAP_GROUPS.filter(func(g: Array) -> bool:
-			return (g[1] as Array).any(func(w: String) -> bool: return w.is_empty() or label.contains(w)))[0][0]
+			return (g[1] as Array).any(func(w: String) -> bool: return w.is_empty() or (label.begins_with(w) if w.ends_with("_") else label.contains(w))))[0][0]
 		entries.append({"path": MAP_ROOT.path_join(file), "label": label, "family": group, "kind": 2, "cells": 1,
 				"height": "-", "model": file, "tab": TABS[3], "group": "Map kit", "words": ("%s %s map kit" % [label, group]).to_lower()})
+
+
+## The landscape presets side by side, as ground the game draws it: terrain blocks with the picked auto tiles.
+func _build_presets(fam: Dictionary) -> void:
+	var grid := Grid.new()
+	var road: Array[Vector2i] = []
+	var tags := {}
+	var x0 := 1
+	var depth := 0
+	for i: int in fam["members"]:
+		var rows: Array = entries[i]["rows"]
+		var width := 0
+		for z in rows.size():
+			var codes: PackedStringArray = String(rows[z]).split(" ", false)
+			width = maxi(width, codes.size())
+			for x in codes.size():
+				var code := codes[x]
+				if code == ".." or code[0] == "w":
+					continue
+				var c := Vector2i(x0 + x, 1 + z)
+				grid.set_tile(c, int(code.substr(1)))
+				if code[0] == "r":
+					road.append(c)
+				else:
+					grid.surface[c] = SURFACE_OF[code[0]]
+		tags[entries[i]["label"]] = Vector2(x0 + width * 0.5 - 0.5, rows.size() + 1.8)
+		depth = maxi(depth, rows.size())
+		x0 += width + FAMILY_GAP
+	var size := Vector2i(x0, depth + 2)
+	stage = Stage3D.new()
+	stage.name = "Stage"
+	add_child(stage)
+	stage.build_map(grid, size)
+	var paint := GroundPaint.new()
+	stage.add_child(paint)
+	paint.paint(stage, grid, &"VILLAGE_BASIN", road, 1, "noon", size)
+	for label: String in tags:
+		var tag := Label3D.new()
+		tag.text = label
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.no_depth_test = true
+		tag.font_size = 48
+		tag.pixel_size = 0.01
+		tag.position = Vector3(tags[label].x, 0.3, tags[label].y)
+		stage.add_child(tag)
+	info.text = "%s   |   %d presets (data/explore/landscape_presets.json)" % [fam["name"], tags.size()]
 
 
 ## A map kit model drawn as the game draws kit props: merged, crisp texels, and marked for the scenery outline.
@@ -451,6 +507,9 @@ func _build(fam: Dictionary) -> void:
 	if stage != null:
 		stage.free()
 	tints.clear()
+	if entries[fam["members"][0]].has("rows"):
+		_build_presets(fam)
+		return
 	var members: Array[Dictionary] = []
 	for i: int in fam["members"]:
 		members.append(entries[i])

@@ -6,6 +6,7 @@ extends RefCounted
 ##                          5-7 = heights 4-6. An absent cell is a hole. Cell centering is off, so tiles sit on integers.
 ##                          Layer y = 1 holds deck cells over the ground tile, with the same height items.
 ##   Ladders       Node3D   optional: one child each, metadata `from` / `to` (Vector2i; a deck cell is (x + 1000, z)).
+##   root metadata `surface_grass` / `surface_dry` / `surface_stone`  optional PackedVector2Array: tiles of that ground
 ##   root metadata `bare`   optional PackedVector2Array: cells (deck cells as x + 1000) whose block and paint are not drawn.
 ##   PlayerStarts  Node3D   Marker3D children; x / z give the cell.
 ##   EnemyStarts   Node3D   Marker3D children; x / z give the cell.
@@ -19,6 +20,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const MAPS_ROOT := "res://scenes/maps"
 const WALL_ITEM := 4
 const MAX_ITEM := 7
+const SURFACES: Array[String] = ["grass", "dry", "stone"]
 
 class MapResult:
 	var valid := false
@@ -29,6 +31,7 @@ class MapResult:
 	var decks: Dictionary = {}   # ground cell -> height of the deck over it
 	var ladders: Array = []      # [from, to]
 	var bare: Dictionary = {}    # cells whose block is not drawn
+	var surface: Dictionary = {} # cell -> ground surface name, where it is not the region's
 	var player_cells: Array[Vector2i] = []
 	## Row-major (y, then x): the same order battle_view scans 'E' tiles.
 	var enemy_cells: Array[Vector2i] = []
@@ -118,6 +121,9 @@ static func build(path: String, biome: BiomeData, rng: RandomNumberGenerator, pl
 			r.ladders.append([n.get_meta("from"), n.get_meta("to")])
 	for p: Vector2 in root.get_meta("bare", PackedVector2Array()):
 		r.bare[Vector2i(p)] = true
+	for id: String in SURFACES:
+		for p: Vector2 in root.get_meta("surface_" + id, PackedVector2Array()):
+			r.surface[Vector2i(p)] = id
 	var props := _collect_props(root)
 	var grid_props := _collect_grid_props(root)
 	root.free()
@@ -283,6 +289,7 @@ static func grid_of(generated: MapResult, wall_level: int) -> Dictionary:
 	for cell: Vector2i in generated.decks:
 		map_grid.set_deck(cell, int(generated.decks[cell]))
 	map_grid.bare = generated.bare.duplicate()
+	map_grid.surface = generated.surface.duplicate()
 	for pair: Array in generated.ladders:
 		map_grid.add_ladder(pair[0], pair[1])
 	for rec: Dictionary in generated.grid_props:

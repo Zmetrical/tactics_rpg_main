@@ -32,7 +32,7 @@ function piece(fill) {
 		}
 	};
 	// ivy: a leaf clump on a lip with a ragged hanging card under it
-	const ivy = (x, y, z, w, drop) => { C('leaf', x, y - 2, z, w, 4, 3); C('ivy', x, y - 2 - drop, z + 2, w, drop, 0); C('ivy', x, y - 2 - drop, z - 2, w, drop, 0); };
+	const ivy = (x, y, z, w) => { C('leaf', x, y - 2, z, Math.min(w, 5), 3, 3); };   // a tuft only: hanging strips read as flags (owner)
 	const rubble = list => { for (const [x, z, s] of list) C('rock', x, 0, z, s, Math.max(2, s - 2), s - 1); };
 	fill({ B, C, arc, spandrel, ivy, rubble });
 	return out;
@@ -128,17 +128,6 @@ const PIECES = {
 
 // ---------------------------------------------------------------- mountains, water, castle, village and timber
 
-// a crag of upright rock columns, each its own height, with a grass cap and a ledge or two
-const spire = (k, cols) => {
-	cols.forEach(([x, z, w, h], i) => {
-		const foot = Math.round(h * 0.3);
-		k.C('strata', x, 0, z, w + 3, foot + (i % 3), w + 1);
-		k.C('strata', x, 0, z, w, h, w - 2);
-		k.C('strata', x + (i % 2 ? 2 : -2), 0, z + 1, w - 5, h - 7 - (i % 4), w - 1);
-		k.C('grasscap', x, h, z, w + 1, 3, w - 1);
-		if (h > 50) k.C('grasscap', x + w / 2 - 2, Math.round(h * 0.55) + i, z + 2, 7, 3, 8);
-	});
-};
 // two roof slabs meeting at a ridge along x, and stepped gable ends under them
 const roofOn = (k, mat, wall, len, span, y) => {
 	const slab = Math.round(span / 2 * Math.SQRT2) + 3;
@@ -188,26 +177,8 @@ const pine = (k, h) => {
 };
 
 Object.assign(PIECES, {
-	cliff_spire_small: piece(k => { spire(k, [[-4, 0, 14, 40], [7, 4, 11, 26], [2, -7, 9, 18]]); k.rubble([[11, 12, 7], [-12, 9, 5]]); }),
-	cliff_spire_mid: piece(k => { spire(k, [[-3, -2, 18, 80], [12, 3, 13, 55], [-13, 8, 11, 38], [4, 12, 10, 22]]); k.rubble([[-15, 17, 8]]); }),
-	cliff_spire_tall: piece(k => { spire(k, [[0, -4, 22, 134], [-17, 3, 17, 98], [17, 2, 15, 76], [-8, 15, 13, 50], [12, 17, 11, 30], [27, 10, 9, 44]]); }),
 	// 2 tiles wide, 8 levels: the wall of a gorge
-	cliff_face: piece(k => {
-		for (let i = 0; i < 6; i++) { const jut = [0, 2, -1, 1, -2, 0][i]; k.B('strata', -16, i * 11, -8, 17 + jut, 11, 14 + jut); k.B('strata', 1 + jut, i * 11, -8, 15 - jut, 11, 13 - jut); }
-		k.C('grasscap', 0, 66, -1, 33, 3, 15); k.ivy(-8, 67, 7, 8, 16); k.ivy(9, 45, 7, 6, 10);
-	}),
-	cave_mouth: piece(k => {
-		for (const s of [-1, 1]) { k.C('strata', s * 17, 0, 0, 14, 22, 18); k.C('strata', s * 15, 22, -1, 14, 9, 16, [0, 0, s * 22.5]); }
-		k.C('strata', 0, 28, -1, 28, 12, 16); k.C('strata', 3, 40, -2, 24, 8, 12); k.C('grasscap', 3, 48, -2, 26, 3, 14);
-		k.C('soot', 0, 0, -7, 22, 29, 2);
-		k.rubble([[14, 12, 8], [-12, 13, 5]]); k.ivy(-7, 31, 8, 9, 12);
-	}),
 	// natural span, walking surface at 3 levels (24)
-	rock_arch: piece(k => {
-		for (const s of [-1, 1]) { k.C('strata', s * 22, 0, 0, 12, 18, 22); k.C('strata', s * 14, 12, 0, 14, 7, 19, [0, 0, -s * 22.5]); }
-		k.C('strata', 0, 16, 0, 28, 6, 18); k.C('strata', 0, 20, 0, 54, 3, 21); k.C('grasscap', 0, 23, 0, 56, 1, 20);
-		k.ivy(-6, 20, 11, 10, 9); k.ivy(12, 20, -11, 7, 7);
-	}),
 	boulder_pile: piece(k => { k.C('rock', -3, 0, 0, 11, 9, 10, [0, 22.5, 0]); k.C('rock', 5, 0, 3, 8, 6, 8, [0, -22.5, 0]); k.C('rock', 3, 0, -5, 7, 5, 6); k.C('rock', -1, 8, 1, 6, 5, 6, [0, 45, 0]); }),
 	cliff_pine: piece(k => pine(k, 44)),
 	cypress: piece(k => { k.C('bark', 0, 0, 0, 3, 8, 3); [[7, 6, 8], [10, 12, 10], [9, 22, 10], [7, 32, 8], [4, 40, 7]].forEach(([w, y, h], i) => k.C('leaf', 0, y, 0, w, h, w, i % 2 ? [0, 45, 0] : undefined)); }),
@@ -299,6 +270,129 @@ Object.assign(PIECES, {
 		for (const x of [-24, -2, 20]) for (const z of [-24, 20]) k.B('bark', x, 2, z, 4, 11, 4);
 		k.B('bark', -24, 13, -24, 48, 2, 48); k.B('plank', -24, 15, -24, 48, 1, 48);
 		k.B('plank', 4, 0, 23, 9, 12, 2); k.B('soot', -15, 4, 23, 7, 7, 1);
+	}),
+});
+
+// ---------------------------------------------------------------- modular keep kit: one tile each, composed per scene
+// m_block<L>: a walkable column whose top is level L (y = 0 is the ground, level 1). m_parapet_* and m_stair_face sit
+// on a walkable top (y = 0 is that surface). m_window / m_pier are the hall's tall back wall, scenery.
+const column = L => piece(k => {
+	const top = (L - 1) * 8;
+	k.B('stone', -8, -16, -8, 16, top + 14, 16);
+	k.B('stone', -8, top - 2, -8, 16, 2, 16);
+	k.B('stone', -9, -2, -9, 18, 4, 18);
+});
+const parapet = side => piece(k => {
+	const along = side === 'n' || side === 's', edge = side === 'n' || side === 'w' ? -9 : 6;
+	const B = (a, y, w, h) => along ? k.B('stone', a, y, edge, w, h, 3) : k.B('stone', edge, y, a, 3, h, w);
+	B(-8, 0, 16, 3); B(-7, 3, 5, 5); B(2, 3, 5, 5);
+});
+
+Object.assign(PIECES, {
+	m_block2: column(2), m_block3: column(3), m_block4: column(4), m_block5: column(5),
+	m_parapet_n: parapet('n'), m_parapet_s: parapet('s'), m_parapet_w: parapet('w'), m_parapet_e: parapet('e'),
+	// three treads down the south face of a block one level above its neighbour
+	m_stair_face: piece(k => { [[8, -8, 6], [11, -8, 4], [14, -8, 2]].forEach(([z, y, h]) => k.B('stone', -8, y, z, 16, h, 3)); }),
+	// a walkway over the yard: slab to level 4, corbelled under
+	m_deck4: piece(k => { k.B('stone', -8, 21, -8, 16, 3, 16); k.B('stone', -8, 18, -6, 4, 3, 12); k.B('stone', 4, 18, -6, 4, 3, 12); k.B('stone', -8, 20, -7, 16, 1, 14); }),
+	// where the walkway broke off: a jagged lip to fall from
+	m_deck_lip: piece(k => { k.B('stone', -8, 21, -8, 4, 3, 14); k.B('stone', -4, 21, -5, 3, 2, 9); k.B('stone', -8, 18, -6, 3, 3, 12); k.rubble([[2, 3, 6], [5, -4, 4], [-1, -2, 5]]); k.ivy(-6, 20, 7, 5, 9); }),
+	// the hall's lancet windows and buttresses, two and a half storeys
+	m_window: piece(k => {
+		k.B('stone', -8, 0, -3, 4, 46, 6); k.B('stone', 4, 0, -3, 4, 46, 6); k.B('stone', -4, 0, -3, 8, 12, 6);
+		k.B('stone', -6, 11, -4, 12, 2, 8);
+		for (const s of [-1, 1]) k.C('stone', s * 2.5, 37, 0, 7, 3, 5, [0, 0, -s * 45]);
+		k.B('stone', -4, 40, -3, 8, 8, 6); k.B('stone', -8, 46, -3, 7, 7, 6); k.B('stone', 2, 46, -3, 5, 4, 6);
+		k.B('stone', -1, 12, -1, 2, 24, 2);
+		k.ivy(5, 40, 3, 5, 20);
+	}),
+	m_pier: piece(k => { k.B('stone', -5, 0, -5, 10, 12, 11); k.B('stone', -4, 12, -4, 8, 24, 9); k.B('stone', -3, 36, -3, 6, 24, 6); for (const [y, w] of [[11, 12], [35, 10], [59, 8]]) k.C('stone', 0, y, 0, w, 3, w); k.C('stone', 0, 62, 0, 4, 7, 4); }),
+});
+
+// m_deck2: the same walkway slab one level up from the ground, for a low bridge over water
+PIECES.m_deck2 = piece(k => { k.B('stone', -8, 5, -8, 16, 3, 16); k.B('stone', -8, 2, -6, 3, 3, 12); k.B('stone', 5, 2, -6, 3, 3, 12); });
+
+// the hall's own upper floor: walked at level 6 (y = 40), carried on arches that stand on the terrace (level 3, y = 16)
+const bay = (w, foot = 16, faces = [3]) => piece(k => {
+	const x0 = -8, x1 = w * 16 - 8, mid = (x0 + x1) / 2, r = (x1 - x0) / 2 - 4, cy = 35 - r;
+	for (const z of faces) {
+	for (const x of [x0, x1 - 4]) { k.B('stone', x, foot, z, 4, 37 - foot, 5); k.B('stone', x - 1, foot, z - 1, 6, 3, 7); k.B('stone', x - 1, cy - 2, z - 1, 6, 2, 7); }
+	const len = Math.round(2 * r * Math.tan(Math.PI / 16)) + 1;
+	for (let a = 0; a <= 180; a += 22.5) {
+		const t = a * Math.PI / 180, end = a === 0 || a === 180;
+		k.C('stone', mid - r * Math.cos(t), cy + r * Math.sin(t) - 2 + (end ? len / 4 : 0), z + 3, end ? Math.ceil(len / 2) : len, 3, 5 + ((a / 22.5) % 2), [0, 0, 90 - a]);
+	}
+	for (let x = x0 + 4; x < x1 - 4; x += 4) { const dx = Math.min(Math.abs(x - mid), Math.abs(x + 4 - mid)), y = cy + Math.round(Math.sqrt(Math.max(0, r * r - dx * dx))); if (37 > y) k.B('stone', x, y, z + 1, 4, 37 - y, 3); }
+	k.B('stone', x0, 35, z, x1 - x0, 2, 6);
+	}
+});
+Object.assign(PIECES, {
+	m_floor6: piece(k => { k.B('stone', -8, 37, -8, 16, 3, 16); k.B('stone', -8, 34, -2, 16, 3, 4); }),
+	m_bay1: bay(1), m_bay2: bay(2),
+	// the break: a jagged shelf and the floor's beams bare in the air
+	m_break6: piece(k => {
+		k.B('stone', -8, 37, -8, 6, 3, 16); k.B('stone', -2, 37, -8, 3, 3, 10); k.B('stone', 1, 38, -8, 3, 2, 5);
+		for (const z of [-4, 4]) k.B('bark', -8, 34, z, 15, 3, 2);
+		k.B('plank', 2, 24, -1, 2, 12, 5, [0, 0, 22.5]);
+	}),
+	m_parapet6: piece(k => { k.B('stone', -8, 40, 5, 16, 3, 3); k.B('stone', -7, 43, 5, 5, 6, 3); k.B('stone', 2, 43, 5, 5, 4, 3); }),
+	// the fallen span: from the broken edge down to the terrace
+	m_slab_down: piece(k => { k.C('stone', 0, 25, 0, 33, 4, 14, [0, 0, 45]); k.C('bark', 1, 22, 0, 30, 2, 3, [0, 0, 45]); k.B('stone', -14, 16, 2, 7, 5, 6); k.B('stone', -9, 16, -7, 5, 3, 5); }),
+});
+
+// the free-standing viaduct: arches from the ground, a face on each side
+Object.assign(PIECES, {
+	m_via1: bay(1, 0, [3, -8]), m_via2: bay(2, 0, [3, -8]),
+	// the lord's hall's gable: three tiles of wall, a great pointed window, a stepped top broken on the right
+	m_gable: piece(k => {
+		for (const x of [-24, 18]) { k.B('stone', x, 0, -6, 6, 80, 9); k.B('stone', x - 1, 0, -7, 8, 8, 11); k.B('stone', x - 1, 44, -7, 8, 3, 11); }
+		k.B('stone', -18, 0, -5, 36, 24, 6); k.B('stone', -14, 22, -6, 28, 3, 8);
+		for (const x of [-18, 10]) k.B('stone', x, 24, -5, 8, 42, 6);
+		for (const s of [-1, 1]) { k.C('stone', s * 5.5, 66, -2, 14, 4, 6, [0, 0, -s * 45]); k.B('stone', s < 0 ? -10 : 5, 70, -5, 5, 8, 6); }
+		k.B('stone', -10, 76, -5, 20, 6, 6); k.B('stone', -18, 66, -5, 8, 16, 6); k.B('stone', 10, 66, -5, 8, 16, 6);
+		k.B('stone', -1, 24, -3, 2, 52, 2); k.B('stone', -10, 46, -3, 20, 2, 2);
+		k.B('stone', -20, 82, -6, 40, 4, 8);
+		k.B('stone', -18, 86, -5, 30, 10, 6); k.B('stone', -12, 96, -5, 16, 10, 6); k.B('stone', -7, 106, -5, 7, 8, 6);
+		k.C('stone', -21, 80, -2, 5, 22, 5); k.C('stone', -21, 102, -2, 3, 8, 3); k.C('stone', 21, 80, -2, 5, 10, 5);
+		k.ivy(15, 70, 1, 5, 20);
+	}),
+	// a window bay two storeys high, so the hall's back wall stands over its upper floor
+	m_window_tall: piece(k => {
+		for (const x of [-8, 4]) k.B('stone', x, 0, -3, 4, x < 0 ? 78 : 68, 6);
+		k.B('stone', -4, 0, -3, 8, 12, 6); k.B('stone', -6, 11, -4, 12, 2, 8);
+		for (const y of [32, 62]) { for (const s of [-1, 1]) k.C('stone', s * 2.5, y, 0, 7, 3, 5, [0, 0, -s * 45]); k.B('stone', -4, y + 3, -3, 8, 5, 6); }
+		k.B('stone', -8, 40, -4, 16, 3, 8); k.B('stone', -8, 70, -3, 12, 4, 6); k.B('stone', -8, 78, -3, 5, 6, 6);
+	}),
+});
+
+// the broken wall standing along a walk's west edge; zero is the walk's top, the segments run along z
+Object.assign(PIECES, {
+	m_crest_tall: piece(k => {
+		for (const z of [-8, 4]) k.B('stone', -8, 0, z, 4, 24, 4);
+		k.B('stone', -8, 0, -4, 4, 8, 8); k.B('stone', -9, 7, -5, 6, 2, 10);
+		k.B('stone', -8, 20, -4, 4, 6, 8); k.B('stone', -8, 26, -8, 4, 5, 7); k.B('stone', -8, 26, 1, 4, 2, 4);
+	}),
+	m_crest_mid: piece(k => { k.B('stone', -8, 0, -8, 4, 15, 6); k.B('stone', -8, 0, -2, 4, 11, 5); k.B('stone', -8, 0, 3, 4, 18, 5); k.B('stone', -8, 15, -8, 4, 4, 3); }),
+	m_crest_low: piece(k => { k.B('stone', -8, 0, -8, 4, 7, 5); k.B('stone', -8, 0, -3, 4, 3, 6); k.B('stone', -8, 0, 3, 4, 10, 5); k.B('stone', -3, 0, 2, 3, 2, 3); }),
+});
+
+// the keep's corner tower, 3 x 3, its top floor stood on (level 6, y = 40); what is left of the storey above rises
+// along the back and the east side, the north-west corner open for the stair
+Object.assign(PIECES, {
+	m_keeptower: piece(k => {
+		k.B('stone', -24, -16, -24, 48, 54, 48); k.B('stone', -24, 38, -24, 48, 2, 48);
+		k.B('stone', -26, -2, -26, 52, 6, 52); k.B('stone', -25, 34, -25, 50, 3, 50);
+		for (const x of [-25, 19]) k.B('stone', x, -2, 19, 6, 36, 6);
+		for (const x of [-10, 8]) k.B('soot', x, 20, 23, 2, 10, 2);
+		// north wall, two windows, stepped and broken
+		k.B('stone', -8, 40, -24, 5, 40, 5); k.B('stone', 5, 40, -24, 6, 52, 5); k.B('stone', 19, 40, -24, 5, 48, 5);
+		for (const [x, w] of [[-3, 8], [11, 8]]) { k.B('stone', x, 40, -24, w, 10, 5); k.B('stone', x, 66, -24, w, x < 0 ? 8 : 14, 5); }
+		k.B('stone', 5, 92, -24, 4, 7, 5); k.B('stone', -8, 80, -24, 3, 6, 5);
+		// east wall, falling toward the front
+		k.B('stone', 19, 40, -19, 5, 46, 10); k.B('stone', 19, 40, -9, 5, 30, 10); k.B('stone', 19, 40, 1, 5, 18, 9); k.B('stone', 19, 40, 10, 5, 8, 6);
+		// merlons on the front's east corner
+		k.B('stone', 9, 40, 20, 5, 6, 4); k.B('stone', 19, 40, 20, 5, 6, 4);
+		k.ivy(12, 70, -19, 5, 20);
 	}),
 });
 

@@ -199,6 +199,8 @@ static func _turn_map(r: MapLoader.MapResult, fit: _Fit) -> MapLoader.MapResult:
 		var rec := gp.duplicate()
 		rec["cells"] = fit.cells(gp["cells"])
 		o.grid_props.append(rec)
+	for c: Vector2i in r.surface:
+		o.surface[fit.cell(c)] = r.surface[c]
 	for c: Vector2i in r.decks:
 		o.decks[fit.cell(c)] = r.decks[c]
 	for c: Vector2i in r.bare:

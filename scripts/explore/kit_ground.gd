@@ -13,7 +13,7 @@ static var _means := {}   # "sheet|rect" -> mean linear luminance, measured once
 
 
 ## `wash` is the painted ground's material, `earth` / `stone` the side colours ground paint may have given the blocks.
-static func apply(stage: Stage3D, grid, wash: ShaderMaterial, road_cells: Array, grass_tone: Color, stone_tone: Color, stone_side: Color) -> void:
+static func apply(stage: Stage3D, grid, wash: ShaderMaterial, road_cells: Array, grass_tone: Color, stone_tone: Color, stone_side: Color, dry_tone := Color("baa666")) -> void:
 	var sheet := TerrainTiles._load_sheet()
 	if sheet == null:
 		return
@@ -40,25 +40,31 @@ static func apply(stage: Stage3D, grid, wash: ShaderMaterial, road_cells: Array,
 	wash.set_shader_parameter("detail_road_mean", _mean(sheet, road))
 	var tone: Color = wash.get_shader_parameter("ground_color")
 	var ground := "grass" if tone.is_equal_approx(grass_tone) else ("stone" if tone.is_equal_approx(stone_tone) else "dry")
-	_apply_picks(kit, grid, wash, road_cells, ground, stone_side)
+	_apply_picks(kit, grid, wash, road_cells, ground, stone_side, {"grass": grass_tone, "dry": dry_tone, "stone": stone_tone})
 
 
 ## The picked tiles over the defaults; a surface not picked keeps the plain pattern. `TILE_PICKS` reads another file (tests).
-static func _apply_picks(lib: MeshLibrary, grid, wash: ShaderMaterial, road_cells: Array, ground: String, stone_side: Color) -> void:
+static func _apply_picks(lib: MeshLibrary, grid, wash: ShaderMaterial, road_cells: Array, ground: String, stone_side: Color, tones: Dictionary) -> void:
 	var path := OS.get_environment("TILE_PICKS")
 	var cfg := ConfigFile.new()
 	if cfg.load(PICKS if path.is_empty() else path) != OK:
 		return
 	var tiles: Array = []
 	var extras: Array = []
-	tiles.resize(26)
+	tiles.resize(52)
 	tiles.fill(Vector2i.ZERO)
-	extras.resize(16)
+	extras.resize(32)
 	extras.fill(Vector2i.ZERO)
-	var counts := Vector2i.ZERO
-	var means := Vector2(0.5, 0.5)
-	for set_index in 2:
-		var id: String = [ground, "road"][set_index]
+	var counts := Vector4i.ZERO
+	var means := Vector4(0.5, 0.5, 0.5, 0.5)
+	# set 0 the region's ground, 1 the road, 2 and 3 the other two grounds, for tiles with a surface of their own
+	var others: Array = ["grass", "dry", "stone"].filter(func(s: String) -> bool: return s != ground)
+	var ids: Array = [ground, "road"] + others
+	var names := ["ground", "road", "a", "b"]
+	wash.set_shader_parameter("alt_color_a", tones[others[0]])
+	wash.set_shader_parameter("alt_color_b", tones[others[1]])
+	for set_index in 4:
+		var id: String = ids[set_index]
 		var picked: Array = cfg.get_value(id, "tiles", [])
 		var sheet := _picked_sheet(cfg, id)
 		if picked.size() != 13 or sheet == null:
@@ -71,13 +77,13 @@ static func _apply_picks(lib: MeshLibrary, grid, wash: ShaderMaterial, road_cell
 			extras[set_index * 8 + i] = extra[i]
 		counts[set_index] = extra.size()
 		means[set_index] = _mean(sheet, Rect2i(picked[0], Vector2i.ONE))
-		wash.set_shader_parameter("auto_%s_atlas" % ["ground", "road"][set_index], sheet)
-		wash.set_shader_parameter("auto_%s_on" % ["ground", "road"][set_index], true)
+		wash.set_shader_parameter("auto_%s_atlas" % names[set_index], sheet)
+		wash.set_shader_parameter("auto_%s_on" % names[set_index], true)
 	wash.set_shader_parameter("auto_tiles", tiles)
 	wash.set_shader_parameter("auto_extra", extras)
 	wash.set_shader_parameter("auto_extra_count", counts)
 	wash.set_shader_parameter("auto_mean", means)
-	wash.set_shader_parameter("auto_mask", ImageTexture.create_from_image(ground_mask(grid, road_cells)))
+	wash.set_shader_parameter("auto_mask", ImageTexture.create_from_image(ground_mask(grid, road_cells, ground)))
 	for item in lib.get_item_list():
 		var mat := (lib.get_item_mesh(item) as Mesh).surface_get_material(0) as ShaderMaterial
 		if mat == null:
@@ -105,8 +111,8 @@ static func _picked_sheet(cfg: ConfigFile, id: String) -> Texture2D:
 
 
 ## One byte per map cell: which of the eight neighbours is the same surface (on the map, not a wall, road beside road or
-## ground beside ground, the same height).
-static func ground_mask(map_grid, road_cells: Array) -> Image:
+## ground beside ground, the same height). A cell with no surface of its own is the region's `ground`.
+static func ground_mask(map_grid, road_cells: Array, ground := "") -> Image:
 	var size := Vector2i.ONE
 	for c: Vector2i in map_grid.heights:
 		if c.x < Grid.UPPER_X / 2:   # decks are painted by their own block
@@ -120,7 +126,7 @@ static func ground_mask(map_grid, road_cells: Array) -> Image:
 		var bits := 0
 		for i in around.size():
 			var n := c + around[i]
-			if map_grid.heights.has(n) and not map_grid.walls.has(n) and road_cells.has(n) == road_cells.has(c) and map_grid.height_at(n) == map_grid.height_at(c):
+			if map_grid.heights.has(n) and not map_grid.walls.has(n) and road_cells.has(n) == road_cells.has(c) and (road_cells.has(c) or map_grid.surface.get(n, ground) == map_grid.surface.get(c, ground)) and map_grid.height_at(n) == map_grid.height_at(c):
 				bits |= 1 << i
 		img.set_pixel(c.x, c.y, Color8(bits, 0, 0))
 	return img

@@ -6,6 +6,8 @@ Decisions behind sections 4 to 12: `docs/decisions/exploration/2026-11-02-scene-
 
 Whether the player can read what stands there, and what it does, is `docs/ui/ui_game_readability.md`.
 
+**Building a map from the Blockbench kit? Read section 16 first.** Where it differs from the sections above, section 16 wins.
+
 ## 1. Theme and goal
 
 **Goal: every scene is a handcrafted diorama.** It looks like a model someone built by hand on a table: one piece of shaped land, one story, framed like a shot in a film. If a screenshot could be described as "assets on a flat board", the scene has failed, however many models it holds.
@@ -249,3 +251,33 @@ The scene editor is the edit mode of `scenes/run/explore_scene_preview.tscn` (F6
 - Story stamps come from the builder: after changing a story in `tools/make_scenes.py`, run `ONLY=stamps python tools/make_scenes.py` to rewrite `data/explore/stamps/stories.json`. Own stamps are in `data/explore/stamps/own/`.
 - New scene makes a blank, levelled room or road square with exits, five player starts and six enemy starts, ready to shape.
 - Each stroke redraws the whole scene, the way exploration draws it, so a stroke takes a moment.
+
+## 16. Blockbench kit maps: important notes
+
+Approved by the owner on 2026-11-27 on the tall Broken Keep (`miniboss_2()` in `tools/scenes/showcase.py`, preview `showcase/miniboss_2`). The model to copy is that scene. These maps are hand-laid and use the kit in `art/kit/props/map/`, not Synty.
+
+**Proportion: height does the work**
+
+- Little ground, tall mass: about **15 x 15**. The 23 x 21 version of the same story read as basic, with dead air above it.
+- Scale the big masses up until the height fills the frame. A few large shapes beat many small pieces.
+- Heights climb from front to back: low yard in front, the tallest mass behind. A front wall stays low enough that the courtyard still shows over it.
+- The camera starts **straight on**, not at a corner.
+
+**Structures are places, not props**
+
+- A big structure is usable: a tower, wall or viaduct has a top to stand on, reached with a normal jump (1). What cannot be stood on rises behind it or along its far edges.
+- Join them up: stairs, decks and walks connect, so one climb leads to the next.
+- Every ruin belongs to a building. Broken walls trace its footings or stand on its walls. No lone columns, no single wall seen edge-on (both read as sticks).
+- No thick slabs: a wall walk is one tile wide and steps down.
+
+**Ground**
+
+- **Grass underfoot**, so grey stone has contrast. Paving only where a path or a structure needs it.
+- Use the picked auto tiles and the standard ground colours. No colour overrides, and no palette change without the owner's yes.
+- Grass, flowers and pebbles are strewn sparsely, off the tile centres, thicker against walls and rocks (`scatter_cover`). This replaces section 4's ban on random scatter, for ground cover only. Sparse: the dense first pass was cut by half.
+
+**Working on an approved scene**
+
+- Change only what was asked for. A bigger idea goes in a **copy** of the scene, and the original stays.
+- Run `m.check_floors` on every climbable cell, then look at it in `scenes/run/explore_scene_preview.tscn`.
+

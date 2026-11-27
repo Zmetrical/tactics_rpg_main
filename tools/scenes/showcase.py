@@ -410,7 +410,7 @@ def miniboss_1():
     m.finish((12, 13), arena_r=4, planting=False)
 
 
-# --- The structures' test map: a gatehouse to walk under, climb and fight on. ------------------------------------------------
+# --- The structures' test map: a gatehouse to walk under, climb and fight on, and a house roof only a Fighter reaches. -------
 
 def gate_test():
     m = Map("gate_test", 17, "village_basin", "gate_test", "The Gate Test", "noon")
@@ -421,28 +421,11 @@ def gate_test():
     s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
     s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
     m.structure(GATEHOUSE, 3, 4)
+    m.structure(HOUSE, 13, 9)
     m.road((7, 14), (7, 8), (7, 0), width=3)
     m.road((0, 11), (7, 11), width=1)
     m.check_floors()
     m.finish((7, 9), arena_r=3, planting=False)
-
-
-# --- The shop test: houses with their roofs, for the rest and shop places (entering comes later). ----------------------------
-
-def shop_test():
-    m = Map("shop_test", 17, "village_basin", "shop_test", "The Shop Test", "noon")
-    m.road((8, 16), (8, 8), (8, 0), width=3)
-    m.road((0, 11), (8, 11), width=1)
-    for name, cells in (("house_small", (5, 3)), ("house_tall", (5, 3))):
-        KIT[name] = (SOLID, box(*cells), [(name, 0, 0, 0)])
-    write_kit_props()
-    m.put("house_tall", 11, 5)
-    m.put("house_small", 5, 6)
-    m.put("market_stall", 12, 10)
-    m.put("barrel_stack", 14, 9)
-    m.put("crate_stack", 10, 12)
-    m.put("well", 5, 11)
-    m.finish((8, 9), arena_r=3, planting=False)
 
 
 if __name__ == "__main__":
@@ -450,4 +433,3 @@ if __name__ == "__main__":
     keep_1()
     miniboss_1()
     gate_test()
-    shop_test()

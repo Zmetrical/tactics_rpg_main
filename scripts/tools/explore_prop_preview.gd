@@ -24,15 +24,8 @@ const FAMILY_GAP := 2      # tiles between two props of a family
 const TABS: Array[String] = ["Scenery", "Kits", "Interactables", "Map kit"]
 const SyntyProp = preload("res://scripts/explore/synty_prop.gd")
 const MAP_ROOT := "res://art/kit/props/map"
-## Map kit groups, one button each: the first group with a word found in the piece's name wins. The first six are the
-## structure behaviours (a piece is named for what it does), then the scenery by kind.
+## Map kit groups, one button each: the first group with a word found in the piece's name wins.
 const MAP_GROUPS: Array = [
-	["1 walkable structures", ["s_"]],
-	["2 pass through", ["pass_"]],
-	["3 cover", ["cover_"]],
-	["4 breakable", ["break_"]],
-	["5 operate", ["op_"]],
-	["6 hazards", ["haz_"]],
 	["bridges", ["plank_bridge", "bridge"]],
 	["mountains", ["cliff", "cave", "rock_arch", "boulder", "cypress"]],
 	["water", ["waterfall", "stepping", "reeds", "bank"]],
@@ -197,7 +190,7 @@ func _scan_map_kit() -> void:
 			continue
 		var label := file.trim_suffix(".gltf")
 		var group: String = MAP_GROUPS.filter(func(g: Array) -> bool:
-			return (g[1] as Array).any(func(w: String) -> bool: return w.is_empty() or (label.begins_with(w) if w.ends_with("_") else label.contains(w))))[0][0]
+			return (g[1] as Array).any(func(w: String) -> bool: return w.is_empty() or label.contains(w)))[0][0]
 		entries.append({"path": MAP_ROOT.path_join(file), "label": label, "family": group, "kind": 2, "cells": 1,
 				"height": "-", "model": file, "tab": TABS[3], "group": "Map kit", "words": ("%s %s map kit" % [label, group]).to_lower()})
 

@@ -20,6 +20,8 @@ static func apply(stage: Stage3D, grid, wash: ShaderMaterial, road_cells: Array,
 	var lib: MeshLibrary = stage.terrain.mesh_library
 	var kit := TerrainTiles.build_library(Stage3D.STEP, Stage3D.BASE_DEPTH, Stage3D.WALL_LEVEL, true)
 	for id in kit.get_item_list():
+		if id >= TerrainTiles.TILES.size():
+			continue   # the deck slab has no cliff tiles
 		var old := (lib.get_item_mesh(id) as Mesh).surface_get_material(0) as BaseMaterial3D
 		var mat := (kit.get_item_mesh(id) as Mesh).surface_get_material(0) as ShaderMaterial
 		mat.set_shader_parameter("detail_only", true)
@@ -107,12 +109,13 @@ static func _picked_sheet(cfg: ConfigFile, id: String) -> Texture2D:
 static func ground_mask(map_grid, road_cells: Array) -> Image:
 	var size := Vector2i.ONE
 	for c: Vector2i in map_grid.heights:
-		size = size.max(c + Vector2i.ONE)
+		if c.x < Grid.UPPER_X / 2:   # decks are painted by their own block
+			size = size.max(c + Vector2i.ONE)
 	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
 	var around: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0),
 		Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
 	for c: Vector2i in map_grid.heights:
-		if c.x < 0 or c.y < 0:
+		if c.x < 0 or c.y < 0 or c.x >= size.x or c.y >= size.y:
 			continue
 		var bits := 0
 		for i in around.size():

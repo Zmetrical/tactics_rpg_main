@@ -51,6 +51,7 @@ const DEFAULT_TINT := Color(0.52, 0.52, 0.52)
 
 ## Block id of the wall; ids before it are their own height level, ids after it one more than theirs (heights 4-6).
 const WALL_BLOCK := 4
+const DECK_BLOCK := 8   # a slab hung under its cell's height, for a deck with no model; not a map-authoring item
 
 static func level_of(id: int, wall_level: int) -> int:
 	return wall_level if id == WALL_BLOCK else id if id < WALL_BLOCK else id - 1
@@ -81,6 +82,16 @@ static func build_library(step: float, base_depth: float, wall_level: int, textu
 		lib.set_item_name(id, str(def["name"]))
 		lib.set_item_mesh(id, mesh)
 		lib.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(0.0, (top - base_depth) * 0.5, 0.0)))
+	var slab := BoxMesh.new()
+	slab.size = Vector3(1.0, step, 1.0)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.5, 0.45, 0.38)
+	wood.roughness = 1.0
+	slab.material = wood
+	lib.create_item(DECK_BLOCK)
+	lib.set_item_name(DECK_BLOCK, "deck")
+	lib.set_item_mesh(DECK_BLOCK, slab)
+	lib.set_item_mesh_transform(DECK_BLOCK, Transform3D(Basis.IDENTITY, Vector3(0.0, -step * 0.5, 0.0)))
 	return lib
 
 static func _material(def: Dictionary, sheet: Texture2D, shader: Shader, height: float) -> Material:

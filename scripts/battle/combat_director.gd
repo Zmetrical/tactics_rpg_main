@@ -3225,7 +3225,7 @@ func _stage_ground_cast(user: Unit, origin: Vector3, cell: Vector2i, ability: Ab
 				_ring(stage.cell_top(c), SOIL_DARK, 0.7, 0.2, 0.3)
 				_earth_fx(&"clods", stage.cell_top(c), 0.5, true)
 		&"skew":
-			var d := Vector3(cell.x - user.cell.x, 0.0, cell.y - user.cell.y).normalized()
+			var d := Vector3(Grid.base(cell).x - Grid.base(user.cell).x, 0.0, cell.y - user.cell.y).normalized()
 			for c: Vector2i in tremor:
 				_earth_fx(&"dust", stage.cell_top(c) + d * 0.3, 0.25)
 				_flash_tile(c, DUST, 0.5, 0.45)
@@ -4209,7 +4209,7 @@ func _stage_wind(user: Unit, origin: Vector3, cell: Vector2i, ability: Ability, 
 	_fade_out_free(circle, 0.15, &"circle")
 	var top := stage.cell_top(cell) if battle.grid.has_tile(cell) else origin
 	var chest := stage.unit_chest(user)
-	var aim_dir := Vector3(cell.x - user.cell.x, 0.0, cell.y - user.cell.y)
+	var aim_dir := Vector3(Grid.base(cell).x - Grid.base(user.cell).x, 0.0, cell.y - user.cell.y)
 	aim_dir = aim_dir.normalized() if aim_dir.length() > 0.01 else Vector3(1.0, 0.0, 0.0)
 	var wind: Variant = ability.get("wind")
 	var storm: Variant = ability.get("storm")

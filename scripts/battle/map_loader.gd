@@ -282,6 +282,7 @@ static func grid_of(generated: MapResult, wall_level: int) -> Dictionary:
 				map_grid.set_tile(cell, int(ch))
 	for cell: Vector2i in generated.decks:
 		map_grid.set_deck(cell, int(generated.decks[cell]))
+	map_grid.bare = generated.bare.duplicate()
 	for pair: Array in generated.ladders:
 		map_grid.add_ladder(pair[0], pair[1])
 	for rec: Dictionary in generated.grid_props:

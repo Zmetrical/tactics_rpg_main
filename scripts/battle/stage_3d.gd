@@ -421,11 +421,12 @@ func _map_effects(surfaces: Dictionary) -> void:
 	var mat := ink.material_override as ShaderMaterial
 	var size := Vector2i.ONE
 	for c: Vector2i in surfaces:
-		size = size.max(c + Vector2i.ONE)
+		size = size.max(Grid.base(c) + Vector2i.ONE)
 	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RG8)
 	for c: Vector2i in surfaces:
-		if c.x >= 0 and c.y >= 0 and _grid.has_tile(c):
-			img.set_pixel(c.x, c.y, Color8(255, surface_level(_grid, c), 0))
+		var at := Grid.base(c)
+		if at.x >= 0 and at.y >= 0 and _grid.has_tile(c):
+			img.set_pixel(at.x, at.y, Color8(255, surface_level(_grid, c), 0))
 	_effect_map = ImageTexture.create_from_image(img)
 	mat.set_shader_parameter("effect_map", _effect_map)
 	mat.set_shader_parameter("use_effect_map", not surfaces.is_empty())
@@ -454,7 +455,8 @@ func _process(delta: float) -> void:
 # --- Coordinates and picking (static, no scene needed) -----------------------
 
 static func cell_to_world(cell: Vector2i, level: int) -> Vector3:
-	return Vector3(cell.x, level * STEP, cell.y)
+	var at := Grid.base(cell)
+	return Vector3(at.x, level * STEP, at.y)
 
 ## Height level of the surface you stand on / click: walls use their top at WALL_LEVEL.
 static func surface_level(grid: Grid, cell: Vector2i) -> int:
@@ -463,19 +465,23 @@ static func surface_level(grid: Grid, cell: Vector2i) -> int:
 	return grid.height_at(cell)
 
 ## Ray vs. the top plane of every cell. Nearest hit wins. Tile bounds are half-open so a ray
-## on a shared edge belongs to exactly one tile. Holes are absent from grid.heights.
-static func pick_cell(ray_origin: Vector3, ray_dir: Vector3, grid: Grid) -> Vector2i:
+## on a shared edge belongs to exactly one tile. Holes are absent from grid.heights. Cells in `skip` are looked through
+## (a faded deck with a unit under it).
+static func pick_cell(ray_origin: Vector3, ray_dir: Vector3, grid: Grid, skip: Dictionary = {}) -> Vector2i:
 	var best := NO_CELL
 	var best_t := INF
 	if absf(ray_dir.y) < 0.000001:
 		return best
 	for cell: Vector2i in grid.heights.keys():
+		if skip.has(cell):
+			continue
 		var top_y := surface_level(grid, cell) * STEP
 		var t := (top_y - ray_origin.y) / ray_dir.y
 		if t < 0.0 or t >= best_t:
 			continue
 		var hit := ray_origin + ray_dir * t
-		if hit.x >= cell.x - 0.5 and hit.x < cell.x + 0.5 and hit.z >= cell.y - 0.5 and hit.z < cell.y + 0.5:
+		var at := Grid.base(cell)
+		if hit.x >= at.x - 0.5 and hit.x < at.x + 0.5 and hit.z >= at.y - 0.5 and hit.z < at.y + 0.5:
 			best_t = t
 			best = cell
 	return best
@@ -499,6 +505,12 @@ func build_map(grid: Grid, size: Vector2i) -> void:
 func fill_terrain(grid: Grid) -> void:
 	terrain.clear()
 	for cell: Vector2i in grid.heights.keys():
+		if grid.bare.has(cell):
+			continue
+		if Grid.is_upper(cell):   # a deck with no model of its own: a slab one level thick at its height
+			var at := Grid.base(cell)
+			terrain.set_cell_item(Vector3i(at.x, grid.height_at(cell), at.y), TerrainTiles.DECK_BLOCK)
+			continue
 		var block: int = Block.WALL
 		if not grid.walls.has(cell):
 			block = TerrainTiles.block_of(grid.height_at(cell))
@@ -2440,6 +2452,8 @@ func _build_mask_terrain(grid: Grid) -> void:
 		child.queue_free()
 	var by_block: Dictionary = {}   # block id -> Array[Transform3D]
 	for cell: Vector2i in grid.heights.keys():
+		if Grid.is_upper(cell) or grid.bare.has(cell):
+			continue
 		var block: int = Block.WALL
 		if not grid.walls.has(cell):
 			block = TerrainTiles.block_of(grid.height_at(cell))

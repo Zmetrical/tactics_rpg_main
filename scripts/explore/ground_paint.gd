@@ -41,6 +41,8 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 	var tones: Array = look["ground"]
 	var cells: Array[Vector2i] = []
 	for c: Vector2i in grid.heights.keys():
+		if grid.bare.has(c):
+			continue
 		if not grid.walls.has(c):
 			cells.append(c)
 	var quad := PlaneMesh.new()

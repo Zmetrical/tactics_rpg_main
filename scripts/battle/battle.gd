@@ -3,6 +3,7 @@ extends RefCounted
 
 const Ability = preload("res://scripts/battle/ability.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
+const FALL_DIE := 4   # a die per level dropped beyond the first
 const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const WeaponVariants = preload("res://scripts/battle/weapon_variants.gd")
 const Rules = preload("res://scripts/battle/rules.gd")
@@ -569,17 +570,27 @@ func shot_stop(from: Vector2i, to: Vector2i) -> Vector2i:
 	if grid == null or not grid.has_tile(from) or not grid.has_tile(to):
 		return NO_STOP
 	var top := maxi(grid.height_at(from), grid.height_at(to))
-	for c: Vector2i in SpellGeo.line(from, to):
-		if c == to:
+	var over := Grid.is_upper(from) and Grid.is_upper(to)   # both on decks: the ground below is out of the way
+	var tiles := SpellGeo.line(Grid.base(from), Grid.base(to))
+	for c: Vector2i in tiles:
+		if c == Grid.base(to):
 			break
-		if grid.walls.has(c) or grid.solid.has(c) or (grid.has_tile(c) and grid.height_at(c) > top):
+		if not over and (grid.walls.has(c) or grid.solid.has(c) or (grid.has_tile(c) and grid.height_at(c) > top)):
 			return c
+	# A deck stops a shot that passes from above it to below it, its own ends only when the other end is right under it.
+	for c: Vector2i in [Grid.base(from)] + tiles:
+		var deck := Grid.upper(c)
+		if not grid.has_tile(deck) or ((deck == from or deck == to) and Grid.base(from) != Grid.base(to)):
+			continue
+		var level := grid.height_at(deck)
+		if (grid.height_at(from) >= level) != (grid.height_at(to) >= level):
+			return deck
 	return NO_STOP
 
 
 ## Where `user`'s `ability` aimed at `cell` is stopped, or NO_STOP. Never for the next tile over.
 func blocked_shot(user: Unit, ability: Ability, cell: Vector2i) -> Vector2i:
-	if user == null or not flies(ability) or Grid.distance(user.cell, cell) <= 1:
+	if user == null or not flies(ability) or (Grid.distance(user.cell, cell) <= 1 and Grid.base(user.cell) != Grid.base(cell)):
 		return NO_STOP
 	return shot_stop(user.cell, cell)
 
@@ -1807,18 +1818,26 @@ func _push(user: Unit, victim: Unit, result: Dictionary) -> Dictionary:
 	if Rules.back_blocked(user, victim, units):
 		log_message.emit("%s slams into what's behind it" % victim.unit_name)
 		return _apply_damage(user, victim, ItemEffects.bump_damage(user), {}, Ability.DamageType.PHYSICAL)
-	var gap := victim.cell - user.cell
+	var gap := Grid.base(victim.cell) - Grid.base(user.cell)
 	if gap.x != 0 and gap.y != 0:
 		return {}
 	if not result.has("pushed_from"):   # a push of several tiles slides from where it began
 		result["pushed_from"] = victim.cell
 		result["pushed_height"] = victim.height
-	victim.cell += gap.clampi(-1, 1)
+	var from_height := victim.height
+	victim.cell = grid.landing(victim.cell, gap.clampi(-1, 1))
 	victim.height = grid.height_at(victim.cell)
 	_sync_follow_casts(victim)
 	log_message.emit("%s is pushed back" % victim.unit_name)
 	_enter_ground(victim)
 	result["hp_after"] = victim.hp
+	var dice := from_height - victim.height - 1   # levels dropped beyond the first
+	if dice > 0 and victim.is_alive():
+		var hurt := 0
+		for _i in dice:
+			hurt += rng.randi_range(1, FALL_DIE)
+		log_message.emit("%s falls" % victim.unit_name)
+		return _apply_damage(user, victim, hurt, {}, Ability.DamageType.PHYSICAL)
 	return {}
 
 ## SkillDef.consumes_stacks: a victim that survived and was not missed / did not save pays for the highest tier it has stacks for. -> the tier landed.

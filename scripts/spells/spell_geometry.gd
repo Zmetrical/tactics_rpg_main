@@ -47,9 +47,15 @@ static func ray(grid: Grid, origin: Vector2i, dir: Vector2i, length: int) -> Arr
 		out.append(cur)
 	return out
 
-## Grid line from a to b: excludes a, includes b.
+## Grid line from a to b: excludes a, includes b. Between two floors it runs over the ground tiles and ends on b.
 static func line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	if Grid.is_upper(a) != Grid.is_upper(b):
+		out = line(Grid.base(a), Grid.base(b))
+		if out.is_empty():
+			out.append(b)
+		out[-1] = b
+		return out
 	var dx := absi(b.x - a.x)
 	var dy := absi(b.y - a.y)
 	var sx := 1 if a.x < b.x else -1

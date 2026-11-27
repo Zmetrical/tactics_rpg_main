@@ -230,10 +230,12 @@ static func hit_cells(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 
 ## Is the tile behind `target`, seen from `attacker`, a wall, a rise, the map's edge or another unit? A mace's push stops there. Only on a straight line.
 static func back_blocked(attacker: Unit, target: Unit, all_units: Array) -> bool:
-	var gap := target.cell - attacker.cell
+	var gap := Grid.base(target.cell) - Grid.base(attacker.cell)
 	if gap.x != 0 and gap.y != 0:
 		return false
-	var beyond := target.cell + gap.clampi(-1, 1)
+	var beyond: Vector2i = target.cell + gap.clampi(-1, 1) if map == null else map.landing(target.cell, gap.clampi(-1, 1))
+	if map != null and beyond == target.cell and gap != Vector2i.ZERO:
+		return true   # nothing there to go to
 	for u: Unit in all_units:
 		if u != target and (u.is_alive() or u.is_down()) and u.cell == beyond:
 			return true

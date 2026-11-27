@@ -94,6 +94,15 @@ func remove_prop(id: int) -> void:
 			if layer[c] == id:
 				layer.erase(c)
 
+## Where a shove from `from` along `dir` ends: the same floor of the next tile, else the other floor when it is no higher
+## (off a deck's edge), else `from` (nothing to go to).
+func landing(from: Vector2i, dir: Vector2i) -> Vector2i:
+	var same := from + dir
+	if has_tile(same):
+		return same
+	var other := base(same) if is_upper(same) else upper(same)
+	return other if has_tile(other) and height_at(other) <= height_at(from) else from
+
 static func distance(a: Vector2i, b: Vector2i) -> int:
 	var d := base(a) - base(b)
 	var flat := absi(d.x) + absi(d.y)

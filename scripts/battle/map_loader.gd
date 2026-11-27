@@ -6,7 +6,7 @@ extends RefCounted
 ##                          5-7 = heights 4-6. An absent cell is a hole. Cell centering is off, so tiles sit on integers.
 ##                          Layer y = 1 holds deck cells over the ground tile, with the same height items.
 ##   Ladders       Node3D   optional: one child each, metadata `from` / `to` (Vector2i; a deck cell is (x + 1000, z)).
-##   root metadata `bare`   optional PackedVector2Array: tiles whose block is not drawn (a structure's model stands there).
+##   root metadata `bare`   optional PackedVector2Array: cells (deck cells as x + 1000) whose block and paint are not drawn.
 ##   PlayerStarts  Node3D   Marker3D children; x / z give the cell.
 ##   EnemyStarts   Node3D   Marker3D children; x / z give the cell.
 ##

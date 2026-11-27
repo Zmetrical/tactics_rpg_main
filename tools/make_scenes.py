@@ -2176,7 +2176,11 @@ def write_scene(s, path):
             v = s.h.get((x, z))
             if v is None:
                 continue
-            cells += [x, z, 4 if v == WALL else v]
+            cells += [x, z, 4 if v == WALL else v if v < 4 else v + 1]   # GridMap item 4 is the wall
+    for (x, z), v in sorted(getattr(s, "decks", {}).items()):   # layer y = 1: the first int is x | y << 16
+        cells += [x + 65536, z, v if v < 4 else v + 1]
+    if getattr(s, "bare", None):
+        body.insert(len(body) - 1, "metadata/bare = PackedVector2Array(%s)" % ", ".join("%d, %d" % ((c[0], c[1])) for c in sorted(s.bare)))
     body.append('[node name="Tiles" type="GridMap" parent="."]')
     body.append('mesh_library = ExtResource("1_lib")')
     body.append("cell_size = Vector3(1, 1, 1)\ncell_center_x = false\ncell_center_y = false\ncell_center_z = false")
@@ -2190,6 +2194,11 @@ def write_scene(s, path):
             body.append("transform = %s" % xform(c, s.level(c)))
             for k, v in meta.items():
                 body.append('metadata/%s = "%s"' % (k, v))
+    if getattr(s, "ladders", None):
+        body.append('[node name="Ladders" type="Node3D" parent="."]')
+        for i, (a, b) in enumerate(s.ladders):   # a deck cell is (x + 1000, z)
+            body.append('[node name="L%d" type="Node3D" parent="Ladders"]' % i)
+            body.append("metadata/from = Vector2i(%d, %d)\nmetadata/to = Vector2i(%d, %d)" % (a + b))
     group("PlayerStarts", [("P%d" % (i + 1), c, {}) for i, c in enumerate(s.player)])
     group("EnemyStarts", [("E%d" % (i + 1), c, {"group": g}) for i, (c, g) in enumerate(s.enemy)])
     body.append('[node name="Exits" type="Node3D" parent="."]')

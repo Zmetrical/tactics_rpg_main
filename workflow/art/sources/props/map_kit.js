@@ -264,6 +264,44 @@ Object.assign(PIECES, {
 	fence_run: piece(k => { for (const x of [-7, 7]) k.C('bark', x, 0, 0, 2, 11, 2); for (const y of [4, 8]) k.C('plank', 0, y, 0, 16, 2, 1); }),
 });
 
+// ---------------------------------------------------------------- structures: walkable, cut to the grid
+// y = 0 is the ground (level 1) under them; a walkable top at level L is at (L - 1) * 8. Anchored on the centre of their
+// anchor tile. Nothing may rise above a walkable top except outside its tiles (docs/superpowers/plans/
+// 2026-11-27-structures-as-terrain.md).
+const gateTower = side => piece(k => {
+	k.B('stone', -24, -16, -24, 48, 53, 48); k.B('stone', -26, -16, -26, 52, 20, 52);
+	k.B('stone', -25, 33, -25, 50, 3, 50); k.B('stone', -24, 36, -24, 48, 4, 48);
+	for (let x = -23; x < 22; x += 11) k.B('stone', x, 36, -28, 7, 11, 4);                      // merlons: north edge
+	for (let z = -23; z < 22; z += 11) k.B('stone', side < 0 ? -28 : 24, 36, z, 4, 11, 7);      // and the outer side
+	if (side < 0) { k.B('banner', -6, 8, 24, 12, 22, 1); k.B('bark', -8, 30, 24, 16, 2, 2); }
+	k.B('soot', side * 14 - 1, 14, 24, 3, 12, 1);
+	k.ivy(side * 17, 30, 25, 7, 18);
+});
+
+Object.assign(PIECES, {
+	s_tower_w: gateTower(-1),
+	s_tower_e: gateTower(1),
+	// the walk over the gate: tiles x -1..1, z 0..1 from the anchor, top at level 5
+	s_gate_deck: piece(k => {
+		k.B('stone', -24, 28, -8, 48, 4, 32);
+		for (const s of [-1, 1]) { k.B('stone', s < 0 ? -24 : 18, 21, -8, 6, 7, 32); k.B('stone', s < 0 ? -18 : 12, 25, -8, 6, 3, 32); }
+		k.B('stone', -24, 28, -11, 48, 8, 3);
+		for (let x = -23; x < 22; x += 11) k.B('stone', x, 36, -11, 7, 5, 3);
+		k.B('stone', -24, 24, 23, 48, 4, 2);
+	}),
+	// four steps climbing north: the anchor tile is the highest (level 5), three more run south
+	s_gate_stairs: piece(k => { [32, 24, 16, 8].forEach((h, i) => { k.B('stone', -8, -16, -8 + i * 16, 16, h + 14, 16); k.B('stone', -9, h - 2, -8 + i * 16, 18, 2, 16); }); }),
+	// against the north edge of the anchor tile, ground to level 6
+	s_ladder: piece(k => { for (const x of [-6, 4]) k.B('bark', x, 0, -8, 2, 44, 2); for (let y = 4; y < 42; y += 5) k.B('plank', -5, y, -8, 10, 1, 1); }),
+	// 3 x 3 timber house, a flat roof walk at level 3
+	s_house: piece(k => {
+		k.B('stone', -24, -16, -24, 48, 18, 48); k.B('plaster', -23, 2, -23, 46, 11, 46);
+		for (const x of [-24, -2, 20]) for (const z of [-24, 20]) k.B('bark', x, 2, z, 4, 11, 4);
+		k.B('bark', -24, 13, -24, 48, 2, 48); k.B('plank', -24, 15, -24, 48, 1, 48);
+		k.B('plank', 4, 0, 23, 9, 12, 2); k.B('soot', -15, 4, 23, 7, 7, 1);
+	}),
+});
+
 const NAMES = Object.keys(PIECES);
 // Darker than the paint ramps: at full strength the sun and the watercolor pass take these to near paper.
 const TONE = { stone: 0.68, rock: 0.68, strata: 0.74, banner: 0.7, slate: 0.72 };

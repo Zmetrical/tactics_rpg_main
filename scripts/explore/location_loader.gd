@@ -202,7 +202,7 @@ static func _turn_map(r: MapLoader.MapResult, fit: _Fit) -> MapLoader.MapResult:
 	for c: Vector2i in r.decks:
 		o.decks[fit.cell(c)] = r.decks[c]
 	for c: Vector2i in r.bare:
-		o.bare[fit.cell(c)] = true
+		o.bare[Grid.upper(fit.cell(Grid.base(c))) if Grid.is_upper(c) else fit.cell(c)] = true
 	for pair: Array in r.ladders:
 		o.ladders.append(pair.map(func(c: Vector2i) -> Vector2i: return Grid.upper(fit.cell(Grid.base(c))) if Grid.is_upper(c) else fit.cell(c)))
 	return o

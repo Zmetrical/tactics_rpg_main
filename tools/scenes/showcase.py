@@ -63,6 +63,53 @@ def write_kit_props():
                      [("kind", kind), ("footprint", M.vec_array(footprint)), ("pieces", json.dumps(rows)), ("piece_scale", repr(s))])
 
 
+# --- Structures: map shape with a model cut to it ------------------------------------------------------------------------
+
+# name: heights {(dx, dz): level}, decks {(dx, dz): level}, ladders [((dx, dz), (dx, dz))], bare (cells whose block the
+# model replaces; heights and decks are added), props [(model, dx, dz)] each anchored on its own tile.
+GATEHOUSE = {
+    "heights": dict([((x, z), 6) for x in (0, 1, 2, 6, 7, 8) for z in (0, 1, 2)] + [((0, 3 + i), 5 - i) for i in range(4)]),
+    "decks": {(x, z): 5 for x in (3, 4, 5) for z in (0, 1)},
+    "ladders": [((7, 3), (7, 2))],
+    "props": [("s_tower_w", 1, 1), ("s_tower_e", 7, 1), ("s_gate_deck", 4, 0), ("s_gate_stairs", 0, 3), ("s_ladder", 7, 3)],
+}
+HOUSE = {"heights": {(x, z): 3 for x in (0, 1, 2) for z in (0, 1, 2)}, "decks": {}, "ladders": [], "props": [("s_house", 1, 1)]}
+
+for _name in ("s_tower_w", "s_tower_e", "s_gate_deck", "s_gate_stairs", "s_ladder", "s_house"):
+    KIT[_name] = (DECOR, [(0, 0)], [(_name, 0, 0, 0)])
+
+
+def write_structure_prop(name, level):
+    """The prop stands on its anchor tile's height; the model's zero is the ground (level 1), so it hangs down by the rest."""
+    s = M.KIT_SCALE
+    y = -(level - M.BASE) * M.STEP
+    rows = [["res://art/kit/props/map/%s.gltf" % name, {}, "", 0.0, y / s, 0.0, 0]]
+    M.write_prop(os.path.join(PROPS, "map_%s_%d.tscn" % (name, level)), "res://scripts/explore/synty_prop.gd",
+                 "".join(p.capitalize() for p in name.split("_")),
+                 [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])), ("pieces", json.dumps(rows)), ("piece_scale", repr(s))])
+
+
+def walkable_from_exits(s, jump):
+    """Cells (x, z, floor) reached from the first exit on both floors, ladders included."""
+    h = {(x, z, 0): v for (x, z), v in s.h.items() if v != M.WALL and (x, z) not in s.blocked}
+    h.update({(x, z, 1): v for (x, z), v in s.decks.items()})
+    links = {}
+    for a, b in s.ladders:
+        ca, cb = ((p[0] % 1000, p[1], p[0] // 1000) for p in (a, b))
+        links.setdefault(ca, []).append(cb)
+        links.setdefault(cb, []).append(ca)
+    start = next(iter(s.exits.values()))[0] + (0,)
+    seen, todo = {start}, [start]
+    while todo:
+        c = todo.pop()
+        near = [(c[0] + dx, c[1] + dz, f) for dx, dz in M.DIRS.values() for f in (0, 1)]
+        for n in [n for n in near if n in h and abs(h[n] - h[c]) <= jump] + links.get(c, []):
+            if n in h and n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return seen
+
+
 # --- A scene by hand --------------------------------------------------------------------------------------------------------
 
 class Map:
@@ -79,8 +126,38 @@ class Map:
                 s.entries["%s%d" % (side, slot)] = M.entry_cells(strip, side)
         for n in s.exits:
             s.reserved |= set(s.exits[n]) | set(s.entries[n])
+        s.decks, s.ladders, s.bare = {}, [], set()
         self.s = s
         self.refused = False
+
+    def structure(self, data, x, z):
+        s = self.s
+        for (dx, dz), v in data["heights"].items():
+            c = (x + dx, z + dz)
+            s.h[c] = v
+            s.bare.add(c)
+            s.taken.add(c)
+            s.road.discard(c)
+        for (dx, dz), v in data["decks"].items():
+            s.decks[(x + dx, z + dz)] = v
+            s.bare.add((x + dx + 1000, z + dz))   # the model is the deck: no slab, no ground paint on it
+        for a, b in data["ladders"]:   # ground tile to the top it climbs to
+            s.ladders.append(((x + a[0], z + a[1]), (x + b[0], z + b[1])))
+        for name, dx, dz in data["props"]:
+            c = (x + dx, z + dz)
+            level = s.h[c]
+            write_structure_prop(name, level)
+            s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (name, level), c, 0, "%s%d" % (name.title().replace("_", ""), len(s.props))))
+
+    def check_floors(self):
+        s = self.s
+        walk, jumped = walkable_from_exits(s, 1), walkable_from_exits(s, 2)
+        decks = [(x, z, 1) for x, z in s.decks]
+        low = [c for c in decks if c not in walk]
+        tall = [c for c in s.bare if c[0] < 1000 and c + (0,) not in jumped]
+        if low or tall:
+            raise ValueError("%s: unreachable deck %s, structure %s" % (s.name, low[:4], tall[:4]))
+        print("%s: %d structure cells need jump 2" % (s.name, len([c for c in s.bare if c[0] < 1000 and c + (0,) not in walk])))
 
     def land(self, x0, z0, x1, z1, level):
         """A rectangle of ground at `level`, corners included. Exits and entries stay at the base."""
@@ -333,7 +410,26 @@ def miniboss_1():
     m.finish((12, 13), arena_r=4, planting=False)
 
 
+# --- The structures' test map: a gatehouse to walk under, climb and fight on, and a house roof only a Fighter reaches. -------
+
+def gate_test():
+    m = Map("gate_test", 17, "village_basin", "gate_test", "The Gate Test", "noon")
+    s = m.s
+    s.h = {(x, z): M.BASE for x in range(17) for z in range(15)}
+    s.d = 15
+    s.exits = {"N1": M.side_cells(s, "N", 7), "S1": M.side_cells(s, "S", 7), "W1": M.side_cells(s, "W", 11), "E1": M.side_cells(s, "E", 7)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+    m.structure(GATEHOUSE, 3, 4)
+    m.structure(HOUSE, 13, 9)
+    m.road((7, 14), (7, 8), (7, 0), width=3)
+    m.road((0, 11), (7, 11), width=1)
+    m.check_floors()
+    m.finish((7, 9), arena_r=3, planting=False)
+
+
 if __name__ == "__main__":
     write_kit_props()
     keep_1()
     miniboss_1()
+    gate_test()

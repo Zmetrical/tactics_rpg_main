@@ -302,6 +302,101 @@ Object.assign(PIECES, {
 	}),
 });
 
+// ---------------------------------------------------------------- components, one set a structure behaviour
+// pass_ (walk through or under), cover_ (blocks sight and shots), break_ (whole / fallen), op_ (two states), haz_.
+// y = 0 is the ground, a level is 8, a unit is about 24 tall. States of one thing share its footprint, so they swap.
+const cracks = (k, z) => { for (const [x, y, w, h] of [[-5, 22, 2, 8], [-3, 16, 2, 7], [-1, 11, 4, 2], [3, 5, 2, 7], [-6, 4, 2, 4], [4, 24, 2, 6]]) k.B('soot', x, y, z, w, h, 1); };
+const crenel = (k, y, z) => { for (const x of [-8, 3]) k.B('stone', x, y, z, 5, 6, 3); };
+const posts = (k, xs, zs, h, t = 3) => { for (const x of xs) for (const z of zs) k.C('bark', x, 0, z, t, h, t); };
+const lever = (k, a) => { k.C('stone', 0, 0, 0, 10, 5, 8); k.C('iron', 0, 5, 0, 4, 2, 6); k.C('plank', a > 0 ? 3 : -3, 5, 0, 2, 12, 2, [0, 0, a > 0 ? -45 : 45]); k.C('banner', a > 0 ? 8 : -8, 13, 0, 3, 3, 3); };
+const portcullis = (k, y) => {
+	for (const x of [-10, 10]) k.C('stone', x, 0, 0, 4, 40, 8);
+	k.C('stone', 0, 40, 0, 24, 6, 10); crenel(k, 46, -5);
+	for (let x = -7; x <= 7; x += 4) { k.C('iron', x, y, 0, 2, 24, 2); k.C('iron', x, y - 2, 0, 1, 2, 1); }
+	for (const dy of [4, 12, 20]) k.C('iron', 0, y + dy, 0, 16, 2, 1);
+};
+
+Object.assign(PIECES, {
+	// walk through: 3 x 2, a tunnel one tile wide, walkable roof at level 4
+	pass_gate_tunnel: piece(k => {
+		for (const s of [-1, 1]) { k.B('stone', s < 0 ? -24 : 8, 0, -16, 16, 28, 32); k.B('stone', s < 0 ? -8 : 4, 22, -15, 4, 6, 30); }
+		k.B('stone', -24, 28, -16, 48, 4, 32);
+		for (const z of [-17, 16]) { k.B('stone', -9, 24, z, 18, 4, 1); for (const x of [-20, -4, 13]) k.B('stone', x, 32, z, 7, 5, 1); }
+	}),
+	pass_doorway: piece(k => {
+		for (const s of [-1, 1]) k.B('stone', s < 0 ? -24 : 8, 0, -8, 16, 32, 16);
+		k.B('stone', -8, 24, -7, 16, 8, 14); k.B('bark', -9, 24, -9, 18, 3, 18);
+		for (const x of [-8, 6]) k.B('bark', x, 0, -9, 2, 24, 2);
+		for (const x of [-24, -8, 8, 19]) k.B('stone', x, 32, -8, 5, 5, 3);
+	}),
+	// walk under: a plank deck at level 3 on posts at its ends
+	pass_timber_walk: piece(k => {
+		k.B('plank', -24, 21, -8, 48, 3, 16); posts(k, [-22, 22], [-6, 6], 21);
+		for (const z of [-8, 6]) { k.B('bark', -24, 29, z, 48, 2, 2); for (const x of [-24, -2, 22]) k.B('bark', x, 24, z, 2, 5, 2); }
+	}),
+	pass_stone_span: piece(k => {
+		for (const s of [-1, 1]) { k.B('stone', s < 0 ? -32 : 20, 0, -16, 12, 24, 32); k.B('stone', s < 0 ? -20 : 12, 12, -15, 8, 8, 30); }
+		k.B('stone', -20, 20, -15, 40, 4, 30);
+		for (const z of [-17, 15]) { k.B('stone', -32, 20, z, 64, 4, 2); for (let x = -31; x < 28; x += 12) k.B('stone', x, 24, z, 6, 6, 2); }
+	}),
+
+	// cover: stops sight and shots
+	cover_parapet: piece(k => { k.B('stone', -8, 0, 3, 16, 10, 5); crenel(k, 10, 4); }),
+	cover_wall: piece(k => { k.B('stone', -8, 0, -8, 16, 4, 16); k.B('stone', -8, 4, -6, 16, 26, 12); k.B('stone', -8, 30, -8, 16, 2, 16); crenel(k, 32, 5); }),
+	cover_arrow_wall: piece(k => { k.B('stone', -8, 0, -6, 16, 32, 12); for (const z of [-7, 6]) { k.B('soot', -1, 10, z, 2, 14, 1); k.B('soot', -4, 16, z, 8, 2, 1); } crenel(k, 32, -6); crenel(k, 32, 3); }),
+	cover_pavise: piece(k => { for (const x of [-7, 1]) { k.B('plank', x, 2, 0, 6, 18, 2); k.B('iron', x, 6, 2, 6, 2, 1); k.B('iron', x, 15, 2, 6, 2, 1); k.B('bark', x + 2, 0, -6, 2, 13, 2); } k.B('banner', -3, 8, 2, 6, 8, 1); }),
+
+	// breakable: cracked and patched so it reads as weak
+	break_wall_whole: piece(k => { k.B('stone', -8, 0, -6, 16, 32, 12); cracks(k, 6); cracks(k, -7); k.B('plank', -7, 18, 6, 14, 2, 1, [0, 0, 22.5]); }),
+	break_wall_fallen: piece(k => { k.B('stone', -8, 0, -6, 4, 12, 12); k.B('stone', 4, 0, -6, 4, 7, 12); k.rubble([[-1, 0, 9], [2, 7, 6], [-4, -7, 5], [5, -4, 4]]); }),
+	break_bridge_whole: piece(k => {
+		for (let x = -24; x < 24; x += 6) k.B('plank', x, 22, -7, 5, 2, 14);
+		for (const x of [-26, 24]) for (const z of [-8, 6]) k.B('bark', x, 0, z, 2, 34, 2);
+		for (const z of [-8, 7]) { k.B('burlap', -24, 31, z, 48, 1, 1); k.B('burlap', -24, 21, z, 48, 1, 1); for (let x = -18; x < 20; x += 9) k.B('burlap', x, 22, z, 1, 9, 1); }
+	}),
+	break_bridge_fallen: piece(k => {
+		for (const x of [-26, 24]) for (const z of [-8, 6]) k.B('bark', x, 0, z, 2, 34, 2);
+		for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) k.B('plank', s < 0 ? -24 : 22, 18 - i * 5, -7, 2, 4, 14); k.B('burlap', s < 0 ? -23 : 22, 1, -8, 1, 22, 1); }
+		for (const [x, z, a] of [[-6, -3, 22.5], [3, 5, -45], [8, -6, 45]]) k.C('plank', x, 0, z, 5, 2, 12, [0, a, 0]);
+	}),
+	break_platform_whole: piece(k => { k.B('plank', -16, 14, -16, 32, 2, 32); posts(k, [-13, 13], [-13, 13], 14, 2); for (const z of [-13, 12]) k.B('bark', -13, 3, z, 26, 2, 1, [0, 0, 22.5]); }),
+	break_platform_fallen: piece(k => { posts(k, [-13], [-13, 13], 7, 2); posts(k, [13], [-13], 4, 2); for (const [x, y, z, a] of [[-5, 0, -4, 22.5], [4, 1, 3, -22.5], [0, 3, -1, 45], [6, 0, 10, 67.5]]) k.C('plank', x, y, z, 22, 2, 6, [0, a, 0]); }),
+
+	// operate: two states each
+	op_portcullis_down: piece(k => portcullis(k, 2)),
+	op_portcullis_up: piece(k => portcullis(k, 22)),
+	op_drawbridge_up: piece(k => {
+		for (const x of [-10, 10]) k.C('stone', x, 0, -14, 4, 40, 6);
+		for (let y = 0; y < 30; y += 5) k.B('plank', -8, y, -12, 16, 4, 3);
+		for (const x of [-8, 7]) { k.B('iron', x, 28, -13, 1, 12, 1); k.B('iron', x, 4, -9, 1, 24, 1); }
+	}),
+	op_drawbridge_down: piece(k => {
+		for (const x of [-10, 10]) k.C('stone', x, 0, -14, 4, 40, 6);
+		for (let z = -12; z < 18; z += 5) k.B('plank', -8, 0, z, 16, 2, 4);
+		for (const x of [-8, 7]) for (let i = 0; i < 5; i++) k.B('iron', x, 36 - i * 8, -10 + i * 6, 1, 6, 1);
+	}),
+	op_lever_off: piece(k => lever(k, -1)),
+	op_lever_on: piece(k => lever(k, 1)),
+
+	// hazards: something that falls, rolls or bites
+	haz_stone_cradle: piece(k => {
+		k.B('stone', -8, 0, -8, 16, 24, 12);
+		k.B('plank', -8, 24, -8, 16, 2, 18, [22.5, 0, 0]);
+		for (const x of [-8, 6]) k.B('bark', x, 24, -8, 2, 8, 2);
+		for (const [x, y, z, s] of [[-4, 27, -4, 6], [3, 27, -3, 5], [0, 28, 2, 6], [-1, 32, -3, 4]]) k.C('rock', x, y, z, s, s - 1, s, [0, 22.5, 0]);
+	}),
+	haz_stones_fallen: piece(k => k.rubble([[-3, -2, 8], [4, 3, 7], [-5, 6, 5], [6, -5, 4], [0, 1, 6]])),
+	haz_log_pile: piece(k => {
+		for (const [y, z] of [[0, -6], [0, 0], [0, 6], [6, -3], [6, 3], [12, 0]]) { k.B('bark', -14, y, z - 3, 28, 6, 6); k.B('plank', -15, y + 1, z - 2, 30, 4, 4); }
+		for (const x of [-10, 8]) k.B('plank', x, 0, 10, 3, 5, 3, [22.5, 0, 0]);
+	}),
+	haz_spikes: piece(k => { k.B('soot', -8, 0, -8, 16, 1, 16); for (const x of [-5, 0, 5]) for (const z of [-5, 0, 5]) { k.C('plank', x, 1, z, 2, 6, 2); k.C('iron', x, 7, z, 1, 3, 1); } for (const z of [-8, 7]) k.B('bark', -8, 0, z, 16, 3, 1); }),
+	haz_hanging_load: piece(k => {
+		k.B('bark', -12, 0, -2, 4, 40, 4); k.B('bark', -12, 36, -2, 22, 3, 4); k.B('bark', -9, 28, -1, 10, 2, 2, [0, 0, 45]);
+		k.B('burlap', 6, 24, 0, 1, 12, 1); k.C('plank', 6, 12, 0, 12, 12, 12); for (const y of [14, 20]) k.C('iron', 6, y, 0, 13, 1, 13);
+	}),
+});
+
 const NAMES = Object.keys(PIECES);
 // Darker than the paint ramps: at full strength the sun and the watercolor pass take these to near paper.
 const TONE = { stone: 0.68, rock: 0.68, strata: 0.74, banner: 0.7, slate: 0.72 };

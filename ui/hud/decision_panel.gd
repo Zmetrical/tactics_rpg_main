@@ -83,6 +83,8 @@ var _own_keys := false   # the panel answers Enter / Esc itself (a reaction); an
 func open(fc: Dictionary, choices: Array[String] = CHOICES_ATTACK, heading := "", own_keys := false, buttons := true) -> void:
 	if _panel == null:
 		_build()
+	_cancel.visible = true   # open_notice hides it
+	_panel.set_head("", "!", Palette.ACCENT)   # and fills the title row
 	_confirm.get_parent().visible = buttons   # an enemy's attack: nothing to answer, only the preview (owner, 2026-11-19)
 	_button_rule.visible = buttons
 	_choices = choices
@@ -94,6 +96,34 @@ func open(fc: Dictionary, choices: Array[String] = CHOICES_ATTACK, heading := ""
 	refresh(fc)
 	if not _panel.is_open():
 		_panel.open()
+
+## A question that is not about an attack (placing units before a fight): `who`'s portrait and name, one line, one button.
+func open_notice(who: Dictionary, heading: String, line: String, choice: String) -> void:
+	if _panel == null:
+		_build()
+	_own_keys = false
+	_choices = [choice, ""] as Array[String]
+	_heading.visible = false
+	_panel.set_head(heading, "", Palette.ACCENT)   # in the frame's own title row, which a portrait alone leaves empty
+	_panel.set_portrait(who)
+	_title.text = String(who.get("name", "")).to_upper()
+	_title.visible = true
+	_roll.text = line
+	_roll.visible = true
+	_roll.tooltip_text = ""
+	_roll_icon.visible = false
+	_dmg.visible = false
+	_dmg_icon.visible = false
+	_chips.visible = false
+	_warn.visible = false
+	_confirm.get_parent().visible = true
+	_button_rule.visible = true
+	_cancel.visible = false
+	mark(0)
+	_panel.set_rig_screen(func() -> Vector2: return Vector2.ZERO, PanelRig.Slot.S)
+	if not _panel.is_open():
+		_panel.open()
+
 
 func refresh(fc: Dictionary) -> void:
 	if _panel == null or fc.is_empty():

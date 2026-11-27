@@ -490,10 +490,7 @@ func _test_actives() -> void:
 	var saver := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
 	var fallen := _bare(Unit.Side.PLAYER, Vector2i(3, 1))
 	b = _arena([saver, fallen, _bare(Unit.Side.ENEMY, Vector2i(7, 7))])
-	var flask_calls := [0]
-	b.rescue_flask = func(_u: Unit, _spend: bool) -> bool:
-		flask_calls[0] += 1
-		return true
+	saver.equipment.try_equip(load("res://data/items/healing_draught.tres").instance(), Equipment.Slot.MAIN_2)
 	fallen.hp = 0
 	fallen.go_down(3)
 	var light := _active(&"rescue", 0, 3)
@@ -501,7 +498,7 @@ func _test_actives() -> void:
 	_give(saver, light)
 	_check("rescue can aim at a Down ally", ItemEffects.can_aim(b, saver, light, fallen.cell))
 	_check("rescue raises at 25%", b.use_ability(saver, light, fallen.cell) and fallen.hp == 10 and not fallen.is_down())
-	_check("rescue leaves the flask alone", flask_calls[0] == 0)
+	_check("an item's rescue leaves the potion alone", saver.equipment.get_item(Equipment.Slot.MAIN_2) != null)
 
 	var doer := _bare(Unit.Side.PLAYER, Vector2i(1, 1))
 	var mate := _bare(Unit.Side.PLAYER, Vector2i(1, 2))

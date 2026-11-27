@@ -4,6 +4,7 @@ extends Node3D
 ## Each scene is drawn as the exploration view draws it: the same stage, props, ground paint and light, but with no world, run or save.
 ## There are no location links here: a room opens its north and south middle exits and closes the rest, a road square opens all of its own.
 ## Path content (chests, gates) is not placed.
+## WASD pans, Q / E turn, R / F tilt (not while editing).
 ## Run scenes/run/explore_scene_preview.tscn (F6). `EXPLORE_SCENE=res://scenes/explore/...` opens that scene first. Writes nothing, unless
 ## the scene editor (Tab, scripts/tools/scene_editor/scene_editor.gd) saves an edit.
 const Loader = preload("res://scripts/explore/location_loader.gd")
@@ -98,6 +99,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if stage != null:   # W / S pan here, so R / F tilt; while editing, R and F are the editor's
+		stage.tilt_keys = [] if editor != null and editor.active else [KEY_R, KEY_F]
 	if stage == null or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var move := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),

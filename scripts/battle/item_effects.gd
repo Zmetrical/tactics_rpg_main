@@ -373,6 +373,18 @@ static func free_while_exploring(u: Unit, slot: int) -> bool:
 	var item: Item = u.equipment.get_item(slot)
 	return Equipment.is_main_slot(slot) and item != null and item.item_type == Item.ItemType.CONSUMABLE and item.ability != null and item.ability.item_effect == &"heal"
 
+## The first Main slot with a healing potion, or -1: what a Rescue uses up.
+static func potion_slot(u: Unit) -> int:
+	for slot: int in Equipment.MAIN_SLOTS:
+		if free_while_exploring(u, slot):
+			return slot
+	return -1
+
+static func use_potion(u: Unit) -> void:
+	var slot := potion_slot(u)
+	if slot >= 0:
+		_consume(u, slot)
+
 ## Drinks it, if the unit is alive and hurt. False, and nothing used, otherwise.
 static func use_exploring(u: Unit, slot: int) -> bool:
 	if not free_while_exploring(u, slot) or u.hp <= 0 or u.hp >= u.max_hp:
@@ -418,7 +430,7 @@ static func active_text(a: Ability) -> String:
 		&"obscure":
 			line = "An ally is Obscured I until their next turn."
 		&"rescue":
-			line = "Stands a Down ally up at %d%% HP, with no flask charge." % roundi(Tuning.RESCUE_HP_RATIO * 100.0)
+			line = "Stands a Down ally up at %d%% HP, without using up a potion." % roundi(Tuning.RESCUE_HP_RATIO * 100.0)
 		&"spend_charges":
 			line = "Spends every charge: heal %d HP and gain +%d Barrier for 2 turns per charge." % [n, n]
 		&"lifesteal_up":

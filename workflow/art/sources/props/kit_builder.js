@@ -305,6 +305,18 @@ function texel(mat, face, p, top, i, j, w, h) {
 			if (up >= tall || (i % 2 === 1 && hash(col, 3, 8) < 0.45 && up > 2)) return null;
 			const r = mat === 'crop' ? R.hay : R.leaf; return r[up >= tall - 2 ? 0 : up < 2 ? 2 : 1];
 		}
+		case 'ivy': { const col = Math.floor(i / 2), len = Math.floor(h * (0.4 + hash(col, w, 17) * 0.6)); return j >= len ? null : R.leaf[j >= len - 2 ? 0 : mod(col + Math.floor(j / 3), 2) ? 2 : 1]; }
+		case 'strata': {   // cliff rock in beds: tan and grey bands with upright cracks
+			if (face === 'down') return R.stone[3];
+			if (face === 'up') return R.bark[mod(Math.floor(p[0] / 6) + Math.floor(p[2] / 6), 3) === 0 ? 1 : 0];
+			const wave = y + Math.floor(hash(Math.floor(a / 7), 2, 21) * 3), bed = Math.floor(wave / 11), r = mod(bed, 3) === 1 ? R.bark : R.stone;
+			const crack = mod(a + Math.floor(hash(bed, 4, 21) * 13), 13) === 0 && hash(a, bed, 5) < 0.8;
+			return r[mod(wave, 11) === 0 ? 2 : mod(wave, 11) >= 9 ? 0 : crack ? 2 : 1];
+		}
+		case 'slate': { if (face === 'down') return R.stone[3]; const v = Math.floor(side ? p[1] : p[0] + p[2]), u = Math.floor(side ? a : p[0]) + mod(Math.floor(v / 4), 2) * 3; return ['#477f94', '#3a6a7d', '#2e5564', '#22404c'][mod(v, 4) === 0 || mod(u, 6) === 0 ? 3 : face === 'up' ? 1 : 2]; }
+		case 'fall': { if (face === 'down') return R.water[3]; const col = Math.floor((a + 64) / 3), s = mod(Math.floor(p[1] / 6) + Math.floor(hash(col, 1, 23) * 4), 4); return R.water[face === 'up' ? 0 : s === 0 ? 0 : s === 2 ? 2 : 1]; }
+		case 'foam': return face === 'up' ? '#8fb6b8' : R.water[j < 2 ? 0 : 1];
+		case 'banner': { if (face === 'down') return R.roof[3]; const edge = i < 2 || i >= w - 2 || j >= h - 3; return edge ? R.hay[0] : R.roof[j < 2 ? 0 : 1]; }
 		case 'hem': { const tooth = 1 + Math.floor(hash(Math.floor(a / 2), 3, 13) * 3); return j < tooth ? R.leaf[2] : null; }
 		default: return R.stone[1];
 	}
@@ -317,10 +329,10 @@ const faceW = (F, T, face, u, v) => ({ north: [T[0] - u, T[1] - v, F[2]], south:
 async function buildOne(name, spec) {
 	newProject(Formats.free); Project.name = name;
 	const g = new Group({ name: 'prop', origin: [0, 0, 0] }).init();
-	const list = shapes(name, spec);
+	const list = spec.cubes || shapes(name, spec);   // map_kit.js passes its own cubes
 	let top = 1;
 	const cubes = list.map(([mat, from, to, rot], k) => {
-		if (mat === 'blade' || mat === 'crop' || mat === 'hem') to = [to[0], to[1], from[2]];   // cards have no depth
+		if (mat === 'blade' || mat === 'crop' || mat === 'hem' || mat === 'ivy') to = [to[0], to[1], from[2]];   // cards have no depth
 		top = Math.max(top, to[1]);
 		const o = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
 		const c = new Cube({ name: mat + '_' + k, from, to, origin: o, rotation: rot || [0, 0, 0] }).init(); c.addTo(g); c.box_uv = false; c.mat = mat; return c;
@@ -345,7 +357,7 @@ async function buildOne(name, spec) {
 	const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; const ctx = cv.getContext('2d'); const img = ctx.createImageData(TW, TH), D = img.data;
 	for (const it of items) for (let j = 0; j < it.h; j++) for (let i = 0; i < it.w; i++) {
 		const p = faceW(it.c.from, it.c.to, it.f, i + 0.5, j + 0.5); const col = texel(it.c.mat, it.f, p, top, i, j, it.w, it.h);
-		if (col === null) continue; const k = hex(col), o = ((it.y + j) * TW + it.x + i) * 4; D[o] = k[0]; D[o + 1] = k[1]; D[o + 2] = k[2]; D[o + 3] = 255;
+		if (col === null) continue; const tone = (spec.tone && spec.tone[it.c.mat]) || 1; const k = hex(col).map(v => Math.round(v * tone)), o = ((it.y + j) * TW + it.x + i) * 4; D[o] = k[0]; D[o + 1] = k[1]; D[o + 2] = k[2]; D[o + 3] = 255;
 	}
 	ctx.putImageData(img, 0, 0);
 	const tex = new Texture({ name }).fromDataURL(cv.toDataURL()).add(false);
@@ -353,9 +365,11 @@ async function buildOne(name, spec) {
 	tex.uv_width = TW; tex.uv_height = TH;
 	for (const it of items) { it.c.faces[it.f].uv = [it.x, it.y, it.x + it.w, it.y + it.h]; it.c.faces[it.f].texture = tex.uuid; }
 	Canvas.updateAll(); await wait(30);
+	if (spec.keep) return cubes.length;   // left open to look at
+	const dir = spec.dir || 'auto';
 	const gltf = await Codecs.gltf.compile();
-	Blockbench.writeFile(ROOT + 'art/kit/props/auto/' + name + '.gltf', { content: typeof gltf === 'string' ? gltf : JSON.stringify(gltf), savetype: 'text' });
-	Blockbench.writeFile(ROOT + 'workflow/art/sources/props/auto/' + name + '.bbmodel', { content: Codecs.project.compile(), savetype: 'text' });
+	Blockbench.writeFile(ROOT + 'art/kit/props/' + dir + '/' + name + '.gltf', { content: typeof gltf === 'string' ? gltf : JSON.stringify(gltf), savetype: 'text' });
+	Blockbench.writeFile(ROOT + 'workflow/art/sources/props/' + dir + '/' + name + '.bbmodel', { content: Codecs.project.compile(), savetype: 'text' });
 	Project.saved = true; await Project.close(true);
 	return cubes.length;
 }

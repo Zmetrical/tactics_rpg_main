@@ -15,6 +15,7 @@ const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const DiamondPortrait = preload("res://ui/hud/diamond_portrait.gd")
 const StatBar = preload("res://ui/hud/stat_bar.gd")
 const AbilityCard = preload("res://ui/hud/ability_card.gd")
+const Icons = preload("res://ui/shared/icons.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")   # its screen_slide: where the pixel-snapped picture is drawn
 
 enum PanelSide { LEFT, RIGHT }
@@ -22,6 +23,7 @@ enum SideMode { FIXED, MAP_CENTER, OPPOSITE }
 
 const FLAT_W := 320
 const H_BASE := 136   # 128 + 8: the Armor and Barrier bars are 18 px with their points inside
+const REACH_H := 24   # an enemy's profile is this much taller: its Range and Move row
 ## The frame's width, and how far the portrait reaches back over it. The Armor and Barrier meters stop short of the portrait.
 const FRAME_W := 252
 const PORTRAIT_OVERLAP := 44
@@ -91,6 +93,8 @@ var _anchor := Callable()
 var _half_world := 1.0
 var _active := false
 var _height := H_BASE   # the profile plus however much of the card is open
+var _extra := 0          # the Range / Move row, when there is one
+var _reach_row: HBoxContainer = null
 var _footer_h := 0   # transparent strip under the card, inside the same flat viewport (see set_footer)
 var _far_is_right := true
 var _side: PanelSide = PanelSide.LEFT
@@ -170,6 +174,7 @@ func set_view(view: Dictionary, same_unit: bool = false) -> void:
 	_portrait.set_view(view)
 	_name.text = view["name"]
 	_team.text = view["team"]
+	_set_reach(view)
 	_name.add_theme_color_override("font_color", view["accent"])   # the name says whose side it is
 	_hp.fill_color = Palette.hp_color(float(view["hp"]) / maxf(float(view["max_hp"]), 1.0))
 	var snap := not same_unit
@@ -181,6 +186,40 @@ func set_view(view: Dictionary, same_unit: bool = false) -> void:
 	_armor.set_values(view["armor"], view["max_armor"], true)
 	_armor.set_stacks(view["shred"], view["max_stacks"], same_unit)
 	_barrier.set_stacks(view["fracture"], view["max_stacks"], same_unit)
+
+## An enemy's profile ends in "[range] 5   [move] 4". The player's have no such row.
+func _set_reach(view: Dictionary) -> void:
+	var has := view.has("reach")
+	if has and _reach_row == null:
+		_reach_row = HBoxContainer.new()
+		_reach_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_reach_row.add_theme_constant_override("separation", 6)
+		_reach_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for icon: String in ["range", "move"]:
+			var pic := TextureRect.new()
+			pic.texture = Icons.keyword_icon(icon)
+			pic.self_modulate = Palette.INK
+			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			pic.custom_minimum_size = Vector2(16, 16)
+			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_reach_row.add_child(pic)
+			var value := Label.new()
+			value.name = icon.capitalize()
+			value.custom_minimum_size = Vector2(40, 0)
+			_reach_row.add_child(value)
+		_armor.get_parent().add_child(_reach_row)
+	if _reach_row != null:
+		_reach_row.visible = has
+	if has:
+		(_reach_row.get_node(^"Range") as Label).text = str(view["reach"])
+		(_reach_row.get_node(^"Move") as Label).text = str(view["walk"])
+	var extra := REACH_H if has else 0
+	if extra != _extra:
+		_extra = extra
+		if _card != null:
+			_card.position.y = float(H_BASE + _extra - CARD_TUCK)
+		_apply_height()
 
 ## Marks what an attack would take off HP (UnitView.forecast(): to_hp). {} clears.
 func set_preview(forecast: Dictionary) -> void:
@@ -211,7 +250,7 @@ func show_card(tip: Dictionary) -> void:
 	_card = AbilityCard.new(shown)
 	_card.resized.connect(_fit_card)
 	_viewport.add_child(_card)
-	_card.position = Vector2(0.0, float(H_BASE - CARD_TUCK))
+	_card.position = Vector2(0.0, float(H_BASE + _extra - CARD_TUCK))
 	_fold_open = 1.0
 	_apply_height()
 	_replace()
@@ -409,7 +448,7 @@ func _card_shown() -> int:
 
 func _apply_height() -> void:
 	var shown := maxi(_card_shown(), 0)
-	_height = H_BASE + shown	
+	_height = H_BASE + _extra + shown
 	var total := _height + _footer_h
 	_viewport.size = Vector2i(FLAT_W, total)
 	_flat.offset_bottom = -float(shown + _footer_h)   # the profile stays its own height; what's below it is the card or the footer strip

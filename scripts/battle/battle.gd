@@ -131,8 +131,6 @@ var _skip_first: Dictionary = {}   # Unit -> true: surprised, loses its first tu
 ## Charged casts in commit order (oldest first).
 var pending_casts: Array[PendingCast] = []
 var field: Battlefield
-## (unit, spend) -> has a flask charge, spending one when `spend`. Set by whoever owns the flasks; unset = no rescues.
-var rescue_flask: Callable = Callable()
 var _rescue_action: Opportunities.Action
 var opportunity := {}   # Opportunities.find: this scene's one single-use action, or {}
 var _horn_blown := {}   # Unit -> true: its horn has sounded this fight
@@ -822,6 +820,7 @@ func _walk(unit: Unit, path: Array[Vector2i]) -> void:
 		if state == State.ENDED or not unit.is_alive():
 			break
 		await _pace(STEP_DELAY)
+	unit.remove_meta(&"sprint")   # a dash cut short
 	if state != State.ENDED:
 		_refresh_scene_action(unit)
 		_set_state(State.WAIT_INPUT)
@@ -854,11 +853,14 @@ func _move_aim_legal(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i
 
 ## The straight run to `aim`, or [] if it isn't one: as far as Move allows, nothing in the way, no step higher than a walk could take. Slow ground doesn't slow it.
 func _dash_path(user: Unit, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
+	return dash_path_on(grid, occupied(user), user, from, aim)
+
+## The same rule for exploration (explore_view.gd), which has no Battle.
+static func dash_path_on(grid: Grid, taken: Dictionary, user: Unit, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	if (from.x != aim.x and from.y != aim.y) or from == aim or Grid.distance(from, aim) > user.move_range:
 		return path
 	var dir := (aim - from).clampi(-1, 1)
-	var taken := occupied(user)
 	var at := from
 	while at != aim:
 		var next := at + dir
@@ -870,8 +872,11 @@ func _dash_path(user: Unit, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
 
 ## Over units, gaps and ground, but not through a wall.
 func _can_jump(user: Unit, from: Vector2i, aim: Vector2i) -> bool:
+	return can_jump_on(grid, occupied(user), user, from, aim)
+
+static func can_jump_on(grid: Grid, taken: Dictionary, user: Unit, from: Vector2i, aim: Vector2i) -> bool:
 	var d := Grid.distance(from, aim)
-	if d < 1 or d > Tuning.JUMP_TILES or not grid.is_walkable(aim) or occupied(user).has(aim):
+	if d < 1 or d > Tuning.JUMP_TILES or not grid.is_walkable(aim) or taken.has(aim):
 		return false
 	if absi(grid.height_at(aim) - grid.height_at(from)) > user.jump + Tuning.JUMP_EXTRA_HEIGHT:
 		return false
@@ -902,6 +907,7 @@ func _use_move_action(user: Unit, action: Ability, cell: Vector2i) -> bool:
 			user.moved = true
 			user.dashed = true
 			log_message.emit("%s dashes" % user.unit_name)
+			user.set_meta(&"sprint", path.size())   # the stage runs these steps (Stage3D.move_unit)
 			_walk(user, path)
 		&"jump":
 			_keep_undo(user)
@@ -910,6 +916,7 @@ func _use_move_action(user: Unit, action: Ability, cell: Vector2i) -> bool:
 			user.face_toward(cell)
 			user.cell = cell
 			user.height = grid.height_at(cell)
+			user.set_meta(&"jump", true)   # the stage arcs this move (Stage3D.move_unit)
 			log_message.emit("%s jumps" % user.unit_name)
 			_sync_follow_casts(user)
 			unit_stepped.emit(user, cell)
@@ -8240,7 +8247,7 @@ func _hit_down(user: Unit, v: Unit, ability: Ability) -> Dictionary:
 
 ## The Rescue action, when `unit` can pay for it and stands beside a Down ally. Else null.
 func rescue_action_for(unit: Unit) -> Ability:
-	if not rescue_flask.is_valid() or not unit.is_alive() or not unit.can_afford(Tuning.RESCUE_AP) or not rescue_flask.call(unit, false):
+	if not unit.is_alive() or not unit.can_afford(Tuning.RESCUE_AP) or ItemEffects.potion_slot(unit) < 0:
 		return null
 	if rescue_target_from(unit, unit.cell) == null:
 		return null
@@ -8248,7 +8255,7 @@ func rescue_action_for(unit: Unit) -> Ability:
 		_rescue_action = Opportunities.Action.new()
 		_rescue_action.op = &"rescue"
 		_rescue_action.display_name = "Rescue"
-		_rescue_action.effect_text = "Spends a flask charge to stand a Down ally beside you back up at a quarter of their HP."
+		_rescue_action.effect_text = "Uses up a healing potion to stand a Down ally beside you back up at a quarter of their HP."
 		_rescue_action.ap_cost = Tuning.RESCUE_AP
 		_rescue_action.roll = Ability.Roll.AUTO
 		_rescue_action.range_tiles = 1
@@ -8264,9 +8271,10 @@ func _use_rescue(user: Unit, action: Ability, cell: Vector2i) -> bool:
 	var ally := down_at(cell)
 	if ally == null or ally.side != user.side or Grid.distance(user.cell, cell) != 1 or not user.can_afford(action.ap_cost):
 		return false
-	if not rescue_flask.is_valid() or not rescue_flask.call(user, true):
+	if ItemEffects.potion_slot(user) < 0:
 		return false
 	user.spend(action)
+	ItemEffects.use_potion(user)
 	ally.stand_up(ceili(ally.max_hp * Tuning.RESCUE_HP_RATIO))
 	ally.standing_on = field.surface_at(ally.cell)
 	log_message.emit("%s rescues %s" % [user.unit_name, ally.unit_name])

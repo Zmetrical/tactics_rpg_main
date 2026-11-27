@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s res://scripts/tests/death_test.gd  (roadmap Phase 7). Expect FAILS 0.
 ## Down, rescue, crystals, named recruits. Never touches the run save.
+const ItemEffects = preload("res://scripts/battle/item_effects.gd")
 const Ability = preload("res://scripts/battle/ability.gd")
 const AiBrain = preload("res://scripts/battle/ai_brain.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
@@ -140,13 +141,8 @@ func _test_down() -> void:
 	bw.check_end()
 	_check("win_with_someone_down", endings == [true] and w.is_down())
 
-func _flasked(b: Battle, charges: Dictionary) -> void:
-	b.rescue_flask = func(u: Unit, spend: bool) -> bool:
-		if int(charges.get(u, 0)) <= 0:
-			return false
-		if spend:
-			charges[u] -= 1
-		return true
+func _give_potion(u: Unit) -> void:
+	u.equipment.try_equip(load("res://data/items/healing_draught.tres").instance(), Equipment.Slot.MAIN_1)
 
 func _test_rescue() -> void:
 	var fallen := _unit("fighter", P, Vector2i(5, 5))
@@ -155,10 +151,9 @@ func _test_rescue() -> void:
 	var foe := _unit("orc", E, Vector2i(0, 0))
 	var b := _battle([fallen, helper, far, foe])
 	_fell(b, fallen)
-	var charges := {helper: 1}
 	b._refresh_scene_action(helper)
-	_check("no_flask_callback_no_rescue", b.rescue_action_for(helper) == null)
-	_flasked(b, charges)
+	_check("no_potion_no_rescue", b.rescue_action_for(helper) == null)
+	_give_potion(helper)
 	b.current = helper
 	helper.ap = helper.max_ap
 	b._refresh_scene_action(helper)
@@ -166,14 +161,14 @@ func _test_rescue() -> void:
 	_check("rescue_only_beside: offered", action != null and helper.abilities.has(action))
 	b._refresh_scene_action(far)
 	_check("rescue_only_beside: not from afar", b.rescue_action_for(far) == null)
-	_check("rescue_needs_a_flask", b.rescue_action_for(_unit("mage", P, Vector2i(5, 4))) == null)
+	_check("rescue_needs_a_potion", b.rescue_action_for(_unit("mage", P, Vector2i(5, 4))) == null)
 	helper.ap = 1.0
 	_check("rescue_needs_2_ap", not b.use_ability(helper, action, fallen.cell))
 	helper.ap = helper.max_ap
 	var ap := helper.ap
 	_check("rescue_works", b.use_ability(helper, action, fallen.cell))
 	_check("rescue_stands_at_25_percent", fallen.is_alive() and not fallen.is_down() and fallen.hp == ceili(fallen.max_hp * Tuning.RESCUE_HP_RATIO))
-	_check("rescue_spends_ap_and_flask", is_equal_approx(helper.ap, ap - Tuning.RESCUE_AP) and charges[helper] == 0)
+	_check("rescue_spends_ap_and_potion", is_equal_approx(helper.ap, ap - Tuning.RESCUE_AP) and ItemEffects.potion_slot(helper) < 0)
 	b._refresh_scene_action(helper)
 	_check("rescue_is_gone_after", not helper.abilities.has(action))
 
@@ -197,7 +192,7 @@ func _test_ai() -> void:
 	var far_foe := _unit("orc", E, Vector2i(11, 9))
 	var b3 := _battle([saver, hurt, far_foe])
 	_fell(b3, hurt)
-	_flasked(b3, {saver: 1})
+	_give_potion(saver)
 	plan = AiBrain.plan_turn(b3, saver)
 	_check("ai_party_rescues", plan["ability"] != null and plan["aim"] == hurt.cell)
 

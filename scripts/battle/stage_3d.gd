@@ -84,6 +84,21 @@ enum Block { H0, H1, H2, H3, WALL }
 const PIXEL_SIZE := 1.0 / 16.0
 const HOP_TIME := 0.09       # whole step, must stay <= 0.1 s
 const HOP_HEIGHT := 0.12
+## A Jump (a unit carrying the &"jump" meta when it moves): a crouch, a high arc, a landing squash. Shapes are (x, y).
+const JUMP_CROUCH := 0.07
+const JUMP_TIME := 0.32
+const JUMP_LAND := 0.1
+const JUMP_HEIGHT := 0.85          # over the higher of the two tiles
+const JUMP_CROUCH_SHAPE := Vector2(1.18, 0.78)
+const JUMP_AIR_SHAPE := Vector2(0.88, 1.14)
+## A Dash (the &"sprint" meta: steps left): low, long and leaning into the run, then a skid that rocks back on the last step.
+const SPRINT_HOP := 0.08
+const SPRINT_SKID := 0.14
+const SPRINT_BOB := 0.07
+const SPRINT_LEAN := 0.3           # radians about the feet, toward where it runs on screen
+const SPRINT_SHAPE := Vector2(1.08, 0.9)
+const SPRINT_SKID_SHAPE := Vector2(1.18, 0.84)
+var _leaning := {}                 # units a sprint left posed
 ## A hop never advances by more than this per rendered frame, so it always spans at least three frames. A long frame
 ## (clearing the blue tiles on the first step of a walk) used to swallow a whole hop and the unit skipped a tile.
 const HOP_MAX_DT := HOP_TIME / 3.0
@@ -750,7 +765,19 @@ func move_unit(u: Unit, cell := Vector2i(-999, -999), height := 0) -> void:
 	# visited even when the game takes steps faster than frames are drawn. `cell` / `height`: a step the view held back
 	# (a push during a cast), played later from where it was then rather than where the unit is now.
 	var queue: Array = _hop_queue.get(u, [])
-	queue.append(cell_to_world(u.cell, u.height) if cell.x == -999 else cell_to_world(cell, height))
+	var target: Vector3 = cell_to_world(u.cell, u.height) if cell.x == -999 else cell_to_world(cell, height)
+	var left := int(u.get_meta(&"sprint", 0))
+	if u.has_meta(&"jump"):
+		queue.append({"to": target, "kind": &"jump"})
+		u.remove_meta(&"jump")
+	elif left > 0:
+		queue.append({"to": target, "kind": &"sprint", "last": left == 1})
+		if left > 1:
+			u.set_meta(&"sprint", left - 1)
+		else:
+			u.remove_meta(&"sprint")
+	else:
+		queue.append(target)
 	_hop_queue[u] = queue
 	_stand_in.erase(u)
 	if not _hop.has(u):
@@ -762,7 +789,9 @@ func _start_next_hop(u: Unit) -> void:
 	if queue.is_empty():
 		return
 	var holder: Node3D = _holders[u]
-	var target: Vector3 = queue.pop_front()
+	var next: Variant = queue.pop_front()
+	var move: Dictionary = next if next is Dictionary else {"to": next, "kind": &"walk"}
+	var target: Vector3 = move["to"]
 	var heading := Vector2(target.x - holder.position.x, target.z - holder.position.z)
 	if heading.length() > 0.01:
 		_facing[u] = heading.normalized()
@@ -770,7 +799,11 @@ func _start_next_hop(u: Unit) -> void:
 	_step_frame[u] = UnitSprites.STEP_FRAMES[int(_step_parity[u]) % UnitSprites.STEP_FRAMES.size()]
 	_step_parity[u] = int(_step_parity[u]) + 1
 	_apply_frame(u)
-	_hop[u] = {"from": holder.position, "to": target, "t": 0.0}
+	var across := (target - holder.position).dot(camera.global_basis.x)
+	_hop[u] = {"from": holder.position, "to": target, "t": 0.0, "kind": move["kind"], "last": move.get("last", false),
+			"lean": -SPRINT_LEAN * signf(across) if absf(across) > 0.01 else 0.0}
+	if move["kind"] != &"sprint":
+		_unlean(u)
 
 ## `dt` moves the hops (capped, see HOP_MAX_DT); `real_dt` runs the stand-up timer.
 func _advance_hops(dt: float, real_dt: float) -> void:
@@ -783,11 +816,22 @@ func _advance_hops(dt: float, real_dt: float) -> void:
 		var hop: Dictionary = _hop[u]
 		hop["t"] = float(hop["t"]) + dt
 		var p := clampf(float(hop["t"]) / HOP_TIME, 0.0, 1.0)
-		holder.position = (hop["from"] as Vector3).lerp(hop["to"] as Vector3, p)
-		sprite.position.y = rest_y + HOP_HEIGHT * sin(p * PI)
+		if hop["kind"] == &"jump":
+			p = _pose_jump(holder, sprite, rest_y, hop)
+		elif hop["kind"] == &"sprint":
+			_leaning[u] = true
+			p = _pose_sprint(holder, sprite, rest_y, hop)
+		else:
+			holder.position = (hop["from"] as Vector3).lerp(hop["to"] as Vector3, p)
+			sprite.position.y = rest_y + HOP_HEIGHT * sin(p * PI)
 		if p >= 1.0:
 			holder.position = hop["to"]
-			sprite.position.y = rest_y
+			if hop["kind"] != &"sprint":
+				sprite.position.y = rest_y
+			if hop["kind"] == &"jump":
+				sprite.scale = Vector3.ONE
+			elif hop["last"]:
+				_unlean(u)
 			_hop.erase(u)
 			if (_hop_queue.get(u, []) as Array).is_empty():
 				_stand_in[u] = ARRIVE_GRACE   # keeps the walk frame from flashing to the standing one between steps
@@ -799,10 +843,65 @@ func _advance_hops(dt: float, real_dt: float) -> void:
 			_stand_in.erase(u)
 			_stand(u)
 
+## One frame of a jump. The holder (and its blob shadow) travels flat along the ground; the sprite alone arcs over it.
+## Returns the progress of the whole jump, 1 when it has landed and settled.
+func _pose_jump(holder: Node3D, sprite: Sprite3D, rest_y: float, hop: Dictionary) -> float:
+	var from: Vector3 = hop["from"]
+	var to: Vector3 = hop["to"]
+	var t: float = hop["t"]
+	var air := clampf((t - JUMP_CROUCH) / JUMP_TIME, 0.0, 1.0)
+	var land := clampf((t - JUMP_CROUCH - JUMP_TIME) / JUMP_LAND, 0.0, 1.0)
+	var shape: Vector2
+	if t < JUMP_CROUCH:
+		shape = Vector2.ONE.lerp(JUMP_CROUCH_SHAPE, t / JUMP_CROUCH)
+	elif air < 1.0:
+		shape = JUMP_AIR_SHAPE.lerp(Vector2.ONE, air)
+	else:
+		shape = JUMP_CROUCH_SHAPE.lerp(Vector2.ONE, land)
+	holder.position = from.lerp(to, air)
+	var over := (JUMP_HEIGHT + absf(to.y - from.y) * 0.5) * sin(air * PI)
+	sprite.scale = Vector3(shape.x, shape.y, 1.0)
+	sprite.position.y = rest_y * shape.y + over
+	return clampf(t / (JUMP_CROUCH + JUMP_TIME + JUMP_LAND), 0.0, 1.0)
+
+## One frame of a dash step; returns its progress. The pose holds between steps, so a run reads as one movement.
+func _pose_sprint(holder: Node3D, sprite: Sprite3D, rest_y: float, hop: Dictionary) -> float:
+	var t: float = hop["t"]
+	var run := clampf(t / SPRINT_HOP, 0.0, 1.0)
+	holder.position = (hop["from"] as Vector3).lerp(hop["to"] as Vector3, run)
+	var lean: float = hop["lean"]
+	var shape := SPRINT_SHAPE
+	var bob := SPRINT_BOB * sin(run * PI)
+	var whole := SPRINT_HOP
+	if hop["last"]:
+		whole += SPRINT_SKID
+		if t >= SPRINT_HOP:
+			var skid := clampf((t - SPRINT_HOP) / SPRINT_SKID, 0.0, 1.0)
+			lean = lerpf(-lean * 0.6, 0.0, skid)
+			shape = SPRINT_SKID_SHAPE.lerp(Vector2.ONE, skid)
+			bob = 0.0
+	var half := rest_y * shape.y
+	sprite.scale = Vector3(shape.x, shape.y, 1.0)
+	sprite.rotation.z = lean
+	sprite.position.x = -sin(lean) * half   # turned about its feet, not its middle
+	sprite.position.y = cos(lean) * half + bob
+	return clampf(t / whole, 0.0, 1.0)
+
+## Upright again after a dash, however it ended.
+func _unlean(u: Unit) -> void:
+	if not _leaning.erase(u) or not _sprites.has(u):
+		return
+	var sprite: Sprite3D = _sprites[u]
+	sprite.scale = Vector3.ONE
+	sprite.rotation.z = 0.0
+	sprite.position.x = 0.0
+	sprite.position.y = _frame_h[u] * 0.5
+
 ## Standing frame, still facing the way it last looked. Safe to call late: does nothing for a unit that was removed.
 func _stand(u: Unit) -> void:
 	if not _sprites.has(u):
 		return
+	_unlean(u)
 	_step_frame[u] = UnitSprites.IDLE_FRAME
 	_apply_frame(u)
 
@@ -2132,6 +2231,9 @@ static func _lens_k() -> float:
 func _camera_dist() -> float:
 	return camera.position.z / _lens_k()
 
+## [steeper, flatter]. A tool that pans with W / S sets its own; empty = no tilting.
+var tilt_keys: Array = [KEY_W, KEY_S]
+
 ## direction: +1 or -1. Only the camera moves; nothing in the game reads it.
 func snap_yaw(direction: int) -> void:
 	yaw_target += 90.0 * direction
@@ -2152,8 +2254,8 @@ func zoom(factor: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		if key.pressed and key.keycode in [KEY_W, KEY_S]:   # repeats too: holding glides
-			tilt += TILT_STEP if key.keycode == KEY_W else -TILT_STEP
+		if key.pressed and key.keycode in tilt_keys:   # repeats too: holding glides
+			tilt += TILT_STEP if key.keycode == tilt_keys[0] else -TILT_STEP
 		if key.pressed and not key.echo:
 			match key.keycode:
 				KEY_Q:

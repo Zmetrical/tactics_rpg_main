@@ -85,7 +85,7 @@ static func plan_turn(battle: Object, unit: Unit) -> Dictionary:
 					var value := action_value(battle, unit, cell, a, aim, w)
 					if value > 0.0 and value + pos > best["score"]:
 						best = {"cell": cell, "ability": a, "aim": aim, "score": value + pos}
-		if battle.rescue_flask.is_valid() and left >= battle.Tuning.RESCUE_AP and battle.rescue_flask.call(unit, false):
+		if left >= battle.Tuning.RESCUE_AP and ItemEffects.potion_slot(unit) >= 0:
 			var fallen: Unit = battle.rescue_target_from(unit, cell)
 			if fallen != null and RESCUE_VALUE + pos > best["score"]:
 				best = {"cell": cell, "ability": &"rescue", "aim": fallen.cell, "score": RESCUE_VALUE + pos}

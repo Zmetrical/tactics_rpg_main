@@ -49,6 +49,9 @@ static func build(u: Unit) -> Dictionary:
 		"sprite_tex": null,
 		"sprite_rect": Rect2(),
 	}
+	if u.side != Unit.Side.PLAYER:   # what an enemy can do, in place of tinted tiles (owner, 2026-11-27)
+		view["reach"] = attack_range(u)
+		view["walk"] = u.move_range
 	# Same lookup stage_3d.gd uses to pick the unit's sprite block.
 	var file_name := u.data.resource_path.get_file().get_basename()
 	var tex := UnitSprites.sheet_for(file_name)
@@ -56,6 +59,14 @@ static func build(u: Unit) -> Dictionary:
 		view["sprite_tex"] = tex
 		view["sprite_rect"] = UnitSprites.frame_rect(file_name, UnitSprites.Row.FRONT, UnitSprites.IDLE_FRAME)
 	return view
+
+## The farthest any of its attacks reaches.
+static func attack_range(u: Unit) -> int:
+	var best := 0
+	for a: Ability in u.abilities:
+		if a.damage_dice != "" and a.get("heals") != true and not (a is Opportunities.Action):
+			best = maxi(best, Rules.range_of(u, a))
+	return best
 
 ## Stand-in for an area / tile-locked cast aimed at a tile with no unit on it.
 static func tile(cell: Vector2i, accent: Color) -> Dictionary:
@@ -101,7 +112,7 @@ const SLOT_SHORT := {
 ##   walk_text  the AP bar's tooltip
 ## An ability row: id (index into unit.abilities), name, short, cost, usable, icon, tip (tooltip data).
 ## A gear cell: slot, has_item, short, long, icon, tip.
-static func hotbar(u: Unit, can_act: bool) -> Dictionary:
+static func hotbar(u: Unit, can_act: bool, exploring := false) -> Dictionary:
 	var granted := u.equipment.granted_abilities()
 	var item_actives := u.equipment.item_actives()
 	var weapon_rows: Array[Dictionary] = []
@@ -119,6 +130,14 @@ static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 		else:
 			spell_rows.append(row)
 	# Dash, Jump, Disengage and Pass end the bar, in the same place whatever the unit has learned.
+	if exploring:   # Dash and Jump take the weapon cells keyed 3 and 4 (owner, 2026-11-27)
+		_free_moves(u, move_rows)
+		weapon_rows = weapon_rows.slice(0, 2)
+		while weapon_rows.size() < 2:
+			weapon_rows.append({})
+		weapon_rows.append(move_rows[0])
+		weapon_rows.append(move_rows[1])
+		move_rows = [{}, {}, {}, {}] as Array[Dictionary]
 	while spell_rows.size() < SPELL_SLOTS - move_rows.size():
 		spell_rows.append({})
 	spell_rows.append_array(move_rows)
@@ -129,6 +148,16 @@ static func hotbar(u: Unit, can_act: bool) -> Dictionary:
 		"ap": u.ap, "max_ap": u.max_ap,
 		"skills_used": u.skill_slots_used(), "skills_max": u.skill_slots,
 	}
+
+## Outside a fight Dash and Jump are free and live; Disengage and Pass leave their cells blank, so nothing moves.
+static func _free_moves(u: Unit, rows: Array[Dictionary]) -> void:
+	for i in rows.size():
+		var row := rows[i]
+		if not u.abilities[row["id"]].get("op") in [&"dash", &"jump"]:
+			rows[i] = {}
+			continue
+		row.merge({"usable": true, "cost": "", "ap_cost": 0.0, "tier_costs": [0.0] as Array[float], "tier_pips": [[]], "cooldown": 0}, true)
+		row["tip"].merge({"cost": [], "footer": []}, true)
 
 ## What a walk costs: "2.5 TILES/AP", and any tile already paid for.
 static func _walk_text(u: Unit) -> String:

@@ -11,6 +11,7 @@ extends Node3D
 ## elite / lord / castle fights).
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Battle = preload("res://scripts/battle/battle.gd")
+const Tuning = preload("res://scripts/battle/combat_tuning.gd")
 const Grid = preload("res://scripts/battle/grid.gd")
 const RoomLink = preload("res://scripts/explore/room_link.gd")
 const PathView = preload("res://scripts/explore/path_view.gd")
@@ -53,12 +54,13 @@ const PauseMenu = preload("res://ui/shared/pause_menu.gd")
 const REWARD_SCENE: PackedScene = preload("res://scenes/run/reward.tscn")
 const BuildTune = preload("res://data/run/build_in_tuning.gd")
 const BuildPlan = preload("res://scripts/run/build_plan.gd")
+const UseMarker = preload("res://scripts/explore/use_marker.gd")
 
 enum Mode { EXPLORE, CARD, DEPLOY, COMBAT, TRANSITION }
 
 const HL_EXIT := Color(0.35, 0.9, 0.45, 0.35)
 const HL_LOCKED := Color(1.0, 0.3, 0.2, 0.4)
-const HL_PATH := Color(1.0, 0.95, 0.4, 0.45)
+const HL_PATH := Color(0.2, 0.5, 1.0, 0.65)   # walks, Dash and Jump: the light see-through blue (owner, 2026-11-27)
 const HL_HOVER := Color(1.0, 1.0, 1.0, 0.35)
 const HL_SELECTED := Color(1.0, 1.0, 0.3, 0.5)
 const HL_AGGRO := Color(1.0, 0.25, 0.2, 0.18)
@@ -128,6 +130,10 @@ func _ready() -> void:
 		if mode == Mode.EXPLORE:
 			_open_bag())
 	battle_view.hud.explore_item_used.connect(_use_item)
+	battle_view.hud.explore_move.connect(_aim_move)
+	battle_view.hud.deploy_confirmed.connect(func() -> void:
+		if mode == Mode.DEPLOY:
+			_begin_fight(_deploy_surprise))
 	battle_view.equipment_window.closed.connect(_on_bag_closed)
 	battle_view.equipment_window.equipment_changed.connect(func(_u: Unit) -> void:
 		if _bag_open:
@@ -316,7 +322,7 @@ func _after_enter() -> void:
 		await _m0_test()
 	var gx := OS.get_environment("EXPLORE_GRANT_EXP")
 	if gx.is_valid_int() and not RunState.has_meta(&"grant_done"):
-		# Debug: EXPLORE_GRANT_EXP=n gives every member n EXP (level-up cards) and wounds the first member, then tries the flask.
+		# Debug: EXPLORE_GRANT_EXP=n gives every member n EXP (level-up cards) and wounds the first member, then hurts the first.
 		RunState.set_meta(&"grant_done", true)
 		var lv := 0
 		for m in RunState.party:
@@ -326,10 +332,6 @@ func _after_enter() -> void:
 		RunState.party[0].current_hp = 1
 		sync_hp()
 	await _level_up(false)
-	if gx.is_valid_int():
-		await _flask()
-		print("explore: debug after flask: %s HP %d, flask %s, points %d" % [Classes.name_of(RunState.party[0]), RunState.party[0].current_hp,
-				str(RunState.board.flask), RunState.party[0].discipline_points + RunState.party[0].stat_points])
 	if OS.get_environment("EXPLORE_OVERVIEW_TEST") != "" and RunState.board.round >= int(OS.get_environment("EXPLORE_OVERVIEW_TEST")):
 		open_overview()
 		return
@@ -381,7 +383,7 @@ func _after_enter() -> void:
 			_screens.open_stats(selected)
 		elif ov == "event":   # the encounter card as a speech panel (docs/ui/spatial_ui.md 4.4)
 			content.card.show_choice("The well", "The rope is new. Someone draws water here every morning, and leaves the bucket full.", "",
-					[{"id": &"fill", "label": "Fill a flask"}, {"id": &"leave", "label": "Leave it"}])
+					[{"id": &"fill", "label": "Draw water"}, {"id": &"leave", "label": "Leave it"}])
 		elif ov in ["shop", "campfire", "reward"]:   # straight to the screen: works in the explore preview too
 			if not route(ov):
 				RunFlow.go(ov)
@@ -542,6 +544,12 @@ func _place_party(snap := true) -> void:
 				pool.append(c)
 		for i in RunState.party.size():
 			cells.append(pool[mini(i, pool.size() - 1)])
+	# A saved cell off this map (an old save with a member left behind) goes back beside the others.
+	var on_map := cells.filter(func(c: Vector2i) -> bool: return grid.has_tile(c))
+	var home: Vector2i = on_map[0] if not on_map.is_empty() else scene.map.player_cells[0]
+	for i in cells.size():
+		if not grid.has_tile(cells[i]):
+			cells[i] = home
 	var taken := {}
 	for i in RunState.party.size():
 		var member = RunState.party[i]
@@ -593,8 +601,8 @@ func _free_near(cell: Vector2i, taken: Dictionary) -> Vector2i:
 static func _ensure_actions() -> void:
 	var keys := {
 		&"explore_regroup": [KEY_G], &"explore_next": [KEY_TAB], &"explore_overview": [KEY_M], &"explore_interact": [KEY_F],
-		&"explore_flask": [KEY_H], &"explore_levelup": [KEY_L], &"explore_bag": [KEY_B],
-		&"explore_select_1": [KEY_1], &"explore_select_2": [KEY_2], &"explore_select_3": [KEY_3], &"explore_select_4": [KEY_4], &"explore_select_5": [KEY_5],
+		&"explore_levelup": [KEY_L], &"explore_bag": [KEY_B], &"explore_dash": [KEY_3], &"explore_jump": [KEY_4],
+		&"explore_select_1": [KEY_1], &"explore_select_2": [KEY_2], &"explore_select_5": [KEY_5],
 	}
 	for action: StringName in keys:
 		if InputMap.has_action(action):
@@ -607,6 +615,13 @@ static func _ensure_actions() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var right: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT
+	if right and mode == Mode.EXPLORE and _move_aim < 0 and _dest != Stage3D.NO_CELL and not _auto_walking():
+		_cancel_walk()
+		return
+	if _move_aim >= 0 and mode == Mode.EXPLORE and (right or event.is_action_pressed("ui_cancel")):
+		_end_move_aim()
+		return
 	if event.is_action_pressed("ui_cancel") and mode in [Mode.EXPLORE, Mode.DEPLOY, Mode.COMBAT]:
 		_open_pause()   # the battle view had first refusal: an aim to back out of, a walk to take back
 		return
@@ -628,6 +643,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			var c := _mouse_cell()
+			if _move_aim >= 0:
+				_use_move(c)
+				return
 			var e := _enemy_at(c)
 			var rec: Dictionary = content.prop_at(c)
 			if e != null:
@@ -637,7 +655,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_order(selected, c)
 		return
-	for i in 5:
+	for i: int in [0, 1, 4]:   # 3 and 4 are Dash and Jump
 		if event.is_action_pressed(StringName("explore_select_%d" % (i + 1))):
 			_select(i)
 			return
@@ -645,12 +663,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select((selected + 1) % units.size())
 	elif event.is_action_pressed(&"explore_regroup"):
 		_regroup()
+	elif event.is_action_pressed(&"explore_dash"):
+		_aim_op(&"dash")
+	elif event.is_action_pressed(&"explore_jump"):
+		_aim_op(&"jump")
 	elif event.is_action_pressed(&"explore_bag"):
 		_open_bag()
 	elif event.is_action_pressed(&"explore_overview"):
 		open_overview()
-	elif event.is_action_pressed(&"explore_flask"):
-		_flask()
 	elif event.is_action_pressed(&"explore_levelup"):
 		_level_up(true)
 	elif event.is_action_pressed(&"explore_interact"):
@@ -680,6 +700,8 @@ func _hover_moved() -> void:
 	if c == hover:
 		return
 	hover = c
+	if _dest != Stage3D.NO_CELL:
+		return   # walking: the ring and the arrow stay on where it is going
 	refresh_highlights()
 	hud.hint(_hover_line(c))
 	_update_tag()
@@ -696,7 +718,7 @@ func _hover_moved() -> void:
 ## Exploring, with no one already walking: an arrow from the selected unit to the tile under the mouse.
 func _show_walk_arrow() -> void:
 	var path: Array = []
-	if mode == Mode.EXPLORE and hover != Stage3D.NO_CELL and selected >= 0 and selected < units.size() and orders.is_empty() and not locked.has(hover):
+	if mode == Mode.EXPLORE and _move_aim < 0 and hover != Stage3D.NO_CELL and selected >= 0 and selected < units.size() and orders.is_empty() and not locked.has(hover):
 		var walk := _path(selected, hover)
 		if not walk.is_empty():
 			path.append(units[selected].cell)
@@ -745,6 +767,7 @@ func _mouse_cell() -> Vector2i:
 func _select(i: int) -> void:
 	if i < 0 or i >= units.size():
 		return
+	_end_move_aim()
 	selected = i
 	_refresh_hud()
 	refresh_highlights()
@@ -763,7 +786,9 @@ func _order(i: int, cell: Vector2i) -> void:
 	if i != trail.leader:
 		trail.split[i] = true
 	orders[i] = path
-	stage.set_move_arrow([])
+	_sprint.erase(i)
+	units[i].remove_meta(&"sprint")
+	_lock_dest(i)
 	_refresh_hud()
 
 
@@ -773,6 +798,142 @@ func _path(i: int, cell: Vector2i) -> Array[Vector2i]:
 	if not r["dist"].has(cell) or cell == u.cell:
 		return []
 	return grid.path_to(r["prev"], u.cell, cell)
+
+
+# --- Dash and Jump outside a fight: the combat rules (battle.gd), free --------------------------------------------------------
+
+var _move_aim := -1    # ability index of the Dash or Jump waiting for its tile
+var _sprint := {}      # unit index -> true while its order is a dash
+
+
+func _aim_move(action_id: int) -> void:
+	if mode != Mode.EXPLORE or _auto_walking() or selected < 0 or selected >= units.size():
+		return
+	if action_id == _move_aim:
+		_end_move_aim()
+		return
+	_move_aim = action_id
+	battle_view.hud.set_explore_aim(action_id)
+	var dashing: bool = units[selected].abilities[action_id].get("op") == &"dash"
+	hud.say("Dash: pick a tile in a straight line." if dashing else "Jump: pick a tile up to %d away." % Tuning.JUMP_TILES)
+	stage.set_move_arrow([])
+	refresh_highlights()
+
+
+## Keys 3 and 4.
+func _aim_op(op: StringName) -> void:
+	var list := units[selected].abilities
+	for i in list.size():
+		if list[i].get("op") == op:
+			_aim_move(i)
+			return
+
+
+func _stop_sprints() -> void:
+	_sprint.clear()
+	for u in units:
+		u.remove_meta(&"sprint")
+
+
+func _end_move_aim() -> void:
+	if _move_aim < 0:
+		return
+	_move_aim = -1
+	battle_view.hud.set_explore_aim(-1)
+	refresh_highlights()
+
+
+## Tiles the aimed move can reach -> the cells walked to get there. Exit strips are left by walking only.
+func _move_cells() -> Dictionary:
+	var out := {}
+	var u := units[selected]
+	var dashing: bool = u.abilities[_move_aim].get("op") == &"dash"
+	var taken := {}
+	for other: Unit in units + enemies:
+		if other != u and other.is_alive():
+			taken[other.cell] = true
+	for id: int in actor_figs:
+		for f: Unit in actor_figs[id]:
+			taken[f.cell] = true
+	var reach: int = u.move_range if dashing else Tuning.JUMP_TILES
+	for dx in range(-reach, reach + 1):
+		for dz in range(-reach, reach + 1):
+			var c := u.cell + Vector2i(dx, dz)
+			var path: Array[Vector2i] = []
+			if dashing:
+				path = Battle.dash_path_on(grid, taken, u, u.cell, c)
+			elif Battle.can_jump_on(grid, taken, u, u.cell, c):
+				path = [c]
+			if not path.is_empty() and not path.any(func(p: Vector2i) -> bool: return exit_to.has(p)):
+				out[c] = path
+	return out
+
+
+func _use_move(cell: Vector2i) -> void:
+	var cells := _move_cells()
+	if not cells.has(cell):
+		_end_move_aim()
+		return
+	var i := selected
+	if i != trail.leader:
+		trail.split[i] = true
+	orders[i] = cells[cell]
+	units[i].remove_meta(&"sprint")
+	if units[i].abilities[_move_aim].get("op") == &"dash":
+		_sprint[i] = true
+		units[i].set_meta(&"sprint", (cells[cell] as Array).size())   # its next moves run (Stage3D.move_unit)
+	else:
+		_sprint.erase(i)
+		units[i].set_meta(&"jump", true)   # its next move is the jump (Stage3D.move_unit)
+	_pending_use = {}
+	_end_move_aim()
+	_lock_dest(i)
+	_refresh_hud()
+
+
+# --- Where the walk is going: the ring and arrow stay there until it arrives; right click calls it off -----------------------
+
+var _dest := Stage3D.NO_CELL   # NO_CELL: nobody the player sent is walking, the ring follows the mouse
+var _dest_unit := -1
+
+
+func _lock_dest(i: int) -> void:
+	_dest = (orders[i] as Array).back()
+	_dest_unit = i
+	stage.set_hover_cell(_dest)
+	_show_dest_arrow()
+	refresh_highlights()
+
+
+func _show_dest_arrow() -> void:
+	var path: Array = []
+	if _dest != Stage3D.NO_CELL and orders.has(_dest_unit):
+		path.append(units[_dest_unit].cell)
+		path.append_array(orders[_dest_unit])
+	stage.set_move_arrow(path)
+
+
+## Arrived, called off or taken over: the ring goes back to the mouse.
+func _unlock_dest() -> void:
+	if _dest == Stage3D.NO_CELL:
+		return
+	_dest = Stage3D.NO_CELL
+	_dest_unit = -1
+	stage.set_move_arrow([])
+	hover = Stage3D.NO_CELL
+	stage.set_hover_cell(Stage3D.NO_CELL)
+	_hover_moved()
+
+
+func _cancel_walk() -> void:
+	var i := _dest_unit
+	orders.erase(i)
+	_sprint.erase(i)
+	units[i].remove_meta(&"sprint")
+	_pending_use = {}
+	pending_exit = -1
+	_unlock_dest()
+	refresh_highlights()
 
 
 ## Cells unit `i` may not walk through: split members (and, for a non-leader, the leader). Trail followers step aside.
@@ -812,13 +973,16 @@ func _process(delta: float) -> void:
 	if mode != Mode.EXPLORE:
 		return
 	_step_t += delta
-	if _step_t < Tune.EXPLORE_STEP_TIME:
+	var sprinting := orders.keys().any(func(i: int) -> bool: return _sprint.has(i))
+	if _step_t < Tune.EXPLORE_STEP_TIME * (0.5 if sprinting else 1.0):
 		return
 	_step_t = 0.0
 	_advance()
 
 
 func _advance() -> void:
+	if _dest != Stage3D.NO_CELL and not orders.has(_dest_unit):
+		_unlock_dest()   # a step after the last one: it has arrived
 	var moved := false
 	var lead_i := trail.leader
 	var lead := units[lead_i]
@@ -852,9 +1016,19 @@ func _advance() -> void:
 		if target == u.cell:
 			continue
 		var next := Trail.step_toward(grid, u.cell, target, u.jump, others)
+		if next == u.cell and Battle.can_jump_on(grid, others, u, u.cell, target):
+			next = target   # the leader jumped a gap: the follower jumps it too
+			u.set_meta(&"jump", true)
 		if next != u.cell:
+			if _sprint.has(lead_i) and not u.has_meta(&"jump"):
+				u.set_meta(&"sprint", 2)   # behind a running leader they run too
 			_move(u, next)
+			u.remove_meta(&"sprint")
 			moved = true
+	for i in _sprint.keys():
+		if not orders.has(i):
+			_sprint.erase(i)
+			units[i].remove_meta(&"sprint")
 	if moved and (not _cross.is_empty() or not _left_path.is_empty()) and _cross_step():
 		return   # arrived: the location changed
 	if not _cross.is_empty():
@@ -883,6 +1057,8 @@ func _advance() -> void:
 		_start_combat(&"spotted")
 		return
 	if moved:
+		if _dest != Stage3D.NO_CELL:
+			_show_dest_arrow()
 		refresh_highlights()
 		_update_tag()
 		var near: bool = not content.prop_near(units[selected].cell).is_empty()
@@ -943,6 +1119,12 @@ func _try_exit(to: int) -> void:
 func _leave(to: int) -> void:
 	mode = Mode.TRANSITION
 	pending_exit = -1
+	_end_move_aim()
+	_stop_sprints()
+	trail.regroup()   # nobody stays behind: a split member in gather range was never called back
+	for i in orders.keys():
+		if i != trail.leader:
+			orders.erase(i)
 	for a in RunState.board.actors_at(loc.id):
 		a.meet_player = false   # you walked away: whoever stood here moves on
 	if not BuildTune.enabled():   # with the build-in, RunFlow sinks the location instead
@@ -987,7 +1169,7 @@ func store_positions() -> void:
 
 # --- HUD / highlights -----------------------------------------------------------------------------------------------------
 
-## What an enemy can reach, as in battle (battle_view._threat_tint): the hovered enemy's tiles; holding V, every enemy's attack tiles.
+## As in battle (battle_view._threat_tint): holding V, every enemy's attack tiles.
 func _threat_tint(colors: Dictionary) -> void:
 	var taken := {}
 	for u in units:
@@ -1001,18 +1183,19 @@ func _threat_tint(colors: Dictionary) -> void:
 			if e.is_alive():
 				for c: Vector2i in AiBrain.threat_cells(grid, e, taken)["attack"]:
 					colors[c] = BattleView.HL_RANGE
-	var hovered = _enemy_at(hover)
-	if hovered != null:
-		var threat := AiBrain.threat_cells(grid, hovered, taken)
-		for c: Vector2i in threat["attack"]:
-			colors[c] = BattleView.HL_RANGE
-		for c: Vector2i in threat["move"]:
-			colors[c] = BattleView.HL_REACH
 
 
 func refresh_highlights() -> void:
 	var colors := {}
+	if mode == Mode.EXPLORE and _move_aim >= 0 and selected < units.size():
+		for c: Vector2i in _move_cells():
+			colors[c] = HL_PATH
+		colors[units[selected].cell] = HL_SELECTED
+		stage.set_highlights(colors)
+		return
 	_threat_tint(colors)
+	if mode == Mode.DEPLOY or mode == Mode.COMBAT:
+		_show_exit_marks(false)
 	if mode == Mode.DEPLOY:
 		for c: Vector2i in deploy:
 			colors[c] = HL_DEPLOY
@@ -1022,24 +1205,48 @@ func refresh_highlights() -> void:
 		return
 	_aggro_tint(colors)
 	for c: Vector2i in exit_to:
-		colors[c] = HL_LOCKED if locked.has(c) else HL_EXIT
-	if hover != Stage3D.NO_CELL and units.size() > 0:
-		for c in _path(selected, hover):
-			colors[c] = HL_PATH
-		colors[hover] = HL_HOVER
+		if locked.has(c):
+			colors[c] = HL_LOCKED
+	_show_exit_marks(true)
 	if units.size() > 0:
 		colors[units[selected].cell] = HL_SELECTED
 	stage.set_highlights(colors)
 
 
+var _exit_marks := {}   # neighbour location id -> the arrow over its way out
+
+
+## A bobbing arrow over each open way out, pointing where it leads (owner, 2026-11-27; in place of the green tiles).
+func _show_exit_marks(on: bool) -> void:
+	var room := stage.active_room.dressing_root
+	for to: int in _exit_marks.keys():
+		var old: Variant = _exit_marks[to]
+		if not is_instance_valid(old) or old.get_parent() != room:
+			_exit_marks.erase(to)
+		else:
+			old.visible = false
+	if not on or scene == null:
+		return
+	for to: int in exit_to.values():
+		var strip: Array = scene.exits.get(to, [])
+		if strip.is_empty() or strip.any(func(c: Vector2i) -> bool: return locked.has(c)):
+			continue
+		if not _exit_marks.has(to):
+			var dir := RoomLink.exit_direction(strip, Vector2i(scene.map.width, scene.map.height))
+			var mark := UseMarker.new()
+			mark.setup(Vector3(dir.x, 0.0, dir.y))
+			var cell := RoomLink.middle(strip)
+			mark.position = Stage3D.cell_to_world(cell, grid.height_at(cell)) + Vector3.UP * 0.7
+			room.add_child(mark)
+			_exit_marks[to] = mark
+		_exit_marks[to].visible = true
+
+
 func _refresh_hud() -> void:
 	var board = RunState.board
-	var flask := 0
-	for f in board.flask:
-		flask += int(f)
 	var bench: int = RunState.bench_party().size()
 	var here: String = scene.title if scene != null and scene.title != "" else _place_name(loc)   # the room type behind _place_name is ours, not the player's
-	hud.refresh("%s\nGOLD %d   FLASK %d   STEP %d%s" % [here.to_upper(), RunState.gold, flask, board.round, "\nBENCH: %d BY THE FIRE" % bench if bench > 0 else ""])
+	hud.refresh("%s\nGOLD %d   STEP %d%s" % [here.to_upper(), RunState.gold, board.round, "\nBENCH: %d BY THE FIRE" % bench if bench > 0 else ""])
 	if battle_view.battle == null:
 		battle_view.turn_bar.show_party(units, selected)
 	_show_bar()
@@ -1051,7 +1258,14 @@ func _refresh_hud() -> void:
 func _show_bar() -> void:
 	if not is_node_ready() or units.is_empty() or mode == Mode.COMBAT or battle_view.battle != null:
 		return
-	battle_view.hud.show_exploring(units[clampi(selected, 0, units.size() - 1)], _bar_state(), mode == Mode.EXPLORE)
+	var shown := units[clampi(selected, 0, units.size() - 1)]
+	if not shown.abilities.any(Opportunities.is_move_action):   # a fight adds them at its start; the bar needs them before one
+		shown.set_scene_actions(Opportunities.move_actions().duplicate())
+	battle_view.hud.show_exploring(shown, _bar_state(), mode == Mode.EXPLORE)
+	if mode == Mode.DEPLOY:
+		battle_view.hud.show_deploy(shown)
+	else:
+		battle_view.hud.hide_deploy()
 
 
 ## What the big button and the small ones can do right now, for Hotbar.set_exploring. Everything keeps its place; what can't be done goes grey and says why.
@@ -1059,12 +1273,10 @@ func _bar_state() -> Dictionary:
 	var near: Dictionary = content.prop_near(units[clampi(selected, 0, units.size() - 1)].cell) if content != null and not units.is_empty() else {}
 	_use_near = not near.is_empty()
 	var points := _points()
-	var can_drink: bool = content != null and not content.director._flask_targets().is_empty()
 	return {
 		"use": {"enabled": _use_near, "tip": "Use (F): %s" % content.line_for(near) if _use_near else "Stand next to something with a marker, or click it to walk there."},
 		"map": {"enabled": true, "tip": "The island: roads walked, places seen (M)."},
 		"level": {"enabled": points > 0, "text": "LVL%d" % points if points > 0 else "LVL", "tip": "Level up (L): %d to spend." % points if points > 0 else "Nothing to spend."},
-		"flask": {"enabled": can_drink, "tip": "Drink a flask (H): heals one member." if can_drink else "Nobody hurt, or no charges left."},
 		"group": {"enabled": true, "tip": "Split members walk back to the leader (G)."},
 	}
 
@@ -1086,7 +1298,6 @@ func _on_bar_action(key: String) -> void:
 		return
 	match key:
 		"use": _use_near_member()
-		"flask": _flask()
 		"map": open_overview()
 		"group": _regroup()
 		"level": _level_up(true)
@@ -1241,6 +1452,8 @@ func _attack_click(e: Unit) -> void:
 
 ## trigger: &"surprise" (you attack first: no deploy, enemies lose their first turn) or &"spotted" (deploy, no surprise).
 func _start_combat(trigger: StringName) -> void:
+	_end_move_aim()
+	_stop_sprints()
 	orders.clear()
 	pending_exit = -1
 	mode = Mode.TRANSITION
@@ -1262,7 +1475,6 @@ func _start_combat(trigger: StringName) -> void:
 		enemy_cells.append(e.cell)
 	deploy = Combat.deploy_zone(grid, party_cells, enemy_cells, [], exit_to,
 			Tune.AMBUSH_DEPLOY_RADIUS if trigger == &"ambush" else Tune.DEPLOY_RADIUS)
-	hud.busy("Deploy: click a member, then a blue tile. Enter starts the fight.")
 	_refresh_hud()
 	refresh_highlights()
 
@@ -1326,12 +1538,15 @@ func _begin_fight(surprise: int) -> void:
 	if mode == Mode.COMBAT:
 		return
 	mode = Mode.COMBAT
+	battle_view.hud.hide_deploy()
 	stage.set_move_arrow([])
 	deploy.clear()
 	hud.say("", 0.01)
 	hud.hint("")
 	hud.show_explore(false)
 	content.set_markers(false)
+	_unlock_dest()
+	_show_exit_marks(false)
 	stage.set_highlights({})
 	var all: Array[Unit] = []
 	for u in units:
@@ -1349,13 +1564,6 @@ func _begin_fight(surprise: int) -> void:
 	battle_view.begin_external(grid, all, RunState.rng, surprise)
 	battle_view.battle.turn_started.connect(func(_u: Unit) -> void: _fight_turns += 1)
 	battle_view.battle.opportunity_used.connect(_on_opportunity_used)
-	battle_view.battle.rescue_flask = func(u: Unit, spend: bool) -> bool:
-		var slot: int = member_index[units.find(u)] if units.has(u) else -1
-		if slot < 0 or slot >= RunState.board.flask.size() or int(RunState.board.flask[slot]) <= 0:
-			return false
-		if spend:
-			RunState.board.flask[slot] = int(RunState.board.flask[slot]) - 1
-		return true
 	battle_view.battle.turn_ended.connect(_on_fight_turn_ended)
 	print("explore: fight at location %d (%s), %d enemies, surprise %d" % [loc.id, loc.room_type, enemies.size(), surprise])
 
@@ -1954,20 +2162,7 @@ func start_actor_fight() -> void:
 		_autofight_after_deploy()
 
 
-# --- Flask and level-ups --------------------------------------------------------------------------------------------------
-
-## H: drink a flask charge (the board's flask card: who drinks; a rest at a campfire refills every flask).
-func _flask() -> void:
-	var hurt: Array = content.director._flask_targets()
-	if hurt.is_empty():
-		hud.say("Nobody needs a flask (or no charges left).")
-		return
-	set_card_mode(true)
-	await content.director._drink_flask(hurt)
-	content.card.hide()
-	sync_hp()
-	set_card_mode(false)
-
+# --- Level-ups ------------------------------------------------------------------------------------------------------------
 
 ## Level-up cards (rival spec 8.2, the board's): shown by itself after a fight raised a level (once per new level); L opens them
 ## any time for banked points.
@@ -1977,15 +2172,14 @@ func _level_up(asked: bool) -> void:
 		levels += int(m.level)
 	var points := _points()
 	var seen := int(RunState.get_meta(&"levels_seen", levels if not asked else 0))
-	var first_look := not RunState.has_meta(&"levels_seen")   # a new run opens on its first skill picks
-	if first_look:
+	if not asked and not RunState.has_meta(&"levels_seen"):   # a run's start asks nothing (owner, 2026-11-27): LVL holds the picks
 		RunState.set_meta(&"levels_seen", levels)
-		seen = levels
+		return
 	if points == 0:
 		if asked:
 			hud.say("No points to spend.")
 		return
-	if not asked and levels <= seen and not first_look:
+	if not asked and levels <= seen:
 		return
 	if not asked and DisplayServer.get_name() == "headless" and OS.get_environment("EXPLORE_AUTOCARD") == "":
 		return   # debug runs with nobody to click
@@ -2548,9 +2742,35 @@ func _free_gradually(room: RoomView) -> void:
 			if n % 20 == 0:
 				await get_tree().process_frame
 
+## Anyone not on the path yet (a follower that could not keep up) joins it behind the leader: left on the old room's cells
+## they would stand off the new map, and no later exit could gather them.
+func _pull_stragglers() -> void:
+	var on: Array = (_cross["cells"] as Array) + (_cross["entrance"] as Array)
+	var lead := units[trail.leader]
+	var taken := {}
+	for u in units:
+		taken[u.cell] = true
+	for i in units.size():
+		var u := units[i]
+		if on.has(u.cell):
+			continue
+		var best := lead.cell
+		var near := 1 << 16
+		for c: Vector2i in on:
+			if grid.is_walkable(c) and not taken.has(c) and Grid.distance(c, lead.cell) < near:
+				best = c
+				near = Grid.distance(c, lead.cell)
+		orders.erase(i)
+		taken[best] = true
+		u.cell = best
+		u.height = grid.height_at(best)
+		stage.move_unit(u)
+
+
 ## The leader stepped onto the next room's entrance: in one frame the world shifts so the new room sits at the origin, the party
 ## keeps where it stands (in the new room's cells), and the location is entered as after a jump.
 func _arrive() -> void:
+	_pull_stragglers()
 	var off: Vector2i = _cross["offset"]
 	var dy: int = _cross["dy"]
 	var room: RoomView = _cross["room"]

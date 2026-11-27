@@ -23,6 +23,7 @@ const SLIDE_TIME := 0.2
 var _last_sig: Array = []
 
 ## Exploring: the party, numbered as its keys, with an arrow on the selected member.
+## Exploring: 3 and 4 are Dash and Jump, so the third and fourth member show no number (click them, or Tab).
 func show_party(units: Array, selected: int) -> void:
 	_last_sig = []
 	for child in _chips.get_children():
@@ -32,7 +33,8 @@ func show_party(units: Array, selected: int) -> void:
 	for i in units.size():
 		var chip := CHIP_SCENE.instantiate() as TurnChip
 		_chips.add_child(chip)
-		chip.set_entry(units[i] as Unit, "\u25bc%d" % (i + 1) if i == selected else str(i + 1))
+		var key := "" if i == 2 or i == 3 else str(i + 1)
+		chip.set_entry(units[i] as Unit, "\u25bc" + key if i == selected else key)
 		chip.mouse_filter = Control.MOUSE_FILTER_STOP
 		chip.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:

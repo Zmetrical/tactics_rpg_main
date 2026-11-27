@@ -98,6 +98,10 @@ func paint(stage: Stage3D, grid, region: StringName, road_cells: Array, seed_val
 	var side := StandardMaterial3D.new()
 	side.albedo_color = _wash_side(look["side"]) if Stage3D.WATERCOLOR else look["side"]
 	side.roughness = 1.0
+	if Stage3D.WATERCOLOR:   # the same shade facing any way (kit_ground.gd does this for the pack's cliffs)
+		side.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		side.albedo_color = side.albedo_color * KitGround.SIDE_LIGHT
+		side.albedo_color.a = 1.0
 	var lib: MeshLibrary = stage.terrain.mesh_library
 	for id in lib.get_item_list():
 		var mesh: Mesh = lib.get_item_mesh(id)
@@ -126,8 +130,9 @@ func dither_props_spread(root: Node3D, grid, map_size: Vector2i, per_frame: int)
 	var done := 0
 	for n in root.find_children("*", "Node3D", true, false):
 		if n is SyntyProp:
-			for mi in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
-				_stamp_base(n as Node3D, mi as MeshInstance3D, grid, mask, map_size)
+			for mi: MeshInstance3D in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
+				if mi.layers != Stage3D.MASK_LAYER_BIT and _drawn(mi, n):   # not the ink pass's copies, nor a hidden model
+					_stamp_base(n as Node3D, mi as MeshInstance3D, grid, mask, map_size)
 			done += 1
 			if per_frame > 0 and done % per_frame == 0:
 				await get_tree().process_frame
@@ -136,6 +141,16 @@ func dither_props_spread(root: Node3D, grid, map_size: Vector2i, per_frame: int)
 	var img := Image.create_from_data(map_size.x * PROP_MASK_PX, map_size.y * PROP_MASK_PX, false, Image.FORMAT_R8, mask)
 	_wash.set_shader_parameter("prop_mask", ImageTexture.create_from_image(img))
 	_wash.set_shader_parameter("prop_mask_tiles", Vector2(map_size))
+
+
+## Shown, up to its prop (a room built ahead is hidden as a whole, so is_visible_in_tree would say no to all of it).
+static func _drawn(mi: Node3D, prop: Node) -> bool:
+	var at: Node = mi
+	while at != null and at != prop:
+		if at is Node3D and not (at as Node3D).visible:
+			return false
+		at = at.get_parent()
+	return true
 
 
 ## One mesh's outline on the ground into the mask.

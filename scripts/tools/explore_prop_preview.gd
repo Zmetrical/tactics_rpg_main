@@ -4,7 +4,8 @@ extends Node3D
 ## Same layout as the scene preview (explore_scene_preview.gd): a tab per kind of prop and, inside a tab, an accordion per group.
 ##  - Scenery: one Synty model per scene (synty_prop.gd with `model`);
 ##  - Kits: assemblies of several models (synty_prop.gd with `pieces`: castle walls, gates, keeps);
-##  - Interactables: interactable.gd (chest, gate, trader...).
+##  - Interactables: interactable.gd (chest, gate, trader...);
+##  - Map kit: the redesigned maps' structures (art/kit/props/map/*.gltf), not yet props of any scene; no footprint tint.
 ## The props stand on a flat lawn of the game's stage (same light and look), with their footprint cells tinted by kind
 ## (red = SOLID, amber = SEMI, none = DECOR). F hides the tint. K (or Kit) shows the art migration test kit where a family has one
 ## (scripts/tools/kit_props.gd); `EXPLORE_PROP_KIT=1` starts with it on.
@@ -20,7 +21,18 @@ const TAB_COLUMNS := 3
 const MARGIN := 3          # lawn tiles around the props
 const MIN_LAWN := 9
 const FAMILY_GAP := 2      # tiles between two props of a family
-const TABS: Array[String] = ["Scenery", "Kits", "Interactables"]
+const TABS: Array[String] = ["Scenery", "Kits", "Interactables", "Map kit"]
+const SyntyProp = preload("res://scripts/explore/synty_prop.gd")
+const MAP_ROOT := "res://art/kit/props/map"
+## Map kit groups, one button each: the first group with a word found in the piece's name wins.
+const MAP_GROUPS: Array = [
+	["bridges", ["plank_bridge", "bridge"]],
+	["mountains", ["cliff", "cave", "rock_arch", "boulder", "cypress"]],
+	["water", ["waterfall", "stepping", "reeds", "bank"]],
+	["village & timber", ["gatehouse", "house", "stilt", "fence"]],
+	["towers", ["tower"]],
+	["ruins & castle", [""]],
+]
 const KIND_NAMES: Array[String] = ["SOLID", "SEMI", "DECOR"]
 const KIND_TINT: Array[Color] = [Color(0.9, 0.25, 0.2, 0.45), Color(0.95, 0.7, 0.2, 0.45), Color(0, 0, 0, 0)]
 const TINT_LIFT := 0.04
@@ -87,6 +99,7 @@ func _ready() -> void:
 	search.text_submitted.connect(_on_search_submitted)
 	search.gui_input.connect(_on_search_input)
 	_scan()
+	_scan_map_kit()
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["label"]) < String(b["label"]))
 	_group_families()
 	for f in families.size():
@@ -169,6 +182,30 @@ func _scan() -> void:
 		entries.append({"path": path, "label": label, "family": family, "kind": kind, "cells": cells,
 				"height": _field(text, "height", "-"), "model": model.get_file(), "tab": tab, "group": group,
 				"words": ("%s %s %s %s %s" % [label, group, tab, KIND_NAMES[clampi(kind, 0, 2)], model.get_file()]).to_lower()})
+
+
+func _scan_map_kit() -> void:
+	for file in ResourceLoader.list_directory(MAP_ROOT):
+		if not file.ends_with(".gltf"):
+			continue
+		var label := file.trim_suffix(".gltf")
+		var group: String = MAP_GROUPS.filter(func(g: Array) -> bool:
+			return (g[1] as Array).any(func(w: String) -> bool: return w.is_empty() or label.contains(w)))[0][0]
+		entries.append({"path": MAP_ROOT.path_join(file), "label": label, "family": group, "kind": 2, "cells": 1,
+				"height": "-", "model": file, "tab": TABS[3], "group": "Map kit", "words": ("%s %s map kit" % [label, group]).to_lower()})
+
+
+## A map kit model drawn as the game draws kit props: merged, crisp texels, and marked for the scenery outline.
+func _map_piece(path: String) -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = KitProps.merged([[path, Transform3D.IDENTITY]])
+	var drawn := Node3D.new()
+	drawn.add_child(mi)
+	var marker := SyntyProp.new()   # borrowed for its ink mark only; never enters the tree
+	marker._model_root = drawn
+	marker._mark_for_ink()
+	marker.free()
+	return drawn
 
 
 ## One family per (tab, family name), its members in name order; families in GROUPS order, then by name, so the list reads the same every run.
@@ -420,13 +457,21 @@ func _build(fam: Dictionary) -> void:
 	var nodes: Array[Node3D] = []
 	var boxes: Array[Rect2i] = []   # footprint bounds per prop, in its own cells
 	for m in members:
+		var is_map: bool = m["tab"] == TABS[3]
 		var packed := load(String(m["path"])) as PackedScene
-		var n := packed.instantiate() as Node3D if packed != null else null
+		var n: Node3D = null
+		if packed != null:
+			n = _map_piece(String(m["path"])) if is_map else packed.instantiate() as Node3D
 		if n == null:
 			info.text = "%s: cannot load" % m["label"]
 			push_error("explore prop preview: cannot load " + String(m["path"]))
 			return
 		nodes.append(n)
+		if is_map:
+			var size3 := (n.get_child(0) as MeshInstance3D).mesh.get_aabb().size
+			var tiles := Vector2i(maxi(ceili(size3.x - 0.1), 1), maxi(ceili(size3.z - 0.1), 1))
+			boxes.append(Rect2i(-(tiles - Vector2i.ONE) / 2, tiles))
+			continue
 		var lo := Vector2i.ZERO
 		var hi := Vector2i.ZERO
 		for c: Vector2i in n.get("footprint"):
@@ -454,6 +499,8 @@ func _build(fam: Dictionary) -> void:
 		var n := nodes[k]
 		var origin := Vector2i(x0 - boxes[k].position.x, z0 - boxes[k].position.y + (row_d - boxes[k].size.y) / 2)
 		n.position = Stage3D.cell_to_world(origin, 0)
+		if members[k]["tab"] == TABS[3]:   # centred models: half a tile over when the width is even
+			n.position += Vector3(0.5 * (1 - boxes[k].size.x % 2), 0, 0.5 * (1 - boxes[k].size.y % 2))
 		stage.add_child(n)
 		if kit_on:
 			KitProps.swap(n)

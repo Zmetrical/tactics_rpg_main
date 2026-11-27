@@ -15,6 +15,7 @@ const Grid = preload("res://scripts/battle/grid.gd")
 const Tune = preload("res://data/run/explore_tuning.gd")
 const Opportunities = preload("res://scripts/battle/opportunities.gd")
 const Loot = preload("res://scripts/run/loot.gd")
+const Item = preload("res://scripts/inventory/item.gd")
 const Classes = preload("res://scripts/progression/classes.gd")
 const UseMarker = preload("res://scripts/explore/use_marker.gd")
 const CARD_SCENE: PackedScene = preload("res://scenes/run/encounter_card.tscn")
@@ -33,7 +34,7 @@ const SCENE_USES := [
 ]
 const USE_LINES := {
 	&"search": "Abandoned load: search it (WIS check) for gold or gear. Once.",
-	&"well": "Well: fills one flask charge. Once.",
+	&"well": "Well: holds one healing potion. Once.",
 	&"warm": "Fire still burning: warms the party, a small heal. Once.",
 	&"rack": "Weapon rack: take what is left (STR or DEX check). Once.",
 }
@@ -169,7 +170,7 @@ func _register(n: Node3D, rec: Dictionary) -> void:
 	rec["node"] = n
 	rec["kind"] = n.get(&"interact_kind")
 	if rec["action"] != &"climb":
-		_add_marker(n, rec, _top_of(n), UseMarker.USABLE)
+		_add_marker(n, rec, _top_of(n))
 	var rules: Dictionary = n.call(&"prop_rules")
 	rec["cells"] = rules["cells"] if not (rules["cells"] as Array).is_empty() else [Vector2i(roundi(n.position.x), roundi(n.position.z))]
 	rec["use"] = n.call(&"use_cells")
@@ -208,9 +209,9 @@ static func _top_of(n: Node3D) -> float:
 	return top
 
 
-func _add_marker(n: Node3D, rec: Dictionary, top: float, color: Color) -> void:
+func _add_marker(n: Node3D, rec: Dictionary, top: float) -> void:
 	var mark := UseMarker.new()
-	mark.setup(color)
+	mark.setup()
 	mark.position.y = top + 0.3
 	n.add_child(mark)
 	rec["marker"] = mark
@@ -239,7 +240,7 @@ func _read_scenery() -> void:
 		var holder := Node3D.new()
 		holder.position = Stage3D.cell_to_world(c, view.grid.height_at(c))
 		view.stage.active_room.dressing_root.add_child(holder)
-		_add_marker(holder, {}, 1.6, UseMarker.FIGHT)   # stays up in a fight: this is where it matters
+		_add_marker(holder, {}, 1.6)   # stays up in a fight: this is where it matters
 		_fight_marker = holder
 
 
@@ -261,7 +262,7 @@ func _place_scene_uses() -> void:
 			holder.position = Stage3D.cell_to_world(at, view.grid.height_at(at))
 			view.stage.active_room.dressing_root.add_child(holder)
 			var entry := {"node": holder, "kind": kind, "action": &"scene_use", "use_kind": kind, "cells": rec["cells"], "use": use, "grid_id": -1}
-			_add_marker(holder, entry, float(row[2]), UseMarker.USABLE)
+			_add_marker(holder, entry, float(row[2]))
 			props.append(entry)
 			break
 
@@ -431,16 +432,11 @@ func _use_scene_prop(rec: Dictionary) -> bool:
 				got = "+%d gold" % gold
 			await director._notice("Abandoned Load", "Under the top layer, something worth carrying.", got)
 		&"well":
-			var flask: Array = RunState.board.flask
-			var low := -1
-			for i in flask.size():
-				if int(flask[i]) < BoardTune.FLASK_CHARGES_PER_UNIT and (low < 0 or int(flask[i]) < int(flask[low])):
-					low = i
-			if low < 0:
-				await director._notice("Well", "Cold and clean. Every flask is already full.", "Nothing spent")
+			var potion: Item = load("res://data/items/healing_draught.tres")
+			if not RunState.give(null, potion.instance()):
+				await director._notice("Well", "A stoppered bottle hangs on the rope, and your packs have no room for it.", "Nothing taken")
 				return false
-			flask[low] = int(flask[low]) + 1
-			await director._notice("Well", "The water is cold and clean. %s fills a flask." % Classes.name_of(RunState.party[low]), "+1 flask charge")
+			await director._notice("Well", "A stoppered bottle hangs on the rope, cold from the water.", "+1 %s" % potion.display_name)
 		&"warm":
 			var healed := 0
 			for m in RunState.field_party():

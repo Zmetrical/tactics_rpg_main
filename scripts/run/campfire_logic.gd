@@ -24,8 +24,3 @@ static func preview(party: Array) -> Array:
 		var after := mini(max_hp, before + ceili(max_hp * RunTuning.CAMPFIRE_HEAL)) if before > 0 else before
 		out.append({"name": m.unit_data.display_name, "before": before, "after": after, "max": max_hp})
 	return out
-
-## Dice board: every party member's flask back to FLASK_CHARGES_PER_UNIT (board = RunState.board, board_state.gd).
-static func refill_flasks(board: Object) -> void:
-	for i in board.flask.size():
-		board.flask[i] = preload("res://data/run/board_tuning.gd").FLASK_CHARGES_PER_UNIT

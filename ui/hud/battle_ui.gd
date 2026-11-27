@@ -14,6 +14,10 @@ signal chip_source(line: String)
 signal action_chosen(action_id: int)
 ## A Battery pip was clicked: pass it (index into the current unit's Battery).
 signal energy_pip_chosen(index: int)
+## Exploring: Dash or Jump was picked on the bar (index into the unit's abilities).
+signal explore_move(action_id: int)
+## Placing units before a fight: the panel's button was pressed.
+signal deploy_confirmed
 ## The target confirmed on the target panel. null = a cast aimed at an empty tile.
 signal target_confirmed(unit: Unit)
 signal end_turn_requested
@@ -167,6 +171,8 @@ var _aim_tier := 1   # the tier it is being aimed at; battle_view tells us throu
 var _camera: Camera3D = null
 var _anchor_provider := Callable()
 var _half_world := 1.0
+var _explore_aim := -1       # the move being aimed while exploring
+var _deploying := false       # the decision panel asks "place your units"
 var _exploring := false      # the same HUD outside a fight: exploration actions on the bar (docs/decisions/exploration/2026-11-02-seamless-explore-readable-props.md)
 var _explore_states := {}
 var _explore_live := false   # false: shown but locked (a card, a title card, Deploy)
@@ -597,7 +603,30 @@ func show_exploring(unit: Unit, states: Dictionary, live: bool) -> void:
 	_apply()
 
 ## A fight takes the HUD over: the next set_context() starts from a clean slate.
+func set_explore_aim(action_id: int) -> void:
+	_explore_aim = action_id
+	_apply()
+
+## Placing units before a fight, on the decision panel, with `unit` the one a blue tile would take. The bar steps back, as it
+## does for an attack's confirm.
+func show_deploy(unit: Unit) -> void:
+	_deploying = true
+	_decision.open_notice(UnitView.build(unit), "PLACE YOUR UNITS", "Click a unit, then a blue tile.", "START FIGHT  ENTER")
+	_apply()
+
+func hide_deploy() -> void:
+	if not _deploying:
+		return
+	_deploying = false
+	_decision.close()
+	_apply()
+
+func is_deploying() -> bool:
+	return _deploying
+
 func end_exploring() -> void:
+	hide_deploy()
+	_explore_aim = -1
 	_exploring = false
 	_explore_states = {}
 	_active = null
@@ -673,6 +702,9 @@ func show_reaction(fc: Dictionary, heading: String, answer: Callable) -> void:
 	_apply()
 
 func _on_decision_chosen(i: int) -> void:
+	if _deploying:
+		deploy_confirmed.emit()
+		return
 	if _reaction_answer.is_valid():
 		var answer := _reaction_answer
 		_reaction_answer = Callable()
@@ -819,7 +851,7 @@ func _apply() -> void:
 	if not is_node_ready():
 		return
 	var face := _face_state()
-	var deciding: bool = _decision != null and _decision.is_open() and (_aim_previewing or _reaction_answer.is_valid() or _result_mode or not _attack_preview.is_empty() or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK))
+	var deciding: bool = _decision != null and _decision.is_open() and (_deploying or _aim_previewing or _reaction_answer.is_valid() or _result_mode or not _attack_preview.is_empty() or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK))
 	_fade_bar(deciding)
 	if _active_panel != null:
 		_active_panel.set_card_cost_pending(deciding)   # what this attack spends, on the attacker's own card
@@ -851,14 +883,14 @@ func _apply() -> void:
 		# An enemy's turn keeps your last unit's bar, greyed: the bottom of the screen stays yours.
 		if _active.side == Unit.Side.PLAYER or _exploring:
 			_bar_unit = _active
-		var data := UnitView.hotbar(_bar_unit if _bar_unit != null else _active, _can_act and _bar_unit == _active)
+		var data := UnitView.hotbar(_bar_unit if _bar_unit != null else _active, _can_act and _bar_unit == _active, _exploring)
 		if _exploring:
 			data["ap"] = data["max_ap"]
 		_bar.set_exploring(_exploring, _explore_states)
 		_bar.show_data(data)
 		_bar.set_mode(mode, _can_end)
 		var aiming := face == State.TARGET_SELECT or (face == State.CONFIRM and confirm_kind == Confirm.ATTACK)
-		_bar.set_aiming(_aim_id if aiming else -1, _aim_tier)
+		_bar.set_aiming(_explore_aim if _exploring else (_aim_id if aiming else -1), _aim_tier)
 		_bar.show_end_confirm(face == State.CONFIRM and confirm_kind == Confirm.END_TURN)
 	if face != State.CONFIRM or confirm_kind != Confirm.ATTACK:
 		if _target_panel.is_open() and state != State.LOG_PLAYING and state != State.EXECUTING:
@@ -899,6 +931,8 @@ func _aimed_ability() -> Ability:
 ## Tier 2, three times for Tier 3).
 func _on_action_picked(action_id: int) -> void:
 	if _exploring:
+		if _explore_live:
+			explore_move.emit(action_id)
 		return
 	if state != State.ROOT_MENU and state != State.TARGET_SELECT:
 		return

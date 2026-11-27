@@ -415,8 +415,6 @@ func _on_campfire(action: StringName, _data: Variant) -> void:
 	match action:
 		&"rest":
 			var rows := CampfireLogic.rest(RunState.party)
-			if RunState.board != null:
-				CampfireLogic.refill_flasks(RunState.board)   # resting refills every flask (overworld-board-design-v5.md 11.1)
 			view.sync_hp()
 			_page.show_rested(rows)
 			_refresh_profile()

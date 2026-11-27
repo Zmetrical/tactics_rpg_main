@@ -19,6 +19,10 @@ uniform float unit_px = 3.0;
 uniform vec4 tile_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 unit_ink : source_color = vec4(0.271, 0.231, 0.184, 1.0);   // the preview's backdrop brown
 uniform vec4 prop_ink : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// A prop's line goes round its silhouette only (owner, 2026-11-27: a line at every block step made a forest a web of white):
+// where it meets what is not a prop, or stands this far (world units) in front of another prop. False = every depth step.
+uniform bool prop_silhouette = true;
+uniform float prop_gap = 0.6;
 // No lines on a ground effect (owner): where `effect_map` marks the cell, whatever stands above the cell's ground takes none,
 // and the ground keeps only its edges. One texel a cell: red = an effect, green = the height level.
 uniform bool use_effect_map = false;
@@ -122,6 +126,12 @@ void fragment() {
 		} else if (unit || prop) {
 			ALBEDO = unit ? unit_ink.rgb : prop_ink.rgb;
 			ALPHA = float(jump);   // the whole rim, whatever the colours behind it; no creases, which would fill a small figure with ink
+			if (prop && jump && prop_silhouette && far_n - c <= prop_gap) {
+				// Any neighbour that is not a prop: the mask is half size, so the one deepest neighbour alone can miss the edge.
+				float inside = min(min(textureLod(unit_mask, uv - vec2(px.x, 0.0), 0.0).g, textureLod(unit_mask, uv + vec2(px.x, 0.0), 0.0).g),
+						min(textureLod(unit_mask, uv - vec2(0.0, px.y), 0.0).g, textureLod(unit_mask, uv + vec2(0.0, px.y), 0.0).g));
+				ALPHA = float(inside < 0.5);
+			}
 		} else {
 			vec3 world = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 			ivec2 at = ivec2(floor(world.xz + 0.5));

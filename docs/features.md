@@ -102,10 +102,9 @@ Source: `scripts/battle/battlefield.gd`. Surfaces affect every side. Fire spread
 | Skills | Pick 1 of up to 3 at each level, and one to start. Memory slots decide what a unit carries. Details: `docs/combat/skills.md` | `scripts/skills/skill_catalog.gd`, `party_unit.gd` |
 | Recruits | 2 offers at hubs and shops, 40 + 15 x level gold. Named people with one personal skill. No portraits, no bonds | `data/run/recruits.gd`, `recruit_logic.gd` |
 | Field and bench | Party cap 5, 4 in the field. The bench waits at the campfire last rested, or the hub, and gets half EXP | `RunState`, `explore_view.gd` |
-| Permanent death | At 0 HP a player unit goes Down and counts down 3 of its turns. A rescue costs 2 AP and the rescuer's flask charge, and restores 25% HP. At 0 it becomes a crystal that holds its gear; rivals can take it | `scripts/progression/crystals.gd` |
+| Permanent death | At 0 HP a player unit goes Down and counts down 3 of its turns. A rescue costs 2 AP and one of the rescuer's healing potions, and restores 25% HP. At 0 it becomes a crystal that holds its gear; rivals can take it | `scripts/progression/crystals.gd` |
 | Party wipe | The fallen and their gear are lost, and the bench takes over at its campfire. With nobody on the bench, the run ends | `explore_view.gd` |
-| Flask | 1 charge per unit, heals 50%, refilled by resting (H) | `data/run/board_tuning.gd` |
-| Campfire | Rest heals 40% of max HP once per visit and refills flasks. Combining from parts in hand, and the stash | `scripts/run/campfire_screen.gd` |
+| Campfire | Rest heals 40% of max HP once per visit. Combining from parts in hand, and the stash | `scripts/run/campfire_screen.gd` |
 
 ## Loot and gear
 
@@ -166,7 +165,6 @@ Items are fixed: there is no rarity, no affixes and no rolled names. Slots, stas
 | 1, 2, 3 | | Spell tier while a tiered spell is aimed (before they are weapon keys) |
 | F | Use the prop beside the selected member | |
 | G | Regroup | |
-| H | Drink a flask | |
 | L | Level-up cards | Tile or unit lock on a charged skill |
 | K | | Overwound Spring: wind up a charged skill (also the WIND button) |
 | M | Overview map | |

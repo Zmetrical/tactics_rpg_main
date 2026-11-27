@@ -23,7 +23,6 @@ const SkillCatalog = preload("res://scripts/skills/skill_catalog.gd")
 const Unit = preload("res://scripts/battle/unit.gd")
 
 var FIGHTS := 30
-const FLASKS := 2   # rescue charges per unit
 const TURN_LIMIT := 150  # counts as a loss; also keeps the synchronous turn chain inside the call stack limit
 const LEVELS: Array[int] = [4, 7]
 ## From this level a case's party wears castle gear.
@@ -202,15 +201,6 @@ func _fight(type: int, depth: int, level: int, fight_seed: int) -> Dictionary:
 		units.append(e)
 
 	var battle := Battle.new(_flat_grid(), units, rng)
-	var charges := {}
-	for u in party:
-		charges[u] = FLASKS
-	battle.rescue_flask = func(u: Unit, spend: bool) -> bool:
-		if int(charges.get(u, 0)) <= 0:
-			return false
-		if spend:
-			charges[u] -= 1
-		return true
 	battle.oa_decider = func(_reactor: Unit, _mover: Unit) -> bool: return true
 	battle.reaction_decider = func(_reactor: Unit, _victim: Unit) -> bool: return true
 	battle.reaction_started.connect(func(u: Unit) -> void: _reactions[u.side] += 1)

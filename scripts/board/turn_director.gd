@@ -463,7 +463,7 @@ func _enter_safe(id: int) -> bool:
 	var type := g.type_of(id)
 	var opts: Array = []
 	if id == HUB or type == RunMap.NodeType.CAMPFIRE:
-		opts.append({"id": &"rest", "label": "Rest (refill flasks)"})
+		opts.append({"id": &"rest", "label": "Rest"})
 	if id == HUB or type == RunMap.NodeType.SHOP:
 		opts.append({"id": &"shop", "label": "Shop"})
 		opts.append({"id": &"recruit", "label": "Recruit (%d/%d)" % [RunState.party.size(), ProgCfg.PARTY_CAP], "disabled": RunState.party.size() >= ProgCfg.PARTY_CAP})
@@ -1076,7 +1076,7 @@ func _safe_text(id: int) -> String:
 		return "The camp where it began. A fire, a trader, and a gatekeeper who watches the skip road (closed for now)."
 	match g.type_of(id):
 		RunMap.NodeType.CAMPFIRE:
-			return "A bonfire burns low. Resting here heals the party and refills every flask, but ends your move."
+			return "A bonfire burns low. Resting here heals the party, but ends your move."
 		RunMap.NodeType.SHOP:
 			return "A village market. Traders sell gear and the odd lucky die."
 	return ""

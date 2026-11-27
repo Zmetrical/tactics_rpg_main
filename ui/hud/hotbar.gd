@@ -338,6 +338,7 @@ func set_mode(p_mode: Mode, can_end_turn: bool) -> void:
 	_end_btn.disabled = not (mode == Mode.READY and can_end_turn)
 	_esc_btn.disabled = mode == Mode.LOCKED
 	_bag_btn.disabled = mode != Mode.READY
+	_skills_btn.disabled = mode != Mode.READY   # it opens the bag's window
 	for key: String in _side_btns:
 		(_side_btns[key] as Button).disabled = mode != Mode.READY or not bool(_side_state.get(key, {}).get("enabled", false))
 	_apply_lock()
@@ -498,7 +499,7 @@ func _build_side_panel() -> PanelContainer:
 	_esc_btn.pressed.connect(func() -> void: back_pressed.emit())
 	_bag_btn = _small_button("BAG", "Gear and skills (B)")
 	_bag_btn.pressed.connect(func() -> void: inventory_pressed.emit())
-	# Memory, one click away (owner, 2026-11-17; docs/ui/hud_style_rules.md 5): SKILLS where HEAL was. The flask is H, and its
+	# Memory, one click away (owner, 2026-11-17; docs/ui/hud_style_rules.md 5): SKILLS where HEAL was. The flask has no key, and its
 	# item cell in the gear panel.
 	_skills_btn = _small_button("SKL", "Skills: memory and learned skills, what this unit carries into fights")   # 3 letters, like its row
 	_skills_btn.pressed.connect(func() -> void: skills_pressed.emit())

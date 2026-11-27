@@ -38,6 +38,19 @@ func _ready() -> void:
 
 
 static var _mark: StandardMaterial3D
+static var _cut_marks := {}   # texture -> the mask material cut out as the model is
+const CUT_MARK := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D cut : filter_nearest, repeat_enable, hint_default_white;
+void fragment() {
+	if (texture(cut, UV).a < 0.5) {
+		discard;
+	}
+	ALBEDO = vec3(0.0, 1.0, 0.0);
+}
+"""
+static var _cut_shader: Shader
 
 ## A green copy of every mesh drawn, on the mask layer: the ink pass outlines scenery in its own width (stage_3d.gd).
 func _mark_for_ink() -> void:
@@ -53,16 +66,45 @@ func _mark_for_ink() -> void:
 			continue
 		var copy := MeshInstance3D.new()
 		copy.mesh = mi.mesh
-		copy.material_override = _mark
+		_paint_mark(copy, mi)
 		copy.layers = MASK_LAYER
 		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_child(copy)
+
+
+## A flat card (leaves, grass) is a quad with holes: its mask has the same holes, or the ink pass sees a solid square and
+## the silhouette lines (gbc_ink.gdshader prop_silhouette) have nothing to run round.
+static func _paint_mark(copy: MeshInstance3D, mi: MeshInstance3D) -> void:
+	var cuts: Array[Texture2D] = []
+	for i in mi.mesh.get_surface_count():
+		var m := mi.get_active_material(i) as BaseMaterial3D
+		cuts.append(m.albedo_texture if m != null and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else null)
+	if cuts.all(func(t: Texture2D) -> bool: return t == null):
+		copy.material_override = _mark
+		return
+	if _cut_shader == null:
+		_cut_shader = Shader.new()
+		_cut_shader.code = CUT_MARK
+	for i in cuts.size():
+		if not _cut_marks.has(cuts[i]):
+			var mat := ShaderMaterial.new()
+			mat.shader = _cut_shader
+			if cuts[i] != null:
+				mat.set_shader_parameter("cut", cuts[i])
+			_cut_marks[cuts[i]] = mat
+		copy.set_surface_override_material(i, _cut_marks[cuts[i]])
 
 
 func _build() -> void:
 	if _model_root != null:
 		_model_root.queue_free()
 		_model_root = null
+	# A prop the kit draws never builds its Synty model: it was loaded, textured and then hidden, a large part of a room's load.
+	if KitProps.enabled and not Engine.is_editor_hint() and not KitProps.parts_for(self).is_empty():
+		_model_root = Node3D.new()
+		_model_root.name = "Model"
+		add_child(_model_root)
+		return
 	if not pieces.is_empty():
 		_build_pieces()
 		return

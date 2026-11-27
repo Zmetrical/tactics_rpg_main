@@ -25,6 +25,7 @@ const KIT_PROPS := {
 	"SM_Prop_Ruins_04": "res://art/kit/props/old_ruin/old_ruin.gltf",
 }
 const AUTO_DIR := "res://art/kit/props/auto/"
+const MAP_DIR := "res://art/kit/props/map/"
 const ROAD_BRIDGE := "res://art/kit/props/road_bridge/road_bridge.gltf"   # the road bridge assembly only
 const PIECE_SCALE := 0.6   # the piece_scale the assembly pieces were measured and built at
 
@@ -36,12 +37,35 @@ static var enabled := true
 
 ## The kit model that replaces a Synty model file, or "".
 static func kit_for(model_path: String) -> String:
+	if model_path.begins_with(MAP_DIR):
+		return model_path   # the redesigned maps' structures are kit models already
 	var file := model_path.get_file()
 	for key: String in KIT_PROPS:
 		if file.begins_with(key):
 			return KIT_PROPS[key]
 	var auto := AUTO_DIR + file.get_basename() + ".gltf"
 	return auto if ResourceLoader.exists(auto) else ""
+
+
+## The kit parts ([kit path, transform in prop space]) that draw `prop`, or [] when any model of it has none.
+static func parts_for(prop: Node) -> Array:
+	var model := String(prop.get("model"))
+	var pieces: Array = prop.get("pieces")
+	var parts: Array = []
+	if not pieces.is_empty():
+		var k: float = prop.get("piece_scale")
+		var bridge: bool = pieces.size() == 1 and String(pieces[0][0]).get_file().begins_with("SM_Prop_Bridge_")
+		if bridge:
+			parts.append([ROAD_BRIDGE, Transform3D.IDENTITY])
+		else:
+			for row: Array in pieces:
+				var basis := Basis(Vector3.UP, deg_to_rad(float(row[6]))).scaled(Vector3.ONE * (k / PIECE_SCALE))
+				parts.append([kit_for(String(row[0])), Transform3D(basis, Vector3(float(row[3]), float(row[4]), float(row[5])) * k)])
+	elif not model.is_empty():
+		parts.append([kit_for(model), Transform3D.IDENTITY])
+	if parts.any(func(p: Array) -> bool: return String(p[0]).is_empty()):
+		return []
+	return parts
 
 
 ## Every prop under `root` (or `root` itself) shows its kit model in place of its Synty one: same tile, turn and blocking (the
@@ -58,21 +82,8 @@ static func swap(root: Node) -> int:
 		var drawn = prop.get("_model_root")
 		if not (drawn is Node3D) or (drawn as Node3D).has_node("Kit"):
 			continue
-		var model := String(prop.get("model"))
-		var pieces: Array = prop.get("pieces")
-		var parts: Array = []   # [kit path, transform in prop space]
-		if not pieces.is_empty():
-			var k: float = prop.get("piece_scale")
-			var bridge: bool = pieces.size() == 1 and String(pieces[0][0]).get_file().begins_with("SM_Prop_Bridge_")
-			if bridge:
-				parts.append([ROAD_BRIDGE, Transform3D.IDENTITY])
-			else:
-				for row: Array in pieces:
-					var basis := Basis(Vector3.UP, deg_to_rad(float(row[6]))).scaled(Vector3.ONE * (k / PIECE_SCALE))
-					parts.append([kit_for(String(row[0])), Transform3D(basis, Vector3(float(row[3]), float(row[4]), float(row[5])) * k)])
-		elif not model.is_empty():
-			parts.append([kit_for(model), Transform3D.IDENTITY])
-		if parts.is_empty() or parts.any(func(p: Array) -> bool: return String(p[0]).is_empty()):
+		var parts := parts_for(prop)
+		if parts.is_empty():
 			continue
 		var host := drawn as Node3D
 		for child in host.get_children():

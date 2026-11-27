@@ -46,6 +46,9 @@ uniform float detail_mean = 0.5;
 uniform bool side_own_atlas = false;
 uniform sampler2D side_atlas : source_color, filter_nearest, repeat_disable;
 uniform float side_mean = 0.5;
+// Above 0, the side faces ignore the sun and ambient and show their pattern at this brightness, the same facing any way
+// (owner, 2026-11-27: a low sun washed one side of the map almost white). 0 = lit like any surface.
+uniform float side_light = 0.0;
 
 varying vec3 v_pos;
 varying flat vec2 v_cell;
@@ -161,4 +164,8 @@ void fragment() {
 	}
 	ALBEDO = c * tint;
 	ROUGHNESS = 1.0;
+	if (side_light > 0.0 && face >= 1 && face <= 4) {
+		EMISSION = ALBEDO * side_light;
+		ALBEDO = vec3(0.0);
+	}
 }

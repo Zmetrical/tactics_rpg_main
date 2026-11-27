@@ -8,6 +8,7 @@ const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const TerrainTiles = preload("res://scripts/battle/terrain_tiles.gd")
 
 const PICKS := "res://data/run/tile_picks.cfg"   # not a resource: an export must include *.cfg
+const SIDE_LIGHT := 0.6   # the cliff sides, whatever the sun
 static var _means := {}   # "sheet|rect" -> mean linear luminance, measured once
 
 
@@ -25,6 +26,7 @@ static func apply(stage: Stage3D, grid, wash: ShaderMaterial, road_cells: Array,
 		mat.set_shader_parameter("detail_color", old.albedo_color if old != null else Color(0.5, 0.45, 0.4))
 		mat.set_shader_parameter("detail_mean", _mean(sheet, TerrainTiles.TILES[id]["side"]))
 		mat.set_shader_parameter("tint", Color.WHITE)
+		mat.set_shader_parameter("side_light", SIDE_LIGHT)
 	stage.terrain.mesh_library = kit
 	var grass: Rect2i = TerrainTiles.TILES[0]["top"]
 	var road: Rect2i = TerrainTiles.TILES[2]["top"]

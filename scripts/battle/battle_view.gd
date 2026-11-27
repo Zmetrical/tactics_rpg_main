@@ -1705,20 +1705,14 @@ func _on_unit_joined(u: Unit) -> void:
 	_face_opponents(joined)
 	_queue_refresh()
 
-## What an enemy can reach, never what it will do (no intent display): the hovered enemy's move and attack tiles; holding V, every enemy's attack tiles.
+## Holding V, every enemy's attack tiles: what it can reach, never what it will do (no intent display). Hovering one tints
+## nothing (owner, 2026-11-27): its profile says Range and Move.
 func _threat_tint(colors: Dictionary) -> void:
 	if _danger_held:
 		for u: Unit in battle.units:
 			if u.is_alive() and u.side != Unit.Side.PLAYER:
 				for c: Vector2i in AiBrain.threat_cells(grid, u, battle.occupied(u))["attack"]:
 					colors[c] = HL_RANGE
-	var hovered := _unit_at(hover_cell)
-	if hovered != null and hovered.side != Unit.Side.PLAYER and battle.state != Battle.State.TARGETING:   # aiming shows the weapon's shape alone
-		var threat := AiBrain.threat_cells(grid, hovered, battle.occupied(hovered))
-		for c: Vector2i in threat["attack"]:
-			colors[c] = HL_RANGE
-		for c: Vector2i in threat["move"]:
-			colors[c] = HL_REACH
 
 ## Spell aiming colours: the range diamond while picking a unit / tile, then the spell's own preview
 ## (deep red full strength, cyan reduced, yellow path) and the tiles already drawn.

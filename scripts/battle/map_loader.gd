@@ -2,8 +2,11 @@ extends RefCounted
 ## Loads a predefined map scene and converts it to a MapResult. No rendering; runs headless.
 ##
 ## Map scenes live at res://scenes/maps/<biome>/<size>/<name>.tscn and contain:
-##   Tiles         GridMap  cell (x, 0, z) -> Vector2i(x, z). Item 0-3 = tile of that height, 4 = wall.
-##                          An absent cell is a hole. Cell centering is off, so tiles sit on integers.
+##   Tiles         GridMap  cell (x, 0, z) -> Vector2i(x, z). Item 0-3 = tile of that height, 4 = wall,
+##                          5-7 = heights 4-6. An absent cell is a hole. Cell centering is off, so tiles sit on integers.
+##                          Layer y = 1 holds deck cells over the ground tile, with the same height items.
+##   Ladders       Node3D   optional: one child each, metadata `from` / `to` (Vector2i; a deck cell is (x + 1000, z)).
+##   root metadata `bare`   optional PackedVector2Array: tiles whose block is not drawn (a structure's model stands there).
 ##   PlayerStarts  Node3D   Marker3D children; x / z give the cell.
 ##   EnemyStarts   Node3D   Marker3D children; x / z give the cell.
 ##
@@ -11,9 +14,11 @@ extends RefCounted
 ## enemy markers are used. Enemy TYPES are never random: the biome's ordered roster decides.
 
 const BiomeData = preload("res://scripts/battle/biome_data.gd")
+const Grid = preload("res://scripts/battle/grid.gd")
 
 const MAPS_ROOT := "res://scenes/maps"
 const WALL_ITEM := 4
+const MAX_ITEM := 7
 
 class MapResult:
 	var valid := false
@@ -21,6 +26,9 @@ class MapResult:
 	var height := 0
 	## Legend: '0'-'3' height, '#' wall, '.' hole, 'P' / 'E' start tiles.
 	var rows: Array[String] = []
+	var decks: Dictionary = {}   # ground cell -> height of the deck over it
+	var ladders: Array = []      # [from, to]
+	var bare: Dictionary = {}    # cells whose block is not drawn
 	var player_cells: Array[Vector2i] = []
 	## Row-major (y, then x): the same order battle_view scans 'E' tiles.
 	var enemy_cells: Array[Vector2i] = []
@@ -89,19 +97,27 @@ static func build(path: String, biome: BiomeData, rng: RandomNumberGenerator, pl
 	for c: Vector3i in tiles.get_used_cells():
 		var cell := Vector2i(c.x, c.z)
 		var item := tiles.get_cell_item(c)
-		if c.y != 0 or c.x < 0 or c.z < 0 or item < 0 or item > WALL_ITEM:
+		if c.y < 0 or c.y > 1 or c.x < 0 or c.z < 0 or item < 0 or item > MAX_ITEM or (c.y == 1 and item == WALL_ITEM):
 			push_error("map_loader: %s has a bad tile at %s (item %d)" % [path, str(c), item])
 			root.free()
 			return r
-		if item == WALL_ITEM:
+		if c.y == 1:
+			r.decks[cell] = item_height(item)
+		elif item == WALL_ITEM:
 			walls[cell] = true
 		else:
-			heights[cell] = item
+			heights[cell] = item_height(item)
 		width = maxi(width, c.x + 1)
 		height = maxi(height, c.z + 1)
 
 	var p_cells := _marker_cells(p_group)
 	var e_cells := _marker_cells(e_group)
+	var ladder_root := root.get_node_or_null("Ladders")
+	if ladder_root != null:
+		for n in ladder_root.get_children():
+			r.ladders.append([n.get_meta("from"), n.get_meta("to")])
+	for p: Vector2 in root.get_meta("bare", PackedVector2Array()):
+		r.bare[Vector2i(p)] = true
 	var props := _collect_props(root)
 	var grid_props := _collect_grid_props(root)
 	root.free()
@@ -162,6 +178,10 @@ static func build(path: String, biome: BiomeData, rng: RandomNumberGenerator, pl
 	r.rows = _rows(width, height, heights, walls, r)
 	r.valid = true
 	return r
+
+## GridMap item <-> height level: item 4 is the wall, so the levels above 3 sit one item up.
+static func item_height(item: int) -> int:
+	return item if item < WALL_ITEM else item - 1
 
 ## Instanced scenes (e.g. an imported .fbx) directly under the map root -> prop records, so the stage
 ## can re-create them. The map scene itself is freed after loading and never shown.
@@ -241,3 +261,30 @@ static func _rows(width: int, height: int, heights: Dictionary, walls: Dictionar
 				line += str(int(heights[cell]))
 		rows.append(line)
 	return rows
+
+## The battle grid of a loaded map: {"grid": Grid, "starts": {"P": cells, "E": cells}}. Headless-safe.
+static func grid_of(generated: MapResult, wall_level: int) -> Dictionary:
+	var map_grid := Grid.new()
+	var starts := {"P": [] as Array[Vector2i], "E": [] as Array[Vector2i]}
+	for y in generated.rows.size():
+		var row: String = generated.rows[y]
+		for x in row.length():
+			var ch: String = row[x]
+			var cell := Vector2i(x, y)
+			if ch == ".":
+				continue
+			elif ch == "#":
+				map_grid.set_tile(cell, wall_level, true)
+			elif ch == "P" or ch == "E":
+				map_grid.set_tile(cell, int(generated.start_heights.get(cell, 0)))
+				starts[ch].append(cell)
+			else:
+				map_grid.set_tile(cell, int(ch))
+	for cell: Vector2i in generated.decks:
+		map_grid.set_deck(cell, int(generated.decks[cell]))
+	for pair: Array in generated.ladders:
+		map_grid.add_ladder(pair[0], pair[1])
+	for rec: Dictionary in generated.grid_props:
+		map_grid.add_prop(int(rec["id"]), rec["cells"], bool(rec["blocks_movement"]),
+			bool(rec["blocks_projectiles"]), bool(rec["targetable"]))
+	return {"grid": map_grid, "starts": starts}

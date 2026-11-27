@@ -76,7 +76,7 @@ const BASE_DEPTH := STEP     # blocks reach this far below y = 0 so height-0 til
 # --- Terrain -----------------------------------------------------------------
 ## Block ids match GridMap items 0-4 in the map scenes. Which tile draws each one is decided in
 ## terrain_tiles.gd.
-enum Block { H0, H1, H2, H3, WALL }
+enum Block { H0, H1, H2, H3, WALL, H4, H5, H6 }
 
 # --- Units -------------------------------------------------------------------
 ## One sprite pixel = one terrain texel (a 16 px tile is 1 world unit), so characters and ground share
@@ -481,11 +481,7 @@ static func pick_cell(ray_origin: Vector3, ray_dir: Vector3, grid: Grid) -> Vect
 	return best
 
 static func block_level(block: int) -> int:
-	match block:
-		Block.WALL:
-			return WALL_LEVEL
-		_:
-			return block
+	return TerrainTiles.level_of(block, WALL_LEVEL)
 
 # --- Map ---------------------------------------------------------------------
 
@@ -505,7 +501,7 @@ func fill_terrain(grid: Grid) -> void:
 	for cell: Vector2i in grid.heights.keys():
 		var block: int = Block.WALL
 		if not grid.walls.has(cell):
-			block = clampi(grid.height_at(cell), Block.H0, Block.H3)
+			block = TerrainTiles.block_of(grid.height_at(cell))
 		terrain.set_cell_item(Vector3i(cell.x, 0, cell.y), block)
 
 ## The grid the stage reads (heights, the camera's bounds, the unit mask), without moving the camera.
@@ -2446,7 +2442,7 @@ func _build_mask_terrain(grid: Grid) -> void:
 	for cell: Vector2i in grid.heights.keys():
 		var block: int = Block.WALL
 		if not grid.walls.has(cell):
-			block = clampi(grid.height_at(cell), Block.H0, Block.H3)
+			block = TerrainTiles.block_of(grid.height_at(cell))
 		var top := block_level(block) * STEP
 		if not by_block.has(block):
 			by_block[block] = []

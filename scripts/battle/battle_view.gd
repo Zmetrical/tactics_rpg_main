@@ -470,26 +470,7 @@ func _build_grid(generated: MapLoader.MapResult) -> Dictionary:
 ## The Grid of a loaded map (tiles, walls, grid props) and its P / E start cells: {grid, starts: {"P": [...], "E": [...]}}.
 ## Static so the exploration view builds its locations the same way.
 static func grid_from_map(generated: MapLoader.MapResult) -> Dictionary:
-	var map_grid := Grid.new()
-	var starts := {"P": [] as Array[Vector2i], "E": [] as Array[Vector2i]}
-	for y in generated.rows.size():
-		var row: String = generated.rows[y]
-		for x in row.length():
-			var ch: String = row[x]
-			var cell := Vector2i(x, y)
-			if ch == ".":
-				continue
-			elif ch == "#":
-				map_grid.set_tile(cell, Stage3D.WALL_LEVEL, true)
-			elif ch == "P" or ch == "E":
-				map_grid.set_tile(cell, int(generated.start_heights.get(cell, 0)))
-				starts[ch].append(cell)
-			else:
-				map_grid.set_tile(cell, int(ch))
-	for rec: Dictionary in generated.grid_props:
-		map_grid.add_prop(int(rec["id"]), rec["cells"], bool(rec["blocks_movement"]),
-			bool(rec["blocks_projectiles"]), bool(rec["targetable"]))
-	return {"grid": map_grid, "starts": starts}
+	return MapLoader.grid_of(generated, Stage3D.WALL_LEVEL)
 
 ## Screen position -> tile, through the stage's camera. NO_CELL when the ray hits nothing.
 func _mouse_cell() -> Vector2i:

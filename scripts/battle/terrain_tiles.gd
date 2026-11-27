@@ -40,14 +40,24 @@ const TILES: Array[Dictionary] = [
 		"color": Color(0.82, 0.72, 0.52)},   # pale cobble cap on boulders
 	{"name": "wall", "top": Rect2i(5, 7, 4, 1), "side": Rect2i(13, 14, 3, 1), "flip": false,
 		"color": Color(0.50, 0.50, 0.56)},   # cobbled stone cap on a mossy stone wall
+	{"name": "height_4", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.80, 0.72, 0.55)},
+	{"name": "height_5", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.82, 0.74, 0.58)},
+	{"name": "height_6", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
 ]
 
 ## The sheet is much brighter than the flat colours the terrain used to have, and the battle's sun
 ## plus ambient light would blow it out. Multiplied into every tile unless a block sets its own tint.
 const DEFAULT_TINT := Color(0.52, 0.52, 0.52)
 
-## Block id of the wall (the last entry); every earlier id is its own height level.
+## Block id of the wall; ids before it are their own height level, ids after it one more than theirs (heights 4-6).
 const WALL_BLOCK := 4
+
+static func level_of(id: int, wall_level: int) -> int:
+	return wall_level if id == WALL_BLOCK else id if id < WALL_BLOCK else id - 1
+
+static func block_of(height: int) -> int:
+	var h := clampi(height, 0, TILES.size() - 2)
+	return h if h < WALL_BLOCK else h + 1
 
 ## One box per block, from -base_depth up to the block's top. The mesh origin sits at the cell's
 ## x/z centre, so cell (x, z) lands at world (x, z).
@@ -61,7 +71,7 @@ static func build_library(step: float, base_depth: float, wall_level: int, textu
 	var lib := MeshLibrary.new()
 	for id in TILES.size():
 		var def: Dictionary = TILES[id]
-		var level := wall_level if id == WALL_BLOCK else id
+		var level := level_of(id, wall_level)
 		var top := level * step
 		var height := top + base_depth
 		var mesh := BoxMesh.new()

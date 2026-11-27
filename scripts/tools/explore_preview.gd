@@ -33,6 +33,9 @@ func _ready() -> void:
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_info)
 
+	if RunState.has_meta(&"test_scene"):
+		_button(box, "Back to scene preview", _back_to_scenes)
+
 	box.add_child(_title("Rooms"))
 	_button(box, "Walk to next exit", func() -> void: view.walk_to_exit())
 	var jump := HBoxContainer.new()
@@ -87,6 +90,14 @@ func _process(_delta: float) -> void:
 		return
 	_info.text = "Seed %d   location %d\n%s%s" % [RunState.seed, view.loc.id, String(view.loc.scene_path).get_file(),
 			"\nCrossing..." if not view._cross.is_empty() else ""]
+
+## Leaves an explore test: the scene preview opens on the scene that was tried.
+func _back_to_scenes() -> void:
+	RunState.set_meta(&"preview_return", RunState.get_meta(&"test_scene"))
+	RunState.remove_meta(&"test_scene")
+	RunState.remove_meta(&"test_room")
+	RunState.active = false
+	RunFlow.to_scene("res://scenes/run/explore_scene_preview.tscn")
 
 ## A fresh run on the chosen seed, from its hub. Reloads this preview scene (the run state is new).
 func _new_run() -> void:

@@ -20,3 +20,13 @@ The owner's answers, 2026-11-12. Goal: the tools the scene builder (`tools/make_
 - Own stamps are saved under `data/explore/stamps/own/`; the builder's stories under `data/explore/stamps/stories.json` (`ONLY=stamps`). **assumed**
 - Blocking props may not cover a marker cell: MapLoader refuses a start inside a prop. **assumed**
 - Every stroke redraws the whole scene from a working copy (user://scene_editor/), so the look is exact but each stroke costs a redraw. Revisit if strokes feel slow.
+
+## 2026-11-28: tall maps, surface paint, the kit in the palette
+Owner: make scenes easier to edit (editor steps 1 to 3).
+- Heights are levels 0-10 and walls. **Replaces** the 0-3 limit.
+- Surface tool (key 6): grass, dry, stone, or the region default; the ground auto-tiles.
+- Palette lists `kit_*` props for ground-standing kit models; run `python tools/scenes/palette.py` after adding or re-modelling one.
+- Deferred: whole structures as stamps; editing upper floors and ladders.
+- Road is a choice of the Surface tool (key 3), not a tool of its own; saved as before. **Replaces** the Road tool and Surface on key 6.
+- The palette shows a picture of each model and a large one of the model about to be placed.
+- Select, a mode of the Props tool beside Place and Move (owner; not a tool of its own): picks a model by its own shape in the view or from a list of the scene's models, paints it blue, and deletes, turns or moves it. Erase and turn act on visible models before unseen blockers.

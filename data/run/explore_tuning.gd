@@ -57,6 +57,12 @@ const SEARCH_ITEM_CHANCE := 0.3
 const WARM_HEAL := 0.15
 const INTERACT_BOXES := {
 	&"crystal": [[Vector3(0.45, 1.0, 0.45), Vector3(0.0, 0.5, 0.0), Color(0.85, 0.9, 0.92)]],   # a pale stone, about a person high
+	# village doors and people: the building or the sprite is the look, so these draw nothing
+	&"door_tavern": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]], &"door_shop": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]],
+	&"door_smithy": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]],
+	&"seat_up": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]],
+	&"keeper_tavern": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]], &"keeper_shop": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]],
+	&"keeper_smithy": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]], &"seat": [[Vector3.ZERO, Vector3.ZERO, Color.BLACK]],
 }
 ## Kinds that start hidden (a trap plate is found by a passive check, 12.3).
 const INTERACT_HIDDEN: Array[StringName] = [&"plate"]

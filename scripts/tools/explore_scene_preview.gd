@@ -44,6 +44,7 @@ var searching := false
 var stage: Stage3D = null
 var grid = null                       # the Grid of the scene drawn (the scene editor picks cells on it)
 var editor: SceneEditor = null
+var _edit_button: Button
 
 
 ## What the location loader reads from a world location; this one has no links.
@@ -83,22 +84,29 @@ func _ready() -> void:
 	editor.name = "SceneEditor"
 	add_child(editor)
 	editor.setup(self, $UI/Root)
-	var edit := Button.new()
-	edit.text = "Edit (Tab)"
-	edit.custom_minimum_size = Vector2(110, 0)
-	edit.focus_mode = Control.FOCUS_NONE
-	edit.pressed.connect(editor.toggle)
-	$UI/Root/Bar/Row.add_child(edit)
-	$UI/Root/Bar/Row.move_child(edit, 0)
+	_edit_button = Button.new()
+	_edit_button.custom_minimum_size = Vector2(190, 0)
+	_edit_button.focus_mode = Control.FOCUS_NONE
+	_edit_button.pressed.connect(editor.toggle)
+	$UI/Root/Bar/Row.add_child(_edit_button)
+	$UI/Root/Bar/Row.move_child(_edit_button, 0)
+	var play := Button.new()
+	play.text = "Explore test (T)"
+	play.custom_minimum_size = Vector2(170, 0)
+	play.focus_mode = Control.FOCUS_NONE
+	play.pressed.connect(explore_test)
+	$UI/Root/Bar/Row.add_child(play)
+	$UI/Root/Bar/Row.move_child(play, 1)
 	var first := OS.get_environment("EXPLORE_SCENE")
 	if first.is_empty():
-		first = start_scene
+		first = String(RunState.get_meta(&"preview_return", start_scene))   # back from an explore test
 	var at := entries.find_custom(func(e: Dictionary) -> bool: return e["path"] == first)
 	if not entries.is_empty():
 		show_scene(maxi(at, 0))
 
 
 func _process(delta: float) -> void:
+	_edit_button.text = "Back to normal (Tab)" if editor.active else "Edit (Tab)"
 	if stage != null:   # W / S pan here, so R / F tilt; while editing, R and F are the editor's
 		stage.tilt_keys = [] if editor != null and editor.active else [KEY_R, KEY_F]
 	if stage == null or get_viewport().gui_get_focus_owner() is LineEdit:
@@ -122,6 +130,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_step(-1)
 			KEY_RIGHT:
 				_step(1)
+			KEY_T:
+				explore_test()
 			KEY_SLASH:	
 				search.grab_focus()
 				search.edit()
@@ -446,3 +456,15 @@ func build_path(scene_path: String, region_name: String, shape: String, theme_na
 	paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))
 	info.text = "%s   |   %s   |   %s, %s   |   %d x %d" % [scene.title, label, theme_name.replace("_", " "), scene.mood, scene.map.width, scene.map.height]
 	return ""
+
+
+# --- Explore test -----------------------------------------------------------------------------------------------------------
+
+## The real exploration on the drawn scene (scenes/run/explore_preview.tscn): the saved run's party when there is one, else a new
+## run's. The save is never written there.
+func explore_test() -> void:
+	if current < 0 or (editor != null and editor.active):
+		return
+	RunState.set_meta(&"test_scene", String(entries[current]["path"]))
+	RunState.active = false
+	RunFlow.to_scene("res://scenes/run/explore_preview.tscn")

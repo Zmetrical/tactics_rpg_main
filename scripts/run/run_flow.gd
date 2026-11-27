@@ -98,6 +98,13 @@ func go(state_name: String) -> void:
 		return
 	_transition(SCENES[state_name])
 
+## A scene change by path, for the preview tools: through the same transition as go(), which is what lifts exploration's fade.
+func to_scene(path: String) -> void:
+	if not _enabled:
+		get_tree().change_scene_to_file(path)
+	elif not _busy:
+		_transition(path)
+
 ## A line on the black cover (e.g. the island being built on a seed's first visit). "" hides it.
 func cover_note(text: String) -> void:
 	if _note != null:

@@ -12,12 +12,12 @@ static var _cache := {}       # scene path -> {kind, footprint, family, stem}
 static var _listing: Array = []
 
 
-## Every syn_* prop scene, sorted. Interactables (chest, gate...) are path content, not scenery: they are left out.
+## Every syn_* (the owner's models) and kit_* (the Blockbench map kit, tools/scenes/palette.py) prop scene, sorted. Interactables (chest, gate...) are path content, not scenery: they are left out.
 static func all_props() -> Array:
 	if _listing.is_empty():
 		for f in DirAccess.get_files_at(PROPS_DIR):
 			var file := f.trim_suffix(".remap")
-			if file.begins_with("syn_") and file.ends_with(".tscn") and not _listing.has(PROPS_DIR.path_join(file)):
+			if (file.begins_with("syn_") or file.begins_with("kit_")) and file.ends_with(".tscn") and not _listing.has(PROPS_DIR.path_join(file)):
 				_listing.append(PROPS_DIR.path_join(file))
 		_listing.sort()
 	return _listing
@@ -41,6 +41,8 @@ static func stem_of(path: String) -> String:
 ## syn_bush_cluster_03 -> bush_cluster; syn_ballista -> ballista.
 static func family_of(path: String) -> String:
 	var stem := stem_of(path).trim_prefix("syn_")
+	if stem.begins_with("kit_"):
+		return stem   # each kit model is its own family
 	var parts := stem.split("_")
 	if parts.size() > 1 and parts[-1].is_valid_int():
 		parts.remove_at(parts.size() - 1)

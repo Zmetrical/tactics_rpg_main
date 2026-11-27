@@ -77,15 +77,57 @@ func _run() -> void:
 	# Height: raise a 3x3 brush.
 	ed._set_tool(ed.Tool.HEIGHT)
 	ed._brush.value = 1
-	var lv := int(doc.tiles[c + Vector2i(0, 2)])
+	var lv := int(doc.level(c + Vector2i(0, 2)))
 	ed._hover = c + Vector2i(0, 2)
 	ed._begin_stroke(false)
 	ed._end_stroke()
-	if int(doc.tiles[c + Vector2i(0, 2)]) != mini(lv + 1, 3):
-		_fail("raise: level %d, wanted %d" % [int(doc.tiles[c + Vector2i(0, 2)]), mini(lv + 1, 3)])
+	if doc.level(c + Vector2i(0, 2)) != mini(lv + 1, SceneDoc.MAX_LEVEL):
+		_fail("raise: level %d, wanted %d" % [doc.level(c + Vector2i(0, 2)), mini(lv + 1, SceneDoc.MAX_LEVEL)])
+	# a tall tile stays tall under raise and lower, and surface paint comes and goes
+	var t := c + Vector2i(0, 2)
+	var was: int = doc.tiles[t]
+	doc.tiles[t] = SceneDoc.item_of(6)
+	ed._stroke_right = false
+	ed._height_cell(t)
+	if doc.level(t) != 7:
+		_fail("raise from 6: level %d, wanted 7" % doc.level(t))
+	ed._stroke_right = true
+	ed._height_cell(t)
+	ed._stroke_right = false
+	if doc.level(t) != 6:
+		_fail("lower from 7: level %d, wanted 6" % doc.level(t))
+	doc.tiles[t] = was
+	var painted: String = doc.surface(t)
+	doc.paint_surface(t, "stone")
+	if doc.surface(t) != "stone":
+		_fail("surface paint: got '%s'" % doc.surface(t))
+	doc.paint_surface(t, painted)
+	if doc.surface(t) != painted:
+		_fail("surface clear: got '%s'" % doc.surface(t))
+
+	# Select: a ray through a model finds it, through the tile it stands on or not.
+	ed._set_tool(ed.Tool.PROPS)
+	ed._mode_groups[ed.Tool.PROPS].get_buttons()[ed.SELECT_MODE].button_pressed = true
+	ed._refresh_selection()
+	if not ed._select_box.visible or ed._place_box.visible:
+		_fail("select mode: the panel did not swap")
+	var seen := -1
+	for i in doc.props.size():
+		if ed._selection.is_seen(doc.props[i]["scene"]):
+			seen = i
+	if seen >= 0:
+		var box: Array = ed._selection.shape(doc.props[seen]["scene"])["boxes"][0]
+		var mid: Vector3 = ed._selection.place(doc, doc.props[seen]) * (box[0] as Transform3D) * (box[1] as AABB).get_center()
+		var got: int = ed._selection.pick(doc, mid + Vector3.UP * 60.0, Vector3.DOWN)
+		if got < 0 or not ed._selection.is_seen(doc.props[got]["scene"]):
+			_fail("select: nothing picked over a model (%d)" % got)
+
+	ed._mode_groups[ed.Tool.PROPS].get_buttons()[0].button_pressed = true
+	ed._refresh_selection()
 
 	# Road.
-	ed._set_tool(ed.Tool.ROAD)
+	ed._set_tool(ed.Tool.SURFACE)
+	ed._mode_groups[ed.Tool.SURFACE].get_buttons()[3].button_pressed = true
 	ed._brush.value = 0
 	ed._hover = c + Vector2i(0, -2)
 	ed._begin_stroke(false)

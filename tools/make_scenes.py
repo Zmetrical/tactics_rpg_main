@@ -2160,6 +2160,8 @@ def write_scene(s, path):
     root = "".join(p.capitalize() for p in s.name.split("_"))
     body.append('[node name="%s" type="Node3D"]' % root)
     body.append('metadata/location_kind = "%s"' % s.kind)
+    if getattr(s, "streets", False):
+        body.append("metadata/streets = true")
     body.append('metadata/shape = "%s"' % s.shape)
     body.append('metadata/modifier = "%s"' % s.modifier)
     body.append('metadata/region = "%s"' % s.region)
@@ -2216,9 +2218,15 @@ def write_scene(s, path):
     for i, c in enumerate(s.slots):
         body.append('[node name="Slot%d" type="Marker3D" parent="Interact"]' % i)
         body.append("transform = %s" % xform(c, s.level(c)))
+    used = set()
     for i, (k, c) in enumerate(s.interact):
         rid = ext_id("res://scenes/explore/props/%s.tscn" % k)
-        body.append('[node name="%s" parent="Interact" instance=ExtResource("%s")]' % ("".join(p.capitalize() for p in k.split("_")), rid))
+        name = base = "".join(p.capitalize() for p in k.split("_"))
+        n = len(used)
+        while name in used:   # sibling names must differ; numbered as the scene editor does (scene_doc.gd _unique)
+            name, n = "%s%d" % (base, n), n + 1
+        used.add(name)
+        body.append('[node name="%s" parent="Interact" instance=ExtResource("%s")]' % (name, rid))
         body.append("transform = %s" % xform(c, s.level(c), 2))
     group("RivalSpots", [("R%d" % (i + 1), c, {}) for i, c in enumerate(s.rivals)])
     for res, c, yaw, name in s.props:

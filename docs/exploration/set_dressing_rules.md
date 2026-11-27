@@ -252,32 +252,158 @@ The scene editor is the edit mode of `scenes/run/explore_scene_preview.tscn` (F6
 - New scene makes a blank, levelled room or road square with exits, five player starts and six enemy starts, ready to shape.
 - Each stroke redraws the whole scene, the way exploration draws it, so a stroke takes a moment.
 
-## 16. Blockbench kit maps: important notes
+## 16. Blockbench kit maps: context from past reviews
 
-Approved by the owner on 2026-11-27 on the tall Broken Keep (`miniboss_2()` in `tools/scenes/showcase.py`, preview `showcase/miniboss_2`). The model to copy is that scene. These maps are hand-laid and use the kit in `art/kit/props/map/`, not Synty.
+What the owner said about earlier scenes, and why. **Context for your judgement, not a pattern to build**: each note
+answered one scene, and a new scene may rightly do otherwise. Don't copy the structures named here. Where a note
+states an engine fact (clearance, blocking, import), that does hold. These maps use the kit in `art/kit/props/map/`,
+not Synty; the first approved one is `showcase/miniboss_2` (2026-11-27).
 
-**Proportion: height does the work**
+### The two that matter most
 
-- Little ground, tall mass: about **15 x 15**. The 23 x 21 version of the same story read as basic, with dead air above it.
-- Scale the big masses up until the height fills the frame. A few large shapes beat many small pieces.
-- Heights climb from front to back: low yard in front, the tallest mass behind. A front wall stays low enough that the courtyard still shows over it.
+**1. Map size: full fight-room size. Never shrink the map to make things look big.**
+
+- Sizes follow section 7. The keep is **23 wide by 21 deep**.
+- A 15 x 15 copy looked bigger only because the preview zooms to fit the map. In play the camera keeps one distance whatever the size, and the fight lost nearly half its ground.
+
+**2. Model size: build it at its real size. Never scale a model in the engine.**
+
+- A bigger piece is a new model in the kit (`workflow/art/sources/props/map_kit.js`), 16 texels to a tile, 8 to a height level.
+- Legs and walls **fill whole tiles**, and the footprint is exactly those tiles.
+- A leg **reaches down to the level it stands on**, even when the middle of the piece stands higher. An arch scaled 1.45 times in the engine floated.
+- Spectacle comes from height: back masses about 1.5 times taller than the first draft (gable, windows, piers, the heart's arch).
+
+### Ambition first
+
+Each sample must be **as bold as the strongest one before it**. A cliff crossroads built as a flat floor with a small watchtower was turned down for it.
+
+- Start with **one big idea that changes the shape of the whole map**: a chasm, a bridge across it, a fortress on a rock. Decide that before placing anything.
+- The focal structure is **large and central to play**, not a small thing pushed to the back.
+- Land is part of the idea: it drops, rises and splits. A mostly flat, mostly walkable floor is a sign the idea is missing.
+- An old room's story is a **seed, not a limit**: keep what it says, never its small scale or layout.
+- The checks below keep a bold map readable. None of them is a reason to make it smaller.
+
+### Clearance and water
+
+- A way **under** anything clears a unit with room to spare: the tallest sprite is 22 px, so keep at least 28 texels (flat over the way; no arch dip, banner or lip hanging into it). A deck three levels up is not enough by itself.
+- Water is built **from its source**: where it comes out, the channel and banks it runs in, the lip, a ledge, the pool. A sheet of water stuck on a cliff face was turned down.
+
+### Theme and living things
+
+From the forest ruin (`forest_1()`, `showcase/forest_1`).
+
+- The focal theme **repeats in secondary structures** (more trees, a roost in them). A secondary structure sits near the fight ground, is big enough to fight on, and **joins the focal one in a loop**. A small dead-end platform at the edge went unused.
+- A living focal point gets **natural detail**: bark ridges, burls, hollows, fungi, ivy, moss, a nest, roots, small plants at its foot. Doors, pegs and lanterns on it were turned down.
+- Trees come in **several shapes** (broad, tall, young, dead, willow among the pines). Leaves are uneven clusters of blocks, never stacked flat plates. Only young trees toward the camera.
+- Big flat wooden floors take a dark material; pale boards wash out to paper in the light.
+- Kit textures are imported **uncompressed** (`lossless_kit()` in `showcase.py`; after a re-export: import, run it, import again). Compression bled red bands across the oak's bark.
+
+### Villages
+
+From the owner's play of `village_1()` (2026-11-28).
+
+- Village maps are **26 x 26**. Lanes are **one tile wide** (wide paving was turned down), every exit has one, and no door sits on the map's edge. Set `s.streets = True`, or lanes to closed exits are not painted.
+- A house nobody can enter has a **thatched roof** and is turned **side-on**; houses that open face the camera with their gable. None is pushed to the edge or stands in front of another.
+- A tall house beside a stair or balcony is part of that composition: removing it was turned down.
+- **Blue roofs mean military or war buildings** (a watchtower, a keep). A tavern, shop, smithy or home is never blue.
+- No lane runs to a blocked exit (`s.streets` takes it back to its junction).
+- A room indoors is left by its **doormat**, the three front tiles; step on it, no button.
+- A second storey is a **real floor in the same scene** (decks, a stair you walk), never a swap to another scene. Only the floor you stand on is shown; upper pieces are named `c_up_*`.
+- A trade's sign is **small** and hangs flat **beside** its door at head height. It never covers the door or the house front.
+- Nothing stands in front of an important building: no walkway, balcony or other house over its door.
+- The tavern is the **largest building** and has quarters upstairs.
+- **Thatch means a plain house** nobody can enter; buildings that open have tile or slate roofs.
+- Plain houses are solid, gable to the camera, never a thin flat roof slab, and stand clear of the map's edges.
+- Every street **runs right to its exit** and stays painted (`s.streets = True`; without it the game grows grass over roads that lead to no open exit).
+
+### Landscape
+
+From the owner's review of the Fallen Giant rooms (2026-11-28).
+
+- A scene is a **focal object on a primary landscape** (a mountainside, a river in flood). A good object on flat banks was turned down.
+- The landform must show its own scale: a waterfall is **much taller than the cliff it crosses**, built as a tall rock mass behind the play (models may rise above the tile height limit).
+- **Nothing is cut with a ruler:** cliff lips, river banks, fords and shelf edges wander; rock lies at their feet; surfaces patch (stone, dry earth). A straight chasm or a square pool was turned down.
+- Trees in a few **stands** with open ground between; a wall of trees hid the river and was turned down.
+- **Readable first**: one water channel, two banks, one focal object. A busy river (island, bridge, rapids, logjam, ferry) was called incomprehensible. `mossy_brook` follows the owner's painted reference.
+
+### Cohesion and story
+
+Check these before calling a map done (environment-art principles; sections 4 to 10 still apply).
+
+| Check | On the keep |
+|---|---|
+| **One story**, told by the ground: front to back reads as what happened | a siege wreck outside, the breached wall, a deserters' camp, the warlord's dais, the lord's hall |
+| **One focal point**; everything else is quieter | the heart's arch with the great gable behind it |
+| **A leading line** carries the eye to it | the road from the gate to the dais |
+| **Three silhouette layers**: low front, middle, tall back | broken outer wall; arch, walkway and viaduct; gable and corner towers |
+| **Rest areas** between clusters of detail | the open grass round the dais, which is also the fight ground |
+| **Contrast** separates the shapes | grey stone on grass; banner and braziers the only warm spots |
+| **Damage has one history**: it fell for a reason, and what fell lies below | broken upper floors with the fallen slab; rubble at the breach |
+| **A character's height** is the measure for doors, arches and parapets | section 3: about 1 tile tall |
+| **Reused kit pieces** on one grid and one texel density | both sides use the same tower, arches and floor |
+
+### Composition
+
+- Keep the view clear: what stands between the camera and the play is lower than what is behind it. This is about sight, not a fixed layout; the tallest mass may stand in the middle.
+- Leave fighting room, where the idea puts it: a plaza, a bridge, a floor under it. It need not be the middle, and it need not be one level.
+- **Even margins:** the same empty ground past the walls on both sides (one tile on the keep). 3 tiles on one side and 1 on the other was caught at once.
+- **Nothing may look stretched.** When a side grows, give it a reason: the keep's longer west wing ends in a tower that mirrors the east one. A long flat walk gets arches under it.
 - The camera starts **straight on**, not at a corner.
 
-**Structures are places, not props**
+### Structures are places, not props
 
-- A big structure is usable: a tower, wall or viaduct has a top to stand on, reached with a normal jump (1). What cannot be stood on rises behind it or along its far edges.
-- Join them up: stairs, decks and walks connect, so one climb leads to the next.
+- A big structure is usable: a tower, wall or viaduct has a top to stand on, reached with a normal jump (1). A tower nobody can stand on was turned down. What cannot be stood on rises behind it or along its far edges.
+- Join them up: stairs, decks, walks and bridges connect, so one climb leads to the next.
+- An **arch or opening is the same both sides** and nothing hangs into it. Damage goes on top, above the opening. Stepped whole blocks read better than turned cubes.
 - Every ruin belongs to a building. Broken walls trace its footings or stand on its walls. No lone columns, no single wall seen edge-on (both read as sticks).
 - No thick slabs: a wall walk is one tile wide and steps down.
 
-**Ground**
+### Ground
 
 - **Grass underfoot**, so grey stone has contrast. Paving only where a path or a structure needs it.
 - Use the picked auto tiles and the standard ground colours. No colour overrides, and no palette change without the owner's yes.
 - Grass, flowers and pebbles are strewn sparsely, off the tile centres, thicker against walls and rocks (`scatter_cover`). This replaces section 4's ban on random scatter, for ground cover only. Sparse: the dense first pass was cut by half.
 
-**Working on an approved scene**
+### From the river crossing (`river_1()`, `showcase/battle_1`)
+
+**Goal:** 4 to 5 hand-made sample scenes, then generate the rest automatically from what they share. Samples so far: the tall keep, the river crossing.
+
+**Focal structure**
+- One structure owns the scene, long or tall enough to be seen as such. For a bridge, the player's bank shrinks to **2 tiles** so the bridge can be long.
+- **Spires and roofs are wanted**, at full size: a turret is 2 x 2 tiles, windows and doors are a unit's size. Small roofs on small bodies were turned down.
+- A defended end gets a **gatehouse**: two matching towers joined by an arched bridge. A walk under it clears a unit easily (the underside sits just below the turrets' roof cones), and an arched walk rises in its **tile heights**, not only in its look.
+- Damage is an uneven bite with torn edges and debris below, never a straight slot.
+
+**Walking and fighting on it**
+- Railings stand **outside** the deck, so every walkable tile stays whole.
+- Stairs may **turn** toward where they lead; check every one is reachable.
+- The path runs right up to the structure.
+- Barricades are solid, plain plank walls two tiles long.
+- **A model placed by hand blocks nothing by itself:** use `solid()` for every wall, leg and house. Walking into a wall was caught in play.
+- Blocking an upper-floor tile is not possible yet: props up there are looks only.
+
+**Land and items**
+- Banks are never flat: terraces, crags, an uneven shore, rocks in the water.
+- Usable items stand where someone would leave them, against a wall by the story they belong to. No campfire unless asked.
+
+**Check before calling it done:** open the scene in the preview, press **Explore test**, and walk the whole map with the party.
+
+### Working on an approved scene
 
 - Change only what was asked for. A bigger idea goes in a **copy** of the scene, and the original stays.
+- When a request could mean two things ("the space", "these stairs"), ask which before changing.
 - Run `m.check_floors` on every climbable cell, then look at it in `scenes/run/explore_scene_preview.tscn`.
+
+### The Overgrown Watch rooms (2026-11-28)
+
+| What was rejected | What the owner was after |
+|---|---|
+| A second variation with the same tower, spot and layout, in a burnt biome | A different composition and landform; the biome kept unless asked |
+| Roads to all four sides | A road only where it leads somewhere |
+| A siege tower toppled flat | A secondary structure as much a spectacle as the main tower |
+| Ground patches everywhere; then plants cut to calm it | Calm ground, dense plants |
+| A roof sitting on one corner; later a thin roof slab, and extra rafters | One coherent head, or none; nothing added that was not asked for |
+| A tower that was mostly its back wall | A tower solid from every turn of the camera |
+| A platform on posts with an outside stair; then a one-tile ledge | A climb that suits a watchtower (a ladder), and a floor deep enough to use |
+| Trees along one side | Both sides furnished |
 

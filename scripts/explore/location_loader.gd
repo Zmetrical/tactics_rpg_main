@@ -23,6 +23,7 @@ class LocationScene extends RefCounted:
 	var slots: Array[Vector2i] = []   # content slots (path squares)
 	var rival_spots: Array[Vector2i] = []
 	var road: Array[Vector2i] = []    # road cells (ground paint)
+	var streets := false              # a village: every road is a street and stays, whichever exits are open
 	var title := ""                   # the story's short title, shown on arrival
 	var mood := "noon"                # light (Regions.MOODS)
 	var interact: Array[Dictionary] = []   # {scene: PackedScene, xform: Transform3D, kind: StringName}
@@ -67,6 +68,7 @@ static func load_location(l, party_count: int, rng: RandomNumberGenerator, biome
 	var road_points: PackedVector2Array = root.get_meta("road", PackedVector2Array())
 	out.title = String(root.get_meta("title", ""))
 	out.mood = String(root.get_meta("mood", "noon"))
+	out.streets = bool(root.get_meta("streets", false))
 	root.free()
 
 	var fit := _Fit.new(r.width, r.height, l.mirror, l.rot)

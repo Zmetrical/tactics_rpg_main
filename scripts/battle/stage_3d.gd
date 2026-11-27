@@ -929,6 +929,11 @@ func hide_unit(u: Unit) -> void:
 	holder.visible = false
 
 ## Takes a unit off the stage for good (exploration swaps Units in place after a fight and a level-up).
+## Puts a unit's figure away (or brings it back) without removing it: a room that shows one floor at a time.
+func set_unit_shown(u: Unit, on: bool) -> void:
+	if _holders.has(u):
+		(_holders[u] as Node3D).visible = on
+
 func remove_unit(u: Unit) -> void:
 	if not _holders.has(u):
 		return

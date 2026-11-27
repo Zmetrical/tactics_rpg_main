@@ -289,7 +289,7 @@ const parapet = side => piece(k => {
 });
 
 Object.assign(PIECES, {
-	m_block2: column(2), m_block3: column(3), m_block4: column(4), m_block5: column(5),
+	m_block9: column(9), m_block10: column(10), m_block6: column(6), m_block7: column(7), m_block8: column(8), m_block2: column(2), m_block3: column(3), m_block4: column(4), m_block5: column(5),
 	m_parapet_n: parapet('n'), m_parapet_s: parapet('s'), m_parapet_w: parapet('w'), m_parapet_e: parapet('e'),
 	// three treads down the south face of a block one level above its neighbour
 	m_stair_face: piece(k => { [[8, -8, 6], [11, -8, 4], [14, -8, 2]].forEach(([z, y, h]) => k.B('stone', -8, y, z, 16, h, 3)); }),
@@ -313,17 +313,17 @@ Object.assign(PIECES, {
 PIECES.m_deck2 = piece(k => { k.B('stone', -8, 5, -8, 16, 3, 16); k.B('stone', -8, 2, -6, 3, 3, 12); k.B('stone', 5, 2, -6, 3, 3, 12); });
 
 // the hall's own upper floor: walked at level 6 (y = 40), carried on arches that stand on the terrace (level 3, y = 16)
-const bay = (w, foot = 16, faces = [3]) => piece(k => {
-	const x0 = -8, x1 = w * 16 - 8, mid = (x0 + x1) / 2, r = (x1 - x0) / 2 - 4, cy = 35 - r;
+const bay = (w, foot = 16, faces = [3], top = 37) => piece(k => {
+	const x0 = -8, x1 = w * 16 - 8, mid = (x0 + x1) / 2, r = (x1 - x0) / 2 - 4, cy = top - 2 - r;
 	for (const z of faces) {
-	for (const x of [x0, x1 - 4]) { k.B('stone', x, foot, z, 4, 37 - foot, 5); k.B('stone', x - 1, foot, z - 1, 6, 3, 7); k.B('stone', x - 1, cy - 2, z - 1, 6, 2, 7); }
+	for (const x of [x0, x1 - 4]) { k.B('stone', x, foot, z, 4, top - foot, 5); k.B('stone', x - 1, foot, z - 1, 6, 3, 7); k.B('stone', x - 1, cy - 2, z - 1, 6, 2, 7); }
 	const len = Math.round(2 * r * Math.tan(Math.PI / 16)) + 1;
 	for (let a = 0; a <= 180; a += 22.5) {
 		const t = a * Math.PI / 180, end = a === 0 || a === 180;
 		k.C('stone', mid - r * Math.cos(t), cy + r * Math.sin(t) - 2 + (end ? len / 4 : 0), z + 3, end ? Math.ceil(len / 2) : len, 3, 5 + ((a / 22.5) % 2), [0, 0, 90 - a]);
 	}
-	for (let x = x0 + 4; x < x1 - 4; x += 4) { const dx = Math.min(Math.abs(x - mid), Math.abs(x + 4 - mid)), y = cy + Math.round(Math.sqrt(Math.max(0, r * r - dx * dx))); if (37 > y) k.B('stone', x, y, z + 1, 4, 37 - y, 3); }
-	k.B('stone', x0, 35, z, x1 - x0, 2, 6);
+	for (let x = x0 + 4; x < x1 - 4; x += 4) { const dx = Math.min(Math.abs(x - mid), Math.abs(x + 4 - mid)), y = cy + Math.round(Math.sqrt(Math.max(0, r * r - dx * dx))); if (top > y) k.B('stone', x, y, z + 1, 4, top - y, 3); }
+	k.B('stone', x0, top - 2, z, x1 - x0, 2, 6);
 	}
 });
 Object.assign(PIECES, {
@@ -396,9 +396,1256 @@ Object.assign(PIECES, {
 	}),
 });
 
+// the taller masses, built at their real size (the engine never scales them: texels and tiles stay true)
+const grow = (cubes, sx, sy) => cubes.map(([m, f, t, r]) => [m, [Math.round(f[0] * sx), Math.round(f[1] * sy), f[2]], [Math.round(t[0] * sx), Math.round(t[1] * sy), t[2]], r]);
+Object.assign(PIECES, {
+	m_gable_great: grow(PIECES.m_gable, 1.6, 1.5),            // 5 tiles wide
+	m_window_great: grow(PIECES.m_window_tall, 1, 1.5), m_pier_great: grow(PIECES.m_pier, 1, 1.5),
+	// the heart's arch, 5 tiles, the same both sides: a leg filling one tile each end, three tiles to walk through, a round
+	// head stepped in whole blocks (no turned cubes). The legs reach a level below zero, onto the dais step they stand on.
+	m_heart_arch: piece(k => {
+		for (const x of [-32, 32]) { k.C('stone', x, -8, 0, 16, 80, 12); k.C('stone', x, -8, 0, 16, 5, 16); k.C('stone', x, 38, 0, 16, 4, 14); }
+		for (let x = -24; x < 24; x += 4) {
+			const y = 40 + Math.round(Math.sqrt(576 - (x + 2) * (x + 2)));   // the head: radius 24 over the springing at 40
+			k.B('stone', x, y, -6, 4, 72 - y, 12); k.B('stone', x, y, -7, 4, 4, 14);   // the wall over it, and the ring proud of it
+		}
+		k.B('stone', -40, 72, -7, 80, 4, 14);
+		for (const x of [-34, 34]) k.C('stone', x, 76, 0, 12, 10, 10);
+		k.C('stone', 0, 76, 0, 12, 5, 10);
+	}),
+});
+
+// the west tower is the east one in a mirror; the low arches carry the walkway at level 4
+const mirror = cubes => cubes.map(([m, f, t, r]) => [m, [-t[0], f[1], f[2]], [-f[0], t[1], t[2]], r && [r[0], -r[1], -r[2]]]);
+Object.assign(PIECES, {
+	m_keeptower_w: mirror(PIECES.m_keeptower),
+	m_vialow1: bay(1, 0, [3, -8], 21), m_vialow2: bay(2, 0, [3, -8], 21),
+});
+
+const rail = x => piece(k => {
+	k.B('stone', x, 29, -8, 3, 3, 16);
+	k.B('stone', x, 32, -8, 3, 2, 16); for (const z of [-3, 1, 5]) k.B('stone', x + 0.5, 34, z, 2, 6, 2); k.B('stone', x, 40, -8, 3, 2, 16);
+	k.B('stone', x - 0.5, 32, -8, 4, 12, 4); k.B('stone', x - 1, 44, -8.5, 5, 2, 5);
+});
+// the river crossing: a high bridge walked at level 5 (y = 32), legs down into the water; zero is the ground of level 1
+Object.assign(PIECES, {
+	r_deck: piece(k => { k.B('stone', -8, 29, -8, 16, 3, 16); }),
+	r_arch: bay(2, -16, [3, -8], 29),
+	// the bridge's railing, one tile, standing just outside the deck so the whole tile stays free: a corbelled ledge, a kerb,
+	// three balusters under a handrail, and a capped post where tiles meet
+	r_edge_w: rail(-11), r_edge_e: rail(8),
+	// the bandits' barricade, two tiles long (anchor: the west one): a plank wall a head taller than a man, propped from behind
+	r_barricade: piece(k => {
+		[23, 26, 24, 22, 25, 27, 24, 21, 26, 23].forEach((h, i) => k.B('plank', -8 + i * 3, 32, 3, i === 9 ? 5 : 3, h, 2));
+		for (const y of [36, 51]) k.B('bark', -9, y, 5, 34, 2, 1);
+		for (const x of [-6, 7, 20]) k.C('bark', x + 1, 32, -2, 2, 18, 2, [30, 0, 0]);
+	}),
+	// the bandits' plank over the broken span, with the stumps of the old deck at either end
+	r_plank: piece(k => {
+		for (const x of [-6, 0]) k.B('plank', x, 30, -9, 6, 2, 18);
+		for (const z of [-6, 4]) k.B('bark', -7, 28, z, 14, 2, 2);
+		k.B('stone', -8, 29, -8, 2, 3, 4); k.B('stone', 6, 29, 4, 2, 3, 4);
+	}),
+	// piers standing out of the water beside the bridge, ending as bays of its parapet; the end ones are the stouter
+	r_pier: piece(k => {
+		k.C('stone', 0, -16, 0, 12, 48, 12); k.C('stone', 0, -16, 0, 9, 14, 15, [0, 45, 0]);
+		k.C('stone', 0, 29, 0, 14, 3, 14); for (const z of [-5, 4]) k.B('stone', -6, 32, z, 12, 4, 2);
+	}),
+	r_gatepier: piece(k => {
+		k.C('stone', 0, -16, 0, 16, 48, 16); k.C('stone', 0, -16, 0, 12, 18, 18, [0, 45, 0]);
+		k.C('stone', 0, 12, 0, 17, 3, 17); k.C('stone', 0, 29, 0, 18, 3, 18);
+		for (const [x, z] of [[-8, -8], [4, -8], [-8, 4], [4, 4]]) k.B('stone', x, 32, z, 4, 6, 4);
+	}),
+	// a great turret, 2 x 2 tiles from its anchor (x, z -8..24): riverbed to a steep slate spire, windows a unit's size
+	r_turret: piece(k => {
+		k.B('stone', -7, -16, -7, 30, 86, 30);
+		k.B('stone', -8, -16, -8, 32, 20, 32); k.B('stone', -8, 12, -8, 32, 4, 32); k.B('stone', -8, 29, -8, 32, 4, 32);
+		for (const x of [-1, 11]) { k.B('soot', x, 44, 23, 6, 13, 1); k.B('stone', x - 1, 57, 22, 8, 3, 3); k.B('stone', x - 1, 42, 22, 8, 2, 3); }
+		for (const x of [-8, 23]) k.B('soot', x, 44, 5, 1, 13, 6);
+		for (const [x, z] of [[-6, 22], [4, 22], [14, 22]]) k.B('stone', x, 64, z, 5, 6, 3);
+		k.B('stone', -9, 70, -9, 34, 6, 34); k.B('plank', -10, 76, -10, 36, 3, 36);
+		[[34, 79], [28, 87], [22, 95], [16, 103], [10, 111], [4, 119]].forEach(([w, y]) => k.C('slate', 8, y, 8, w, 8, w));
+		k.C('bark', 8, 127, 8, 2, 14, 2); k.B('banner', 9, 133, 7, 11, 7, 2);
+	}),
+	// the toll house behind the platform, 3 x 2: tall windows over the platform and a steep slate roof
+	r_tollhouse: piece(k => {
+		k.B('stone', -24, 14, -8, 48, 94, 30); k.B('stone', -25, 14, -9, 50, 6, 32);
+		for (const x of [-18, -4, 10]) { k.B('soot', x, 78, 22, 8, 15, 1); k.B('stone', x - 1, 93, 21, 10, 3, 3); k.B('stone', x - 1, 76, 21, 10, 2, 3); }
+		k.B('plank', -26, 104, -10, 52, 5, 34); for (const x of [-24, -9, 6, 21]) k.B('bark', x, 96, 22, 3, 8, 3);
+		roofOn({ C: (m, x, y, z, w, h, d, r) => k.C(m, x, y, z + 7, w, h, d, r) }, 'slate', 'stone', 48, 36, 109);
+		k.B('stone', 12, 116, -4, 8, 26, 8); k.B('stone', 11, 142, -5, 10, 3, 10);
+	}),
+	r_fallen: piece(k => { k.C('rock', -3, -14, 1, 10, 9, 9); k.C('stone', 4, -13, -4, 7, 6, 6); k.C('stone', 2, -14, 5, 9, 5, 5, [0, 25, 0]); }),
+	// the toll platform, 3 x 3: an open stone floor at level 5 (y = 32), merlons round it, the east side open for the
+	// stair, and one doorway a unit's size on the camp's side
+	r_tolltower: piece(k => {
+		k.B('stone', -24, -16, -24, 48, 78, 48); k.B('stone', -24, 62, -24, 48, 2, 48);
+		k.B('stone', -26, -2, -26, 52, 6, 52); k.B('stone', -25, 36, -25, 50, 3, 50); k.B('stone', -25, 59, -25, 50, 2, 50);
+		k.B('soot', -6, 16, 23, 12, 15, 2); k.B('soot', -4, 31, 23, 8, 2, 2);
+		for (const x of [-9, 6]) k.B('stone', x, 16, 22, 3, 17, 4);
+		for (const x of [-15, 13]) k.B('soot', x, 43, 23, 3, 11, 2);
+		for (const x of [-24, -4, 16]) { k.B('stone', x, 64, -24, 8, 6, 4); k.B('stone', x, 64, 20, 8, 6, 4); }
+		for (const z of [-12, 4]) k.B('stone', -24, 64, z, 4, 6, 8);
+	}),
+});
+
+// where the bridge gave way. r_jag_<side>: the torn lip of a deck tile on the side that fell, teeth of uneven length
+// reaching into the gap and courses hanging under them. `put(u, v)` turns "u out from the tile's middle, v along it".
+const jag = put => piece(k => {
+	for (const [v, out, y, h] of [[-8, 3, 29, 3], [-4, 1, 29, 3], [0, 4, 28, 3], [4, 2, 29, 2]]) put(k, 8, y, v, out, h, 4);
+	for (const [v, y, h] of [[-7, 22, 7], [0, 18, 10], [4, 25, 4]]) put(k, 5, y, v, 3, h, 3);
+});
+Object.assign(PIECES, {
+	r_jag_w: jag((k, u, y, v, w, h, d) => k.B('stone', -u - w, y, v, w, h, d)), r_jag_e: jag((k, u, y, v, w, h, d) => k.B('stone', u, y, v, w, h, d)),
+	r_jag_n: jag((k, u, y, v, w, h, d) => k.B('stone', v, y, -u - w, d, h, w)), r_jag_s: jag((k, u, y, v, w, h, d) => k.B('stone', v, y, u, d, h, w)),
+	// what fell: a heap on the riverbed breaking the water
+	r_heap: piece(k => {
+		k.C('stone', -2, -16, 1, 13, 16, 12, [0, 20, 0]); k.C('rock', 4, -14, -4, 9, 12, 8); k.C('stone', -4, -6, -3, 7, 9, 6, [0, -30, 0]);
+		k.C('stone', 3, -5, 5, 8, 5, 6, [0, 45, 0]); k.C('stone', 0, 0, 0, 5, 4, 4, [0, 10, 0]);
+	}),
+	// a length of deck that came down whole, one end still caught high, the other in the water
+	r_slab: piece(k => { k.C('stone', 0, 4, 0, 40, 4, 13, [0, 0, 45]); k.C('stone', -13, -12, 1, 9, 12, 11); k.C('stone', 11, 19, 0, 4, 5, 13, [0, 0, 45]); }),
+});
+
+// the camp's gatehouse: the toll tower mirrored for the west side, and the arch that joins the pair over the road.
+// The arch is 7 x 2 tiles (anchor: its middle, the nearer row): a leg a tile wide at each end, five tiles of road under
+// it, its top walked at level 6 (y = 40) between the two platforms.
+Object.assign(PIECES, {
+	r_tolltower_w: mirror(PIECES.r_tolltower), r_tollhouse_w: mirror(PIECES.r_tollhouse),
+	// a humped stone bridge between the two towers, 7 x 2 tiles: an end tile at the towers' level 5 (y = 32), five tiles
+	// risen to level 6 (y = 40), one round arch under them over the road, the parapet climbing with the deck
+	r_gatearch: piece(k => {
+		for (const x of [-56, 40]) { k.B('stone', x, -16, -24, 16, 77, 32); k.B('stone', x, 61, -24, 16, 3, 32); k.B('stone', x - 1, 40, -25, 18, 4, 34); }
+		for (let x = -40; x < 40; x += 4) {
+			const y = 44 + Math.round(21 * Math.sqrt(Math.max(0, 1 - (x + 2) * (x + 2) / 1600)));
+			for (const z of [-24, 3]) { k.B('stone', x, y, z, 4, 69 - y, 5); k.B('stone', x, y - 2, z - 1, 4, 3, 7); }
+		}
+		k.B('stone', -40, 69, -24, 80, 3, 32);
+		for (const z of [-24, 5]) {
+			k.B('stone', -40, 72, z, 80, 3, 3); for (let x = -37; x < 36; x += 11) k.B('stone', x, 75, z, 5, 4, 3);
+			for (const x of [-56, 40]) { k.B('stone', x, 64, z, 16, 3, 3); k.B('stone', x + 5, 67, z, 6, 4, 3); }
+		}
+	}),
+});
+
+// ---------------------------------------------------------------- the cliff crossroads: a gorge, a rock, four bridges
+// c_slab / c_rail_*: one deck tile and the railing outside each of its sides; zero is the deck's walking surface
+const brail = side => piece(k => {
+	const B = (a, y, w, h, t, d) => {
+		if (side === 'w' || side === 'e') k.B('stone', side === 'w' ? -8 - d - t : 8 + t, y, a, d, h, w);
+		else k.B('stone', a, y, side === 'n' ? -8 - d - t : 8 + t, w, h, d);
+	};
+	B(-8, -3, 16, 3, 0, 3); B(-8, 8, 16, 2, 0, 3);
+	for (const a of [-3, 1, 5]) B(a, 0, 2, 8, 0.5, 2);
+	B(-8, 0, 3, 12, -0.5, 4);
+});
+Object.assign(PIECES, {
+	c_slab: piece(k => { k.B('stone', -8, -3, -8, 16, 3, 16); }),
+	c_rail_w: brail('w'), c_rail_e: brail('e'), c_rail_n: brail('n'), c_rail_s: brail('s'),
+	// the arches under a bridge three and four tiles long, down to the gorge floor
+	c_arch3: bay(3, -56, [3, -8], -3), c_arch4: bay(4, -56, [3, -8], -3),
+	// the gate fortress on the rock, 7 x 3 (anchor: its middle): a tower two tiles wide each side with its floor at level
+	// 10 (y = 72) and a spired turret on the back row, and an arch between them over the north bridge's end
+	c_gatefort: piece(k => {
+		for (const s of [-1, 1]) {
+			const x = s < 0 ? -56 : 24;
+			k.B('stone', x, -16, -24, 32, 86, 48); k.B('stone', x, 70, -24, 32, 2, 48);
+			for (const y of [46, 66]) k.B('stone', x - 1, y, -9, 34, 3, 34);
+			for (const wx of [x + 6, x + 22]) { k.B('soot', wx, 52, 23, 4, 10, 2); k.B('stone', wx - 1, 62, 23, 6, 2, 2); }
+			for (const px of [x, x + 13, x + 26]) k.B('stone', px, 72, 24, 6, 6, 3);
+			for (const z of [-4, 9]) k.B('stone', s < 0 ? x - 3 : x + 32, 72, z, 3, 6, 8);
+			// the turret: windows a unit's size, a jetty, a steep spire and a banner
+			k.B('stone', x + 1, 72, -25, 30, 46, 17);
+			k.B('soot', x + 12, 72, -9, 9, 20, 1.5); k.B('stone', x + 10, 92, -9, 13, 3, 2);
+			k.B('soot', x + 12, 100, -9, 8, 12, 1.5);
+			k.B('plank', x - 1, 118, -27, 34, 4, 22);
+			[[30, 122], [24, 131], [18, 140], [12, 149], [6, 158]].forEach(([w, y]) => k.C('slate', x + 16, y, -16, w, 9, Math.round(w * 0.6) + 2));
+			k.C('bark', x + 16, 167, -16, 2, 12, 2); k.B('banner', x + 17, 171, -17, 12, 8, 2);
+		}
+		// flat over the way through, so a unit (about 1.6 tiles) walks under: only a short corbel at each end
+		for (const x of [-24, 20]) { k.B('stone', x, 62, -8, 4, 7, 16); k.B('stone', x < 0 ? x + 4 : x - 3, 66, -8, 3, 3, 16); }
+		k.B('stone', -24, 69, -8, 48, 3, 16);
+		for (const z of [-11, 8]) { k.B('stone', -24, 72, z, 48, 3, 3); for (const x of [-22, -9, 4, 17]) k.B('stone', x, 75, z, 6, 5, 3); }
+		k.B('banner', -7, 69, 11, 14, 12, 1);
+	}),
+	// a river off the north cliff (level 8: y = 56), built from its source: it wells out of a cleft in an outcrop, runs
+	// between rock banks to the lip, drops to a ledge, then drops wider into the pool (anchor: the tile under the lip)
+	c_falls: piece(k => {
+		k.C('rock', 0, 56, -52, 24, 16, 8); k.C('rock', -6, 72, -52, 11, 7, 7, [0, 22.5, 0]); k.C('rock', 7, 72, -53, 8, 4, 6);
+		k.C('soot', 0, 56, -47.5, 10, 7, 1); k.C('fall', 0, 56, -47, 6, 5, 1);
+		k.C('water', 0, 56, -27, 10, 1, 40); k.C('foam', 0, 56.5, -44, 8, 1.5, 4);
+		for (const s of [-1, 1]) {
+			for (const [z, h, d] of [[-45, 5, 9], [-18, 6, 9]]) k.C('rock', s * 8, 56, z + s * 2, 6, h, d, [0, s * 22.5, 0]);
+			// the lip's shoulders, and the cliff stepping out under them
+			k.C('rock', s * 10, 54, -10, 9, 12, 9, [0, s * 22.5, 0]);
+			k.C('rock', s * 11, -12, -4, 9, 44, 9); k.C('rock', s * 10, 32, -5, 7, 22, 7, [0, s * 22.5, 0]); k.C('rock', s * 13, -12, 2, 7, 20, 6, [0, 45, 0]);
+		}
+		for (const [x, z] of [[-3, -33], [3, -30]]) k.C('rock', x, 54, z, 5, 3.5, 5, [0, 22.5, 0]);   // the ford's stepping stones
+		k.C('fall', 0, 28, -6, 9, 29, 3); k.C('water', 0, 55, -8, 10, 2, 4);
+		k.C('rock', 0, 14, -4, 15, 13, 9); k.C('water', 0, 27, -2, 13, 1, 7); k.C('foam', 0, 27.5, -5, 11, 3, 5);
+		k.C('fall', 0, -12, 2, 13, 40, 3); k.C('fall', -2, -12, 4, 6, 37, 1);
+		for (const [x, z, w] of [[-6, 4, 6], [0, 6, 9], [6, 3, 5]]) k.C('foam', x, -11, z, w, 5 + (w % 2), 5);
+		for (const [x, z, w] of [[-11, 7, 5], [11, 8, 6]]) k.C('rock', x, -12, z, w, 7, w, [0, 45, 0]);
+	}),
+	// bare rock standing out of a cliff's face (against the north edge of its tile): a tall buttress and a low spur
+	c_crag_a: piece(k => {
+		k.C('rock', -1, -8, -4, 13, 22, 9); k.C('rock', 2, 12, -5, 10, 14, 7, [0, 22.5, 0]); k.C('rock', -2, 24, -6, 8, 12, 5);
+		k.C('rock', 5, -8, 0, 6, 15, 6, [0, 45, 0]); k.C('rock', -6, -8, 1, 5, 9, 5, [0, -22.5, 0]);
+	}),
+	c_crag_b: piece(k => {
+		k.C('rock', 0, -8, -5, 15, 16, 7); k.C('rock', -3, 7, -5, 8, 7, 6, [0, -45, 0]); k.C('rock', 4, -8, 0, 7, 10, 6, [0, 22.5, 0]);
+	}),
+});
+
+// ---------------------------------------------------------------- the forest chapel: a great oak grown through it
+// a round clump or bole: two crossed boxes and the same pair turned 45 degrees
+const clump = (k, mat, x, y, z, r, h) => {
+	const side = Math.round(r * 0.83);
+	k.C(mat, x, y, z, r * 2, h, side); k.C(mat, x, y + 0.5, z, side, h - 1, r * 2);
+	k.C(mat, x, y, z, r * 2 - 1, h - 1, side, [0, 45, 0]); k.C(mat, x, y + 0.5, z, side, h - 2, r * 2 - 1, [0, 45, 0]);
+};
+// a head of leaves: a core and a shell of smaller blocks at uneven sizes and heights, so no two read alike and none reads
+// as a stack of plates. `seed` picks the shape
+const foliage = (k, x, y, z, r, seed) => {
+	const rnd = i => { const v = Math.sin(seed * 78.233 + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+	clump(k, 'leaf', x, y - r * 0.45, z, r * 0.68, Math.round(r * 0.95));
+	const n = Math.max(9, Math.round(r * 0.8));
+	for (let i = 0; i < n; i++) {
+		const a = (i + rnd(i) * 0.6) / n * Math.PI * 2, out = r * (0.62 + rnd(i + 20) * 0.34), s = Math.max(4, Math.round(r * (0.32 + rnd(i + 40) * 0.3)));
+		const dy = (rnd(i + 60) - 0.55) * r * 0.95;
+		k.C('leaf', x + Math.cos(a) * out, y + dy - s / 2, z + Math.sin(a) * out * 0.85, s, s, s, [0, rnd(i + 80) < 0.4 ? 45 : rnd(i + 80) < 0.6 ? 22.5 : 0, 0]);
+	}
+	for (let i = 0; i < Math.round(n * 0.5); i++) {
+		const s = Math.max(4, Math.round(r * (0.25 + rnd(i + 100) * 0.25)));
+		k.C('leaf', x + (rnd(i + 120) - 0.5) * r * 1.3, y + r * (0.3 + rnd(i + 140) * 0.22), z + (rnd(i + 160) - 0.5) * r, s, s, s, [0, rnd(i + 180) < 0.5 ? 45 : 0, 0]);
+	}
+};
+// a root column a unit stands on, its top at level L: bark down to the ground, the worn top paler
+const rootStep = L => piece(k => {
+	const top = (L - 1) * 8;
+	k.B('bark', -8, -16, -8, 16, top + 14, 16); k.B('bark', -7, top - 2, -7, 14, 2, 14);
+	for (const x of [-8, 3]) k.B('bark', x, -16, 7, 4, top + 10, 2);
+	k.C('leaf', -5, top - 3, 8, 5, 3, 2);
+});
+Object.assign(PIECES, {
+	c_root5: rootStep(5), c_root6: rootStep(6), c_root7: rootStep(7),
+	// the oak, 7 x 4 tiles of bole (anchor: its middle, the third row from the back), a root floor at level 8 (y = 56)
+	// five tiles wide and two deep before it, and a crown kept high and to the back
+	c_oak: piece(k => {
+		clump(k, 'bark', 0, -16, -10, 34, 112); clump(k, 'bark', -2, 92, -12, 27, 34);
+		// buttress roots round the foot, and roots running out over the chapel floor (level 3: y = 16)
+		for (const [x, z, w, h, d, r] of [[-44, 2, 18, 46, 20, 22.5], [44, 0, 18, 52, 20, -22.5], [-50, -24, 14, 30, 16, -22.5], [50, -26, 14, 34, 16, 22.5],
+				[-32, 16, 14, 64, 14, 45], [33, 15, 14, 56, 14, 45]]) k.C('bark', x, -16, z, w, h, d, [0, r, 0]);
+		for (const s of [-1, 1]) {
+			[[48, 14, 22, 20], [58, 24, 18, 12], [65, 36, 17, 7], [68, 49, 15, 4]].forEach(([x, z, w, h], i) => k.C('bark', s * x, 6, z, w - i * 3, 10 + h, 10 - i, [0, s * 45, 0]));
+			[[54, -6, 16, 14], [68, -10, 16, 8], [80, -9, 12, 4]].forEach(([x, z, w, h]) => k.C('bark', s * x, 6, z, w, 10 + h, 8, [0, s * 22.5, 0]));
+			k.C('leaf', s * 56, 30, 20, 12, 4, 9); k.C('leaf', s * 66, 23, 36, 8, 3, 7);
+		}
+		// deep ridges in the bark, none the same
+		for (const [x, y, w, h, z] of [[-27, 10, 5, 90, 19], [-19, 56, 4, 46, 23], [-13, 60, 6, 34, 24], [13, 56, 5, 52, 23], [21, 48, 7, 40, 22], [28, 8, 5, 84, 18], [-8, 92, 5, 28, 21], [7, 90, 6, 34, 20]])
+			k.C('bark', x, y, z, w, h, 5, [0, x < 0 ? -22.5 : 22.5, 0]);
+		// knotted burls
+		for (const [x, y, z, r] of [[-30, 66, 14, 8], [31, 88, 8, 7], [-18, 96, 16, 5], [34, 30, 6, 8]]) { clump(k, 'bark', x, y, z, r, r + 3); k.C('soot', x, y + 3, z + r - 0.5, 4, 4, 1.5); }
+		// the owl's hollow, ringed with swollen bark
+		k.C('soot', -4, 66, 24.5, 12, 18, 2);
+		for (const [x, y, w, h] of [[-12, 66, 5, 20], [4, 66, 5, 20], [-4, 84, 16, 6], [-4, 61, 18, 6]]) k.C('bark', x, y, 26, w, h, 4);
+		k.C('hay', -4, 68, 25.5, 7, 9, 2); for (const x of [-6, -2]) k.C('flame', x, 73, 27, 2, 2, 1);
+		// shelf fungi stepping up one side
+		[[18, 58, 12], [24, 66, 9], [17, 75, 7], [26, 80, 11], [21, 92, 8], [27, 101, 6]].forEach(([x, y, w]) => { k.B('burlap', x - w / 2, y, 24, w, 2, 6); k.B('canvas', x - w / 2 + 1, y + 2, 24, w - 2, 1, 4); });
+		// ivy winding up the other
+		for (let i = 0; i < 30; i++) {
+			const x = -20 + Math.sin(i * 0.55) * 8, y = 56 + i * 2.2, s = 3 + (i * 7) % 4;
+			k.C('leaf', x + ((i % 3) - 1) * 3, y, 25 + (i % 2), s, s, 3);
+		}
+		k.B('soot', -36, -16, 24, 72, 62, 4);
+		// the root floor in the fork: dark mossy bark on leaning, uneven roots
+		k.B('bark', -40, 46, 24, 80, 8, 32); k.B('soot', -39, 54, 25, 78, 2, 30);
+		for (const [x, z, w, d] of [[-31, 31, 15, 10], [-8, 47, 19, 11], [22, 33, 13, 13], [35, 50, 9, 8], [-33, 51, 11, 7], [8, 29, 9, 8], [18, 46, 8, 6], [-18, 38, 7, 9]]) k.B('leaf', x - w / 2, 54.5, z - d / 2, w, 2, d);
+		for (const [x, z, w, h, d, r] of [[-35, 44, 15, 66, 17, -22.5], [-17, 38, 11, 66, 12, 22.5], [3, 46, 17, 62, 15, 0], [21, 36, 9, 66, 11, -22.5], [35, 45, 14, 66, 16, 22.5]]) {
+			k.C('bark', x, -16, z, w, h, d, [0, 0, r / 2]); k.C('bark', x - r / 3, -16, z + 9, w + 4, 20, 12, [0, r, 0]);
+		}
+		k.C('bark', -9, 24, 50, 26, 8, 8, [0, 0, 22.5]); k.C('bark', 15, 14, 52, 22, 7, 7, [0, 0, -22.5]);
+		for (const [x, w] of [[-38, 7], [-6, 11], [30, 8]]) k.C('leaf', x, 44, 56, w, 8, 3);
+		// limbs, side boughs and their leaves
+		for (const [x, y, z, w, r] of [[-46, 100, -16, 52, -22.5], [46, 108, -18, 52, 22.5], [-30, 130, -22, 34, -45], [30, 134, -24, 34, 45]]) k.C('bark', x, y, z, w, 12, 12, [0, 0, r]);
+		k.C('bark', 0, 122, -18, 18, 30, 18);
+		for (const s of [-1, 1]) {
+			k.C('bark', s * 40, 88, 2, 34, 9, 9, [0, 0, s * 22.5]); k.C('bark', s * 59, 97, 2, 16, 6, 6); k.C('bark', s * 52, 100, 4, 4, 14, 4, [0, 0, -s * 22.5]);
+			foliage(k, s * 70, 106, 2, 13, 3 + s); foliage(k, s * 56, 116, -4, 10, 9 + s);
+			// moss beards
+			for (const [x, y] of [[30, 84], [44, 90], [63, 94]]) { k.C('leaf', s * x, y, 6, 5, 5, 4); k.C('leaf', s * x + 1, y - 5, 6, 3, 5, 3); k.C('leaf', s * x, y - 9, 6, 2, 4, 2); }
+		}
+		// a nest in the east fork, a wild beehive under the west bough
+		clump(k, 'hay', 46, 97, 4, 8, 4); k.C('soot', 46, 101, 4, 9, 1, 9); for (const x of [44, 48]) k.C('canvas', x, 101, 4, 3, 4, 3);
+		k.C('bark', -48, 88, 8, 2, 8, 2); [[8, 83], [12, 78], [10, 73], [6, 69]].forEach(([w, y]) => k.C('hay', -48, y, 8, w, 5, w)); k.C('soot', -48, 75, 14.5, 3, 3, 1);
+		// ferns, toadstools and flowers about the foot
+		for (const s of [-1, 1]) for (const [x, z] of [[52, 34], [62, 6], [74, 22]]) {
+			for (const [dx, dz, r] of [[0, 0, 0], [4, 2, 45], [-4, 1, -45]]) k.C('leaf', s * x + dx, 16, z + dz, 7, 5, 2, [0, r, 0]);
+			k.C('canvas', s * x + s * 6, 16, z + 6, 2, 4, 2); k.C('flame', s * x + s * 6, 20, z + 6, 5, 2, 5);
+			k.C('petal', s * x - s * 7, 16, z + 4, 3, 3, 3);
+		}
+		// crown: uneven heads of leaves, nothing lower than y 112 over the root floor
+		[[0, 138, -18, 34], [-46, 130, -12, 27], [48, 134, -16, 29], [-82, 124, -20, 18], [86, 128, -24, 19], [-26, 150, -34, 26], [30, 156, -32, 24],
+			[-4, 164, -22, 22], [-58, 132, -36, 22], [62, 128, -38, 20], [2, 130, -46, 30], [-28, 126, -2, 17], [32, 130, 0, 16]].forEach(([x, y, z, r], i) => foliage(k, x, y, z, r, i + 1));
+	}),
+	// one root thrown over the way (anchor: its middle): a leg a tile wide at each end, five tiles clear between them,
+	// nothing under y 46: nearly two tiles over the path at level 3
+	c_rootarch: piece(k => {
+		for (const s of [-1, 1]) {
+			k.C('bark', s * 48, -16, 0, 14, 66, 13); k.C('bark', s * 51, -16, 3, 13, 28, 13, [0, 45, 0]); k.C('bark', s * 46, -16, -5, 8, 40, 7, [0, s * 22.5, 0]);
+			k.C('bark', s * 38, 46, 0, 14, 10, 12, [0, 0, -s * 22.5]);
+			k.C('leaf', s * 44, 54, 3, 10, 5, 8);
+		}
+		for (const s of [-1, 1]) k.C('bark', s * 20, 52, s * 1, 32, 11, 11, [0, 0, -s * 22.5 / 2]);
+		k.C('bark', 0, 57, 0, 22, 12, 12); k.C('bark', -26, 60, -3, 16, 5, 6, [0, 22.5, 0]); k.C('bark', 30, 55, 4, 5, 18, 5, [0, 0, -45]);
+		for (const [x, y, w] of [[-22, 61, 14], [4, 68, 16], [27, 60, 9]]) k.C('leaf', x, y, 1, w, 4, 9);
+		for (const x of [-30, -4, 18]) k.C('leaf', x, 47, 6, 3, 6, 2);
+	}),
+	// the fallen trunk from the bell tower to the oak, four tiles long (anchor: its west end), walked at level 8 (y = 56)
+	c_log: piece(k => {
+		k.B('bark', -9, 46, -7, 66, 9, 14); k.B('bark', -9, 48, -9, 66, 6, 18); k.B('plank', -8, 54, -6, 64, 2, 12);
+		for (const x of [4, 27, 44]) k.B('leaf', x, 52, 7, 8, 4, 3);
+		k.C('bark', 14, 38, -8, 4, 10, 4, [0, 0, 45]); k.C('bark', 38, 54, -10, 4, 14, 4, [-22.5, 0, 0]);
+	}),
+	// the broken bell tower, 3 x 3 (anchor: its middle): two rows of floor at level 8 (y = 56), the back row the belfry wall
+	c_belltower: piece(k => {
+		k.B('stone', -24, -16, -8, 48, 70, 32); k.B('stone', -24, 54, -8, 48, 2, 32);
+		for (const y of [10, 40]) k.B('stone', -25, y, -9, 50, 3, 34);
+		k.B('soot', -6, -16, 23, 12, 38, 2); k.B('stone', -9, 22, 23, 18, 4, 3);
+		for (const x of [-14, 11]) k.B('soot', x, 34, 23.5, 3, 12, 1);
+		k.B('stone', -24, -16, -24, 48, 72, 16);
+		k.B('stone', -24, 56, -24, 12, 66, 12); k.B('stone', 12, 56, -24, 12, 44, 12);
+		k.B('stone', -12, 56, -23, 24, 8, 8); k.B('stone', -12, 94, -23, 24, 10, 8); k.B('stone', -24, 104, -23, 16, 12, 8);
+		k.C('soot', 0, 80, -19, 12, 12, 8); k.C('soot', 0, 78, -19, 15, 3, 10); k.C('bark', 0, 92, -19, 22, 3, 3);
+		k.C('leaf', -16, 100, -13, 10, 18, 4); k.C('leaf', 18, 56, -12, 8, 14, 4);
+		for (const z of [-3, 11]) k.B('stone', -27, 56, z, 3, 5, 8);
+	}),
+	// the spring (anchor: the crypt tile under its lip; the lip level 4, y = 24): it wells from a knot of roots three tiles
+	// back, runs between mossy banks, over a lip and a ledge into the crypt's water
+	c_spring: piece(k => {
+		k.C('bark', 0, 24, -53, 22, 18, 8, [0, 22.5, 0]); k.C('bark', -7, 24, -50, 8, 24, 7); k.C('leaf', 2, 42, -53, 14, 5, 8);
+		k.C('soot', 0, 24, -48.5, 9, 7, 1); k.C('fall', 0, 24, -48, 5, 5, 1);
+		k.C('water', 0, 24, -28, 10, 1, 40); k.C('foam', 0, 24.5, -45, 8, 1.5, 4);
+		for (const s of [-1, 1]) {
+			for (const [z, h, d] of [[-45, 4, 9], [-18, 5, 9]]) k.C('rock', s * 8, 24, z + s * 2, 6, h, d, [0, s * 22.5, 0]);
+			k.C('rock', s * 10, 20, -10, 8, 10, 8, [0, s * 22.5, 0]); k.C('rock', s * 11, -12, -4, 8, 34, 8);
+		}
+		for (const [x, z] of [[-3, -33], [3, -30]]) k.C('rock', x, 22, z, 5, 3.5, 5, [0, 22.5, 0]);
+		k.C('water', 0, 23, -7, 10, 2, 4); k.C('fall', 0, 8, -6, 9, 17, 3);
+		k.C('rock', 0, -8, -4, 14, 16, 9); k.C('water', 0, 8, -2, 12, 1, 6); k.C('foam', 0, 8.5, -4, 10, 3, 4);
+		k.C('fall', 0, -12, 2, 12, 20, 3); for (const [x, z, w] of [[-5, 4, 6], [1, 6, 8], [6, 3, 5]]) k.C('foam', x, -11, z, w, 4, 5);
+	}),
+});
+
+// ---------------------------------------------------------------- the forest chapel: the trees and the outlaws' roost
+// a rope rail along one side of a platform whose floor is y: posts and a sagging rope
+const roostRail = (k, side, y) => {
+	for (const a of [-24, -9, 7, 22]) { if (side === 'n' || side === 's') k.B('bark', a, y - 4, side === 'n' ? -26 : 24, 2, 18, 2); else k.B('bark', side === 'w' ? -26 : 24, y - 4, a, 2, 18, 2); }
+	if (side === 'n' || side === 's') { k.B('burlap', -24, y + 11, side === 'n' ? -25.5 : 24.5, 48, 1, 1); k.B('burlap', -24, y + 6, side === 'n' ? -25.5 : 24.5, 48, 1, 1); }
+	else { k.B('burlap', side === 'w' ? -25.5 : 24.5, y + 11, -24, 1, 1, 48); k.B('burlap', side === 'w' ? -25.5 : 24.5, y + 6, -24, 1, 1, 48); }
+};
+// a plank floor three tiles square (anchor: its middle) on four rough poles at its corners, walked at level L
+const roostFloor = (k, L) => {
+	const y = (L - 1) * 8;
+	k.B('bark', -24, y - 4, -24, 48, 2, 48); k.B('soot', -24, y - 2, -24, 48, 2, 48);
+	for (let x = -18; x < 24; x += 7) k.B('bark', x, y - 0.5, -24, 1, 1, 48);
+	for (const x of [-25, 21]) for (const z of [-25, 21]) {
+		k.B('bark', x, -16, z, 4, y + 12, 4); k.B('burlap', x - 0.5, y - 8, z - 0.5, 5, 3, 5);
+	}
+	for (const x of [-23, 23]) for (const s of [-1, 1]) k.C('bark', x, y - 16, s * 15, 3, 3, 18, [s * 45, 0, 0]);
+};
+const rope = along => piece(k => {
+	const B = (mat, a, y, c, w, h, d) => (along === 'x' ? k.B(mat, a, y, c, w, h, d) : k.B(mat, c, y, a, d, h, w));
+	for (let a = -8; a < 8; a += 4) B('soot', a, -2, -7, 3, 2, 14);
+	for (const c of [-9, 7]) { B('burlap', -8, -4, c, 16, 2, 2); B('burlap', -8, 12, c + 0.5, 16, 1, 1); B('burlap', -1, 0, c + 0.5, 1, 12, 1); B('bark', -8, -4, c, 2, 18, 2); }
+});
+Object.assign(PIECES, {
+	c_rope_x: rope('x'), c_rope_z: rope('z'),
+	// the high floor: a thatched lean-to behind it, plank shields to shoot from on the east, a hoist and the loot shelf
+	c_roost_hi: piece(k => {
+		roostFloor(k, 8); roostRail(k, 'n', 56); roostRail(k, 'e', 56);
+		for (const [z, h] of [[-20, 11], [-5, 13], [11, 10]]) { k.B('plank', 26, 54, z, 2, h + 2, 10); k.B('iron', 28, 54 + h / 2, z + 3, 1, 4, 4); }
+		for (const x of [-22, 18]) k.B('bark', x, 56, -36, 3, 30, 3);
+		for (let i = 0; i < 4; i++) k.B('hay', -27, 84 + i * 3, -40 + i * 4, 52, 3, 6);
+		k.B('burlap', -18, 52, -35, 12, 12, 10); k.B('plank', -2, 52, -35, 11, 11, 11); k.B('bark', -3, 57, -36, 13, 2, 13);
+		k.B('bark', 20, 56, -22, 3, 30, 3); k.B('bark', 20, 83, -22, 24, 3, 3); k.B('burlap', 41, 40, -21, 1, 43, 1); k.C('burlap', 41.5, 31, -20.5, 9, 10, 9);
+	}),
+	// the low floor over the sunken pool: casks and a drying line
+	c_roost_low: piece(k => {
+		roostFloor(k, 6); roostRail(k, 'e', 40); roostRail(k, 'w', 40);
+		for (const [x, z] of [[30, -14], [31, 4]]) { clump(k, 'plank', x, 30, z, 6, 13); for (const y of [33, 39]) clump(k, 'iron', x, y, z, 6.5, 1.5); }
+		k.B('bark', 24, 36, -20, 14, 3, 34);
+		for (const z of [-24, 22]) k.B('bark', -27, 40, z, 2, 30, 2);
+		k.B('burlap', -26.5, 68, -23, 1, 1, 46); for (const [z, h] of [[-16, 11], [-3, 8], [10, 13]]) k.B('canvas', -27, 68 - h, z, 2, h, 8);
+	}),
+	// against the north edge of the anchor tile: from the ground of level 2 (y = 8) to the low floor
+	c_ladder6: piece(k => { for (const x of [-6, 4]) k.B('bark', x, 8, -8, 2, 44, 2); for (let y = 12; y < 42; y += 5) k.B('plank', -5, y, -8, 10, 1, 1.5); }),
+	// trees of the wood, each its own shape; zero is the ground they stand on
+	c_tree_broad: piece(k => {
+		clump(k, 'bark', 0, -4, 0, 6, 34); for (const [x, z] of [[-6, 4], [6, -3], [3, 6]]) k.C('bark', x, -2, z, 5, 9, 5, [0, 45, 0]);
+		k.C('bark', -8, 28, 0, 6, 26, 6, [0, 0, 22.5]); k.C('bark', 8, 26, -1, 5, 30, 5, [0, 0, -22.5]); k.C('bark', 1, 30, -4, 4, 20, 4, [-22.5, 0, 0]);
+		foliage(k, -15, 58, 0, 15, 21); foliage(k, 14, 66, -2, 17, 22); foliage(k, -1, 76, -8, 13, 23);
+	}),
+	c_tree_tall: piece(k => {
+		clump(k, 'bark', 0, -4, 0, 5, 52); k.C('bark', 2, 44, 0, 6, 44, 6, [0, 0, -22.5 / 2]);
+		for (const [x, y, r] of [[-9, 46, 22.5], [11, 62, -22.5]]) k.C('bark', x, y, 0, 18, 3, 3, [0, 0, -r]);
+		foliage(k, -15, 54, 2, 10, 31); foliage(k, 18, 68, -1, 11, 32); foliage(k, 3, 92, 0, 15, 33); foliage(k, -7, 80, -6, 10, 34);
+	}),
+	c_tree_young: piece(k => {
+		k.C('bark', 0, -2, 0, 4, 24, 4); k.C('bark', -3, 14, 0, 2, 12, 2, [0, 0, 45]);
+		foliage(k, 0, 30, 0, 11, 41); foliage(k, -7, 24, 3, 6, 42);
+	}),
+	c_tree_dead: piece(k => {
+		clump(k, 'bark', 0, -4, 0, 6, 30); for (const [x, z] of [[-6, 3], [6, 2], [0, -6]]) k.C('bark', x, -2, z, 5, 8, 5, [0, 45, 0]);
+		k.C('bark', -2, 24, 0, 8, 28, 8, [0, 0, 22.5 / 2]); k.C('bark', -6, 48, 0, 5, 24, 5, [0, 0, 22.5]);
+		for (const [x, y, w, r] of [[10, 40, 20, 45], [18, 52, 10, 22.5], [-18, 46, 18, -22.5], [-26, 54, 8, -45], [2, 66, 16, 45]]) k.C('bark', x, y, 0, w, 3, 3, [0, 0, r]);
+		k.C('soot', -1, 16, 5.5, 4, 8, 1);
+		for (const [x, y] of [[3, 20], [5, 32]]) k.B('burlap', x - 3, y, 5, 8, 2, 4);
+	}),
+	// a willow leaning over water: long falling sprays
+	c_tree_willow: piece(k => {
+		clump(k, 'bark', 0, -4, 0, 5, 26); k.C('bark', -5, 20, 0, 8, 24, 8, [0, 0, 22.5]); k.C('bark', -14, 40, 0, 18, 5, 5, [0, 0, 22.5]);
+		foliage(k, -10, 52, 0, 16, 51);
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * Math.PI * 2, x = -10 + Math.cos(a) * 16, z = Math.sin(a) * 13, len = 18 + (i * 7) % 15;
+			k.C('leaf', x, 50 - len, z, 3, len, 3); k.C('leaf', x + 1, 50 - len - 4, z, 2, 4, 2);
+		}
+	}),
+	// a great felled stump three tiles square (anchor: its middle), its top walked at level 5 (y = 32): the outlaws' table
+	c_stump: piece(k => {
+		k.B('bark', -23, -16, -23, 46, 46, 46); k.B('bark', -24, 28, -24, 48, 3, 48);
+		// the cut face: bare wood in a thick bark rim, round growth rings and one split from the heart
+		clump(k, 'hay', 0, 30, 0, 21, 2);
+		[[17, 'bark'], [14, 'hay'], [10, 'bark'], [7, 'hay']].forEach(([r, mat], i) => clump(k, mat, 0, 31.5 + i / 2, 0, r, 1));
+		k.C('soot', 0, 33, 0, 4, 1.5, 4); k.C('soot', 8, 33.5, -7, 20, 1, 1.5, [0, 45, 0]);
+		for (const [x, z, w, h, r] of [[-23, 23, 12, 26, 45], [23, 22, 11, 20, 45], [-4, 24, 9, 22, 0], [14, 24, 6, 12, 22.5], [-24, 2, 8, 24, 22.5], [24, -6, 8, 18, -22.5]]) {
+			k.C('bark', x, -16, z, w, h + 16, w, [0, r, 0]); k.C('bark', x * 1.2, -16, z * 1.2, w - 3, 20, w - 3, [0, r, 0]);
+		}
+		for (const [x, y] of [[-14, 20], [8, 12], [18, 24]]) k.C('leaf', x, y, 24, 7, 6, 2);
+		k.B('bark', 20, 31, 20, 2, 12, 2, [0, 0, -22.5]); k.B('iron', 18, 31, 19, 6, 4, 4);   // an axe left in the corner
+	}),
+});
+
+// ---------------------------------------------------------------- the village of the great mill. Ground levels: 5 behind
+// (y = 32), 3 the square (y = 16), 2 in front (y = 8). Zero is the ground of level 1 unless said otherwise.
+// a stepped pitched roof, its ridge running north-south (`ns`) or east-west, over a body w x d at height y
+const pitched = (k, mat, cx, y, cz, w, d, rise, ns, gable = 'plaster') => {
+	const span = ns ? w : d, steps = Math.max(3, Math.round(rise / 5));
+	for (let i = 0; i < steps; i++) {
+		const s = Math.round((span + 8) * (1 - i / steps)), h = Math.ceil(rise / steps);
+		if (ns) { k.C(mat, cx, y + i * h, cz, s, h, d + 6); if (s > 8) k.C(gable, cx, y + i * h - 0.5, cz, s - 8, h, d + 7); }
+		else { k.C(mat, cx, y + i * h, cz, w + 6, h, s); if (s > 8) k.C(gable, cx, y + i * h - 0.5, cz, w + 7, h, s - 8); }
+	}
+	k.C('bark', cx, y + rise, cz, ns ? 4 : w + 8, 3, ns ? d + 8 : 4);
+	// the gable end toward the camera is timbered, or its steps read as a stack of slabs
+	if (ns && gable === 'plaster') {
+		const z = cz + d / 2 + 4;
+		k.C('bark', cx, y, z, 3, rise - 2, 1.5); k.C('bark', cx, y, z, w - 4, 3, 1.5); k.C('bark', cx, y + Math.round(rise * 0.4), z, Math.round(w * 0.55), 3, 1.5);
+		for (const s of [-1, 1]) k.C('bark', cx + s * Math.round(w * 0.2), y + 2, z, 3, Math.round(rise * 0.55), 1.5, [0, 0, s * 45]);
+	}
+};
+// a window: a dark opening, frame, sill and mullion on the face at z (looking south)
+const windowS = (k, x, y, z, w = 9, h = 11) => {
+	k.C('soot', x, y, z, w, h, 1.5); k.C('bark', x, y + h, z, w + 4, 2, 2.5); k.C('stone', x, y - 2, z + 0.5, w + 4, 2, 3);
+	k.C('bark', x, y, z + 0.5, 1, h, 1); for (const s of [-1, 1]) k.C('plank', x + s * (w / 2 + 2), y, z, 3, h, 2);
+};
+// a timber house w x d texels centred on the anchor, its ground at level L, its wall `H` high
+const vhouse = (w, d, L, H, o) => piece(k => {
+	const y = (L - 1) * 8, hw = w / 2, hd = d / 2;
+	k.B('stone', -hw + 1, -16, -hd + 1, w - 2, y + 16 + 12, d - 2);
+	k.B('plaster', -hw + 2, y + 12, -hd + 2, w - 4, H - 12, d - 4);
+	for (const x of [-hw + 1, -3, hw - 5]) for (const z of [-hd + 1, hd - 5]) k.B('bark', x, y + 12, z, 4, H - 12, 4);
+	for (const x of [-hw + 1, hw - 5]) k.B('bark', x, y + 12, -3, 4, H - 12, 4);
+	for (const h of [12, Math.round(H * 0.55), H - 3]) k.B('bark', -hw, y + h, -hd, w, 3, d);
+	for (const s of [-1, 1]) k.C('bark', s * (hw - 11), y + 14, hd - 1.5, 2, Math.round(H * 0.42), 2, [0, 0, s * 22.5]);
+	// door, step, windows on both floors
+	const dx = o.door || 0;
+	k.C('plank', dx, y, hd - 0.5, 13, 27, 2); k.C('bark', dx, y + 27, hd, 17, 3, 3); k.C('iron', dx + 4, y + 13, hd + 1, 2, 2, 1); k.C('stone', dx, y, hd + 2, 17, 2, 4);
+	for (const x of [-hw + 11, hw - 11]) { if (Math.abs(x - dx) > 12 && !(o.sign && x > 0)) windowS(k, x, y + 15, hd - 1.5); if (H > 40) windowS(k, x, y + Math.round(H * 0.55) + 7, hd - 1.5); }
+	for (const s of [-1, 1]) for (const z of [-hd + 11, hd - 11]) k.C('soot', s * (hw - 1.5), y + 18, z, 1.5, 10, 8);
+	pitched(k, o.roof, 0, y + H, 0, w - 2, d - 2, o.rise, o.ns);
+	k.B('stone', hw - 14, y + H, -hd + 6, 8, o.rise + 4, 8); k.B('soot', hw - 13, y + H + o.rise + 4, -hd + 7, 6, 2, 6);
+	if (o.vine) for (let i = 0; i < 16; i++) k.C('leaf', -hw + 3 + (i % 3) * 3, y + i * 2.5, hd - 1, 4 + (i % 2), 4, 3);
+});
+// a plank walk tile and the wooden rail on one of its sides; zero is its walking surface
+const wrail = side => piece(k => {
+	const ns = side === 'n' || side === 's', at = side === 'n' || side === 'w' ? -10 : 8;
+	for (const a of [-8, 6]) { if (ns) k.B('bark', a, -3, at, 2, 15, 2); else k.B('bark', at, -3, a, 2, 15, 2); }
+	for (const h of [6, 11]) { if (ns) k.B('bark', -8, h, at, 16, 2, 2); else k.B('bark', at, h, -8, 2, 2, 16); }
+});
+// a market stall: trestle, goods, four posts and a striped awning at the back half, so a unit beside it stays seen
+const stall = goods => piece(k => {
+	k.B('plank', -8, 7, -4, 16, 2, 10); for (const x of [-7, 5]) for (const z of [-3, 3]) k.B('bark', x, 0, z, 2, 7, 2);
+	for (const x of [-8, 6]) k.B('bark', x, 0, -7, 2, 26, 2);
+	k.B('stripe', -10, 26, -9, 20, 2, 8); k.B('stripe', -10, 23, -2, 20, 3, 2);
+	for (const [x, z, mat, s] of goods) k.C(mat, x, 9, z, s, s - 1, s);
+	k.C('burlap', 5, 0, 6, 6, 7, 5);
+});
+Object.assign(PIECES, {
+	// the great mill, seven tiles by four (anchor: the second row from the back, middle): stone below, timber and plaster
+	// above, a steep slate roof, a loft door with its hoist, a lower wing east over the wheel
+	c_mill: piece(k => {
+		k.B('stone', -56, -16, -24, 112, 64, 63);
+		for (const y of [16, 44]) k.B('stone', -57, y, -25, 114, 3, 65);
+		k.C('soot', -24, 16, 39.5, 20, 28, 2); k.C('plank', -24, 16, 40, 16, 26, 1.5); k.C('stone', -24, 44, 40, 26, 4, 3);
+		for (const x of [-4, 14]) windowS(k, x, 26, 39);   // none left of the door: the sign hangs there
+		k.B('plaster', -55, 47, -23, 110, 50, 61);
+		for (let x = -56; x <= 52; x += 18) k.B('bark', x, 47, 36, 4, 50, 3);
+		for (const y of [47, 72, 94]) k.B('bark', -57, y, -25, 114, 3, 65);
+		for (let x = -52; x < 50; x += 36) { k.C('bark', x + 5, 49, 38, 2, 23, 2, [0, 0, -22.5]); k.C('bark', x + 31, 49, 38, 2, 23, 2, [0, 0, 22.5]); }
+		for (const x of [-38, -20, 16, 34]) windowS(k, x, 78, 38.5);
+		pitched(k, 'roof', 0, 97, 7, 108, 62, 40, false);   // red: blue roofs are for military and war buildings
+		// the front gable with the loft door and hoist
+		pitched(k, 'roof', -2, 106, 28, 36, 26, 30, true);
+		k.B('plaster', -18, 97, 24, 32, 14, 17); k.C('soot', -2, 96, 41.5, 14, 18, 1.5); k.C('plank', -6, 96, 42, 6, 17, 1.5);
+		k.B('bark', -4, 118, 38, 4, 4, 18); k.B('burlap', -2.5, 84, 53, 1, 34, 1); k.C('burlap', -2, 76, 53.5, 9, 9, 8);
+		for (const x of [-48, 40]) { k.B('stone', x, 104, -8, 9, 44, 9); k.B('soot', x + 1, 148, -7, 7, 3, 7); }
+		// age on it: ivy up the west corner, moss on the plinth, sacks and a spare millstone by the door
+		for (let i = 0; i < 40; i++) k.C('leaf', -50 + Math.sin(i * 0.7) * 6 + (i % 3) * 2, 16 + i * 2, 39 + (i % 2), 4 + (i * 5) % 4, 4, 3);
+		for (const [x, w] of [[-40, 12], [4, 9], [30, 14]]) k.C('leaf', x, 16, 40, w, 4, 3);
+		for (const [x, h] of [[-40, 9], [-11, 8], [-6, 12]]) k.C('burlap', x, 16, 43, 7, h, 6);
+		clump(k, 'stone', 6, 16, 42, 9, 4); k.C('soot', 6, 19, 42, 4, 2, 4);
+	}),
+	// the wheel (anchor: its race tile, under the mill's east end): facing the square, axle back into the wall
+	c_wheel: piece(k => {
+		const cy = 20, r = 23;
+		for (const z of [-5, 3]) for (let i = 0; i < 16; i++) { const a = i * 22.5, rad = a * Math.PI / 180; k.C('bark', Math.cos(rad) * r, cy + Math.sin(rad) * r - 1.5, z, 10, 3, 2, [0, 0, a + 90]); }
+		for (let i = 0; i < 4; i++) k.C('bark', 0, cy - 1.5, -1 + (i % 2), r * 2, 3, 2, [0, 0, (i - 1) * 45]);
+		for (let i = 0; i < 16; i++) { const a = i * 22.5, rad = a * Math.PI / 180; k.C('plank', Math.cos(rad) * (r + 1), cy + Math.sin(rad) * (r + 1) - 1, -1, 5, 2, 11, [0, 0, a]); }
+		k.C('iron', 0, cy - 4, 3, 8, 8, 4); k.C('bark', 0, cy - 3, -17, 6, 6, 34); k.B('stone', -5, -16, -26, 10, 40, 6);
+		for (const x of [-13, 11]) k.C('foam', x, -8, 3, 9, 6, 8);
+		k.C('fall', 20, 2, 1, 4, 12, 6);
+	}),
+	// the mill pond and its weir (anchor: the first race tile south of it; four tiles of pond to the north on level 5)
+	c_weir: piece(k => {
+		k.B('water', -22, 32, -70, 44, 1, 60);
+		for (const s of [-1, 1]) { for (const [z, h, w] of [[-66, 6, 9], [-52, 4, 7], [-38, 7, 8], [-24, 4, 9]]) k.C('rock', s * 24, 30, z + s * 2, w, h, 13, [0, s * 22.5, 0]); k.B('stone', s < 0 ? -27 : 15, -16, -13, 12, 62, 10); }
+		for (const x of [-18, -4, 14]) k.C('leaf', x, 32.5, -60 + Math.abs(x), 6, 1, 5);
+		// the sluice: a plank gate in its frame, raised a little
+		for (const x of [-14, 11]) k.B('bark', x, 32, -11, 3, 24, 4); k.B('bark', -16, 54, -11, 32, 4, 4); k.B('plank', -11, 37, -10, 22, 13, 2); k.B('iron', -1, 50, -10, 2, 12, 2); k.C('bark', 0, 60, -9, 14, 3, 3);
+		k.B('stone', -15, 24, -12, 30, 8, 9);
+		k.C('fall', 0, -12, -2, 22, 46, 3); k.C('fall', -3, -12, 0, 9, 40, 1);
+		for (const [x, z, w] of [[-9, 3, 8], [0, 5, 11], [9, 2, 7]]) k.C('foam', x, -11, z, w, 5, 6);
+	}),
+	// the church tower, three tiles (anchor: its middle), on level 5, with a slate spire and a bell in its open top
+	c_church: piece(k => {
+		k.B('stone', -23, -16, -23, 46, 106, 46);
+		for (const y of [32, 62, 86]) k.B('stone', -25, y, -25, 50, 4, 50);
+		k.C('soot', 0, 32, 23.5, 16, 28, 1.5); k.C('plank', 0, 32, 24, 12, 26, 1); k.C('stone', 0, 60, 24, 20, 4, 3);
+		windowS(k, 0, 70, 23, 8, 12);
+		for (const x of [-22, 14]) for (const z of [-22, 14]) k.B('stone', x, 90, z, 8, 22, 8);
+		k.B('stone', -23, 112, -23, 46, 6, 46); k.C('iron', 0, 98, 0, 14, 12, 14); k.C('iron', 0, 96, 0, 18, 3, 18); k.C('bark', 0, 110, 0, 40, 3, 4);
+		[[48, 118], [40, 126], [32, 134], [24, 142], [16, 150], [8, 158]].forEach(([w, y]) => k.C('slate', 0, y, 0, w, 8, w));
+		k.C('iron', 0, 166, 0, 2, 12, 2); k.C('iron', 0, 172, 0, 8, 2, 2);
+		for (let i = 0; i < 18; i++) k.C('leaf', 17 + (i % 3) * 2, 32 + i * 3, 23, 4 + (i % 2), 4, 3);
+	}),
+	// graves in the churchyard, on the ground they stand on (zero is that ground)
+	c_grave: piece(k => {
+		for (const [x, z, h] of [[-4, -2, 12], [5, 3, 9]]) { k.C('stone', x, 0, z, 6, h, 2); k.C('stone', x, h, z, 4, 2, 2); k.C('bark', x, 0, z + 4, 7, 2, 5); }
+		k.C('petal', -3, 2, 3, 3, 2, 3); k.C('leaf', 4, 0, 7, 5, 3, 4);
+	}),
+	c_house_tall: vhouse(48, 80, 3, 56, { roof: 'roof', rise: 30, ns: true, door: 0, vine: false }),
+	c_house_low: vhouse(48, 48, 3, 38, { roof: 'hay', rise: 24, ns: false, door: -6, vine: true }),
+	c_house_cot: vhouse(48, 48, 3, 34, { roof: 'roof', rise: 22, ns: true, door: 0, vine: true }),
+	c_house_shop: vhouse(48, 48, 3, 34, { roof: 'roof', rise: 22, ns: true, door: -8, vine: false, sign: true }),
+	c_house_back: vhouse(48, 48, 5, 36, { roof: 'slate', rise: 22, ns: false, door: 6, vine: false }),
+	// the smithy, three tiles (anchor: its middle): a stone back with the forge, an open front under a pent roof
+	c_smithy: piece(k => {
+		k.B('stone', -23, -16, -23, 46, 62, 22);
+		pitched(k, 'slate', 0, 46, -12, 44, 22, 18, false, 'stone');
+		k.C('soot', -8, 16, -0.5, 18, 20, 1.5); k.C('flame', -8, 18, 0.5, 12, 7, 1); k.B('stone', -19, 36, -2, 22, 5, 5);
+		k.B('stone', 8, 46, -18, 12, 40, 12); k.B('soot', 9, 86, -17, 10, 3, 10);
+		k.B('stone', -24, -16, -1, 48, 32, 25);
+		for (const x of [-23, 19]) k.B('bark', x, 16, 19, 4, 26, 4);
+		for (let i = 0; i < 4; i++) k.B('plank', -26, 48 - i * 2.5, -2 + i * 7, 52, 2, 7);
+		k.C('iron', -6, 16, 12, 6, 6, 6); k.C('iron', -6, 22, 12, 13, 4, 6); k.C('plank', 12, 16, 12, 10, 8, 10); k.C('water', 12, 24, 12, 8, 1, 8);
+		for (const x of [2, 6, 10]) { k.C('bark', x, 26, 0, 2, 12, 1); k.C('iron', x, 36, 0, 4, 3, 2); }
+	}),
+	c_board: piece(k => { k.B('soot', -8, -3, -8, 16, 3, 16); for (const x of [-4, 3]) k.B('bark', x, -0.5, -8, 1, 1, 16); k.B('bark', -8, -5, -8, 16, 2, 3); k.B('bark', -8, -5, 5, 16, 2, 3); }),
+	c_wrail_n: wrail('n'), c_wrail_s: wrail('s'), c_wrail_w: wrail('w'), c_wrail_e: wrail('e'),
+	// a post under a walk: from the walking surface down eight levels
+	c_post: piece(k => { for (const x of [-8, 5]) { k.B('bark', x, -64, -8, 3, 61, 3); k.C('bark', x < 0 ? x + 5 : x - 2, -14, -6.5, 2, 13, 2, [0, 0, x < 0 ? -45 : 45]); } }),
+	// the covered bridge's little roof along its north side only, so whoever crosses stays seen
+	c_canopy: piece(k => { for (const x of [-8, 6]) k.B('bark', x, 0, -10, 2, 30, 2); for (let i = 0; i < 3; i++) k.B('roof', -8, 34 - i * 3, -13 + i * 4, 16, 3, 5); k.B('bark', -8, 28, -10, 16, 2, 2); }),
+	// a low stone bridge over the race, walked east to west; zero is its walking surface
+	c_footbridge: piece(k => {
+		k.B('stone', -9, -4, -8, 18, 4, 16);
+		for (const x of [-9, 6]) k.B('stone', x, -26, -8, 3, 23, 16);
+		for (const s of [-1, 1]) k.C('stone', s * 4, -8, 0, 6, 4, 16, [0, 0, -s * 22.5]);
+		for (const z of [-10, 8]) { k.B('stone', -9, -3, z, 18, 8, 2); k.B('stone', -10, 5, z - 0.5, 20, 2, 3); }
+	}),
+	c_stall_bread: stall([[-5, 0, 'hay', 5], [1, 2, 'hay', 4], [5, -1, 'burlap', 5]]),
+	c_stall_cloth: stall([[-5, 1, 'banner', 5], [0, -1, 'canvas', 6], [5, 2, 'leaf', 4]]),
+	c_well: piece(k => {
+		clump(k, 'stone', 0, 0, 0, 8, 9); k.C('water', 0, 9, 0, 9, 1, 9);
+		for (const x of [-8, 6]) k.B('bark', x, 0, -1, 2, 24, 2); k.B('bark', -8, 18, -1, 16, 2, 2); k.C('burlap', 0, 12, 0, 1, 6, 1); k.C('plank', 0, 9, 0, 5, 4, 5);
+		for (let i = 0; i < 3; i++) k.B('roof', -10, 24 + i * 2, -6 + i * 3, 20, 2, 12 - i * 6);
+	}),
+	c_cart: piece(k => {
+		k.B('plank', -8, 8, -5, 16, 3, 11); for (const z of [-6, 5]) k.B('plank', -8, 11, z, 16, 5, 1);
+		for (const z of [-7, 6]) { k.C('bark', -2, 1, z, 12, 12, 2); k.C('bark', -2, 1, z + 0.2, 12, 12, 2, [0, 0, 45]); k.C('iron', -2, 5, z + 0.5, 4, 4, 2); }
+		for (const z of [-4, 3]) k.C('bark', 12, 7, z, 10, 2, 2, [0, 0, -22.5]);
+		for (const [x, h] of [[-4, 8], [3, 6]]) k.C('burlap', x, 11, 0, 7, h, 7);
+	}),
+	c_fence: piece(k => { for (const x of [-7, -1, 5]) k.B('bark', x, 0, -1, 2, 11, 2); for (const y of [4, 8]) k.B('plank', -8, y, -0.5, 16, 2, 1); }),
+	// washing strung between two poles, running north-south
+	c_washing: piece(k => {
+		for (const z of [-8, 6]) k.B('bark', -1, 0, z, 2, 30, 2); k.B('burlap', -0.5, 28, -8, 1, 1, 16);
+		for (const [z, h, mat] of [[-6, 11, 'canvas'], [-1, 8, 'banner'], [3, 12, 'canvas']]) k.B(mat, -0.5, 28 - h, z, 1, h, 4);
+	}),
+});
+
+// ---------------------------------------------------------------- the village's trades: signs outside, rooms inside
+// a hanging sign: a dark board in a pale frame with a glyph in gold pixels (2 texels each), facing the camera, a lantern each
+// side of the door. `rows` is the glyph; x / y / z is the board's middle bottom
+const signBoard = (k, x, y, z, rows) => {
+	const w = rows[0].length * 2 + 4, h = rows.length * 2 + 4;
+	k.B('burlap', x - w / 2, y, z + 2, w, h, 2); k.B('soot', x - w / 2 + 1, y + 1, z + 3.5, w - 2, h - 2, 1);
+	rows.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') k.B('gilt', x - w / 2 + 2 + i * 2, y + h - 4 - j * 2, z + 4.5, 2, 2, 1); }));
+	for (const s of [-1, 1]) k.B('iron', x + s * (w / 2 - 3), y + h, z + 2.5, 1, 3, 1);
+	k.B('bark', x - w / 2 - 1, y + h + 3, z, w + 2, 2, 2); k.B('bark', x - 1, y + h + 3, z, 2, 2, 5);
+};
+const lanterns = (k, y, z, gap) => { for (const s of [-1, 1]) { k.B('iron', s * gap - 0.5, y + 22, z, 1, 3, 1); k.C('flame', s * gap, y + 16, z + 1, 5, 6, 3); k.C('soot', s * gap, y + 22, z + 1, 6, 1.5, 4); } };
+const cask = (k, x, y, z, r, h) => { clump(k, 'plank', x, y, z, r, h); for (const at of [2, h - 4]) clump(k, 'iron', x, y + at, z, r + 0.5, 1.5); };
+const GLYPH = {
+	tavern: ['.#.#.#..', '######..', '#....###', '#.##.#.#', '#.##.#.#', '#....###', '######..'],
+	shop: ['..####..', '...##...', '..####..', '.######.', '##.##.##', '###..###', '.######.'],
+	smithy: ['########', '.#######', '..#####.', '...###..', '...###..', '.######.', '########'],
+};
+Object.assign(PIECES, {
+	// signs: each hangs flat beside its door at head height, so the door and the house front stay clear. Anchored on the
+	// building's anchor tile; the offsets are that building's front
+	c_sign_tavern: piece(k => {
+		signBoard(k, -45, 32, 39, GLYPH.tavern);
+		cask(k, -52, 16, 46, 5, 11);
+	}),
+	c_sign_shop: piece(k => {
+		signBoard(k, 13, 30, 23, GLYPH.shop);
+		k.B('plank', 11, 16, 25, 9, 8, 7); k.C('burlap', 20, 16, 29, 7, 9, 6);
+	}),
+	c_sign_smithy: piece(k => {
+		signBoard(k, 13, 34, 39, GLYPH.smithy);
+	}),
+});
+// the same smithy standing on the front step, one level lower
+PIECES.c_smithy_front = PIECES.c_smithy.map(([m, f, t, r]) => [m, [f[0], f[1] - 8, f[2]], [t[0], t[1] - 8, t[2]], r]);
+
+// a room's shell, 11 x 9 tiles, its floor at level 2 (y = 8)
+const shell = wall => ({
+	back: piece(k => {
+		for (const s of [-1, 1]) {
+			const x = s < 0 ? -88 : 24;
+			k.B('stone', x, 8, -8, 64, 12, 6); k.B(wall, x, 20, -8, 64, 34, 4);
+			for (const px of [x, x + 30, x + 60]) k.B('bark', px, 8, -6, 4, 48, 4);
+			for (const wx of [x + 17, x + 47]) { k.C('bark', wx, 24, -4, 16, 22, 2); k.C('hay', wx, 26, -3, 12, 18, 1); k.C('bark', wx, 26, -2.5, 1.5, 18, 1); k.C('bark', wx, 35, -2.5, 12, 1.5, 1); }
+		}
+		k.B('bark', -88, 54, -9, 176, 5, 8); for (const x of [-26, 22]) k.B('bark', x, 8, -7, 4, 48, 5); k.B('bark', -26, 46, -7, 52, 5, 5);
+		k.B('soot', -22, 8, -10, 44, 38, 1);
+	}),
+	side: piece(k => {
+		k.B('stone', -2, 8, -72, 6, 10, 144); k.B(wall, -2, 18, -72, 4, 28, 144);
+		for (let z = -72; z <= 68; z += 28) k.B('bark', -3, 8, z, 6, 40, 4);
+		k.B('bark', -3, 46, -72, 7, 4, 144);
+	}),
+});
+PIECES.c_in_back = shell('plaster').back; PIECES.c_in_side = shell('plaster').side;
+PIECES.c_in_back_stone = shell('stone').back; PIECES.c_in_side_stone = shell('stone').side;
+
+// furniture: each stands on its own tile, y = 0 is that floor
+Object.assign(PIECES, {
+	c_in_floor: piece(k => {
+		k.B('stone', -88, -24, -72, 176, 29, 144); k.B('soot', -88, 5, -72, 176, 3, 144);
+		for (let z = -66; z < 72; z += 9) k.B('bark', -88, 7.5, z, 176, 1, 1);
+		for (let i = 0; i < 24; i++) k.B('bark', -84 + (i * 47) % 168, 7.5, -66 + 9 * ((i * 5) % 15), 1, 1, 9);
+	}),
+	// the way out of a room: three tiles of mat at the front, step on it to leave (anchor: its middle tile)
+	c_in_doormat: piece(k => {
+		k.B('hay', -24, 0, -7, 48, 1, 15); k.B('banner', -21, 0.5, -4, 42, 1, 9); k.B('hay', -18, 1, -1, 36, 1, 3);
+		for (const x of [-26, 24]) k.B('bark', x, 0, -8, 2, 12, 16);
+	}),
+	c_f_counter: piece(k => { k.B('plank', -8, 0, -4, 16, 12, 9); k.B('bark', -9, 12, -5, 18, 3, 11); for (const x of [-7, 5]) k.B('bark', x, 0, 4.5, 2, 12, 1); }),
+	c_f_bottles: piece(k => {
+		k.B('bark', -8, 0, -7, 2, 34, 6); k.B('bark', 6, 0, -7, 2, 34, 6);
+		for (const y of [8, 20, 32]) k.B('plank', -8, y, -7, 16, 2, 6);
+		for (const [x, y, mat, h] of [[-4, 10, 'water', 7], [0, 10, 'leaf', 6], [4, 10, 'banner', 8], [-3, 22, 'hay', 6], [2, 22, 'water', 8], [-4, 34, 'canvas', 5], [3, 34, 'banner', 6]]) k.C(mat, x, y, -4, 3, h, 3);
+	}),
+	c_f_goods: piece(k => {
+		k.B('bark', -8, 0, -7, 2, 34, 7); k.B('bark', 6, 0, -7, 2, 34, 7);
+		for (const y of [4, 17, 30]) k.B('plank', -8, y, -7, 16, 2, 7);
+		for (const [x, y, mat, w] of [[-3, 6, 'burlap', 7], [4, 6, 'canvas', 4], [-4, 19, 'banner', 4], [1, 19, 'hay', 5], [5, 19, 'leaf', 3], [-2, 32, 'canvas', 6], [4, 32, 'water', 4]]) k.C(mat, x, y, -3.5, w, 6, 5);
+	}),
+	c_f_table: piece(k => {
+		k.B('plank', -7, 9, -4, 14, 2, 9); for (const x of [-5, 3]) k.B('bark', x, 0, -1, 2, 9, 3);
+		for (const z of [-8, 6]) { k.B('plank', -7, 5, z, 14, 2, 3); for (const x of [-6, 4]) k.B('bark', x, 0, z + 0.5, 2, 5, 2); }
+		for (const [x, z] of [[-4, 0], [3, 2]]) { k.C('hay', x, 11, z, 3, 4, 3); k.C('canvas', x, 15, z, 3, 1, 3); }
+		k.C('burlap', 2, 11, -2, 5, 2, 4);
+	}),
+	c_f_casks: piece(k => { cask(k, -4, 0, -2, 5, 13); cask(k, 5, 0, 0, 4, 11); cask(k, -1, 13, -2, 4, 10); }),
+	c_f_hearth: piece(k => {
+		k.B('stone', -8, 0, -8, 16, 30, 7); k.B('soot', -5, 2, -2, 10, 13, 1.5); k.B('stone', -9, 16, -3, 18, 3, 4);
+		k.C('flame', 0, 2, 0, 8, 6, 3); k.C('hay', 0, 2, 1, 4, 4, 2); k.C('bark', 0, 1, 1.5, 10, 2, 3); k.B('stone', -6, 30, -8, 12, 22, 5);
+	}),
+	c_f_crates: piece(k => { k.B('plank', -7, 0, -6, 10, 10, 10); k.B('plank', 0, 0, 2, 7, 7, 6); k.B('plank', -5, 10, -4, 8, 8, 8); for (const y of [0, 8]) k.B('bark', -7.5, y, -6.5, 11, 2, 11); }),
+	c_f_sacks: piece(k => { for (const [x, z, w, h] of [[-4, -3, 8, 11], [4, -1, 7, 9], [-1, 4, 7, 7]]) { k.C('burlap', x, 0, z, w, h, w - 1); k.C('burlap', x, h, z, w / 2, 3, w / 2); } }),
+	c_f_rug: piece(k => { k.B('banner', -8, 0, -7, 16, 1, 14); k.B('hay', -6, 0.5, -5, 12, 1, 10); k.B('banner', -4, 1, -3, 8, 1, 6); }),
+	c_f_forge: piece(k => {
+		k.B('stone', -8, 0, -8, 16, 13, 14); k.C('soot', 0, 13, -1, 12, 1, 9); k.C('flame', -1, 14, -1, 8, 3, 6); k.C('hay', 2, 14, 1, 3, 4, 3);
+		k.B('stone', -7, 22, -8, 14, 8, 9); k.B('stone', -4, 30, -8, 8, 24, 6); for (const x of [-7, 5]) k.B('stone', x, 13, -7, 2, 9, 3);
+	}),
+	c_f_anvil: piece(k => { k.C('bark', 0, 0, 0, 9, 7, 8); k.C('iron', 0, 7, 0, 5, 4, 5); k.C('iron', 0, 11, 0, 12, 4, 6); k.C('iron', 8, 12, 0, 4, 2, 3); k.C('bark', -2, 15, 1, 2, 2, 9); }),
+	c_f_rack: piece(k => {
+		for (const x of [-8, 6]) k.B('bark', x, 0, -6, 2, 28, 2); for (const y of [8, 22]) k.B('plank', -8, y, -5, 16, 2, 2);
+		for (const [x, h] of [[-4, 24], [0, 20], [4, 26]]) { k.C('bark', x, 2, -3, 2, h * 0.4, 1.5); k.C('iron', x, 2 + h * 0.4, -3, 4, 2, 2); k.C('iron', x, 4 + h * 0.4, -3, 2, h * 0.6, 1); }
+	}),
+	c_f_shields: piece(k => {
+		k.B('plank', -8, 2, -8, 16, 30, 2);
+		for (const [x, y, mat] of [[-4, 18, 'banner'], [4, 18, 'water'], [0, 5, 'leaf']]) { k.C(mat, x, y, -5.5, 7, 9, 1.5); k.C('iron', x, y + 3, -4.5, 3, 3, 1); k.C(mat, x, y - 2, -5.5, 4, 2, 1.5); }
+	}),
+});
+
+// the tavern's stair and the quarters above. A stair or a bed covers its tile and the one to the south
+Object.assign(PIECES, {
+	// the stair of a two-floor room: three tiles rising north from its anchor, tops one, two and three levels over the
+	// floor; the fourth step is the upper floor itself
+	c_f_stair: piece(k => {
+		[8, 16, 24].forEach((h, i) => {
+			const z = -8 - i * 16;
+			k.B('plank', -8, 0, z + 8, 16, h - 4, 8); k.B('plank', -8, 0, z, 16, h, 8);
+			k.B('bark', -8, h, z, 16, 1, 7); k.B('bark', -8, h - 4, z + 8, 16, 1, 8);
+		});
+	}),
+	c_f_bed: piece(k => {
+		k.B('bark', -7, 0, -8, 14, 5, 31); k.B('canvas', -6, 5, -7, 12, 3, 29); k.B('banner', -7, 6, 5, 14, 3, 18); k.B('hay', -4, 8, -6, 8, 2, 6);
+		k.B('bark', -7, 0, -8, 14, 15, 2); k.B('bark', -7, 0, 21, 14, 8, 2);
+	}),
+	c_f_chest: piece(k => { k.B('plank', -6, 0, -4, 12, 8, 8); k.B('bark', -7, 8, -5, 14, 3, 10); for (const x of [-5, 3]) k.B('iron', x, 0, -4.5, 2, 11, 9.5); }),
+});
+
+// the village's houses nobody can enter: thatch is how you tell. Four tiles square and turned side-on to the camera
+// (door toward the street, ridge running across), so they differ at a glance from the houses that open, whose gables
+// face you. Anchored on the tile north-west of the middle, hence the half-tile shift
+const thatch = L => vhouse(64, 64, L, 36, { roof: 'hay', rise: 30, ns: true, door: -8, vine: true });
+// a quarter turn about the upright axis: `to` is +1 when the door ends up facing east, -1 facing west
+const turned = (cubes, to) => cubes.map(([m, f, t, r]) => {
+	const xs = to > 0 ? [f[2], t[2]] : [-t[2], -f[2]], zs = to > 0 ? [-t[0], -f[0]] : [f[0], t[0]];
+	return [m, [xs[0] + 8, f[1], zs[0] + 8], [xs[1] + 8, t[1], zs[1] + 8], r && (to > 0 ? [r[2], r[1], -r[0]] : [-r[2], r[1], r[0]])];
+});
+PIECES.c_house_thatch_e = turned(thatch(3), 1);
+PIECES.c_house_thatch_w = turned(thatch(5), -1);   // the one on the church step
+
+// the long red house, now the smithy: a forge chimney up its east side, the fire showing in a low window, a tool rail
+// and a coal heap by the door
+PIECES.c_house_smith = vhouse(48, 80, 3, 56, { roof: 'roof', rise: 30, ns: true, door: -4, vine: false, sign: true }).concat(piece(k => {
+	k.B('stone', 22, -16, -6, 12, 118, 16); k.B('stone', 21, 40, -7, 14, 4, 18); k.B('stone', 23, 102, -5, 10, 4, 14); k.B('soot', 25, 106, -3, 6, 3, 10);
+	k.C('flame', 28, 104, 2, 4, 6, 4);
+	k.B('soot', 8, 18, 39, 13, 12, 1.5); k.C('flame', 14, 19, 40, 9, 6, 1); k.C('hay', 15, 19, 40.5, 4, 3, 1); k.B('stone', 6, 16, 39, 17, 3, 5);
+	for (const [x, z, w, h] of [[26, 30, 12, 6], [29, 22, 8, 9]]) k.C('soot', x, 16, z, w, h, w - 2);
+}));
+
+// ---------------------------------------------------------------- a room's upper floor (shown only while you are on it).
+// Heights are from level 1's ground, like the room's walls: the lower floor is y = 8, this one y = 40
+const upperFloor = hole => piece(k => {
+	const boards = (x, z, w, d) => { k.B('soot', x, 37, z, w, 3, d); for (let at = z + 6; at < z + d - 1; at += 9) k.B('bark', x, 39.5, at, w, 1, 1); k.B('bark', x, 34, z + d - 3, w, 3, 3); };
+	const x0 = hole > 0 ? -72 : -56;   // the stairwell: a tile wide against one side, three deep
+	boards(x0, -56, 128, 112);
+	boards(hole > 0 ? 56 : -72, -56, 16, 48); boards(hole > 0 ? 56 : -72, 40, 16, 16);
+	const rail = hole > 0 ? 54 : -56;
+	for (const z of [-8, 8, 24, 38]) k.B('bark', rail, 40, z, 2, 12, 2);
+	k.B('plank', rail, 50, -8, 2, 2, 48); k.B('plank', hole > 0 ? 54 : -72, 50, 40, 18, 2, 2);
+});
+const raised = (cubes, by) => cubes.map(([m, f, t, r]) => [m, [f[0], f[1] + by, f[2]], [t[0], t[1] + by, t[2]], r]);
+Object.assign(PIECES, {
+	c_up_floor_e: upperFloor(1), c_up_floor_w: upperFloor(-1),
+	c_up_back: piece(k => {
+		k.B('plaster', -88, 40, -9, 176, 40, 4);
+		for (let x = -88; x <= 84; x += 28) k.B('bark', x, 40, -7, 4, 42, 4);
+		for (const x of [-58, -30, 26, 54]) { k.C('bark', x, 50, -5, 16, 20, 2); k.C('hay', x, 52, -4, 12, 16, 1); k.C('bark', x, 52, -3.5, 1.5, 16, 1); k.C('bark', x, 60, -3.5, 12, 1.5, 1); }
+		k.B('bark', -88, 80, -10, 176, 5, 8);
+	}),
+	c_up_side: piece(k => {
+		k.B('plaster', -2, 40, -72, 4, 28, 144); for (let z = -72; z <= 68; z += 28) k.B('bark', -3, 40, z, 6, 30, 4);
+		k.B('bark', -3, 68, -72, 7, 4, 144);
+	}),
+	// furniture standing on the upper floor
+	c_up_bed: raised(PIECES.c_f_bed, 32), c_up_chest: raised(PIECES.c_f_chest, 32), c_up_table: raised(PIECES.c_f_table, 32),
+	c_up_casks: raised(PIECES.c_f_casks, 32), c_up_rug: raised(PIECES.c_f_rug, 32),
+});
+
+// ---------------------------------------------------------------- the Fallen Giant (tools/scenes/generate.py)
+// the trunk is laid slice by slice, one tile long and two wide (anchor: the north row), so a ravine of any width takes
+// it. Zero is the walking surface; 12 texels thick, so a unit walks under it
+const slice = extra => piece(k => {
+	k.B('bark', -8, -3, -5, 16, 3, 26); k.B('bark', -8, -6, -9, 16, 4, 34); k.B('bark', -8, -9, -10, 16, 4, 36); k.B('bark', -8, -12, -5, 16, 3, 26);
+	k.B('soot', -8, -0.5, -3, 16, 1, 22);
+	for (const [x, z, w] of [[-8, -1, 11], [1, 5, 7], [-5, 10, 13], [-8, 15, 6], [2, 17, 6]]) k.B('bark', x, 0, z, w, 0.5, 1);
+	k.B('soot', -8, -3, -8, 16, 1, 3); k.B('soot', -8, -3, 21, 16, 1, 3);
+	for (const [x, y, w] of [[-8, -5, 9], [3, -8, 5], [-2, -11, 8]]) k.B('bark', x, y, 26, w, 1.5, 1);
+	extra(k);
+});
+const flipX = cubes => cubes.map(([m, f, t, r]) => [m, [-t[0], f[1], f[2]], [-f[0], t[1], t[2]], r && [r[0], -r[1], -r[2]]]);
+// the root plate torn out of the ground at the trunk's foot: a disc of soil and roots standing well over the walk
+// (anchor: the tile off the trunk's west end; flipX gives the east one)
+const rootPlate = piece(k => {
+	const at = (u, v, out = 0) => [-2 + u * 0.707 + out * 0.707, v, 8 + u * 0.707 - out * 0.707];   // on a plane turned 45 degrees
+	for (let u = -24; u <= 24; u += 6) {
+		const h = Math.round(Math.sqrt(900 - u * u)), [x, , z] = at(u, 0);
+		k.C('soot', x, 4 - h, z, 9, h * 2, 8, [0, -45, 0]);
+	}
+	for (let i = 0; i < 14; i++) {
+		const a = i / 14 * Math.PI * 2, r = 29 + (i % 3) * 4, [x, y, z] = at(Math.cos(a) * r, 4 + Math.sin(a) * r, -3);
+		k.C('bark', x, y - 3, z, 5, 6, 5, [0, -45, 0]);
+		const [ix, iy, iz] = at(Math.cos(a) * r * 0.55, 4 + Math.sin(a) * r * 0.55, -5);
+		k.C('bark', ix, iy - 2, iz, 6, 4, 4, [0, -45, 0]);
+	}
+	for (const [u, v] of [[-12, 12], [10, -8], [2, 20], [-6, -14], [16, 8]]) { const [x, y, z] = at(u, v, -6); k.C('rock', x, y, z, 6, 6, 5, [0, -45, 0]); }
+	const [hx, , hz] = at(0, 0, -7); k.C('bark', hx, -4, hz, 14, 14, 7, [0, -45, 0]);
+	k.C('leaf', -2, 33, 8, 12, 4, 12);
+});
+// the broken head of the tree (anchor: the tile off the trunk's east end): splinters and limbs, some still in leaf
+const crown = piece(k => {
+	for (const [x, y, z, w] of [[-6, -9, -4, 9], [-6, -5, 6, 14], [-6, -10, 16, 6]]) k.B('bark', -8, y, z, w, 6, 7);
+	k.C('bark', 6, 2, -6, 20, 6, 6, [0, 0, 45]); k.C('bark', 8, -8, 20, 20, 5, 5, [0, -45, 0]); k.C('bark', 2, -2, 22, 5, 18, 5, [22.5, 0, 0]);
+	foliage(k, 16, 18, -8, 13, 61); foliage(k, 14, -2, 26, 10, 62); foliage(k, 20, 2, 6, 9, 63);
+});
+Object.assign(PIECES, {
+	c_gt_moss: slice(k => { for (const [x, y, w, h] of [[-7, -6, 7, 5], [2, -3, 5, 3]]) k.B('leaf', x, y, 24.5, w, h, 1.5); k.B('leaf', -5, -0.2, -6, 8, 1, 5); }),
+	c_gt_fungi: slice(k => { [[-6, -9, 8], [0, -6, 6], [-3, -3, 5]].forEach(([x, y, w]) => { k.B('burlap', x, y, 25, w, 1.5, 5); k.B('canvas', x + 1, y + 1.5, 25, w - 2, 1, 3); }); }),
+	c_gt_stub: slice(k => { k.C('bark', -1, -1, -10, 5, 18, 5, [-22.5, 0, 0]); k.C('bark', 2, 13, -14, 3, 9, 3, [-45, 0, 0]); foliage(k, 3, 24, -16, 7, 64); }),
+	c_gt_root_w: rootPlate, c_gt_root_e: flipX(rootPlate),
+	c_gt_crown_e: crown, c_gt_crown_w: flipX(crown),
+	// stones packed under the trunk where it rests on a bank (zero: the ground)
+	c_gt_chock: piece(k => { for (const [x, z, w, h] of [[-4, -2, 8, 5], [4, 2, 6, 4], [0, 4, 5, 3]]) k.C('rock', x, 0, z, w, h, w - 1); k.C('bark', 0, 3, 0, 4, 5, 4); }),
+	// a smaller fallen trunk over the stream, one tile wide (zero: the walking surface)
+	c_log_ford: piece(k => { k.B('bark', -8, -6, -6, 16, 6, 12); k.B('bark', -8, -5, -7, 16, 4, 14); k.B('soot', -8, -0.5, -5, 16, 1, 10); k.B('leaf', -4, -3, 7, 5, 3, 1); }),
+	c_root3: rootStep(3), c_root4: rootStep(4),
+});
+
+// ---------------------------------------------------------------- the two landscapes of the Fallen Giant
+Object.assign(PIECES, {
+	// the mountain's fall (anchor: the chasm tile it lands in; zero = level 1's ground): a spring high in the rock at the
+	// fifth tile back (level 10, y = 72), a pool on a shelf (y = 48), a second shelf (y = 24), then into the deep
+	c_mt_falls: piece(k => {
+		k.C('rock', 0, 56, -74, 34, 34, 10); k.C('rock', -13, 88, -72, 14, 10, 8, [0, 22.5, 0]); k.C('rock', 12, 86, -73, 12, 8, 8, [0, -22.5, 0]);
+		k.C('soot', 0, 72, -68.5, 12, 10, 1); k.C('fall', 0, 72, -68, 8, 7, 1); k.C('water', 0, 72, -62, 10, 1, 12);
+		k.C('fall', 0, 48, -56, 10, 24, 3); k.C('water', 0, 71, -57, 11, 2, 4);
+		// the pool on its shelf
+		k.C('rock', 0, 30, -44, 44, 17, 26); k.C('water', 0, 47.5, -44, 32, 1, 20); k.C('foam', 0, 48, -52, 14, 3, 6);
+		for (const [x, z, w, h] of [[-20, -50, 10, 12], [20, -46, 11, 9], [-18, -33, 8, 6], [17, -33, 9, 7]]) k.C('rock', x, 45, z, w, h, w, [0, 22.5, 0]);
+		k.C('fall', -2, 24, -31, 14, 24, 3); k.C('water', -2, 46, -33, 14, 2, 4);
+		k.C('rock', 0, 6, -22, 36, 17, 18); k.C('water', 0, 23.5, -20, 26, 1, 14); k.C('foam', -2, 24, -27, 16, 3, 5);
+		// the long last drop, widening, with a thinner thread beside it
+		k.C('fall', 0, -20, -8, 20, 44, 3); k.C('fall', -3, -20, -5, 11, 40, 1); k.C('fall', 13, -20, -10, 4, 36, 2); k.C('water', 0, 22, -10, 20, 2, 5);
+		for (const [x, z, w] of [[-10, -3, 9], [0, 0, 13], [11, -4, 8], [4, 6, 6]]) k.C('foam', x, -13, z, w, 6, 7);
+		for (const s of [-1, 1]) { k.C('rock', s * 21, -16, -10, 12, 48, 12, [0, s * 22.5, 0]); k.C('rock', s * 23, 24, -26, 12, 34, 14); k.C('rock', s * 22, 56, -56, 12, 26, 16, [0, s * 22.5, 0]); }
+		for (const [x, y, z] of [[-24, 58, -24], [23, 32, -8], [-22, 80, -62]]) k.C('leaf', x, y, z, 8, 5, 7);
+	}),
+	// the old rock bridge, one tile of it (zero = walking surface): the ends thick, the middle thin
+	c_rb_end: piece(k => {
+		k.B('rock', -8, -6, -8, 16, 6, 16); k.B('rock', -8, -16, -7, 12, 10, 14); k.B('rock', -8, -26, -5, 7, 10, 10);
+		k.B('leaf', -7, -0.5, -8, 6, 1, 4); k.C('rock', 5, -9, 4, 5, 4, 5, [0, 22.5, 0]);
+	}),
+	c_rb_mid: piece(k => {
+		k.B('rock', -8, -5, -8, 16, 5, 16); k.B('rock', -8, -8, -6, 16, 3, 11); k.C('rock', -3, -11, 2, 6, 4, 6, [0, 45, 0]);
+		k.C('leaf', 4, -2, 8, 5, 4, 2); k.B('leaf', 1, -0.5, -8, 5, 1, 3);
+	}),
+	// roots of the giant hanging down a rock face (against the north edge of its tile; zero = the ground it stands on)
+	c_roots_hang: piece(k => {
+		for (const [x, h, lean] of [[-6, 30, 0], [-1, 22, 22.5], [3, 34, -22.5], [6, 18, 0]]) k.C('bark', x, 2, -6, 2, h, 2, [0, 0, lean / 2]);
+		k.C('leaf', -4, 24, -6, 6, 4, 4); k.C('leaf', 5, 12, -6, 4, 3, 3);
+	}),
+	// the river pouring in at the back, three tiles wide (anchor: the water tile below; the lip at level 4, y = 24)
+	c_cascade: piece(k => {
+		k.C('water', 0, 24, -32, 44, 1, 48);
+		k.C('fall', 0, 12, -8, 44, 13, 3); k.C('rock', 0, -8, -6, 46, 21, 8); k.C('water', 0, 12, -2, 42, 1, 7); k.C('foam', 0, 12.5, -5, 36, 3, 4);
+		k.C('fall', 0, -10, 2, 40, 23, 3);
+		for (const [x, w] of [[-17, 9], [-6, 11], [5, 8], [15, 10]]) k.C('foam', x, -11, 5, w, 5, 7);
+		for (const x of [-24, -9, 10, 24]) k.C('rock', x, 6, -7, 7, 21 + (Math.abs(x) > 20 ? 8 : 0), 9, [0, 22.5, 0]);
+		for (const s of [-1, 1]) { k.C('rock', s * 28, -10, -26, 12, 46, 40); k.C('leaf', s * 28, 36, -24, 10, 5, 12); }
+	}),
+	// white water over rock in one tile (zero = the water, level 0 of the map): stood on water tiles
+	c_rapids: piece(k => {
+		for (const [x, z, w, h] of [[-4, -3, 6, 5], [5, 2, 5, 4], [-2, 6, 4, 3]]) { k.C('rock', x, -2, z, w, h + 2, w - 1, [0, 22.5, 0]); k.C('foam', x + 1, 0, z + 4, w + 2, 1.5, 4); }
+		k.C('foam', 2, 0, -6, 9, 1, 3);
+	}),
+	// smaller trunks and boughs jammed against the giant, water spilling over them (zero = the water)
+	c_logjam: piece(k => {
+		k.C('bark', -2, -1, 0, 26, 6, 6, [0, 22.5, 0]); k.C('bark', 2, 3, -3, 22, 5, 5, [0, -22.5, 0]); k.C('bark', 0, 1, 5, 18, 4, 4, [0, 45, 0]);
+		k.C('bark', -6, 4, -2, 3, 12, 3, [22.5, 0, 22.5]); k.C('bark', 7, 3, 2, 3, 10, 3, [-22.5, 0, -22.5]); k.C('leaf', -9, 8, -4, 7, 5, 6);
+		for (const [x, z, w] of [[-7, 7, 9], [6, 6, 8], [0, -8, 12]]) k.C('foam', x, 0, z, w, 2, 4);
+	}),
+	// the ferry the flood threw up on the island, heeled over (zero = the ground)
+	c_ferry: piece(k => {
+		k.C('plank', 0, 2, 0, 30, 3, 14, [0, 0, -22.5 / 2]); for (const z of [-7, 7]) k.C('plank', 0, 4, z, 32, 7, 2, [0, 0, -22.5 / 2]);
+		for (const x of [-15, 15]) k.C('bark', x, 4 - x * 0.2, 0, 3, 8, 14, [0, 0, -22.5 / 2]);
+		k.C('bark', 6, 6, -2, 2, 22, 2, [0, 0, -22.5]); k.C('burlap', -6, 5, 1, 7, 8, 7); k.C('plank', 4, 4, 2, 7, 7, 7, [0, 22.5, 0]);
+		k.C('bark', -2, 6, 9, 22, 2, 2, [0, 22.5, 0]);
+	}),
+});
+
+// pieces standing in the river are hung from level 1's ground, and the water lies a level below it
+for (const n of ['c_rapids', 'c_logjam']) PIECES[n] = PIECES[n].map(([m, f, t, r]) => [m, [f[0], f[1] - 8, f[2]], [t[0], t[1] - 8, t[2]], r]);
+
+// ---------------------------------------------------------------- natural rock: nothing here is a straight wall
+const rand = seed => i => { const v = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+// a mass of rock from x0 to x1: uneven buttresses of leaning blocks, each as tall as `top(x)` says, bedded in two stones,
+// with moss on the shelves where the blocks break
+const massif = (k, x0, x1, z, depth, top, seed) => {
+	const rnd = rand(seed);
+	let x = x0, i = 0;
+	while (x < x1) {
+		const w = 9 + Math.round(rnd(i) * 11), h = Math.max(12, top(x + w / 2) + Math.round((rnd(i + 1) - 0.5) * 22));
+		const d = depth * (0.7 + rnd(i + 2) * 0.5), push = Math.round((rnd(i + 3) - 0.35) * 9);
+		let y = -20, j = 0;
+		while (y < h) {
+			const bh = 12 + Math.round(rnd(i * 7 + j) * 20), mat = rnd(i * 5 + j + 9) < 0.28 ? 'strata' : 'rock';
+			const lean = rnd(i * 3 + j + 4) < 0.45 ? (rnd(j + i) < 0.5 ? 22.5 : -22.5) : 0;
+			const shrink = Math.max(0, (y / h) - 0.45) * w * 0.7;
+			k.C(mat, x + w / 2 + (rnd(i + j + 11) - 0.5) * 5, y, z + push + (rnd(i + j + 13) - 0.5) * 6 - (y / h) * 5,
+				Math.round(w + 3 - shrink), Math.min(bh, h - y + 3), Math.round(d - (y / h) * 6), [0, lean, 0]);
+			y += bh - 2; j++;
+			if (rnd(i * 11 + j) < 0.3 && y < h) k.C('leaf', x + w / 2 + (rnd(j) - 0.5) * 6, y, z + push + d / 2 - 3, Math.round(w * 0.6), 3, 6);
+		}
+		k.C('leaf', x + w / 2, h, z + push - 2, Math.round(w * 0.5), 3, Math.round(d * 0.4));
+		x += w - 1; i += 4;
+	}
+};
+// a small pine rooted on rock
+const cragPine = (k, x, y, z, s) => {
+	k.C('bark', x, y, z, 3, s, 3);
+	[[1, 0.35], [0.78, 0.65], [0.52, 0.95], [0.28, 1.2]].forEach(([w, at]) => k.C('leaf', x, y + s * at, z, Math.round(s * w), Math.round(s * 0.3), Math.round(s * w), [0, 45 * (at > 0.6 ? 1 : 0), 0]));
+};
+Object.assign(PIECES, {
+	// the mountain itself (anchor: the middle tile of its front row, four tiles deep behind; zero = level 1's ground):
+	// rock climbing to twice a tower's height, split by the cleft the river leaves it through, and the water coming down
+	// in one long drop, a broken shelf, a second drop and a last wide one into the deep
+	c_mountain: piece(k => {
+		massif(k, -104, -16, -40, 28, x => 100 + Math.round(Math.max(0, -x - 20) * 0.55), 5);
+		massif(k, 16, 104, -40, 28, x => 92 + Math.round(Math.max(0, x - 24) * 0.45), 9);
+		massif(k, -22, 22, -54, 18, () => 112, 13);
+		// shoulders stepping forward on each side of the falls
+		massif(k, -66, -22, -16, 16, x => 40 + Math.round((-x - 22) * 0.5), 17);
+		massif(k, 22, 66, -18, 16, x => 30 + Math.round((x - 22) * 0.4), 21);
+		massif(k, -108, -66, -22, 22, () => 74, 23);
+		massif(k, 66, 108, -24, 22, () => 62, 29);
+		// the water
+		k.C('soot', 0, 112, -44.5, 14, 9, 2); k.C('water', 0, 112, -42, 13, 2, 8);
+		k.C('fall', 0, 58, -38, 12, 56, 3); k.C('fall', -2, 60, -36, 6, 52, 1); k.C('fall', 9, 66, -40, 3, 44, 2);
+		k.C('rock', -2, 40, -32, 24, 18, 12); k.C('water', 0, 58, -30, 20, 1, 12); k.C('foam', 1, 58, -34, 16, 4, 7);
+		for (const [x, z, w, h] of [[-13, -28, 8, 10], [12, -30, 9, 8]]) k.C('rock', x, 55, z, w, h, w, [0, 22.5, 0]);
+		k.C('fall', 3, 28, -24, 17, 31, 3); k.C('fall', -9, 34, -26, 5, 25, 2); k.C('water', 3, 57, -26, 17, 2, 5);
+		k.C('rock', 4, 6, -18, 30, 22, 13); k.C('water', 2, 28, -15, 24, 1, 10); k.C('foam', 3, 28, -20, 22, 4, 7);
+		k.C('rock', -12, 26, -14, 9, 9, 9, [0, 45, 0]); k.C('rock', 16, 24, -13, 8, 7, 8, [0, 22.5, 0]);
+		k.C('fall', -1, -22, -8, 27, 51, 3); k.C('fall', -6, -22, -5, 11, 47, 1); k.C('fall', 15, -22, -10, 5, 40, 2); k.C('water', 0, 27, -10, 26, 2, 5);
+		for (const [x, z, w, h] of [[-15, -3, 11, 9], [-2, 1, 17, 7], [12, -4, 10, 10], [6, 6, 8, 5], [-9, 7, 7, 4]]) k.C('foam', x, -14, z, w, h, 8);
+		for (const [x, y, z, s] of [[-86, 112, -42, 22], [-62, 108, -46, 17], [58, 104, -44, 20], [84, 108, -40, 24], [-44, 64, -16, 15],
+				[46, 46, -18, 14], [-92, 74, -22, 18], [90, 62, -24, 17], [-28, 108, -52, 13], [30, 110, -52, 15]]) cragPine(k, x, y, z, s);
+	}),
+	// the river's falls (anchor: the water tile under them; zero = level 1's ground): the river forces through broken
+	// rock in two unequal chutes and over shelves into the pool
+	c_rockfall: piece(k => {
+		massif(k, -66, -25, -22, 22, x => 46 + Math.round((-x - 25) * 0.35), 31);
+		massif(k, 26, 66, -24, 22, x => 40 + Math.round((x - 26) * 0.4), 37);
+		massif(k, -4, 8, -20, 16, () => 40, 41);   // the rock that splits the river
+		massif(k, -28, 30, -40, 14, () => 18, 43);
+		k.C('water', -16, 30, -30, 22, 1, 30); k.C('water', 19, 24, -28, 20, 1, 30);
+		k.C('fall', -16, 8, -14, 19, 23, 3); k.C('rock', -17, -14, -8, 26, 22, 10); k.C('water', -16, 8, -4, 22, 1, 8);
+		k.C('foam', -16, 8, -9, 19, 4, 6); k.C('fall', -13, -18, 0, 17, 27, 3);
+		k.C('fall', 19, -2, -12, 15, 27, 3); k.C('rock', 20, -18, -6, 19, 16, 9, [0, 22.5, 0]); k.C('foam', 19, -2, -7, 15, 4, 6);
+		k.C('fall', 21, -18, -1, 12, 17, 3);
+		for (const [x, z, w, h] of [[-22, 4, 10, 7], [-9, 6, 13, 5], [4, 2, 8, 4], [20, 5, 14, 6], [30, 1, 7, 4]]) k.C('foam', x, -12, z, w, h, 7);
+		for (const [x, z, w] of [[-27, 3, 11], [2, 6, 9], [33, 6, 10], [-3, -2, 7]]) k.C('rock', x, -16, z, w, 12, w - 2, [0, 22.5, 0]);
+		for (const [x, y, z, s] of [[-52, 56, -24, 17], [-34, 46, -22, 12], [48, 52, -26, 16], [2, 40, -20, 10]]) cragPine(k, x, y, z, s);
+	}),
+	// broken rock lying at the foot of a cliff or in a shallow (zero = the ground): two shapes
+	c_scree_a: piece(k => { for (const [x, z, w, h, r] of [[-3, -2, 9, 7, 22.5], [4, 3, 6, 4, 45], [3, -5, 5, 5, 0], [-5, 5, 4, 3, -22.5]]) k.C('rock', x, -2, z, w, h + 2, w - 1, [0, r, 0]); k.C('leaf', -3, 5, -2, 6, 2, 4); }),
+	c_scree_b: piece(k => { for (const [x, z, w, h, r] of [[0, 0, 12, 4, 22.5], [2, -1, 6, 8, -22.5], [-6, 4, 4, 3, 45]]) k.C('rock', x, -2, z, w, h + 2, w - 3, [0, r, 0]); }),
+});
+
+// ---------------------------------------------------------------- the mossy brook (the owner's reference: a great
+// mossed trunk over a calm stream between round boulders and old buttressed trees)
+// a round boulder: squat stacked blocks drawing in toward the top, no two turned alike, moss lying on its crown
+const boulder = (k, x, z, r, h, seed, y = -6) => {
+	const rnd = rand(seed), tall = h - y;
+	const lump = (lx, ly, lz, lr, lh) => clump(k, 'rock', lx, ly, lz, Math.max(3, Math.round(lr)), Math.max(3, Math.round(lh)));
+	lump(x, y, z, r, tall * 0.55);
+	lump(x + (rnd(1) - 0.5) * r * 0.5, y + tall * 0.3, z + (rnd(2) - 0.5) * r * 0.4, r * 0.76, tall * 0.5);
+	lump(x + (rnd(3) - 0.5) * r * 0.7, y + tall * 0.62, z + (rnd(4) - 0.5) * r * 0.5, r * 0.46, tall * 0.38);
+	lump(x + r * 0.7, y, z + r * 0.3 * (rnd(5) - 0.2), r * 0.45, tall * 0.4);
+	lump(x - r * 0.65, y, z + r * 0.45, r * 0.34, tall * 0.28);
+	for (let i = 0; i < 7; i++) {
+		const w = Math.max(2, Math.round(r * (0.22 + rnd(i + 10) * 0.34)));
+		k.C('leaf', x + (rnd(i + 20) - 0.5) * r * 1.1, y + tall * (0.5 + rnd(i + 30) * 0.46), z + (rnd(i + 40) - 0.3) * r * 0.9, w, 2, w, [0, rnd(i) < 0.5 ? 45 : 0, 0]);
+	}
+};
+// one tile of the fallen trunk, two tiles wide, walked on its moss (zero = walking surface): round in section, the moss
+// spilling down the side that faces the camera in tongues of different lengths
+const mossLog = seed => piece(k => {
+	const rnd = rand(seed);
+	k.B('bark', -8, -3, -6, 16, 3, 28); k.B('bark', -8, -7, -10, 16, 5, 36); k.B('bark', -8, -13, -11, 16, 7, 39); k.B('bark', -8, -17, -7, 16, 5, 31); k.B('bark', -8, -19, -2, 16, 3, 20);
+	k.B('moss', -8, -1, -7, 16, 2, 30);   // a texel proud of the bark, or the two tops flicker
+	// one or two bare scars where the moss has slipped, a different place on each slice
+	for (let i = 0; i < 2; i++) k.B('soot', -6 + Math.floor(rnd(i) * 7), 0.5, -4 + Math.floor(rnd(i + 3) * 18), 3 + Math.floor(rnd(i + 5) * 5), 0.5, 2 + Math.floor(rnd(i + 7) * 3));
+	// the coat hanging over the near shoulder in uneven tongues
+	let x = -8;
+	for (let i = 0; x < 8; i++) {
+		const w = Math.min(8 - x, 3 + Math.floor(rnd(i + 11) * 6)), drop = 1 + Math.floor(rnd(i + 17) * rnd(i + 19) * 12);
+		k.B('moss', x, -3 - drop * 0.4, 22.5, w, 2 + drop * 0.4, 2.5); if (drop > 3) k.B('moss', x + 1, -3 - drop, 26.5, Math.max(1, w - 2), drop - 1, 2);
+		x += w;
+	}
+	// a knot or a split in the bark below
+	const kx = -6 + Math.floor(rnd(23) * 9);
+	k.B('soot', kx, -14 + Math.floor(rnd(29) * 4), 28, 1, 5, 0.5);
+	if (rnd(31) < 0.5) k.C('moss', -3 + rnd(37) * 6, 0, -7, 5, 3 + Math.floor(rnd(41) * 3), 5, [0, 45, 0]);
+});
+// a very old tree: roots flaring into buttresses, a trunk that bends as it rises, boughs and a high broad head
+const elder = (lean, seed) => piece(k => {
+	const rnd = rand(seed);
+	for (let i = 0; i < 6; i++) {
+		const a = i / 6 * Math.PI * 2 + rnd(i) * 0.6, dx = Math.cos(a), dz = Math.sin(a), turn = -Math.round(a * 180 / Math.PI / 22.5) * 22.5;
+		[[8, 22, 8], [13, 11, 6], [18, 4, 4]].forEach(([out, tall, thick]) => k.C('bark', dx * out, -4, dz * out, 9, tall + 4, thick, [0, turn, 0]));
+	}
+	clump(k, 'bark', 0, -4, 0, 10, 40); clump(k, 'bark', lean * 3, 34, 0, 8, 30); clump(k, 'bark', lean * 8, 62, -2, 7, 30); clump(k, 'bark', lean * 10, 90, -4, 6, 26);
+	for (let i = 0; i < 8; i++) k.C('bark', (rnd(i + 5) - 0.5) * 12, rnd(i + 9) * 50, 8 + rnd(i) * 2, 2, 18 + rnd(i + 2) * 20, 3);
+	k.C('leaf', -7, 0, 9, 8, 14, 3); k.C('leaf', 6, 12, 8, 5, 18, 2);
+	for (const [x, y, r] of [[-20, 78, 45], [22, 90, -45], [-12, 104, 22.5]]) k.C('bark', lean * 6 + x * 0.6, y, -2, 24, 5, 5, [0, 0, r]);
+	foliage(k, lean * 10, 128, -4, 24, seed + 1); foliage(k, lean * 6 - 26, 106, 0, 16, seed + 2); foliage(k, lean * 8 + 28, 112, -6, 17, seed + 3);
+});
+Object.assign(PIECES, {
+	c_ml_a: mossLog(71), c_ml_b: mossLog(72), c_ml_c: mossLog(73), c_ml_d: mossLog(74), c_ml_e: mossLog(75),
+	// the foot of the trunk torn from the bank (anchor: the tile off its west end): a flare of roots gripping the ground
+	c_ml_foot: piece(k => {
+		for (const [y, z, d, h] of [[-14, -4, 24, 6], [-9, -11, 38, 10], [0, -6, 28, 5]]) k.B('bark', -4, y, z, 12, h, d);
+		for (const [x, y, z, w, rz, ry] of [[-10, -8, -8, 20, 45, 22.5], [-12, -16, 6, 24, 22.5, 0], [-10, -6, 22, 20, 45, -22.5], [-14, -20, 14, 18, 0, -45], [-12, 2, 4, 16, -22.5, 0]]) k.C('bark', x, y, z, w, 5, 5, [0, ry, rz]);
+		k.B('leaf', -6, 3, -6, 14, 3, 26); k.C('leaf', -10, 0, 20, 9, 6, 7);
+	}),
+	// its head at the other end: a bough curling up out of the moss, as in the reference
+	c_ml_head: piece(k => {
+		k.B('bark', -8, -11, -6, 12, 10, 28); k.B('leaf', -8, -2, -4, 10, 3, 24);
+		for (const [x, y, w, r] of [[0, 2, 18, 45], [8, 14, 16, 67.5], [9, 28, 12, -67.5], [2, 35, 12, -22.5]]) { k.C('bark', x, y, 18, w, 6, 6, [0, 0, r]); k.C('leaf', x, y + 4, 18, w - 4, 3, 7, [0, 0, r]); }
+		k.C('bark', 4, -2, -8, 16, 5, 5, [0, 22.5, 22.5]); k.C('leaf', 8, 0, -8, 8, 6, 7);
+	}),
+	c_boulder_a: piece(k => boulder(k, 0, 0, 8, 11, 81, -2)),
+	c_boulder_b: piece(k => { boulder(k, -2, -1, 6, 8, 82, -2); boulder(k, 4, 4, 4, 4, 83, -2); }),
+	// two tiles square (anchor: its north-west tile)
+	c_boulder_big: piece(k => { boulder(k, 8, 6, 15, 22, 84, -2); boulder(k, -2, 15, 7, 9, 85, -2); boulder(k, 18, 17, 6, 8, 86, -2); }),
+	// a stone in the stream to step on (zero = the walking surface)
+	c_stepstone: piece(k => { clump(k, 'rock', 0, -12, 0, 7, 12); k.C('leaf', -3, -1, -4, 6, 1.5, 4, [0, 45, 0]); k.C('foam', 6, -9, 5, 5, 1.5, 4); }),
+	c_elder_w: elder(1, 91), c_elder_e: elder(-1, 95),
+	c_fern: piece(k => {
+		for (let i = 0; i < 6; i++) { const a = i * 60; k.C('leaf', Math.cos(a * Math.PI / 180) * 4, 1 + (i % 2) * 2, Math.sin(a * Math.PI / 180) * 4, 8, 1.5, 3, [0, -Math.round(a / 22.5) * 22.5, 22.5]); }
+		k.C('leaf', 0, 0, 0, 3, 5, 3);
+	}),
+	// the brook coming down behind (anchor: the water tile under it; zero = level 1's ground): three short steps among
+	// round mossed boulders, low enough that the trunk stays the thing you see
+	c_brook_falls: piece(k => {
+		for (const [x, z, r, h, s] of [[-30, -30, 17, 52, 101], [30, -32, 18, 58, 102], [-48, -16, 14, 34, 103], [46, -14, 15, 38, 104], [2, -46, 20, 48, 105],
+				[-24, -8, 10, 16, 106], [25, -6, 9, 14, 107], [-62, -34, 16, 46, 108], [62, -36, 17, 50, 109], [8, -18, 7, 22, 110]]) boulder(k, x, z, r, h, s, -14);
+		k.C('water', -3, 33, -34, 20, 1, 16); k.C('fall', -6, 18, -26, 17, 16, 3); k.C('foam', -6, 18, -23, 16, 3, 6);
+		k.C('water', -4, 19, -18, 24, 1, 14); k.C('fall', -9, 4, -11, 14, 16, 3); k.C('fall', 12, 2, -13, 8, 18, 2); k.C('foam', -8, 4, -8, 15, 3, 5);
+		k.C('water', -2, 5, -5, 30, 1, 10); k.C('fall', -3, -12, 0, 24, 18, 3); k.C('fall', -10, -12, 2, 9, 16, 1);
+		for (const [x, z, w] of [[-12, 4, 9], [-1, 6, 12], [10, 4, 8]]) k.C('foam', x, -11, z, w, 3, 6);
+		for (const [x, y, z] of [[-44, 36, -14], [40, 40, -12], [-60, 48, -32], [58, 52, -34]]) foliage(k, x, y, z, 9, x);
+	}),
+});
+
+// ---------------------------------------------------------------- the watchtower and what the siege left
+// the broken watchtower, seven tiles wide and four deep five deep (z -56..24, its middle tile's row at -8..8), on a
+// knoll walked at level 6 (y = 40). Open to the sky. Two floors can be stood on: the hall, torn open to the front, and
+// the fighting top at level 14 (y = 104), two tiles deep, behind a crenellated parapet, reached by a ladder
+const watchTower = piece(k => {
+	const rnd = rand(203);
+	// back and side walls, one solid body all the way up to the top floor, with its parapet
+	k.B('stone', -56, 24, -40, 112, 94, 16);
+	for (const x of [-56, 40]) k.B('stone', x, 24, -24, 16, 88, 32);
+	for (const y of [24, 40]) { k.B('stone', -57, y, -41, 114, 4, 18); for (const x of [-57, 39]) k.B('stone', x, y, -24, 18, 4, 32); }
+	// string courses round the three outer faces
+	for (const y of [74, 98]) { k.B('stone', -58, y, -42, 116, 4, 3); for (const x of [-58, 55]) k.B('stone', x, y, -39, 3, 4, 47); }
+	// merlons: the east back corner has fallen away
+	for (let x = -56; x < 24; x += 19) k.B('stone', x, 118, -40, 11, 11, 9);
+	k.B('stone', 22, 118, -40, 9, 5, 9);
+	for (const z of [-26, -8]) k.B('stone', -56, 112, z, 9, 15, 11);
+	k.B('stone', 47, 112, -8, 9, 15, 11); k.B('stone', 47, 112, -24, 9, 6, 8);
+	// the broken front of the side walls steps down
+	for (const x of [-56, 40]) { k.B('stone', x, 24, 8, 16, x < 0 ? 52 : 40, 8); k.B('stone', x, 24, 16, 16, x < 0 ? 34 : 26, 8); k.B('stone', x + 3, 104, 8, 9, 6, 4); }
+	// the top floor: a thick stone deck from wall to wall, its torn front edge and what is left of the front parapet
+	k.B('stone', -40, 96, -24, 80, 8, 32);
+	for (const [x, w] of [[-34, 9], [-12, 14], [20, 8]]) k.B('stone', x, 92, 4, w, 4, 4);
+	for (const x of [-40, 32]) k.B('stone', x, 86, -24, 8, 10, 28);
+	for (const [x, w, h] of [[-40, 10, 8], [-14, 5, 4], [31, 9, 7]]) k.B('stone', x, 104, 4, w, h, 4);
+	// the hall's openings in the back wall: a door and two lights below, windows above
+	k.C('soot', -4, 40, -23.5, 18, 22, 1.5); k.C('stone', -4, 62, -23, 24, 4, 3);
+	for (const [x, y, h] of [[-28, 45, 13], [26, 45, 13], [-24, 70, 13], [2, 70, 13], [28, 70, 13]]) {
+		k.C('soot', x, y, -23.5, 9, h, 1.5); k.C('stone', x, y + h, -23, 13, 3, 3); k.C('stone', x, y - 3, -23, 13, 3, 4);
+	}
+	// arrow slits on the outer side and back faces, so it is a tower from every turn of the camera
+	for (const y of [52, 82]) {
+		for (const x of [-56.5, 55]) for (const z of [-30, -6]) k.B('soot', x, y, z, 1.5, 14, 5);
+		for (const x of [-34, -3, 28]) k.B('soot', x, y, -40.5, 6, 14, 1);
+	}
+	k.B('iron', -52, 129, -36, 2, 26, 2); k.B('banner', -50, 144, -35.5, 16, 10, 1);
+	// ivy years deep
+	for (const [x0, y0, z, n] of [[-49, 40, 7, 28], [49, 40, 25, 8], [31, 62, -23, 14], [-37, 44, -23, 18], [-59, 40, -18, 26], [18, 60, -42, 22]])
+		for (let i = 0; i < n; i++) k.C('leaf', x0 + Math.sin(i * 0.8) * 4 + (rnd(i) - 0.5) * 4, y0 + i * 2.6, z + (i % 2), 5 + (i * 7) % 4, 4, 3);
+	for (const [x, y, z, w] of [[-48, 112, -14, 14], [48, 52, 20, 12], [-48, 52, 20, 12]]) k.C('leaf', x, y, z, w, 5, 10);
+});
+// one tile deeper: what stands at the back moves back a tile, what runs from the back to the front grows by one
+const deepen = cubes => cubes.map(([m, f, t, r]) => {
+	const back = t[2] <= -21, runs = f[2] <= -23 && t[2] > -9;
+	return [m, [f[0], f[1], f[2] - (back || runs ? 16 : 0)], [t[0], t[1], t[2] - (back ? 16 : 0)], r];
+});
+const watchTowerDeep = deepen(watchTower).concat(piece(k => {
+	// the stretch of side wall this opens up: a merlon on the west and arrow slits both sides
+	k.B('stone', -56, 112, -43, 9, 15, 11);
+	for (const y of [52, 82]) for (const x of [-56.5, 55]) k.B('soot', x, y, -25, 1.5, 14, 5);
+}));
+// the siege tower's drawbridge, let down onto the hill: one tile, two wide running north-south (zero = walking surface)
+const siegeBridge = piece(k => {
+	k.B('plank', -8, -3, -8, 32, 3, 16); for (let z = -5; z < 8; z += 5) k.B('soot', -8, -0.5, z, 32, 1, 1);
+	for (const x of [-10, 23]) { k.B('bark', x, -6, -8, 3, 6, 16); k.B('bark', x, 0, -1, 3, 9, 3); k.B('iron', x, 8, -8, 2, 1.5, 16); }
+});
+const fallSlice = band => piece(k => {
+	// body down to the gully floor (the terrain hides what goes below ground)
+	k.B('stone', -8, -56, -7, 16, 56, 30);
+	k.B('stone', -8, -3, -8, 16, 3, 32);                                   // the walked face, once a wall
+	if (band) {
+		// a floor's string course, now standing upright
+		k.B('stone', -4, -56, 23, 8, 56, 4); k.B('stone', -4, -0.5, -8, 8, 1, 32); for (const x of [-5, 4]) k.B('soot', x, -56, 23, 1, 56, 4.2);
+		for (let i = 0; i < 12; i++) k.C('leaf', 6 + Math.sin(i) * 2, -2 - i * 2.6, 24, 4 + (i * 5) % 3, 4, 2);
+	} else {
+		for (const y of [-17, -39]) {                                          // arrow slits, lying down
+			k.B('soot', -6, y, 23, 12, 6, 0.6); k.B('stone', -8, y - 1, 23, 2, 8, 2.5); k.B('stone', 6, y - 1, 23, 2, 8, 2.5);
+		}
+		k.B('moss', -6, -0.5, 8, 11, 1, 9);
+	}
+});
+// a round turret broken off whole and lying across the ravine: one tile of it, two wide (zero = walking surface)
+const turretSlice = seed => piece(k => {
+	const rnd = rand(seed);
+	k.B('stone', -7, -3, -8, 30, 3, 16); k.B('stone', -10, -9, -8, 36, 7, 16); k.B('stone', -11, -16, -8, 38, 8, 16); k.B('stone', -7, -22, -8, 30, 7, 16); k.B('stone', 0, -26, -8, 16, 5, 16);
+	k.B('soot', -7 + Math.floor(rnd(1) * 18), -0.5, -6 + Math.floor(rnd(2) * 8), 8, 1, 6);
+	k.C('soot', 27, -12, -1 + rnd(3) * 4, 1, 7, 4); k.B('stone', -12, -10, -8, 40, 2, 3);
+	// what makes it a turret: its string course, arrow slits looking at the sky and the broken parapet along one side
+	for (const x of [-9, 22]) { k.B('stone', x, -3, -8, 3, 5, 16); k.B('soot', x + (x < 0 ? 3 : -1), -0.5, -8, 1, 1, 16); }
+	for (const z of [-7, 2]) k.B('stone', -12, 2, z, 5, 5, 5);
+	k.B('soot', 14 + Math.floor(rnd(4) * 3), -0.5, -4, 3, 1, 9);
+});
+Object.assign(PIECES, {
+	// the assault tower, four tiles wide and two deep (anchor: its second tile of the north row: x -24..40, z -8..24).
+	// Zero = the ground of level 1; it stands on level 3 (y = 16), its floor is walked at level 6 (y = 40)
+	c_siege_tower: piece(k => {
+		for (const x0 of [-24, 24]) {
+			for (const x of [x0, x0 + 12]) for (const z of [-7, 19]) k.B('bark', x, 16, z, 4, 98, 4);
+			for (const y of [40, 66, 90]) { k.B('bark', x0, y, -7, 16, 3, 30); k.B('plank', x0 + 1, y + 3, -6, 14, 1, 28); }
+			k.B('burlap', x0 + 2, 30, 20, 12, 34, 1.5); k.B('plank', x0 + 2, 69, 19, 12, 21, 2);
+			k.C('soot', x0 + 8, 73, 21, 4, 12, 0.6);
+			k.C('bark', x0 + 8, 38, 22, 2, 30, 1.5, [0, 0, 22.5]); k.C('bark', x0 + 8, 38, 22.5, 2, 30, 1.5, [0, 0, -22.5]);
+			k.C('bark', x0 + 8, 13, 24, 20, 20, 3); k.C('bark', x0 + 8, 13, 24.3, 20, 20, 3, [0, 0, 45]); k.C('soot', x0 + 8, 18, 26, 10, 10, 1); k.C('iron', x0 + 8, 20.5, 26.5, 5, 5, 2);
+		}
+		for (let y = 16; y < 36; y += 9) k.B('bark', -8, y, 18, 32, 3, 3);
+		k.B('plank', -8, 37, -8, 32, 3, 32);
+		// the fighting top, high over the way through
+		k.B('plank', -24, 92, 4, 64, 22, 14); k.B('bark', -26, 90, 3, 68, 3, 18); k.B('bark', -26, 113, 3, 68, 3, 18);
+		for (const x of [-18, -6, 8, 20, 32]) k.C('soot', x, 98, 18, 4, 10, 0.6);
+		for (let x = -26; x < 38; x += 12) k.B('plank', x, 116, 15, 7, 8, 4);
+		k.B('burlap', -22, 117, 3, 60, 6, 10); k.B('burlap', -16, 123, 5, 48, 5, 6);
+		for (const x of [-9, 23]) k.B('iron', x, 66, 1, 1.5, 26, 1.5);
+		k.B('bark', 7, 128, 7, 2, 24, 2); k.B('banner', 9, 139, 7.5, 18, 12, 1);
+		k.C('leaf', -20, 62, 21, 10, 5, 4); k.C('leaf', 34, 38, 22, 8, 6, 4);
+	}),
+	// the ramp up to it from behind: one tile, two wide (zero = walking surface)
+	c_siege_ramp: piece(k => {
+		k.B('plank', -8, -3, -8, 32, 3, 16); for (let z = -5; z < 8; z += 5) k.B('bark', -8, -0.5, z, 32, 1, 2);
+		for (const x of [-10, 23]) { k.B('bark', x, -6, -8, 3, 8, 16); k.B('bark', x, -22, -2, 3, 16, 3); }
+	}),
+	// a catapult left where it broke: frame, wheels to the camera, the throwing arm snapped upward (2 x 2 tiles, anchor north-west)
+	c_catapult: piece(k => {
+		for (const z of [-3, 15]) k.B('bark', -7, 7, z, 30, 5, 4);
+		for (const x of [-6, 18]) k.B('plank', x, 8, -3, 4, 4, 22);
+		for (const x of [-3, 19]) { k.C('bark', x, 0, 21, 16, 16, 3); k.C('bark', x, 0, 21.3, 16, 16, 3, [0, 0, 45]); k.C('iron', x, 6, 23, 4, 4, 2); }
+		for (const x of [2, 12]) k.B('bark', x, 8, 6, 4, 22, 4);
+		k.B('bark', 1, 26, 6, 16, 4, 4);
+		k.C('plank', 9, 8, 8, 4, 38, 4, [0, 0, -22.5]); k.C('bark', 18, 40, 8, 11, 6, 9, [0, 0, -22.5]); k.C('iron', 18, 45, 8, 7, 4, 6);
+		k.C('burlap', -2, 8, 8, 10, 9, 10); k.C('stone', 26, 0, 4, 8, 7, 8, [0, 45, 0]); k.C('stone', -9, 0, -2, 6, 5, 6);
+	}),
+	// rock, roots and ivy standing proud of a cliff face (hung on the tile in front of it; zero = the ground it stands on)
+	c_scarp_a: piece(k => {
+		for (const [x, y, w, h, d] of [[-4, 0, 11, 14, 6], [4, 0, 8, 9, 8], [1, 12, 13, 12, 4], [-5, 22, 7, 10, 5], [4, 28, 9, 12, 3]]) k.C('stone', x, y, -8 + d / 2, w, h, d);
+		k.C('moss', 1, 24, -4, 11, 2, 5); k.C('moss', -4, 14, -3, 8, 2, 5); k.C('leaf', 5, 38, -6, 7, 4, 5);
+	}),
+	c_scarp_b: piece(k => {
+		for (const [x, tilt] of [[-5, 0], [0, 22.5], [5, -22.5]]) { k.C('bark', x, 6, -6.5, 2.5, 34, 2.5, [0, 0, tilt]); k.C('bark', x - tilt / 8, 0, -4, 3, 10, 5); }
+		k.C('bark', 0, 24, -6, 15, 2, 2, [0, 0, 22.5]); k.C('leaf', -2, 36, -5, 10, 5, 6); k.C('stone', 4, 0, -4, 7, 6, 7, [0, 45, 0]);
+	}),
+	c_scarp_c: piece(k => {
+		const rnd = rand(331);
+		for (let i = 0; i < 20; i++) k.C('leaf', -5 + rnd(i) * 10, 40 - i * 1.7, -6.5 + (i % 2), 4 + (i * 5) % 4, 4, 2.5);
+		k.C('stone', -3, 0, -5, 9, 10, 6); k.C('stone', 5, 0, -6, 6, 17, 4); k.C('moss', -3, 10, -5, 7, 2, 4);
+	}),
+	// the fallen tower: one tile of the shaft lying east-west, two tiles wide to the south (zero = walking surface)
+	c_fall_a: fallSlice(false), c_fall_b: fallSlice(true),
+	// the breach where it snapped: only the upper wall spans, and the gully path runs under it
+	c_fall_arch: piece(k => {
+		k.B('stone', -8, -10, -8, 16, 10, 32); k.B('bark', -8, -12, 18, 16, 3, 4); k.B('bark', -8, -12, -5, 16, 3, 4);
+		k.B('stone', -6, -12, 24, 4, 3, 1); k.B('stone', 3, -11, 24, 4, 2, 1);
+		k.B('soot', -2, -0.5, -3, 6, 1, 9);
+	}),
+	// the stump it broke from, four tiles by four on the west rise (anchor: x -24..40, z -24..40; walked ground at y = 40)
+	c_fall_stump: raised(piece(k => {
+		const rnd = rand(337);
+		k.B('soot', -14, 38, -14, 44, 3, 44);
+		for (let x = -24; x < 40; x += 8) { const h = 52 + Math.floor(rnd(x + 31) * 26) - (x > 8 ? 22 : 0); k.B('stone', x, 40, -24, 8, h, 11); if (rnd(x + 3) < 0.6) k.B('stone', x + 1, 40 + h, -23, 5, 5, 7); }
+		for (let z = -13; z < 34; z += 8) k.B('stone', -24, 40, z, 11, 56 - (z + 13) * 0.8 + rnd(z + 40) * 14, 8);
+		for (let x = -24; x < 38; x += 9) k.B('stone', x, 40, 31, 9, 8 + Math.floor(rnd(x + 77) * (x < -4 ? 26 : 9)), 9);
+		k.B('stone', 32, 40, -13, 8, 24, 9); k.B('stone', 33, 40, -2, 6, 9, 7);
+		for (const [x, y] of [[-12, 62], [8, 62], [-4, 90]]) { k.C('soot', x, y, -12.5, 8, 15, 1.5); k.C('stone', x, y + 15, -12, 12, 3, 3); }
+		for (const [x, y] of [[-16, 48], [20, 46]]) k.C('soot', x, y, 40, 3, 11, 1);
+		for (const x of [-18, 4, 22]) k.B('bark', x, 76, -13, 4, 4, 10 + rnd(x + 50) * 14);
+		for (let i = 0; i < 26; i++) k.C('leaf', -22 + Math.sin(i * 0.8) * 4, 40 + i * 2.4, i < 12 ? 41 : -12, 5 + (i * 7) % 4, 4, 3);
+	}), 16),
+	// its crown, thrown clear and lying on its side, the blue roof pointing east (anchor: x -24..56, z -20..20; zero = ground)
+	c_fall_crown: piece(k => {
+		k.B('stone', -24, 0, -18, 32, 34, 36); k.B('soot', -25, 6, -11, 1.5, 22, 22);
+		for (const x of [-22, -6]) { k.B('bark', x, 0, 18, 4, 34, 1.5); k.B('bark', x, 34, -18, 4, 1, 36); }
+		for (const x of [-14, 0]) { k.B('soot', x, 12, 18, 4, 13, 1); k.B('stone', x - 2, 25, 18, 8, 3, 2); }
+		for (const y of [0, 14, 28]) k.B('stone', 8, y, 12, 8, 7, 8);
+		for (const z of [-18, -4]) k.B('stone', 8, 30, z, 8, 7, 8);
+		[[12, 40], [22, 31], [32, 22], [42, 13], [50, 6]].forEach(([x, w]) => k.B('slate', x, 17 - w / 2 + 3, -w / 2, 10, w, w));
+		k.B('iron', 60, 18, -1.5, 6, 3, 3); k.C('banner', 6, 34, 4, 14, 1.5, 22, [0, 22.5, 0]);
+		for (const [x, z, s] of [[-28, 14, 8], [-30, -12, 6], [4, 24, 7], [20, 22, 5]]) k.C('stone', x, 0, z, s, s - 1, s, [0, 45, 0]);
+		k.C('leaf', -14, 34, -8, 18, 4, 14);
+	}),
+	c_watch_green: watchTowerDeep,
+	c_tower_ladder: piece(k => { for (const x of [-6, 4]) k.B('bark', x, 40, -8, 2, 70, 2); for (let y = 45; y < 106; y += 5) k.B('plank', -5, y, -8, 10, 1.5, 1.5); }),
+	c_siege_bridge: siegeBridge,
+	// its torn-off wheels, leaning at the low end and facing the camera (zero = the ground)
+	c_siege_wheels: piece(k => {
+		for (const [x, y, z, r] of [[-1, 0, 2, 0], [4, 0, -3, 22.5]]) { k.C('bark', x, y, z, 22, 22, 3, [0, 0, r]); k.C('bark', x, y, z + 0.3, 22, 22, 3, [0, 0, r + 45]); k.C('soot', x, y + 5, z + 2, 12, 12, 1); k.C('plank', x, y + 10, z + 2.5, 16, 2, 1); k.C('plank', x, y + 3, z + 2.5, 2, 16, 1); k.C('iron', x, y + 8, z + 3, 5, 5, 2); }
+	}),
+	c_turret_a: turretSlice(11), c_turret_b: turretSlice(12),
+	// an abandoned ram under its torn hide roof, three tiles long running east-west (anchor: its west tile; zero = the ground)
+	c_ram: piece(k => {
+		k.C('bark', 16, 11, 0, 48, 10, 10); k.C('iron', 42, 10, 0, 8, 13, 13); k.C('iron', 8, 10.5, 0, 3, 11, 11);
+		for (const x of [-3, 33]) for (const z of [-9, 9]) { k.C('bark', x, 0, z, 14, 14, 3); k.C('bark', x, 0, z + 0.3, 14, 14, 3, [0, 0, 45]); k.C('iron', x, 5, z + 2, 4, 4, 1.5); k.C('bark', x, 12, z, 3, 20, 3); }
+		for (const side of [-1, 1]) k.C('plank', 15, 30, side * 6, 42, 2.5, 13, [side * 22.5, 0, 0]);
+		k.C('burlap', 6, 33, 7, 17, 1.5, 11, [22.5, 0, 0]); k.C('burlap', 28, 32, 8, 9, 1.5, 10, [22.5, 0, 0]);
+		k.C('bark', 15, 35, 0, 44, 3, 3); k.C('leaf', -4, 34, -4, 11, 4, 9);
+	}),
+	// a scaling ladder snapped and left against something to the north
+	c_ladder_lean: piece(k => { for (const x of [-5, 3]) k.C('bark', x, 0, -2, 2, 26, 2, [-22.5, 0, 0]); for (let y = 4; y < 22; y += 5) k.C('plank', -1, y, 2 - y * 0.38, 10, 1.5, 2); k.C('bark', 4, 0, 6, 14, 2, 2, [0, 22.5, 0]); }),
+	// shields, spears and a helm sunk in the grass
+	c_wreck: piece(k => {
+		k.C('banner', -3, 0, -1, 9, 2, 10, [0, 22.5, 0]); k.C('iron', -3, 2, -1, 3, 1, 3);
+		k.C('water', 5, 1, 3, 7, 8, 2, [22.5, -22.5, 0]);
+		for (const [x, z, r] of [[1, -5, 22.5], [6, -2, -22.5], [-6, 4, 45]]) { k.C('bark', x, 0, z, 1.5, 17, 1.5, [0, 0, r]); k.C('iron', x - Math.sin(r * 0.01745) * 9, 15, z, 2, 4, 2, [0, 0, r]); }
+		k.C('iron', -5, 0, -5, 5, 4, 5); k.C('leaf', 3, 0, 6, 8, 2, 5);
+	}),
+	// an iron brazier still burning
+	c_brazier: piece(k => { for (const s of [-1, 1]) k.C('iron', s * 3, 0, 0, 1.5, 10, 1.5, [0, 0, s * 22.5]); k.C('iron', 0, 9, 0, 9, 4, 9); k.C('flame', 0, 13, 0, 7, 5, 7); k.C('hay', 0, 14, 0, 3, 7, 3, [0, 45, 0]); }),
+});
+
 const NAMES = Object.keys(PIECES);
 // Darker than the paint ramps: at full strength the sun and the watercolor pass take these to near paper.
-const TONE = { stone: 0.68, rock: 0.68, strata: 0.74, banner: 0.7, slate: 0.72 };
+const TONE = { stripe: 0.72, stone: 0.68, rock: 0.68, strata: 0.74, banner: 0.7, slate: 0.72 };
 
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {
 	if (sheet) {

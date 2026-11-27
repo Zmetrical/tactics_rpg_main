@@ -43,15 +43,19 @@ const TILES: Array[Dictionary] = [
 	{"name": "height_4", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.80, 0.72, 0.55)},
 	{"name": "height_5", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.82, 0.74, 0.58)},
 	{"name": "height_6", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
+	{"name": "height_7", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
+	{"name": "height_8", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
+	{"name": "height_9", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
+	{"name": "height_10", "top": Rect2i(2, 15, 1, 1), "side": Rect2i(1, 19, 3, 1), "flip": true, "tint": Color(0.40, 0.40, 0.40), "color": Color(0.84, 0.77, 0.62)},
 ]
 
 ## The sheet is much brighter than the flat colours the terrain used to have, and the battle's sun
 ## plus ambient light would blow it out. Multiplied into every tile unless a block sets its own tint.
 const DEFAULT_TINT := Color(0.52, 0.52, 0.52)
 
-## Block id of the wall; ids before it are their own height level, ids after it one more than theirs (heights 4-6).
+## Block id of the wall; ids before it are their own height level, ids after it one more than theirs (heights 4-10).
 const WALL_BLOCK := 4
-const DECK_BLOCK := 8   # a slab hung under its cell's height, for a deck with no model; not a map-authoring item
+const DECK_BLOCK := 16  # a slab hung under its cell's height, for a deck with no model; not a map-authoring item
 
 static func level_of(id: int, wall_level: int) -> int:
 	return wall_level if id == WALL_BLOCK else id if id < WALL_BLOCK else id - 1

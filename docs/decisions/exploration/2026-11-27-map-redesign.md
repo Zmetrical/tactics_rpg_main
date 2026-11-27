@@ -44,6 +44,7 @@ The pieces read as props; structures should shape the land and the fight.
 - Backdrop stays the ink brown (`docs/decisions/2026-11-27-preview-look-in-game.md`), though the samples use cream.
 
 ## Gatehouse test map built (2026-11-27)
+**Deleted 2026-11-28** (owner), with `shop_test` and the showcase `keep_1`; the notes below are history.
 `scenes/explore/showcase/gate_test.tscn` (`python tools/scenes/showcase.py`); play it in `scenes/run/combat_preview.tscn`, Full fight, terrain "Showcase: Gate Test".
 One AI-against-AI fight ran to a win with no script errors; a unit climbed to a tower top.
 

@@ -19,6 +19,7 @@ const Loot = preload("res://scripts/run/loot.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const LOOT_PROP := "res://scenes/explore/props/chest.tscn"
 const ShopLogic = preload("res://scripts/run/shop_logic.gd")
+const Rooms = preload("res://scripts/explore/village_rooms.gd")
 const RunMap = preload("res://scripts/world/run_map.gd")
 const TooltipCard = preload("res://ui/hud/tooltip_card.gd")
 const ItemText = preload("res://ui/inventory/item_text.gd")
@@ -368,7 +369,8 @@ func _cycle_gear(by: int) -> void:
 	_frame_rig(view.stage.unit_chest(_anchor_unit), MEMBER_LIFT_PX)
 
 ## Shop beside the trader (the prop that opened it): buy and sell for one member at a time; the item card unfolds under it.
-func open_shop(anchor: Node3D) -> void:
+## `only`: item categories sold here (empty: everything). `featured`: the village's one quarter-off deal.
+func open_shop(anchor: Node3D, only: Array = [], featured := false) -> void:
 	_begin(anchor)
 	_panel.set_middle()   # the shared middle width; owner, 2026-11-18: in the middle, like the hub's menu
 	_panel.set_rig(_member_chest, PanelRig.Slot.S)   # layout rule: straight below the member
@@ -377,7 +379,16 @@ func open_shop(anchor: Node3D) -> void:
 	var node := RunMap.MapNode.new()   # no map node: a shop at layer 0, as shop_screen.gd
 	if RunState.node_for_encounter() != null:
 		node = RunState.node_for_encounter()
-	_page.stock = ShopLogic.stock(node.depth())
+	var stock := ShopLogic.stock(node.depth())
+	if not only.is_empty():
+		stock.assign(stock.filter(func(i) -> bool: return only.has(i.category)))
+	_page.stock = stock
+	# Each shop has its own deal: the room's trade tells them apart (both stand on the same location).
+	_deal_key = StringName("deal_taken_" + ("shop" if only.is_empty() else "smithy"))
+	if featured and not _deal_taken():
+		_page.deal = Rooms.deal(stock, view.loc.id, _deal_key)
+		if _page.deal != null:
+			view.hud.say("Today's deal: %s, a quarter off." % _page.deal.display_name, 4.0)
 	_page.chosen.connect(_on_shop)
 	_page.member_picked.connect(_show_member)
 	_page.entry_selected.connect(func(item) -> void:
@@ -394,7 +405,12 @@ func _on_shop(action: StringName, item: Variant) -> void:
 	var gold := RunState.gold
 	match action:
 		&"buy":
-			gold = ShopLogic.buy(item, unit, RunState.bag, gold)
+			var off: int = _page.off(item)
+			var after := ShopLogic.buy(item, unit, RunState.bag, gold + off)
+			if after != gold + off:   # bought: the quarter off was lent for the purchase and stays given
+				gold = after
+				if off > 0:
+					_take_deal()
 		&"sell":
 			gold = ShopLogic.sell(item, unit, RunState.bag, gold)
 		&"leave":
@@ -405,6 +421,17 @@ func _on_shop(action: StringName, item: Variant) -> void:
 		Sound.play(&"ui_gold")
 		_profile_jolt()
 	_page.refresh()
+
+var _deal_key: StringName = &"deal_taken_shop"
+
+func _deal_taken() -> bool:
+	return bool(RunState.explore.loc_state.get(view.loc.id, {}).get(_deal_key, false))
+
+func _take_deal() -> void:
+	var ls: Dictionary = RunState.explore.loc_state.get(view.loc.id, {})
+	ls[_deal_key] = true
+	RunState.explore.loc_state[view.loc.id] = ls
+	_page.deal = null
 
 ## The member the purchase or sale was for answers on their own panel (motion_rules: the change shows where the player looks).
 func _profile_jolt() -> void:

@@ -1,23 +1,26 @@
 extends RefCounted
 ## One exploration scene as plain data, for the scene editor: read from a scene under scenes/explore/, edited, written back as text in the
 ## layout tools/make_scenes.py writes (write_scene), so diffs stay readable and the builder's hand_edited check finds the flag.
-## Heights: 0-3, WALL (4), absent = hole. Props and interactables keep x / z and a turn; their y always follows the ground they stand on.
+## Heights: levels 0-10 and walls, absent = hole (`tiles` holds the GridMap item, see item_of / level). Props and interactables keep x / z and a turn; their y always follows the ground they stand on.
 ## Markers are cells. Compass: N = -Z (row 0), E = +X, S = +Z, W = -X.
 ## Decisions: docs/decisions/exploration/2026-11-12-scene-editor.md.
 
 const STEP := 0.5
 const WALL := 4
-const MAX_LEVEL := 3
+const MAX_LEVEL := 10
+const SURFACES: Array[String] = ["grass", "dry", "stone"]   # ground painted per cell (MapLoader's surface_<id>)
 const LIB := "res://data/maps/tile_library.tres"
 ## Root metadata written first, in this order (make_scenes.py write_scene). Any other key follows, as read.
 const META_ORDER: Array[String] = ["location_kind", "shape", "modifier", "region", "theme", "title", "mood"]
 ## Root children the scene format names; every other instanced child is a scenery prop.
-const GROUPS: Array[String] = ["Tiles", "PlayerStarts", "EnemyStarts", "Exits", "Entries", "Deploy", "Interact", "RivalSpots"]
+const GROUPS: Array[String] = ["Tiles", "PlayerStarts", "EnemyStarts", "Exits", "Entries", "Deploy", "Interact", "RivalSpots", "Ladders"]
 
 var root_name := "Scene"
 var meta := {}               # String -> Variant (not hand_edited, not road)
 var size := Vector2i.ZERO    # width (x), depth (z)
-var tiles := {}              # Vector2i -> 0..3 | WALL
+var tiles := {}              # Vector2i -> GridMap item (0..3, WALL, 5..11 for levels 4..10)
+var decks := {}              # Vector2i -> tile item of the upper floor over the cell (GridMap layer 1); kept, not edited
+var ladders: Array = []      # {name, from, to}; kept, not edited
 var road := {}               # Vector2i -> true
 var player: Array = []       # Vector2i
 var enemy: Array = []        # {cell: Vector2i, group: String}
@@ -55,8 +58,14 @@ func _read(root: Node) -> void:
 		for c: Vector3i in grid.get_used_cells():
 			if c.y == 0:
 				tiles[Vector2i(c.x, c.z)] = grid.get_cell_item(c)
+			elif c.y == 1:
+				decks[Vector2i(c.x, c.z)] = grid.get_cell_item(c)
 	_fit_size()
 	player = _cells(root.get_node_or_null("PlayerStarts"))
+	var ls := root.get_node_or_null("Ladders")
+	if ls != null:
+		for n in ls.get_children():
+			ladders.append({"name": String(n.name), "from": n.get_meta("from"), "to": n.get_meta("to")})
 	var es := root.get_node_or_null("EnemyStarts")
 	if es != null:
 		for m in es.get_children():
@@ -119,10 +128,41 @@ func inside(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < size.x and c.y < size.y
 
 
-## Standing level of a cell, as make_scenes.py Scene.level: a wall counts as 2, a hole as 0.
+## Standing level of a cell, as make_scenes.py Scene.level: a wall counts as 2, a hole as 0. A tile above the wall's item id
+## is one level lower than its id (heights 4 and up); read as the id, everything on it was saved half a tile too high.
 func level(c: Vector2i) -> int:
 	var v := int(tiles.get(c, 0))
-	return 2 if v == WALL else v
+	return 2 if v == WALL else v - 1 if v > WALL else v
+
+
+static func item_of(lv: int) -> int:
+	return lv if lv < WALL else lv + 1
+
+
+## The surface painted on `c`, or "" for the region's own ground.
+func surface(c: Vector2i) -> String:
+	for id in SURFACES:
+		if (meta.get("surface_" + id, PackedVector2Array()) as PackedVector2Array).has(Vector2(c)):
+			return id
+	return ""
+
+
+## Paints `id` on `c`; "" clears it. The arrays are replaced, never changed in place, so undo snapshots keep theirs.
+func paint_surface(c: Vector2i, id: String) -> void:
+	for other in SURFACES:
+		var key := "surface_" + other
+		var cells: PackedVector2Array = (meta.get(key, PackedVector2Array()) as PackedVector2Array).duplicate()
+		var at := cells.find(Vector2(c))
+		if other == id and at < 0:
+			cells.append(Vector2(c))
+		elif other != id and at >= 0:
+			cells.remove_at(at)
+		else:
+			continue
+		if cells.is_empty():
+			meta.erase(key)
+		else:
+			meta[key] = cells
 
 
 func prop_cell(p: Dictionary) -> Vector2i:
@@ -143,7 +183,7 @@ func props_at(c: Vector2i) -> Array[int]:
 # --- Undo ------------------------------------------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"meta": meta.duplicate(true), "size": size, "tiles": tiles.duplicate(), "road": road.duplicate(), "player": player.duplicate(),
+	return {"meta": meta.duplicate(true), "size": size, "tiles": tiles.duplicate(), "decks": decks.duplicate(), "road": road.duplicate(), "player": player.duplicate(),
 			"enemy": enemy.duplicate(true), "exits": exits.duplicate(true), "entries": entries.duplicate(true), "slots": slots.duplicate(),
 			"interact": interact.duplicate(true), "rivals": rivals.duplicate(), "props": props.duplicate(true)}
 
@@ -152,6 +192,7 @@ func restore(s: Dictionary) -> void:
 	meta = s["meta"].duplicate(true)
 	size = s["size"]
 	tiles = s["tiles"].duplicate()
+	decks = s["decks"].duplicate()
 	road = s["road"].duplicate()
 	player = s["player"].duplicate()
 	enemy = s["enemy"].duplicate(true)
@@ -231,11 +272,18 @@ func save(path: String, hand_edited := true) -> Error:
 			var c := Vector2i(x, z)
 			if tiles.has(c):
 				cells.append("%d, %d, %d" % [x, z, int(tiles[c])])
+	for c: Vector2i in decks:   # layer y = 1: the first int of a GridMap cell is x | y << 16
+		cells.append("%d, %d, %d" % [c.x + 65536, c.y, int(decks[c])])
 	body.append('[node name="Tiles" type="GridMap" parent="."]')
 	body.append('mesh_library = ExtResource("1_lib")')
 	body.append("cell_size = Vector3(1, 1, 1)\ncell_center_x = false\ncell_center_y = false\ncell_center_z = false")
 	body.append('data = {\n"cells": PackedInt32Array(%s)\n}' % ", ".join(cells))
 	body.append("")
+	if not ladders.is_empty():
+		body.append('[node name="Ladders" type="Node3D" parent="."]')
+		for l: Dictionary in ladders:
+			body.append('[node name="%s" type="Node3D" parent="Ladders"]' % l["name"])
+			body.append("metadata/from = %s\nmetadata/to = %s" % [var_to_str(l["from"]), var_to_str(l["to"])])
 	_group(body, "PlayerStarts", ".", _named(player, "P", 1), [])
 	var groups: Array = []
 	for e: Dictionary in enemy:

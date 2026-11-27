@@ -298,6 +298,11 @@ function texel(mat, face, p, top, i, j, w, h) {
 		case 'hay': { if (face === 'down') return R.hay[3]; let s = face === 'up' ? 0 : 1; if (mod(a * 3 + b, 7) === 0 || mod(b, 5) === 0) s += 1; return lit(R.hay, s); }
 		case 'iron': return face === 'up' || j === 0 ? R.iron[0] : face === 'down' ? R.iron[3] : R.iron[(i === 0) ? 2 : 1];
 		case 'water': return R.water[mod(a + b, 5) === 0 ? 0 : 1];
+		case 'moss': {   // thick moss in clumps; kept dark, since bright tops wash out to paper in the light
+			const t = hash(Math.floor((p[0] + 64) / 2), Math.floor((p[2] + 64) / 2) + Math.floor(p[1] / 2), 55);
+			return face === 'down' ? '#232b17' : face === 'up' ? (t < 0.2 ? '#56662f' : t < 0.75 ? '#465527' : '#374420') : (t < 0.5 ? '#3d4a22' : '#2f3a1c');
+		}
+		case 'gilt': return face === 'up' ? '#e6d9a6' : '#d2bd7a';   // the pale gold of a shop sign's glyph
 		case 'flame': return face === 'up' ? R.flame[0] : R.flame[j >= h - 2 ? 0 : j < 2 ? 2 : 1];
 		case 'petal': return R.petal[mod(Math.floor(p[0] / 3) + Math.floor(p[2] / 3), 3) === 0 ? 1 : 0];
 		case 'blade': case 'crop': {

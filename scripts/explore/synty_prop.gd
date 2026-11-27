@@ -108,7 +108,9 @@ func _build() -> void:
 	if not pieces.is_empty():
 		_build_pieces()
 		return
-	var packed := load(model) as PackedScene if model != "" else null
+	if model == "":
+		return   # nothing to draw: an unseen blocker (tools/scenes/showcase.py solid)
+	var packed := load(model) as PackedScene
 	if packed == null:
 		push_warning("synty_prop: cannot load model '%s'" % model)
 		return

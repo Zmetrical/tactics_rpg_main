@@ -1,6 +1,6 @@
 extends Node3D
 ## Scene editor: the edit mode of scenes/run/explore_scene_preview.tscn (Tab). The tools tools/make_scenes.py builds scenes with, by hand:
-## props (place, scatter, erase, turn, move), height (raise, lower, flatten, set, wall, hole), road, markers (starts, rival spots, slots,
+## props (place, scatter, erase, turn, move), height (raise, lower, flatten, set, wall, hole), surface (grass, dry, stone, road), markers (starts, rival spots, slots,
 ## exit and entry cells), and story stamps (tools/make_scenes.py ONLY=stamps, plus the owner's own, captured from a selection).
 ## Edits go to a SceneDoc (scene_doc.gd); after each stroke the scene is written to user://scene_editor/ and the preview draws it the way
 ## exploration does. Save (Ctrl+S) writes the scene itself and marks it hand_edited, so the builder never overwrites it. Warnings from
@@ -9,14 +9,17 @@ const SceneDoc = preload("res://scripts/tools/scene_editor/scene_doc.gd")
 const PropInfo = preload("res://scripts/tools/scene_editor/prop_info.gd")
 const Rules = preload("res://scripts/tools/scene_editor/scene_rules.gd")
 const StampLibrary = preload("res://scripts/tools/scene_editor/stamp_library.gd")
+const Thumbs = preload("res://scripts/tools/scene_editor/thumbs.gd")
+const Selection = preload("res://scripts/tools/scene_editor/selection.gd")
 const Stage3D = preload("res://scripts/battle/stage_3d.gd")
 const Regions = preload("res://data/run/explore_regions.gd")
 
-enum Tool { PROPS, HEIGHT, ROAD, MARKERS, STAMPS }
-const TOOL_NAMES: Array[String] = ["Props", "Height", "Road", "Markers", "Stamps"]
-const PROP_MODES: Array[String] = ["Place", "Scatter", "Erase", "Turn", "Move"]
+enum Tool { PROPS, HEIGHT, SURFACE, MARKERS, STAMPS }
+const TOOL_NAMES: Array[String] = ["Props", "Height", "Surface", "Markers", "Stamps"]
+const SURFACE_MODES: Array[String] = ["Grass", "Dry", "Stone", "Road", "Default"]
+const PROP_MODES: Array[String] = ["Place", "Scatter", "Erase", "Turn", "Move", "Select"]
+const SELECT_MODE := 5
 const HEIGHT_MODES: Array[String] = ["Raise", "Lower", "Flatten", "Set level", "Wall", "Hole"]
-const ROAD_MODES: Array[String] = ["Paint", "Erase"]
 const MARKER_KINDS: Array[String] = ["Player start", "Enemy start", "Rival spot", "Slot", "Exit cell", "Entry cell"]
 const MARKER_COLORS: Array[Color] = [Color(0.3, 0.55, 1.0, 0.75), Color(1.0, 0.3, 0.25, 0.75), Color(0.75, 0.35, 1.0, 0.75),
 		Color(1.0, 0.85, 0.2, 0.75), Color(1.0, 1.0, 1.0, 0.7), Color(0.3, 0.95, 0.95, 0.7)]
@@ -85,6 +88,20 @@ var _decor_free: CheckBox
 var _erase_family: CheckBox
 var _palette_search: LineEdit
 var _palette: Tree
+var _preview: TextureRect
+var _thumbs: Node
+var _selection: Node3D
+var _picked: Array = []             # names of the selected props (names stay with a prop through undo and redraw)
+var _move_armed := false            # the next click moves the selected prop there
+var _ray_from := Vector3.ZERO
+var _ray_dir := Vector3.DOWN
+var _picked_label: Label
+var _place_box: VBoxContainer       # the Props tool's palette, hidden while selecting
+var _select_box: VBoxContainer
+var _picked_view: TextureRect
+var _scene_search: LineEdit
+var _scene_tree: Tree
+var _rows := {}                      # prop scene path -> the palette rows that show it
 var _set_level: SpinBox
 var _enemy_group: LineEdit
 var _exit_pick: OptionButton
@@ -114,6 +131,11 @@ func setup(p_preview: Node, ui_root: Control) -> void:
 	_ghost_root = Node3D.new()
 	_ghost_root.name = "Ghost"
 	add_child(_ghost_root)
+	_selection = Selection.new()
+	add_child(_selection)
+	_thumbs = Thumbs.new()
+	add_child(_thumbs)
+	_thumbs.made.connect(_on_thumb)
 	_build_ui(ui_root)
 	_panel.visible = false
 	var fams: Dictionary = PropInfo.families()
@@ -133,11 +155,15 @@ func toggle() -> void:
 		_panel.visible = false
 		_new_panel.visible = false
 		_set_ghost("")
+		_picked = []
+		_selection.highlight(null, [])
 		preview.show_scene(preview.current)
 	elif preview.current >= 0:
 		active = true
 		_panel.visible = true
 		open(preview.entries[preview.current]["path"])
+		_fill_palette()
+		_update_ghost()
 
 
 ## Unsaved edits: the first try to leave warns, a second within a few seconds drops them.
@@ -164,6 +190,7 @@ func open(p_path: String) -> void:
 	redo.clear()
 	_moving = -1
 	_captured.clear()
+	_picked = []
 	_title_edit.text = String(doc.meta.get("title", ""))
 	var mood := String(doc.meta.get("mood", "noon"))
 	for i in _mood_pick.item_count:
@@ -194,6 +221,7 @@ func render() -> void:
 	_update_file_label()
 	_check()
 	_refresh_marks()
+	_refresh_selection()
 	if why != "":
 		_say("Cannot draw: %s (Ctrl+Z undoes)" % why)
 	else:
@@ -314,7 +342,11 @@ func _key(k: InputEventKey) -> bool:
 			_brush.value -= 1
 		KEY_BRACKETRIGHT:
 			_brush.value += 1
+		KEY_DELETE:
+			_delete_picked()
 		KEY_ESCAPE:
+			_move_armed = false
+			_select([])
 			_moving = -1
 			_capture_from = NO_CELL
 			_stroking = false
@@ -343,6 +375,8 @@ func _pick(screen: Vector2) -> void:
 	var cam: Camera3D = st.camera
 	var from := cam.project_ray_origin(screen)
 	var dir := cam.project_ray_normal(screen)
+	_ray_from = from
+	_ray_dir = dir
 	_hover = Stage3D.pick_cell(from, dir, preview.grid)
 	if _hover != NO_CELL and absf(dir.y) > 0.0001:
 		var y := Stage3D.surface_level(preview.grid, _hover) * Stage3D.STEP
@@ -357,6 +391,10 @@ func _mode() -> int:
 
 
 func _begin_stroke(right: bool) -> void:
+	if _selecting():   # a model may stand over the void: no tile needed under the mouse
+		if not right:
+			_select_click()
+		return
 	if _hover == NO_CELL and tool != Tool.STAMPS:
 		return
 	_stroking = true
@@ -371,7 +409,7 @@ func _begin_stroke(right: bool) -> void:
 	_begin_change()
 	_flatten_level = doc.level(_hover) if doc.tiles.has(_hover) else 1
 	if tool == Tool.PROPS and _mode() == 4 and not right:
-		var at: Array[int] = doc.props_at(_hover)
+		var at: Array = _seen_first(doc.props_at(_hover))
 		_moving = at[0] if not at.is_empty() else -1
 		if _moving < 0:
 			_say("No prop here to move.")
@@ -460,11 +498,9 @@ func _stroke_at(cell: Vector2i) -> void:
 					_erase_at(c, int(_brush.value))
 			Tool.HEIGHT:
 				_height_cell(c)
-			Tool.ROAD:
-				if _stroke_right or _mode() == 1:
-					doc.road.erase(c)
-				elif doc.tiles.has(c):
-					doc.road[c] = true
+			Tool.SURFACE:
+				if doc.tiles.has(c):
+					_surface_cell(c)
 			Tool.MARKERS:
 				_marker_cell(c)
 	if any:
@@ -566,6 +602,7 @@ func _erase_at(c: Vector2i, radius: int) -> void:
 	var at: Array = doc.props_at(c)
 	if _erase_family.button_pressed and _sel_family != "":
 		at = at.filter(func(i: int) -> bool: return PropInfo.family_of(doc.props[i]["scene"]) == _sel_family)
+	at = _seen_first(at)
 	if radius <= 0 and at.size() > 1:
 		at = [at[0]]
 	at.sort()
@@ -575,8 +612,13 @@ func _erase_at(c: Vector2i, radius: int) -> void:
 		_stroke_block = _taken()
 
 
+func _seen_first(at: Array) -> Array:
+	return at.filter(func(i: int) -> bool: return _selection.is_seen(doc.props[i]["scene"])) \
+			+ at.filter(func(i: int) -> bool: return not _selection.is_seen(doc.props[i]["scene"]))
+
+
 func _turn_prop(c: Vector2i, dir: int) -> void:
-	var at: Array[int] = doc.props_at(c)
+	var at: Array = _seen_first(doc.props_at(c))
 	if at.is_empty():
 		return
 	var p: Dictionary = doc.props[at[0]]
@@ -622,7 +664,138 @@ func _eyedrop() -> void:
 	_update_ghost()
 
 
+# --- Select ----------------------------------------------------------------------------------------------------------------
+
+func _picked_indices() -> Array:
+	var out: Array = []
+	if doc != null:
+		for i in doc.props.size():
+			if _picked.has(String(doc.props[i].get("name", ""))):
+				out.append(i)
+	return out
+
+
+func _select_click() -> void:
+	if _move_armed:
+		_move_armed = false
+		var at := _picked_indices()
+		if at.size() == 1 and _hover != NO_CELL:
+			var p: Dictionary = doc.props[at[0]]
+			var was: int = doc.level(doc.prop_cell(p))
+			_begin_change()
+			_move_prop(at[0], _hover)
+			_changed()
+			render()
+			if doc.level(_hover) != was and String(p["scene"]).get_file().begins_with("map_"):
+				_say("Moved. This model was made for ground level %d: it may now float or sink." % was)
+		return
+	var i: int = _selection.pick(doc, _ray_from, _ray_dir)
+	_select([String(doc.props[i].get("name", ""))] if i >= 0 else [])
+
+
+## Selects the props with these names: paints them in the view and shows what they are.
+func _select(names: Array) -> void:
+	_picked = names
+	_move_armed = false
+	if _selection == null or _picked_label == null:
+		return
+	var at := _picked_indices()
+	_selection.highlight(doc, at if _selecting() else [])
+	if at.is_empty():
+		_picked_label.text = "Nothing selected. Click a model in the view or in the list."
+		_picked_view.texture = null
+		return
+	var p: Dictionary = doc.props[at[0]]
+	var label := String(_selection.shape(p["scene"])["label"])
+	_picked_label.text = "%s x %d" % [label, at.size()] if at.size() > 1 else "%s at %s" % [label, doc.prop_cell(p)]
+	_picked_view.texture = _thumbs.cache.get(p["scene"])
+	_thumbs.need(p["scene"])
+
+
+func _delete_picked() -> void:
+	var at := _picked_indices()
+	if not _selecting() or at.is_empty():
+		return
+	_begin_change()
+	at.reverse()
+	for i: int in at:
+		doc.props.remove_at(i)
+	_picked = []
+	_changed()
+	render()
+	_say("Deleted %d. A structure's unseen blockers and floor tiles stay. Ctrl+Z undoes." % at.size())
+
+
+func _turn_picked() -> void:
+	var at := _picked_indices()
+	if at.is_empty():
+		return
+	_begin_change()
+	for i: int in at:
+		doc.props[i]["yaw"] = wrapf(float(doc.props[i]["yaw"]) + QUARTER, -PI, PI)
+	_changed()
+	render()
+
+
+## The scene's models, one row a kind with a row for each one placed. Unseen blockers are left out.
+func _fill_scene_tree() -> void:
+	if _scene_tree == null or doc == null:
+		return
+	_scene_tree.clear()
+	var root := _scene_tree.create_item()
+	var kinds := {}
+	for p: Dictionary in doc.props:
+		if _selection.is_seen(p["scene"]):
+			var label := String(_selection.shape(p["scene"])["label"])
+			if not kinds.has(label):
+				kinds[label] = []
+			(kinds[label] as Array).append(p)
+	var labels := kinds.keys()
+	labels.sort()
+	var words := _scene_search.text.to_lower().split(" ", false)
+	for label: String in labels:
+		if not Array(words).all(func(w: String) -> bool: return label.replace("_", " ").contains(w) or label.contains(w)):
+			continue
+		var row := _scene_tree.create_item(root)
+		row.set_text(0, "%s (%d)" % [label.replace("_", " "), (kinds[label] as Array).size()])
+		row.set_metadata(0, (kinds[label] as Array).map(func(p: Dictionary) -> String: return String(p.get("name", ""))))
+		row.collapsed = true
+		for p: Dictionary in kinds[label]:
+			var one := _scene_tree.create_item(row)
+			one.set_text(0, "at %s" % doc.prop_cell(p))
+			one.set_metadata(0, [String(p.get("name", ""))])
+			if _picked == one.get_metadata(0):
+				row.collapsed = false
+
+
+func _selecting() -> bool:
+	return tool == Tool.PROPS and _mode() == SELECT_MODE
+
+
+func _refresh_selection() -> void:
+	if _select_box != null:
+		var on := tool == Tool.PROPS and _mode() == SELECT_MODE
+		_select_box.visible = on
+		_place_box.visible = not on
+	if _selecting():
+		_fill_scene_tree()
+		_select(_picked)
+	elif _selection != null:
+		_selection.highlight(null, [])
+
+
 # --- Height, markers -------------------------------------------------------------------------------------------------------
+
+## Grass, dry, stone or road: a cell is one of them to the eye (the road is kept in its own list, which the game reads to
+## trim roads to closed exits). "Default" and a right drag clear both.
+func _surface_cell(c: Vector2i) -> void:
+	var pick: String = "Default" if _stroke_right else SURFACE_MODES[_mode()]
+	if pick == "Road":
+		doc.road[c] = true
+		return
+	doc.road.erase(c)
+	doc.paint_surface(c, "" if pick == "Default" else pick.to_lower())
+
 
 func _height_cell(c: Vector2i) -> void:
 	var has: bool = doc.tiles.has(c)
@@ -633,22 +806,23 @@ func _height_cell(c: Vector2i) -> void:
 	match mode:
 		0:
 			if has and v != WALL:
-				doc.tiles[c] = mini(v + 1, SceneDoc.MAX_LEVEL)
+				doc.tiles[c] = SceneDoc.item_of(mini(doc.level(c) + 1, SceneDoc.MAX_LEVEL))
 		1:
-			if has:
-				doc.tiles[c] = SceneDoc.MAX_LEVEL - 1 if v == WALL else maxi(v - 1, 0)
+			if has:   # a wall lowers to the height it stands for
+				doc.tiles[c] = SceneDoc.item_of(2 if v == WALL else maxi(doc.level(c) - 1, 0))
 		2:
-			doc.tiles[c] = _flatten_level
+			doc.tiles[c] = SceneDoc.item_of(_flatten_level)
 		3:
-			doc.tiles[c] = int(_set_level.value)
+			doc.tiles[c] = SceneDoc.item_of(int(_set_level.value))
 		4:
 			doc.tiles[c] = WALL
 		5:
 			doc.tiles.erase(c)
 			doc.road.erase(c)
+			doc.paint_surface(c, "")
 		-1:   # right click with the hole brush fills the hole
 			if not has:
-				doc.tiles[c] = int(_set_level.value)
+				doc.tiles[c] = SceneDoc.item_of(int(_set_level.value))
 
 
 func _marker_list(kind: int) -> Array:
@@ -719,7 +893,7 @@ func _apply_stamp(anchor: Vector2i) -> void:
 			var o := _stamp_offset(float(pc[0]), float(pc[1]))
 			var c := anchor + Vector2i(roundi(o.x), roundi(o.y))
 			if doc.tiles.has(c) and doc.inside(c):
-				doc.tiles[c] = level
+				doc.tiles[c] = SceneDoc.item_of(level)
 	var placed := 0
 	var skipped := 0
 	for row: Dictionary in _stamp.get("props", []):
@@ -821,6 +995,7 @@ func _refresh_marks() -> void:
 
 
 func _update_ghost() -> void:
+	_update_preview()
 	var want := ""
 	var yaw := _yaw
 	if active and _hover != NO_CELL and tool == Tool.PROPS:
@@ -913,14 +1088,16 @@ func _set_tool(t: int) -> void:
 	if t < 0 or t >= TOOL_NAMES.size():
 		return
 	tool = t as Tool
-	_tool_buttons[t].set_pressed_no_signal(true)
+	for i in _tool_buttons.size():   # a key press must unpress the last one too
+		_tool_buttons[i].set_pressed_no_signal(i == t)
 	for i in _boxes.size():
 		_boxes[i].visible = i == t
-	_brush.get_parent().visible = t in [Tool.PROPS, Tool.HEIGHT, Tool.ROAD]
+	_brush.get_parent().visible = t in [Tool.PROPS, Tool.HEIGHT, Tool.SURFACE]
 	_moving = -1
 	_capture_from = NO_CELL
 	_update_ghost()
 	_refresh_marks()
+	_refresh_selection()
 
 
 func _select_family(fam: String) -> void:
@@ -990,22 +1167,29 @@ func _build_ui(ui_root: Control) -> void:
 	# Props
 	var props_box := _tool_box(box)
 	_modes(props_box, Tool.PROPS, PROP_MODES, 3)
-	_whole_family = _check_box(props_box, "Random model of the family", true)
+	_place_box = VBoxContainer.new()
+	props_box.add_child(_place_box)
+	_whole_family = _check_box(_place_box, "Random model of the family", true)
 	_whole_family.toggled.connect(func(_on: bool) -> void:
 		_next_scene = _roll_scene()
 		_update_ghost())
-	_random_turn = _check_box(props_box, "Random turn", false)
-	_decor_free = _check_box(props_box, "Decor off-grid, any angle", true)
-	_erase_family = _check_box(props_box, "Erase picked family only", false)
+	_random_turn = _check_box(_place_box, "Random turn", false)
+	_decor_free = _check_box(_place_box, "Decor off-grid, any angle", true)
+	_erase_family = _check_box(_place_box, "Erase picked family only", false)
 	_palette_search = LineEdit.new()
 	_palette_search.placeholder_text = "Search props"
 	_palette_search.text_changed.connect(func(_t: String) -> void: _fill_palette())
-	props_box.add_child(_palette_search)
+	_place_box.add_child(_palette_search)
+	_preview = TextureRect.new()
+	_preview.custom_minimum_size = Vector2(0, 160)
+	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_place_box.add_child(_preview)
 	_palette = Tree.new()
 	_palette.hide_root = true
 	_palette.custom_minimum_size = Vector2(0, 260)
 	_palette.item_selected.connect(_on_palette)
-	props_box.add_child(_palette)
+	_place_box.add_child(_palette)
 	_fill_palette()
 
 	# Height
@@ -1016,10 +1200,10 @@ func _build_ui(ui_root: Control) -> void:
 	_set_level = _spin(lrow, 0, SceneDoc.MAX_LEVEL, 1)
 	_label(height_box, "Right drag does the opposite. Flatten takes the first cell's level. Set level and hole fill use Level.")
 
-	# Road
-	var road_box := _tool_box(box)
-	_modes(road_box, Tool.ROAD, ROAD_MODES, 2)
-	_label(road_box, "Road cells colour the ground paint. Right drag erases.")
+	# Surface
+	var surface_box := _tool_box(box)
+	_modes(surface_box, Tool.SURFACE, SURFACE_MODES, 2)
+	_label(surface_box, "Paints the ground; edges auto-tile. Right drag or Default: the region's own ground.")
 
 	# Markers
 	var marker_box := _tool_box(box)
@@ -1072,6 +1256,35 @@ func _build_ui(ui_root: Control) -> void:
 	srow.add_child(_stamp_name)
 	_button(srow, "Save stamp").pressed.connect(_save_capture)
 
+	# Select, a mode of the Props tool
+	_select_box = VBoxContainer.new()
+	props_box.add_child(_select_box)
+	var select_box := _select_box
+	_picked_label = _label(select_box, "")
+	_picked_view = TextureRect.new()
+	_picked_view.custom_minimum_size = Vector2(0, 140)
+	_picked_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picked_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	select_box.add_child(_picked_view)
+	var act := _row(select_box)
+	_button(act, "Delete").pressed.connect(_delete_picked)
+	_button(act, "Turn").pressed.connect(_turn_picked)
+	_button(act, "Move").pressed.connect(func() -> void:
+		_move_armed = _picked_indices().size() == 1
+		_say("Click the tile to move it to." if _move_armed else "Select one model to move."))
+	_scene_search = LineEdit.new()
+	_scene_search.placeholder_text = "Search this scene"
+	_scene_search.text_changed.connect(func(_t: String) -> void: _fill_scene_tree())
+	select_box.add_child(_scene_search)
+	_scene_tree = Tree.new()
+	_scene_tree.hide_root = true
+	_scene_tree.custom_minimum_size = Vector2(0, 260)
+	_scene_tree.item_selected.connect(func() -> void:
+		var chosen := _scene_tree.get_selected()
+		if chosen != null:
+			_select(chosen.get_metadata(0)))
+	select_box.add_child(_scene_tree)
+
 	var actions := GridContainer.new()
 	actions.columns = 2
 	box.add_child(actions)
@@ -1083,7 +1296,7 @@ func _build_ui(ui_root: Control) -> void:
 	_button(actions, "Close").pressed.connect(toggle)
 	_status = _label(box, "")
 	_warnings = _label(box, "")
-	_label(box, "1-5: tool    [ ]: brush\nR: turn    Alt+click: pick prop\nCtrl+Z, Ctrl+Y: undo, redo\nCtrl+S: save    Tab: leave")
+	_label(box, "1-5: tool    [ ]: brush    Del: delete selected\nR: turn    Alt+click: pick prop\nCtrl+Z, Ctrl+Y: undo, redo\nCtrl+S: save    Tab: leave")
 	_build_new_panel(ui_root)
 	_set_tool(Tool.PROPS)
 
@@ -1132,6 +1345,7 @@ func _set_meta(key: String, value: String) -> void:
 
 func _fill_palette() -> void:
 	_palette.clear()
+	_rows.clear()
 	var root := _palette.create_item()
 	var words := _palette_search.text.to_lower().split(" ", false)
 	var fams: Dictionary = PropInfo.families()
@@ -1150,8 +1364,48 @@ func _fill_palette() -> void:
 			var v := _palette.create_item(it)
 			v.set_text(0, PropInfo.stem_of(s).trim_prefix("syn_"))
 			v.set_metadata(0, {"scene": s, "family": fam})
+			_show_thumb(v, s)
+		_show_thumb(it, fams[fam][0])
 		if fam == _sel_family:
 			it.select(0)
+	var wanted: Array[String] = []   # family rows first: they are what shows while the variants are folded
+	for row in root.get_children():
+		wanted.append(String(fams[row.get_metadata(0)["family"]][0]))
+	for row in root.get_children():
+		for v in row.get_children():
+			wanted.append(String(v.get_metadata(0)["scene"]))
+	if active:
+		_thumbs.want(wanted)
+		_thumbs.need(_next_scene)
+
+
+## Puts the picture on a palette row, now or when it has been made.
+func _show_thumb(row: TreeItem, scene: String) -> void:
+	row.set_icon_max_width(0, 56)
+	if _thumbs.cache.has(scene):
+		row.set_icon(0, _thumbs.cache[scene])
+	else:
+		if not _rows.has(scene):
+			_rows[scene] = []
+		(_rows[scene] as Array).append(row)
+
+
+func _on_thumb(scene: String, texture: Texture2D) -> void:
+	for row in _rows.get(scene, []):
+		if is_instance_valid(row):
+			(row as TreeItem).set_icon(0, texture)
+	_rows.erase(scene)
+	if scene == _next_scene:
+		_preview.texture = texture
+	var at := _picked_indices()
+	if not at.is_empty() and doc.props[at[0]]["scene"] == scene:
+		_picked_view.texture = texture
+
+
+func _update_preview() -> void:
+	_preview.texture = _thumbs.cache.get(_next_scene)
+	if active:
+		_thumbs.need(_next_scene)
 
 
 func _on_palette() -> void:
@@ -1236,7 +1490,8 @@ func _modes(parent: Control, t: int, names: Array[String], columns: int) -> void
 		b.pressed.connect(func() -> void:
 			_moving = -1
 			_update_ghost()
-			_refresh_marks())
+			_refresh_marks()
+			_refresh_selection())
 
 
 func _tool_box(parent: Control) -> VBoxContainer:

@@ -159,6 +159,14 @@ func _rule_tests() -> void:
 
 
 func _init() -> void:
+	var tall := MapLoader.MapResult.new()
+	tall.rows = MapLoader._rows(3, 1, {Vector2i(0, 0): 10, Vector2i(1, 0): 9, Vector2i(2, 0): 10}, {}, tall)
+	var tg: Grid = MapLoader.grid_of(tall, 2)["grid"]
+	_check("height 10 survives the row text", tg.height_at(Vector2i(0, 0)) == 10 and tg.height_at(Vector2i(1, 0)) == 9 and tg.height_at(Vector2i(2, 0)) == 10)
+	# A lane to a blocked exit goes back to its junction; the rest of the village's streets stay.
+	var lanes: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(2, 2), Vector2i(2, 3)]
+	var kept := preload("res://scripts/explore/location_dress.gd")._without_closed(lanes, [[Vector2i(0, 1)]])
+	_check("a blocked exit takes its lane back to the junction", kept.size() == 5 and not kept.has(Vector2i(1, 1)) and kept.has(Vector2i(2, 1)))
 	_grid_tests()
 	_map_tests()
 	_draw_tests()

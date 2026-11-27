@@ -145,12 +145,56 @@ func _ready() -> void:
 	_start_run()
 
 
+## The scene preview's explore test is for looking round the map: no camp, rival, band or road encounter anywhere in it.
+func _no_enemies() -> bool:
+	return preview and RunState.has_meta(&"test_scene")
+
+
+## The scene preview's explore test: go to a room of the world whose type the scene's file name starts with ("battle_1" ->
+## a battle room), else a battle room, so its camp stands there.
+func _enter_test_room() -> void:
+	var kind := String(RunState.get_meta(&"test_scene")).get_file().get_slice("_", 0)
+	var found = null
+	for id in world.locations:
+		var l = world.locations[id]
+		if l.kind == &"room" and not l.exits.is_empty() and (String(l.room_type) == kind or (found == null and l.room_type == &"battle")):
+			found = l
+			if String(l.room_type) == kind:
+				break
+	if found == null:
+		return
+	RunState.set_meta(&"test_room", found.id)
+	RunState.explore.enter(found.id, found.exits[0].to)
+	RunState.board.space = found.id
+
+
+## Puts the test scene on the room just entered: its exits take the scene's, the south one first (the way the party came).
+func _use_test_scene() -> void:
+	var path := String(RunState.get_meta(&"test_scene"))
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var names: Array = root.get_node("Exits").get_children().map(func(n: Node) -> String: return String(n.name))
+	loc.scene_path = path
+	loc.region = StringName(String(root.get_meta("region", loc.region)).to_upper())
+	# A village room swaps this same location's scene: keep the world's exits to give back, and a room indoors has none.
+	if not RunState.has_meta(&"test_exits"):
+		RunState.set_meta(&"test_exits", loc.exits.duplicate())
+	loc.exits.assign(RunState.get_meta(&"test_exits"))
+	root.free()
+	names.sort_custom(func(a: String, b: String) -> bool: return a.begins_with("S") and not b.begins_with("S"))
+	loc.mirror = false
+	loc.rot = 0
+	loc.exits.resize(0 if path.get_file().begins_with("interior_") else mini(loc.exits.size(), names.size()))
+	for i in loc.exits.size():
+		loc.exits[i].scene_exit = names[i]
+
+
 ## Run start (docs/decisions/2026-11-14-seamless-world.md): run state, the island (the one wait), then the first location.
 ## Later locations come in through _jump_to() without reloading this scene.
 func _start_run() -> void:
 	if preview:
 		RunSave.disabled = true
-		if not RunState.active:
+		# An explore test (scene preview) plays with the saved run's party when there is one.
+		if not RunState.active and not (RunState.has_meta(&"test_scene") and RunSave.load_run()):
 			RunState.new_run(preview_seed)
 	if not RunState.active:
 		# Debug: EXPLORE_CONTINUE=1 loads the save (as the title's Continue does).
@@ -178,6 +222,8 @@ func _start_run() -> void:
 		extra.benched = true
 		RunState.party.append(extra)
 		RunState.board.flask.append(1)
+	if preview and RunState.has_meta(&"test_scene"):
+		_enter_test_room()
 	var start := OS.get_environment("EXPLORE_START")
 	if start.is_valid_int() and not RunState.has_meta(&"explore_start_done"):
 		# Debug: EXPLORE_START=<location id> begins the run there (no tick).
@@ -240,14 +286,18 @@ func _load_location(prebuilt: RoomView = null, keep_party := false) -> bool:
 		# Debug (screenshots): look at another scene of the same shape on this location.
 		loc.scene_path = OS.get_environment("EXPLORE_SCENE_FILE")
 		loc.region = StringName(OS.get_environment("EXPLORE_REGION"))
+	if preview and loc.id == int(RunState.get_meta(&"test_room", -1)):
+		_use_test_scene()
 	content = Content.new()
 	content.name = "Content"
 	add_child(content)
 	content.setup(self)
 	# First, so a room won before the last reload counts as cleared before its camp is asked for.
 	var away_notes: Array[String] = content.finish_away()
-	camp = Combat.camp_of(loc, RunState.map, RunState.board, rng)
+	camp = {} if _no_enemies() else Combat.camp_of(loc, RunState.map, RunState.board, rng)
 	scene = prebuilt.scene if prebuilt != null else Loader.load_location(loc, RunState.party.size(), rng, camp.get("biome"))
+	if loc.scene_path.get_file().begins_with("interior_"):
+		scene.closed.clear()   # a room indoors has a doorway, not a wild lane to wall off
 	if not scene.valid:
 		_busy_line("Location %d failed to load: %s" % [loc.id, scene.why])
 		push_error("explore: " + scene.why)
@@ -304,7 +354,8 @@ func _load_location(prebuilt: RoomView = null, keep_party := false) -> bool:
 	var fade := ForegroundFade.new()
 	fade.name = "ForegroundFade"
 	stage.active_room.dressing_root.add_child(fade)
-	fade.setup(stage, grid)
+	if not loc.scene_path.get_file().begins_with("interior_"):   # a cut-away room hides nobody, and its floor must not fade
+		fade.setup(stage, grid)
 	if prebuilt == null:
 		paint.dither_props(stage, grid, Vector2i(scene.map.width, scene.map.height))   # a room built ahead did this on the way
 	_preload_neighbours()
@@ -439,9 +490,9 @@ func _after_enter() -> void:
 		RunState.end_reason = RunState.board.race_over
 		RunFlow.go("defeat")
 		return
-	if not capture_mode and _actor_arrival():
+	if not capture_mode and not _no_enemies() and _actor_arrival():
 		return
-	if _fresh and not capture_mode and _roll_encounter():
+	if _fresh and not capture_mode and not _no_enemies() and _roll_encounter():
 		return
 	if OS.get_environment("EXPLORE_AUTOFIGHT") != "" and not enemies.is_empty():
 		_autofight()
@@ -758,10 +809,12 @@ func _update_tag() -> void:
 	_screens.show_tag(rec["node"], "[F] " + name)
 
 
+var floor_skip := {}   # cells of the floor not shown in a two-floor room (village_rooms.gd): the mouse looks through them
+
 func _mouse_cell() -> Vector2i:
 	var pos := get_viewport().get_mouse_position()
 	pos += Stage3D.screen_slide   # the picture is slid by the pixel snap: the ray goes where the mouse sees
-	return Stage3D.pick_cell(stage.camera.project_ray_origin(pos), stage.camera.project_ray_normal(pos), grid)
+	return Stage3D.pick_cell(stage.camera.project_ray_origin(pos), stage.camera.project_ray_normal(pos), grid, floor_skip)
 
 
 func _select(i: int) -> void:
@@ -2034,6 +2087,8 @@ func open_overview() -> void:
 
 ## A rival's party standing on the location's rival spots (not hostile: they only fight through a meet).
 func _place_actors() -> void:
+	if _no_enemies():
+		return
 	var taken := {}
 	for u in units:
 		taken[u.cell] = true
@@ -2315,6 +2370,10 @@ func _leave_location(keep_party := false) -> void:
 		member_index.clear()
 	enemies.clear()
 	actor_figs.clear()
+	if content != null:
+		for p in content.people:
+			stage.remove_unit(p)
+		content.people.clear()
 	if content != null:
 		if is_instance_valid(content.card):
 			content.card.queue_free()
@@ -2605,7 +2664,7 @@ func _prebuild(room: RoomView, nloc) -> bool:
 	var t := Time.get_ticks_msec()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([RunState.seed, nloc.id])
-	var next_camp: Dictionary = Combat.camp_of(nloc, RunState.map, RunState.board, rng)
+	var next_camp: Dictionary = {} if _no_enemies() else Combat.camp_of(nloc, RunState.map, RunState.board, rng)
 	room.loc = nloc
 	room.scene = Loader.load_location(nloc, RunState.party.size(), rng, next_camp.get("biome"))
 	ms.append(Time.get_ticks_msec() - t)

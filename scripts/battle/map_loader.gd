@@ -19,7 +19,8 @@ const Grid = preload("res://scripts/battle/grid.gd")
 
 const MAPS_ROOT := "res://scenes/maps"
 const WALL_ITEM := 4
-const MAX_ITEM := 7
+const MAX_ITEM := 11   # height 10 (items above the wall are one more than their height)
+const MAX_DECK_ITEM := 15   # a deck may stand at 14: no terrain tile is drawn for it, a tower's own model is its floor
 const SURFACES: Array[String] = ["grass", "dry", "stone"]
 
 class MapResult:
@@ -100,7 +101,7 @@ static func build(path: String, biome: BiomeData, rng: RandomNumberGenerator, pl
 	for c: Vector3i in tiles.get_used_cells():
 		var cell := Vector2i(c.x, c.z)
 		var item := tiles.get_cell_item(c)
-		if c.y < 0 or c.y > 1 or c.x < 0 or c.z < 0 or item < 0 or item > MAX_ITEM or (c.y == 1 and item == WALL_ITEM):
+		if c.y < 0 or c.y > 1 or c.x < 0 or c.z < 0 or item < 0 or item > (MAX_DECK_ITEM if c.y == 1 else MAX_ITEM) or (c.y == 1 and item == WALL_ITEM):
 			push_error("map_loader: %s has a bad tile at %s (item %d)" % [path, str(c), item])
 			root.free()
 			return r
@@ -264,7 +265,7 @@ static func _rows(width: int, height: int, heights: Dictionary, walls: Dictionar
 			elif e.has(cell):
 				line += "E"
 			else:
-				line += str(int(heights[cell]))
+				line += "%x" % int(heights[cell])   # one character per cell: 10 is "a"
 		rows.append(line)
 	return rows
 
@@ -285,7 +286,7 @@ static func grid_of(generated: MapResult, wall_level: int) -> Dictionary:
 				map_grid.set_tile(cell, int(generated.start_heights.get(cell, 0)))
 				starts[ch].append(cell)
 			else:
-				map_grid.set_tile(cell, int(ch))
+				map_grid.set_tile(cell, ch.hex_to_int())
 	for cell: Vector2i in generated.decks:
 		map_grid.set_deck(cell, int(generated.decks[cell]))
 	map_grid.bare = generated.bare.duplicate()

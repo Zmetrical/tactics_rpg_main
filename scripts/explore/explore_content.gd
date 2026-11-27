@@ -4,6 +4,8 @@ extends Node
 ## handlers (scripts/board/turn_director.gd: _land, _door, _search_hidden, _offer_passages, _enter_safe) on the encounter card.
 ## This node is the "view" those handlers call back (room_title, refresh_space, update_strip, leave_map, on_lock_opened...).
 ## Traps: a hidden plate is noticed by a passive WIS check (12.3) or fires when stepped on (everyone saves DEX).
+const Rooms = preload("res://scripts/explore/village_rooms.gd")
+const RecruitLogic = preload("res://scripts/progression/recruit_logic.gd")
 const BoardGraph = preload("res://scripts/board/board_graph.gd")
 const Rules = preload("res://scripts/board/board_rules.gd")
 const Checks = preload("res://scripts/board/checks.gd")
@@ -57,6 +59,9 @@ var _opportunity := {}              # Opportunities.find() on this scene: its pr
 var _fight_marker: Node3D = null
 
 
+var people: Array = []              # village keepers and would-be recruits drawn as sprites (village_rooms.gd)
+
+
 func setup(p_view) -> void:
 	view = p_view
 	card = CARD_SCENE.instantiate()
@@ -106,12 +111,38 @@ func place() -> void:
 				BoardGraph.SpaceType.EVENT: _slot_prop(slot, "traveller" if hash([RunState.seed, l.id]) % 2 == 0 else "signpost", {"action": &"land"})
 				BoardGraph.SpaceType.TRAP: _place_plate(slot)
 	# Room people (hub, shop) and the campfire shrine: the safe-room menu.
+	# A tavern's recruits are split between the common room (even offers) and the floor upstairs (odd ones).
+	var seats := {"seat": 0, "seat_up": 1}
 	for rec: Dictionary in view.scene.interact:
 		var n := (rec["scene"] as PackedScene).instantiate() as Node3D
 		n.transform = rec["xform"]
-		_register(n, {"action": &"safe"})
+		var kind := String(n.get(&"interact_kind"))
+		var cell := Vector2i(roundi(n.position.x), roundi(n.position.z))
+		if kind.begins_with("door_"):
+			_register(n, {"action": &"door"})
+		elif kind.begins_with("keeper_"):
+			_register(n, {"action": &"keeper"})
+			var who: Array = Rooms.KEEPERS[StringName(kind)]
+			people.append(Rooms.person(view, who[Rooms.roll(l.id, kind, who.size())], cell))
+		elif kind == "seat" or kind == "seat_up":
+			var offers: Array = RecruitLogic.offers_for(RunState.map.nodes[l.room_node], RunState.map.depth_of(l.room_node), director.rng)
+			var k: int = seats[kind]
+			seats[kind] = k + 2
+			if k >= offers.size() or offers[k]["taken"]:
+				n.free()
+				continue
+			var entry := {"action": &"hire", "offer": offers[k]}
+			if kind == "seat_up":
+				cell = Grid.upper(cell)
+				entry["floor_cell"] = cell
+				n.position.y = Rooms.UPPER_FLOOR * Stage3D.STEP
+			_register(n, entry)
+			people.append(Rooms.person(view, String(offers[k]["unit"]).get_file().get_basename(), cell))
+		else:
+			_register(n, {"action": &"safe"})
 	_place_crystals()
 	_read_scenery()
+	Rooms.show_floor(view)
 	_place_scene_uses()
 	_mark_blocked()
 	if not props.is_empty():
@@ -174,6 +205,10 @@ func _register(n: Node3D, rec: Dictionary) -> void:
 	var rules: Dictionary = n.call(&"prop_rules")
 	rec["cells"] = rules["cells"] if not (rules["cells"] as Array).is_empty() else [Vector2i(roundi(n.position.x), roundi(n.position.z))]
 	rec["use"] = n.call(&"use_cells")
+	if rec.has("floor_cell"):   # on an upper floor: its own tile and neighbours are that floor's
+		var at: Vector2i = rec["floor_cell"]
+		rec["cells"] = [at]
+		rec["use"] = [at + Vector2i(0, -1), at + Vector2i(1, 0), at + Vector2i(0, 1), at + Vector2i(-1, 0)]
 	if (rec["use"] as Array).is_empty():
 		rec["use"] = [rec["cells"][0]]
 	rec["grid_id"] = -1
@@ -283,6 +318,11 @@ func line_for(rec: Dictionary) -> String:
 		return ""
 	if rec["action"] == &"scene_use":
 		return USE_LINES[rec["use_kind"]]
+	if rec["action"] == &"hire":
+		var o: Dictionary = rec["offer"]
+		return "%s, level %d: %d gold to hire. Press F." % [load(String(o["unit"])).display_name, int(o["level"]), int(o["price"])]
+	if Rooms.LINES.has(rec["kind"]):
+		return Rooms.LINES[rec["kind"]]
 	if rec.has("strip"):
 		return reason(rec["action"])
 	return KIND_LINES.get(rec["kind"], "Use it.")
@@ -370,6 +410,17 @@ func reason(action: StringName) -> String:
 func use(rec: Dictionary) -> void:
 	var l = view.loc
 	match rec["action"]:
+		&"door":
+			Rooms.go_in(view, rec["kind"])
+		&"keeper":
+			if rec["kind"] == &"keeper_tavern":
+				view.hud.say("Sit with someone: they are looking for work.")
+			else:
+				view._screens.open_shop(rec["node"], Rooms.SMITH_STOCK if rec["kind"] == &"keeper_smithy" else [], true)
+		&"hire":
+			if await director.hire(rec["offer"]):
+				_remove(rec)
+				reload_after = true
 		&"land":
 			await director._land(l.id)
 			if RunState.board.is_consumed(l.id) or not RunState.board.caches.has(l.id) and rec["kind"] == &"cache":
@@ -489,6 +540,14 @@ func _try_check(title: String, text: String, stats: Array, dc: int) -> int:
 
 ## After the party moved: a passive WIS check for each unchecked hidden plate in range (once per visit), and a plate stepped on fires.
 func after_step() -> void:
+	Rooms.step(view)
+	if view.mode != view.Mode.EXPLORE:
+		return
+	# Walking up to a door names the place (the village's signage in words).
+	var lead = view.units[view.trail.leader]
+	for rec in props:
+		if rec["action"] == &"door" and (rec["use"] as Array).has(lead.cell):
+			view.hud.say(Rooms.LINES[rec["kind"]])
 	for rec in props.duplicate():
 		if not rec.get("trap", false):
 			continue

@@ -10,6 +10,8 @@ const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), 
 ## The road cells this location really uses: rooms are authored with a lane to every possible exit, most closed here. The shortest way
 ## from the plaza to each open exit, one tile wider where the road allows. Path squares use their whole road.
 static func used_road(scene, is_room: bool) -> Array[Vector2i]:
+	if scene.streets:
+		return _without_closed(scene.road, scene.closed)
 	var all := {}
 	for c: Vector2i in scene.road:
 		all[c] = true
@@ -36,6 +38,16 @@ static func used_road(scene, is_room: bool) -> Array[Vector2i]:
 			used[s] = true
 		var strip: Array = scene.exits[to]
 		var c: Vector2i = strip[strip.size() / 2]
+		if not prev.has(c):   # cut off from the middle (a bridge between): its whole stretch of road is in use
+			var part: Array[Vector2i] = [c]
+			var i := 0
+			while i < part.size():
+				for d in DIRS:
+					var n: Vector2i = part[i] + d
+					if all.has(n) and not used.has(n):
+						used[n] = true
+						part.append(n)
+				i += 1
 		while prev.has(c) and prev[c] != c:
 			used[c] = true
 			c = prev[c]
@@ -49,6 +61,27 @@ static func used_road(scene, is_room: bool) -> Array[Vector2i]:
 				wide[c + d] = true
 	for c: Vector2i in wide:
 		out.append(c)
+	return out
+
+## A village's streets, less the lanes that only led to a blocked exit: each is taken back from the strip to its first
+## junction. shortcut: works for lanes one tile wide (the village rule); a wider lane to a blocked exit would stay.
+static func _without_closed(road: Array, closed: Array) -> Array[Vector2i]:
+	var left := {}
+	for c: Vector2i in road:
+		left[c] = true
+	var todo: Array[Vector2i] = []
+	for strip: Array in closed:
+		for c: Vector2i in strip:
+			todo.append(c)
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		if not left.erase(c):
+			continue
+		for d in DIRS:
+			if left.has(c + d) and DIRS.filter(func(e: Vector2i) -> bool: return left.has(c + d + e)).size() <= 1:
+				todo.append(c + d)
+	var out: Array[Vector2i] = []
+	out.assign(left.keys())
 	return out
 
 const CLOSED_SPACING := 3

@@ -16,6 +16,7 @@ signal entry_selected(item)                         # unfold its card (null: fol
 signal member_picked(party_index: int)
 
 var stock: Array = []        # ShopLogic.stock(depth), set before the page enters the tree
+var deal = null              # one Item sold a quarter off until bought (a village shop), else null
 var _selling := false
 var _page := 0
 var _picked = null           # Item
@@ -138,7 +139,7 @@ func _row(item) -> Control:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
 	var name_label := Label.new()
-	name_label.text = ("> " if item == _picked else "") + item.display_name
+	name_label.text = ("> " if item == _picked else "") + ("DEAL " if off(item) > 0 else "") + item.display_name
 	name_label.clip_text = true
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -154,12 +155,18 @@ func _row(item) -> Control:
 func _price(item) -> int:
 	if _selling:
 		return ShopLogic.sell_price(item)
-	return ShopLogic.cost(item, _unit(), RunState.bag)
+	return ShopLogic.cost(item, _unit(), RunState.bag) - off(item)
 
 func _can(item) -> bool:
 	if _selling:
 		return item.item_type != Item.ItemType.KEY
-	return ShopLogic.can_buy(item, _unit(), RunState.bag, RunState.gold)
+	return ShopLogic.can_buy(item, _unit(), RunState.bag, RunState.gold + off(item))
+
+## What the deal takes off this item's price right now.
+func off(item) -> int:
+	if _selling or deal == null or item != deal:
+		return 0
+	return ShopLogic.cost(item, _unit(), RunState.bag) / 4
 
 func _unit():
 	return RunState.party[_member] if _member < RunState.party.size() else null

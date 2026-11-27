@@ -233,7 +233,7 @@ static func _grid_from(r: MapLoader.MapResult, extra: Array) -> Grid:
 			elif ch == "P" or ch == "E":
 				grid.set_tile(cell, int(r.start_heights.get(cell, 0)))
 			else:
-				grid.set_tile(cell, int(ch))
+				grid.set_tile(cell, ch.hex_to_int())
 	var pid := 0
 	for rec: Dictionary in r.grid_props + extra:
 		if rec["blocks_movement"]:

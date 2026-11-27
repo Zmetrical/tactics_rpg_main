@@ -1019,7 +1019,20 @@ func _recruit(id: int) -> void:
 			"Gold %d" % RunState.gold, opts)
 	if pick == &"back":
 		return
-	var o: Dictionary = offers[int(String(pick))]
+	await _join(offers[int(String(pick))])
+
+## One person asked directly (a seat in a village tavern). True when they joined.
+func hire(o: Dictionary) -> bool:
+	var ud = load(String(o["unit"]))
+	var pick: StringName = await _choose("Recruit", "%s, level %d, will come for %d gold. The party holds %d." % [ud.display_name, int(o["level"]), int(o["price"]), ProgCfg.PARTY_CAP],
+			"Gold %d" % RunState.gold, [{"id": &"hire", "label": "Hire", "disabled": not Recruit.can_recruit(o, RunState.gold, RunState.party.size())},
+			{"id": &"back", "label": "Back"}])
+	if pick != &"hire":
+		return false
+	await _join(o)
+	return true
+
+func _join(o: Dictionary) -> void:
 	var m := RunState.PartyMember.new()
 	m.equipment = Equipment.new()
 	RunState.gold -= int(o["price"])

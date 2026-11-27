@@ -100,6 +100,7 @@ Asset credits: `CREDITS.md`, `audio/CREDITS.md`.
 | `docs/ui/motion_rules.md` | Read before adding HUD or combat animation |
 | `docs/ui/spatial_ui.md` | Section 0: the run-screen layout rule (centre = the thing, left = the preview, right = the member). Read before adding or moving a screen |
 | `docs/exploration/set_dressing_rules.md` | Scenery: theme, banned list, scale, composition |
+| `.claude/skills/scene-building/SKILL.md` | How to build a scene: brief, stages, approval gates, `tools/scenes/check.py`. Any AI or person starts here |
 | `docs/story/world_background.md` | Private lore. Never quote it in the game. |
 
 **How systems work.**

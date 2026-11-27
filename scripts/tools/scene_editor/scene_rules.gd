@@ -42,7 +42,7 @@ static func reach(doc, start: Vector2i, block: Dictionary) -> Dictionary:
 		var c: Vector2i = queue.pop_back()
 		for d in DIRS:
 			var n := c + d
-			if seen.has(n) or not walkable(doc, n, block) or absi(int(doc.tiles[n]) - int(doc.tiles[c])) > 1:
+			if seen.has(n) or not walkable(doc, n, block) or absi(doc.level(n) - doc.level(c)) > 1:
 				continue
 			seen[n] = true
 			queue.append(n)

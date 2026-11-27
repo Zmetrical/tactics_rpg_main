@@ -29,7 +29,10 @@ The pieces read as props; structures should shape the land and the fight.
 | What structures do | Pass through, block sight and shots, break, operate (portcullis, drawbridge), hazards (push off, drop stones) | Owner picked all | one proves too costly or unreadable |
 | Entering | Inside houses and towers only at navigation places such as resting and the shop, with the roof hidden; never in a fight | Owner | |
 | Getting up | Stairs built into the structure, ladders at a few places at extra movement cost, and a higher jump for some units | Owner | |
-| First build | Both: the gatehouse test map and the Broken Keep rework | Owner | |
+| First build | Both: the gatehouse test map first, then the Broken Keep rework | Owner | |
+| Higher jump | The Fighter line (Fighter, Knight, Champion) jumps 2, everyone else 1; some enemies too. Replaces "the Scout line" from the same day | Owner: the high jump is the Fighter's; the Scout line already moves furthest (5 against 4) | tall maps trivialise fights for it |
+| Breaking | Marked weak pieces with their own health, damaged by any attack | Every party can use it; the mark shows what breaks | |
+| Operating | A unit next to the lever spends 1 AP; either side | Makes the lever worth fighting over | |
 
 ## Reverses
 - `2026-11-02-scene-dioramas.md`: "How scenes are made: keep 279, generated from stronger rules" becomes one layout each; its

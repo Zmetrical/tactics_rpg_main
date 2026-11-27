@@ -42,3 +42,13 @@ The pieces read as props; structures should shape the land and the fight.
 - Sizes of the other scene kinds: **assumed** to follow the miniboss, about 21 to 25 tiles; to confirm once the owner has seen it.
 - Fall damage: **assumed** 1d4 for each level beyond the first; the number is tuned on the showcases.
 - Backdrop stays the ink brown (`docs/decisions/2026-11-27-preview-look-in-game.md`), though the samples use cream.
+
+## Gatehouse test map built (2026-11-27)
+`scenes/explore/showcase/gate_test.tscn` (`python tools/scenes/showcase.py`); play it in `scenes/run/combat_preview.tscn`, Full fight, terrain "Showcase: Gate Test".
+One AI-against-AI fight ran to a win with no script errors; a unit climbed to a tower top.
+
+Assumed or deferred while building:
+- A structure under a deck is not faded in a real fight, and the mouse cannot pick through a deck (`pick_cell` takes `skip`, nothing passes it yet).
+- Forced moves other than a weapon push (waves, slides, throws) stop at a deck edge and deal no fall damage.
+- The Knight jumps 2 with the rest of the Fighter line; orcs jump 2.
+- Pushes now deal fall damage on plain ground too (a drop of 2 or more).

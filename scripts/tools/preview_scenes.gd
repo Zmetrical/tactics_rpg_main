@@ -43,6 +43,10 @@ static func options() -> Array[Dictionary]:
 		files.sort()
 		for f: String in files:
 			out.append({"label": "%s: %s" % [folder.capitalize(), f.get_basename().capitalize()], "path": dir + f, "region": region})
+	var show := ROOT + "/showcase/"   # the redesigned maps' drafts and test maps
+	for f: String in DirAccess.get_files_at(show):
+		if f.ends_with(".tscn"):
+			out.append({"label": "Showcase: %s" % f.get_basename().capitalize(), "path": show + f, "region": &"VILLAGE_BASIN"})
 	return out
 
 static func find(label: String) -> Dictionary:

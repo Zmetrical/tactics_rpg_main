@@ -489,7 +489,7 @@ func _face_opponents(units: Array[Unit]) -> void:
 		for other in units:
 			if other.side == u.side:
 				continue
-			var d := Vector2(other.cell - u.cell).length()
+			var d := Vector2(Grid.offset(other.cell, u.cell)).length()
 			if d < best:
 				best = d
 				nearest = other
@@ -578,7 +578,7 @@ func _frame_aim(target: Unit, lift_px := 0.0) -> void:
 ## Glide the camera to the midpoint of two units (pushes in when they are close).
 func _frame_pair(a: Unit, b: Unit, lift_px := 0.0) -> void:
 	var mid: Vector3 = stage.holder_of(a).global_position.lerp(stage.holder_of(b).global_position, 0.5)
-	var gap := Vector2(a.cell - b.cell).length()
+	var gap := Vector2(Grid.offset(a.cell, b.cell)).length()
 	var zoom := lerpf(AIM_ZOOM, 1.0, clampf((gap - 2.0) / 5.0, 0.0, 1.0))
 	stage.camera_focus(mid, zoom, AIM_CAMERA_TIME, lift_px)
 

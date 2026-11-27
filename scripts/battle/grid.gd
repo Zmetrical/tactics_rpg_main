@@ -103,6 +103,10 @@ func landing(from: Vector2i, dir: Vector2i) -> Vector2i:
 	var other := base(same) if is_upper(same) else upper(same)
 	return other if has_tile(other) and height_at(other) <= height_at(from) else from
 
+## `a` minus `b` as tiles on the map, whatever floor either is on: use this, never `a - b`, between two cells.
+static func offset(a: Vector2i, b: Vector2i) -> Vector2i:
+	return base(a) - base(b)
+
 static func distance(a: Vector2i, b: Vector2i) -> int:
 	var d := base(a) - base(b)
 	var flat := absi(d.x) + absi(d.y)

@@ -213,7 +213,7 @@ static func legal_aim(user: Unit, ability: Ability, from: Vector2i, aim: Vector2
 static func hit_cells(user: Unit, ability: Ability, from: Vector2i, aim: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var form := form_of(user, ability)
-	var dir := (aim - from).clampi(-1, 1)
+	var dir := Grid.offset(aim, from).clampi(-1, 1)
 	match form.get("shape", &""):
 		&"line", &"first":
 			for i in range(1, range_of(user, ability) + 1):
@@ -290,7 +290,7 @@ static func chance_with_mode(chance: int, mode: int) -> int:
 static func is_behind(attacker: Unit, defender: Unit) -> bool:
 	if defender.facing == Vector2i.ZERO:
 		return false
-	var v := attacker.cell - defender.cell
+	var v := Grid.offset(attacker.cell, defender.cell)
 	return v.x * defender.facing.x + v.y * defender.facing.y < 0
 
 ## What makes this attack's weapon earn Advantage, as text for the forecast, or "" when its condition isn't met.

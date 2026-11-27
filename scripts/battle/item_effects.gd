@@ -94,7 +94,7 @@ static func targets(battle: Object, user: Unit, a: Ability, cell: Vector2i) -> A
 			out.append(fallen)
 	elif a.item_effect == &"push":
 		var pushed: Unit = battle.unit_at(cell)
-		if pushed != null and pushed != user and (pushed.cell.x == user.cell.x or pushed.cell.y == user.cell.y):
+		if pushed != null and pushed != user and (Grid.offset(pushed.cell, user.cell).x == 0 or pushed.cell.y == user.cell.y):
 			out.append(pushed)
 	elif a.item_effect == &"silence_save":
 		var hostile: Unit = battle.unit_at(cell)

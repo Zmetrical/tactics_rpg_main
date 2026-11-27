@@ -337,7 +337,7 @@ func _on_action_executed(user: Unit, ability: Ability, cell: Vector2i, results: 
 		# Scatter Kick: the rules already stepped you into the tile the enemy left; you stay drawn where you stood until the
 		# kick lands (_stage_skirmisher), or the cast's settle would pop you onto the enemy before anything plays
 		var kicked: Unit = results[0]["unit"]
-		var d := kicked.cell - user.cell
+		var d := Grid.offset(kicked.cell, user.cell)
 		if absi(d.x) + absi(d.y) == 1:
 			var was := user.cell - d
 			stage.hold_rest(user, was, battle.grid.height_at(was))
@@ -3658,7 +3658,7 @@ func _stage_thunder(user: Unit, origin: Vector3, cell: Vector2i, ability: Abilit
 			_glow_ball(first, 0.9)
 			_sparks(first, true)
 		&"carom":   # its real path, bouncing off walls
-			var d := Battle.dir8(cell - user.cell)
+			var d := Battle.dir8(Grid.offset(cell, user.cell))
 			var path: Array = battle.carom_path(user.cell, d, 8, 2)
 			var pts: Array[Vector3] = [hand]
 			var last := Vector2i.ZERO
@@ -3976,7 +3976,7 @@ func _storm_wind(props: Array) -> void:
 		var p: Dictionary = seen[id]["p"]
 		var cells: Array = seen[id]["cells"]
 		var centre: Vector2i = p["centre"]
-		var offsets: Array = cells.map(func(c: Vector2i) -> Vector2i: return c - centre)
+		var offsets: Array = cells.map(func(c: Vector2i) -> Vector2i: return Grid.offset(c, centre))
 		offsets.sort()
 		var form := "%s|%d|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s" % [p["sk"], p["r"], p["screen"], p["drift"], p["clear"], p["caged"], p["cage"], p["anchor"],
 				p["spin"], p["hold"], offsets if p["sk"] != &"orbit_guard" else [], p.get("dir", Vector2i.ZERO)]   # Orbit Guard's tile moves round: its ring is the same
@@ -8052,9 +8052,9 @@ func _stage_thornweaver(user: Unit, origin: Vector3, center: Vector3, cell: Vect
 					k += 1
 			await _wait(0.55)
 		&"hedge_line":   # a hedge rears up tile by tile down the line, a wave of brambles
-			var d := Vector2i(signi(cell.x - user.cell.x), signi(cell.y - user.cell.y))
-			if absi(cell.x - user.cell.x) >= absi(cell.y - user.cell.y):
-				d = Vector2i(signi(cell.x - user.cell.x), 0)
+			var d := Vector2i(signi(Grid.offset(cell, user.cell).x), signi(cell.y - user.cell.y))
+			if absi(Grid.offset(cell, user.cell).x) >= absi(cell.y - user.cell.y):
+				d = Vector2i(signi(Grid.offset(cell, user.cell).x), 0)
 			else:
 				d = Vector2i(0, signi(cell.y - user.cell.y))
 			if d == Vector2i.ZERO:
@@ -9644,7 +9644,7 @@ func _stage_tentacle(user: Unit, origin: Vector3, cell: Vector2i, ability: Abili
 	var dir: Vector2i = battle._aim_dir
 	if absi(dir.x) + absi(dir.y) != 1 and not results.is_empty():
 		var v: Unit = results[0]["unit"]
-		dir = Vector2i(signi(v.cell.x - cell.x), 0) if absi(v.cell.x - cell.x) >= absi(v.cell.y - cell.y) else Vector2i(0, signi(v.cell.y - cell.y))
+		dir = Vector2i(signi(Grid.offset(v.cell, cell).x), 0) if absi(Grid.offset(v.cell, cell).x) >= absi(v.cell.y - cell.y) else Vector2i(0, signi(v.cell.y - cell.y))
 	if battle.grid.has_tile(cell):   # the arm gathers: the pool heaves and spouts
 		_water_swell(cell, true)
 		_torrent_fx(&"geyser", stage.cell_top(cell), true)

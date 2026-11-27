@@ -690,7 +690,7 @@ func _base_victims(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	elif grid.has_tile(cell):
 		var r: int = ability.area_radius + WeaponVariants.area_bonus(user, ability)
 		for u in units:
-			var d := maxi(absi(u.cell.x - cell.x), absi(u.cell.y - cell.y)) if ability.get("square") == true else Grid.distance(u.cell, cell)
+			var d := maxi(absi(Grid.offset(u.cell, cell).x), absi(u.cell.y - cell.y)) if ability.get("square") == true else Grid.distance(u.cell, cell)
 			if u.is_alive() and d <= r and not WeaponVariants.spares(user, ability, u):
 				out.append(u)
 	return out
@@ -871,7 +871,7 @@ static func dash_path_on(grid: Grid, taken: Dictionary, user: Unit, from: Vector
 	var path: Array[Vector2i] = []
 	if (from.x != aim.x and from.y != aim.y) or from == aim or Grid.distance(from, aim) > user.move_range:
 		return path
-	var dir := (aim - from).clampi(-1, 1)
+	var dir := Grid.offset(aim, from).clampi(-1, 1)
 	var at := from
 	while at != aim:
 		var next := at + dir
@@ -2045,7 +2045,7 @@ func _height_of(u: Unit) -> int:
 
 ## The straight step from `from` toward `to` along its longer axis.
 func _axis_dir(from: Vector2i, to: Vector2i) -> Vector2i:
-	var d := to - from
+	var d := Grid.offset(to, from)
 	if d == Vector2i.ZERO:
 		return Vector2i.ZERO
 	return Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
@@ -2060,7 +2060,7 @@ func _stomp_line(user: Unit, cell: Vector2i) -> Array:
 	return [cell - across, cell, cell + across]
 
 func _dir8(from: Vector2i, to: Vector2i) -> Vector2i:
-	var d := to - from
+	var d := Grid.offset(to, from)
 	return Vector2i(signi(d.x), signi(d.y))
 
 ## The stone tiles `user` holds by channeling: Stone Wall's stone and Raise Ground's raised ground.
@@ -2861,7 +2861,7 @@ func _dive_out(o: Dictionary) -> void:
 	_ground_changed()
 	var rows: Array = []
 	for u: Unit in units.duplicate():
-		if u != owner and u.is_alive() and maxi(absi(u.cell.x - to.x), absi(u.cell.y - to.y)) == 1:
+		if u != owner and u.is_alive() and maxi(absi(Grid.offset(u.cell, to).x), absi(u.cell.y - to.y)) == 1:
 			rows.append(_tremor_hit(owner, u, Rules.roll_dice(rng, String(o["dice"]))))
 	rows.append_array(_take_ruptures())
 	if not rows.is_empty():
@@ -3382,7 +3382,7 @@ func _line_units(from: Vector2i, d: Vector2i, reach: int) -> Array:
 
 ## A unit moved by a skill, not a walk: no opportunity attacks.
 func _dart(u: Unit, to: Vector2i) -> void:
-	u.turn_to(to - u.cell)
+	u.turn_to(Grid.offset(to, u.cell))
 	u.cell = to
 	u.height = grid.height_at(to)
 	unit_stepped.emit(u, to)
@@ -4103,7 +4103,7 @@ func _mirror_channel(user: Unit, ability: Ability, cell: Vector2i) -> void:
 		return
 	user.item_state.erase(&"mirror")
 	user.ap -= Tuning.MIRROR_AP
-	var echo: Vector2i = (ally as Unit).cell + (cell - user.cell)
+	var echo: Vector2i = (ally as Unit).cell + Grid.offset(cell, user.cell)
 	var ticks := _channel_ticks_left(user)
 	var from := user.cell
 	user.cell = (ally as Unit).cell   # the shape is read from the ally's tile
@@ -4124,7 +4124,7 @@ func _mirror_burst(user: Unit, ability: Ability, cell: Vector2i) -> void:
 		return
 	user.item_state.erase(&"mirror")
 	user.ap -= Tuning.MIRROR_AP
-	var echo: Vector2i = (ally as Unit).cell + (cell - user.cell)
+	var echo: Vector2i = (ally as Unit).cell + Grid.offset(cell, user.cell)
 	var hit: Array = units.filter(func(u: Unit) -> bool: return u.is_alive() and u != user and Grid.distance(u.cell, echo) <= 1)
 	if hit.is_empty():
 		return
@@ -4287,7 +4287,7 @@ func _after_thorn(user: Unit, ability: Ability, victims: Array) -> void:
 func _step_toward(v: Unit, to: Vector2i) -> bool:
 	if WeaponVariants.unpushable(v):
 		return false
-	var d := to - v.cell
+	var d := Grid.offset(to, v.cell)
 	var tries: Array = []
 	if absi(d.x) >= absi(d.y):
 		tries = [Vector2i(signi(d.x), 0), Vector2i(0, signi(d.y))]
@@ -5029,7 +5029,7 @@ func duel_shape(user: Unit, s: SkillDef, cell: Vector2i) -> Dictionary:
 				mine.append(user.cell + dd * k)
 			var oc: Vector2i = mine_orbs[0]["cell"]
 			var q := Vector2i(-dd.y, dd.x)
-			var off := (user.cell - oc).x * q.x + (user.cell - oc).y * q.y
+			var off := Grid.offset(user.cell, oc).x * q.x + Grid.offset(user.cell, oc).y * q.y
 			if off < 0:
 				q = -q
 			var theirs: Array = []
@@ -5549,7 +5549,7 @@ func _shard_paths(owner: Unit, from: Vector2i, dirs: Array, reach: int) -> Array
 func _enemies_near(owner: Unit, c: Vector2i, r: int, except: Unit) -> Array:
 	return units.filter(func(u: Unit) -> bool:
 		return u != except and u.is_alive() and u.side != owner.side and not u.has_status(Tuning.STATUS_BURROWED) \
-				and maxi(absi(u.cell.x - c.x), absi(u.cell.y - c.y)) <= r)
+				and maxi(absi(Grid.offset(u.cell, c).x), absi(u.cell.y - c.y)) <= r)
 
 func _show_frost(rows: Array) -> void:
 	rows.append_array(_take_ruptures())
@@ -6076,7 +6076,7 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 		&"square2":   # Tide Pool
 			return [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]
 		&"line4_at":   # Hedge Line: 4 tiles from the aimed tile, on away from the caster
-			var dh := cell - user.cell
+			var dh := Grid.offset(cell, user.cell)
 			var dirh := Vector2i(signi(dh.x), 0) if absi(dh.x) >= absi(dh.y) else Vector2i(0, signi(dh.y))
 			if dirh == Vector2i.ZERO:
 				dirh = Vector2i(1, 0)
@@ -6085,14 +6085,14 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 				outh.append(cell + dirh * k)
 			return outh
 		&"line4":   # Fuel Line: 4 tiles from the caster toward the aim
-			var dl := cell - user.cell
+			var dl := Grid.offset(cell, user.cell)
 			var dirl := Vector2i(signi(dl.x), 0) if absi(dl.x) >= absi(dl.y) else Vector2i(0, signi(dl.y))
 			var outl: Array = []
 			for k in range(1, 5):
 				outl.append(user.cell + dirl * k)
 			return outl
 		&"beam":   # Lighthouse: 5 tiles from the caster toward the aim
-			var d := cell - user.cell
+			var d := Grid.offset(cell, user.cell)
 			var dir := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
 			user.item_state[&"beam"] = dir
 			return _beam_cells(user, dir)
@@ -6110,7 +6110,7 @@ func _channel_cells(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 	var width := int(ability.get("wall_width") if ability.get("wall_width") != null else 0)
 	if width <= 0:
 		return _ground_cells(ability, cell)
-	var d := cell - user.cell
+	var d := Grid.offset(cell, user.cell)
 	var across := Vector2i(0, 1) if absi(d.x) >= absi(d.y) else Vector2i(1, 0)
 	var out: Array = []
 	for k in range(-(width / 2), width / 2 + 1):
@@ -6227,7 +6227,7 @@ func _use_wind_skill(user: Unit, ability: Ability, cell: Vector2i, dir: Vector2i
 						continue
 					for c: Vector2i in water:
 						if Grid.distance(c, u.cell) == 1:
-							_slide(u, u.cell - c, n, user)
+							_slide(u, Grid.offset(u.cell, c), n, user)
 							break
 		&"tailwind", &"glide":   # an ally's next turn: more Move, or Airborne
 			if target == null or target.side != user.side:
@@ -6953,7 +6953,7 @@ func _thunder_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
 		return out
 	var tiles := int(ability.get("carom_tiles") if ability.get("carom_tiles") != null else 0)
 	if tiles > 0:   # Carom: a line that bounces, every unit on it once
-		for c: Vector2i in carom_path(user.cell, dir8(cell - user.cell), tiles, int(ability.get("carom_bounces"))):
+		for c: Vector2i in carom_path(user.cell, dir8(Grid.offset(cell, user.cell)), tiles, int(ability.get("carom_bounces"))):
 			var u := unit_at(c)
 			if u != null and u != user and not out.has(u):
 				out.append(u)
@@ -6972,7 +6972,7 @@ func _thunder_shape(user: Unit, ability: Ability, cell: Vector2i) -> Variant:
 		if t == null or t == user:
 			return out
 		out.append(t)
-		var d := dir8(cell - user.cell)
+		var d := dir8(Grid.offset(cell, user.cell))
 		var across := Vector2i(-d.y, d.x)
 		for k in range(1, depth + 1):
 			for j in range(-mini(k, 2), mini(k, 2) + 1):   # 3 wide, then 5, never wider
@@ -7061,7 +7061,7 @@ func _use_board_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) -
 		return false
 	var kind: StringName = ability.get("board_object")
 	var o := {"kind": kind, "owner": user, "ability": ability, "dice": String(ability.get("object_dice")), "ticks": int(ability.get("object_ticks"))}
-	var d := cell - user.cell
+	var d := Grid.offset(cell, user.cell)
 	var straight := d != Vector2i.ZERO and (d.x == 0 or d.y == 0)
 	match kind:
 		&"orb", &"roll":
@@ -7306,7 +7306,7 @@ func bolt_path(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 			at = p
 		return out
 	for _leg in Tuning.PATH_LEGS:
-		var d := dir8(cell - at)
+		var d := dir8(Grid.offset(cell, at))
 		if d == Vector2i.ZERO:
 			break
 		for _i in most:
@@ -7318,7 +7318,7 @@ func bolt_path(user: Unit, ability: Ability, cell: Vector2i) -> Array:
 
 ## Rebound's exit from the target at `cell`: the second click's side (left, right or straight on past it), else straight on.
 func rebound_exit(user: Unit, cell: Vector2i) -> Vector2i:
-	var ahead := dir8(cell - user.cell)
+	var ahead := dir8(Grid.offset(cell, user.cell))
 	var pick := dir8(_aim_dir)
 	if pick != Vector2i.ZERO and pick in [ahead, Vector2i(-ahead.y, ahead.x), Vector2i(ahead.y, -ahead.x)]:
 		return pick
@@ -7528,7 +7528,7 @@ func _drive_back(v: Unit, tiles: int, results: Array) -> void:
 			ally = u
 	if ally == null or WeaponVariants.unpushable(v):
 		return
-	var step := v.cell - ally.cell
+	var step := Grid.offset(v.cell, ally.cell)
 	var from := v.cell
 	for _i in tiles:
 		if not _free_tile(v.cell + step):
@@ -7768,7 +7768,7 @@ func _use_move_skill(user: Unit, ability: Ability, cell: Vector2i, tier: int) ->
 			if other == null or other.side == user.side:
 				log_message.emit("No enemy there")
 				return false
-			var back := -other.facing if other.facing != Vector2i.ZERO else (other.cell - user.cell).clampi(-1, 1)
+			var back := -other.facing if other.facing != Vector2i.ZERO else Grid.offset(other.cell, user.cell).clampi(-1, 1)
 			dest = other.cell + back
 			if not _free_tile(dest):
 				log_message.emit("The tile behind %s isn't free" % other.unit_name)
@@ -7835,7 +7835,7 @@ func _isolate(v: Unit, tiles: int, results: Array) -> void:
 			near = u
 	if near == null or WeaponVariants.unpushable(v):
 		return
-	var d := v.cell - near.cell
+	var d := Grid.offset(v.cell, near.cell)
 	var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
 	var from := v.cell
 	for _i in tiles:
@@ -7864,7 +7864,7 @@ func _pivot(user: Unit, v: Unit) -> void:
 	v.height = grid.height_at(v.cell)
 	_sync_follow_casts(user)
 	_sync_follow_casts(v)
-	var away := v.cell - user.cell
+	var away := Grid.offset(v.cell, user.cell)
 	v.facing = Vector2i(signi(away.x), 0) if absi(away.x) >= absi(away.y) else Vector2i(0, signi(away.y))   # thrown: not a turn of its own
 	user.face_toward(v.cell)
 	log_message.emit("%s throws %s past, its back turned" % [user.unit_name, v.unit_name])
@@ -8462,7 +8462,7 @@ func _leave_ground(user: Unit, ability: Ability, cell: Vector2i) -> void:
 	var element: Variant = ability.get("ground")
 	if element == null or element == &"" or int(ability.get("channel_ticks") if ability.get("channel_ticks") != null else 0) > 0:
 		return   # a channel lays its own ground (_start_channel)
-	var wind := (cell - user.cell).clampi(-1, 1)
+	var wind := Grid.offset(cell, user.cell).clampi(-1, 1)
 	field.apply(element, _ground_cells(ability, cell), wind if absi(wind.x) + absi(wind.y) == 1 else Vector2i.ZERO)
 	_ground_changed()
 

@@ -405,7 +405,7 @@ static func _rupture_cost(battle: Object, unit: Unit, v: Unit) -> float:
 static func _push_value(battle: Object, unit: Unit, v: Unit) -> float:
 	if Rules.back_blocked(unit, v, battle.units):
 		return PUSH_BLOCKED_VALUE
-	var gap := v.cell - unit.cell
+	var gap := Grid.offset(v.cell, unit.cell)
 	if gap.x != 0 and gap.y != 0:
 		return 0.0
 	return float(PUSH_INTO.get(battle.field.surface_at(v.cell + gap.clampi(-1, 1)), 0.0))

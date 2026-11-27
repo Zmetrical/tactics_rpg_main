@@ -613,7 +613,7 @@ static func _cleave(battle: Object, user: Unit, a: Ability, victims: Array, targ
 ## [the enemies Cleaver Teeth would hit, their share]. `enemies`: the living hostiles; `victims`: who the attack already hit.
 static func cleave_targets(enemies: Array, user: Unit, a: Ability, victims: Array, cell: Vector2i) -> Array:
 	var fam := family(user)
-	var dir := (cell - user.cell).clampi(-1, 1)
+	var dir := Grid.offset(cell, user.cell).clampi(-1, 1)
 	var extra: Array = []
 	var scale := 0.4
 	var pool: Array = []
@@ -1894,7 +1894,7 @@ static func _pull(battle: Object, u: Unit, v: Unit, tiles: int, rows: Array) -> 
 			_step(battle, v, best)
 	if v.cell == from:
 		for i in tiles:
-			var d := u.cell - v.cell
+			var d := Grid.offset(u.cell, v.cell)
 			var step := Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
 			var to := v.cell + step
 			if step == Vector2i.ZERO or not _free(battle, to, u):

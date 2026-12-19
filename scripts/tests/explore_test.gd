@@ -220,22 +220,10 @@ func _check_dressing(path: String) -> void:
 
 ## Grid as battle_view._build_grid, plus every blocking prop and interactable.
 static func _grid_from(r: MapLoader.MapResult, extra: Array) -> Grid:
-	var grid := Grid.new()
-	for y in r.rows.size():
-		var row: String = r.rows[y]
-		for x in row.length():
-			var ch := row[x]
-			var cell := Vector2i(x, y)
-			if ch == ".":
-				continue
-			elif ch == "#":
-				grid.set_tile(cell, 2, true)
-			elif ch == "P" or ch == "E":
-				grid.set_tile(cell, int(r.start_heights.get(cell, 0)))
-			else:
-				grid.set_tile(cell, ch.hex_to_int())
-	var pid := 0
-	for rec: Dictionary in r.grid_props + extra:
+	# The game's own grid: the rows cap heights at 15 and show floor 0 only, so block maps, decks and ladders need grid_of.
+	var grid: Grid = MapLoader.grid_of(r, 2)["grid"]
+	var pid := 1 << 20   # grid_of already holds the map's props; interactables get ids clear of theirs
+	for rec: Dictionary in extra:
 		if rec["blocks_movement"]:
 			grid.add_prop(pid, rec["cells"], true, rec["blocks_projectiles"], rec["targetable"])
 		pid += 1

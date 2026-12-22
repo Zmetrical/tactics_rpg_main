@@ -2382,6 +2382,59 @@ PIECES.c_up2_hk_upper = piece(k => {
 	k.B('hay', -22, 0, -54, 13, 9, 13); k.B('hay', -21, 9, -53, 10, 5, 10); k.B('hay', -19, 14, -51, 6, 4, 6); k.B('bark', -16, 18, -48, 1, 3, 1);
 	k.B('iron', 13, 0, -67, 6, 7, 6); k.C('flame', 16, 7, -64, 4, 4, 4); k.C('soot', 16, 0, -64, 10, 0.6, 10);
 });
+// ---------------------------------------------------------------- the ruined abbey (fields_4)
+// a church wall face of 5..7 levels with a tall pointed window (zero = the run's foot; the north face of a tile): coursed stone, the
+// lancet's dark opening with a stone mullion and a pointed head stepped in, a hood mould over it, ivy creeping up one side
+for (let n = 5; n <= 7; n++) PIECES['c_ab_win' + n] = piece(k => {
+	const h = n * 8, y0 = 10, wh = h - 22;
+	for (const [x, w] of [[-8, 4], [4, 4]]) {
+		for (let y = 0, row = 0; y < h - 3; row++) { const rh = 5 + (row * 3) % 4; k.B('stone', x, y, -8.4 - (row % 3) * 0.4, w - 0.4, Math.min(rh, h - 3 - y) - 0.6, 1.4); y += rh; }
+	}
+	k.B('stone', -4, 0, -8.6, 8, y0, 1.4);
+	k.B('soot', -4, y0, -8.2, 8, wh, 0.8);
+	k.B('stone', -0.75, y0, -9.2, 1.5, wh - 3, 1.2);
+	for (let i = 0; i < 4; i++) { k.B('stone', -4, y0 + wh - 4 + i * 1.5, -8.8, 1.2 + i, 1.5, 1.2); k.B('stone', 2.8 - i, y0 + wh - 4 + i * 1.5, -8.8, 1.2 + i, 1.5, 1.2); }
+	k.B('stone', -4, y0 + wh + 2, -8.6, 8, h - 3 - (y0 + wh + 2), 1.4);
+	k.B('stone', -5, y0 + wh + 1, -10, 10, 1.5, 1.6); k.B('stone', -5.5, y0 + wh - 8, -10, 1.5, 9, 1.6); k.B('stone', 4, y0 + wh - 8, -10, 1.5, 9, 1.6);
+	k.B('stone', -8, h - 3, -10, 16, 3, 2.2);
+	k.B('ivy', 4.5, 0, -10.2, 3.5, h * 0.7, 0.2);
+});
+// the vault rib still standing across the nave (zero = the nave floor at the middle of the span, the middle of the west tile; spans z -24..24,
+// two tiles wide in x): two springer piers, a pointed arch of voussoirs carrying the walk, cracked through on one side
+PIECES.c_ab_rib = piece(k => {
+	for (const z of [-24, 17]) { k.B('stone', -8, 0, z, 32, 22, 7); k.B('moss', -7, 0, z - 0.4, 12, 3, 8); }
+	const N = 12;
+	for (let i = 0; i <= N; i++) {
+		const a = Math.PI * i / N, z = -18.5 * Math.cos(a), y = 20 + 10 * Math.sin(a);
+		if (i === 4) continue;                                                      // a voussoir fallen out
+		k.C('stone', 8, y - 2, z, 32, 5, 5, [Math.cos(a) * 30, 0, 0]);
+	}
+	k.B('stone', -8, 29, -24, 32, 3, 48);
+	for (let x = -6; x < 24; x += 7) k.B('soot', x, 26, -22 + ((x + 8) % 3) * 2, 3, 3, 3);
+});
+PIECES.c_ab_springer = piece(k => {
+	k.B('stone', -7, 0, -7, 14, 3, 14);
+	k.C('stone', 0, 2, -9, 9, 6, 7, [24, 0, 0]); k.C('stone', 0, 6, -15, 9, 5, 7, [42, 0, 0]);
+	k.B('moss', -6, 3, -4, 8, 1.5, 9);
+});
+// a charred roof beam fallen into the nave (zero = the floor, one tile, lying along x): a long sooted timber propped on its end, a stub
+PIECES.c_ab_beam = piece(k => {
+	k.C('soot', 0, 0, 0, 60, 5, 5, [0, 0, 18]); k.C('bark', -18, 6, 3, 4, 4, 14, [0, 22, 0]);
+	k.C('soot', 14, 0, -6, 30, 4, 4, [0, 30, 6]);
+});
+// a broken wall top (zero = the top of a wall tile): ragged courses knocked off unevenly, moss and grass grown over them, a tuft or a
+// sapling in the cracks; four variants
+for (let n = 0; n < 4; n++) PIECES['c_ab_cap' + n] = piece(k => {
+	const r = (a, b) => ((n * 7 + a * 3 + b * 5) % 9) / 9;
+	for (let i = 0; i < 4; i++) {
+		const x = -8 + i * 4, hgt = 2 + Math.round(r(i, 1) * 6);
+		if (r(i, 2) > 0.2) k.B('stone', x + 0.2, 0, -8 + r(i, 3) * 2, 3.6, hgt, 14 - r(i, 3) * 4);
+	}
+	k.B('moss', -8, 0, -8, 16, 1.2, 16);
+	k.B('moss', -6 + n * 2, 1, -5, 6, 1.5 + (n % 2) * 2, 8);
+	if (n % 2 === 0) for (let i = 0; i < 3; i++) k.B('blade', -4 + i * 3 + n, 1, -2 + i * 2, 0.2, 4 + i, 3);
+	if (n === 3) { k.B('bark', 2, 0, 1, 1.5, 9, 1.5); k.C('leaf', 2.7, 8, 1.7, 7, 6, 7); }
+});
 // <<< hay keep floors
 
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {

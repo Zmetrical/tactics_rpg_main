@@ -123,6 +123,10 @@ def make(name):
         return build_grandstand(name)
     if name == "fields_5":
         return build_belfry(name)
+    if name == "fields_4":
+        return build_abbey(name)
+    if name == "fields_6":
+        return build_split_keep(name)
     f, kind, title, mood = PLANS[name]
     m = S.Map(name, WX, "lavender_grove", kind, title, mood)
     s = m.s
@@ -1045,6 +1049,336 @@ def build_belfry(name):
     S.scatter_cover(s, grass_share=0.20, stone_share=0.05)
     m.finish((11, 15), arena_r=3, planting=False)
 
+
+def _room(name, kind, title, mood="noon"):
+    m = S.Map(name, WX, "lavender_grove", kind, title, mood)
+    s = m.s
+    s.d = D
+    s.exits = {"N1": M.side_cells(s, "N", 11), "S1": M.side_cells(s, "S", 11)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+    return m, s
+
+
+def _raise(h, skin, extra=()):
+    """Blocks from heights and skins (stone under the yard, timber above it), plus extra (x, layer, z, kind) blocks."""
+    b = Blocks()
+    for (x, z), t in h.items():
+        for layer in range(t + 1):
+            b.put(x, layer, z, Blocks.STONE if layer <= 3 else Blocks.WOOD)
+        b.put(x, t, z, skin[(x, z)])
+    for x, layer, z, kind in extra:
+        b.put(x, layer, z, kind)
+    return b
+
+
+def _ladder(s, model, low, high_xz, yaw):
+    MS.S_hang(s, model, low[0], low[1], yaw)
+    s.ladders.append((low, (1000 + high_xz[0], high_xz[1])))
+    s.taken.add(low)
+
+
+def build_great_barn(name):
+    """The Great Barn (owner picked 2026-12-22 over the staddle granary and the tithe court; layout B, barn and rick yard). The abbey's
+    tithe barn, a tenth of every harvest in the fields stored under one roof: an aisled stone barn seventeen tiles long down the east
+    side, its great porch opening on the rick yard, its gable ends towering; inside, the threshing floor between two hay lofts reached
+    by ladders. The rick yard fills the west behind a low wall, the reeve's tally house in it; the track crosses the yard N1 to S1.
+    Fight tiers: the yard (3), the yard wall (4), the threshing floor (3), the lofts (8). Blockout: plain masses; the roof is a model."""
+    m, s = _room(name, "elite", "The Great Barn")
+    YARD, LOFT, EAVE, GABLE = 3, 8, 10, 16
+    X0, X1, Z0, Z1 = 15, 21, 2, 18                                    # the barn's walls
+    porch = {(x, z) for x in (13, 14) for z in (9, 10, 11)}
+    door = {(X0, z) for z in (9, 10, 11)}
+    lofts = {(x, z) for x in range(X0 + 1, X1) for z in list(range(Z0 + 1, 7)) + list(range(14, Z1))}
+    ricks = {(x, z) for cx, cz in ((3, 4), (7, 3), (3, 15), (8, 16), (5, 9)) for x in (cx, cx + 1) for z in (cz, cz + 1)} - {(5, 9), (6, 9), (5, 10), (6, 10)}
+    tally = {(x, z) for x in (2, 3, 4) for z in (9, 10, 11)}
+    h, skin = {}, {}
+    for x in range(WX):
+        for z in range(D):
+            c = (x, z)
+            wall = X0 <= x <= X1 and Z0 <= z <= Z1 and (x in (X0, X1) or z in (Z0, Z1))
+            if wall and c not in door:
+                lv, sk = EAVE, Blocks.STONE
+            elif X0 <= x <= X1 and Z0 <= z <= Z1:
+                lv, sk = YARD, Blocks.STONE                                     # the threshing floor
+            elif (x == 0 or z in (0, 20)) and x < X0 - 1 and not 10 <= x <= 12:
+                lv, sk = YARD + 1, Blocks.STONE                                 # the rick yard's wall
+            elif x >= X0 - 1:
+                lv, sk = YARD, Blocks.GRASS
+            else:
+                lv, sk = YARD, Blocks.DRY
+            h[c], skin[c] = lv, sk
+    extra = []
+    for z in (Z0, Z1):                                                # the gable ends, stepped to the ridge
+        for x in range(X0, X1 + 1):
+            for layer in range(EAVE + 1, GABLE - abs(x - 18) * 2 + 1):
+                extra.append((x, layer, z, Blocks.STONE))
+    for x, z in porch:                                                # the porch: a two-storey stone hood over the door
+        for layer in range(YARD + 5, EAVE + 2):
+            extra.append((x, layer, z, Blocks.STONE))
+    for x, z in porch:
+        if z != 10:
+            for layer in range(YARD + 1, YARD + 5):
+                extra.append((x, layer, z, Blocks.STONE))
+    for x, z in lofts:
+        extra.append((x, LOFT, z, Blocks.WOOD))
+    b = _raise(h, skin, extra)
+    s.use_blocks(b)
+    s.h = b.ground()
+    for c in s.h:
+        s.surfaces[c] = {Blocks.GRASS: "grass", Blocks.DRY: "dry"}.get(skin.get(c), "stone")
+    MS.solid(s, sorted(ricks | tally | {(13, 9), (14, 9), (13, 11), (14, 11)}))
+    _ladder(s, "c_lad_3_8", (18, 7), (18, 6), 0)
+    _ladder(s, "c_lad_3_8", (18, 13), (18, 14), 2)
+    s.road |= {(x, z) for x in (10, 11, 12) for z in range(D)}
+    m.finish((10, 10), arena_r=3, planting=False)
+
+
+def build_split_keep(name):
+    """The Keep That Fell (owner picked 2026-12-22 over the fallen tower and the shell keep; layout C, through the split; "push it more,
+    the concept is there"). The lord's stone keep on its motte was split in two when its middle fell; the halves still stand, the west one
+    to 24, the east one lower and more broken, their floors open to the sky on the gap side. The road comes off the high wooded bank (12)
+    over a causeway onto the motte (10), through the gap, over the fallen middle's rubble and down a broad stair across the moat into the
+    bailey (4). The motte is one steep revetted mound in a wet moat; the bailey has its palisade and a gatehouse on S1.
+    Fight tiers: the bailey (4), the stair (5-9), the motte and the keep's ground floors (10), their upper floors (14), the bank (12)."""
+    m, s = _room(name, "miniboss", "The Keep That Fell", "dusk")
+    BAIL, MOAT, MOTTE, BANK, UPPER = 4, 1, 10, 12, 14
+    cx, cz = 11, 8
+    stair = {(x, z): MOTTE - (z - 13) for x in (10, 11, 12) for z in range(14, 20)}           # 9 at z14 down to 4 at z19
+    causeway = {(x, z): BANK - 1 for x in (10, 11, 12) for z in (3,)}
+    west = {(x, z) for x in range(5, 10) for z in range(4, 12)}
+    east = {(x, z) for x in range(13, 18) for z in range(4, 12)}
+    walls = {}
+    for x in range(5, 10):                                   # west half: tall outer corner, broken down toward the gap
+        walls[(x, 4)] = 24 - (x - 5) * 2
+        walls[(x, 11)] = 22 - (x - 5) * 3
+    for z in range(4, 12):
+        walls[(5, z)] = 24 if z <= 7 else 22 if z <= 9 else 20
+    for x in range(13, 18):                                  # east half: lower, its north wall mostly gone
+        walls[(x, 4)] = 12 + (x - 13)
+        walls[(x, 11)] = 13 + (x - 13) * 2
+    for z in range(4, 12):
+        walls[(17, z)] = 16 if z <= 6 else 21 if z <= 9 else 19
+    uppers = {(x, z) for x in (6, 7, 8) for z in (5, 6, 7)} | {(x, z) for x in (14, 15, 16) for z in (8, 9, 10)}
+    rubble = {(9, 12): 12, (8, 12): 11, (13, 12): 12, (14, 12): 11, (9, 13): 11, (13, 13): 11, (14, 13): 10, (8, 13): 10}   # the fallen middle
+    gate = {(x, z) for x in (8, 9, 13, 14) for z in (19, 20)}
+    huts = {(x, z) for x in (2, 3, 4) for z in (16, 17, 18)} | {(x, z) for x in (17, 18, 19) for z in (17, 18)}
+    h, skin, water = {}, {}, set()
+    for x in range(WX):
+        for z in range(D):
+            c = (x, z)
+            r = math.hypot(x - cx, (z - cz) * 1.1) + 0.8 * nz(name, "r", x, z)
+            if c in stair:
+                lv, sk = stair[c], Blocks.STONE
+            elif c in causeway:
+                lv, sk = causeway[c], Blocks.DRY
+            elif c in walls:
+                lv, sk = walls[c], Blocks.STONE
+            elif c in rubble:
+                lv, sk = rubble[c], Blocks.STONE
+            elif z <= 2 or (z == 3 and not 9 <= x <= 13 and nz(name, "bk", x, z) > 0):
+                lv, sk = BANK, Blocks.GRASS                                      # the wooded bank at the back
+            elif c in west or c in east or r <= 7.2:
+                lv, sk = MOTTE, (Blocks.STONE if c in west or c in east else Blocks.DRY if 10 <= x <= 12 else Blocks.GRASS)
+            elif r <= 9.6 and z <= 18:
+                lv, sk = MOAT, Blocks.DRY
+                water.add(c)
+            elif z >= 13 and (z == 20 or x in (0, 22)) and c not in gate and not 10 <= x <= 12:
+                lv, sk = BAIL + 3, Blocks.WOOD                                   # the palisade
+            else:
+                lv, sk = BAIL + (1 if z < 13 else 0), Blocks.GRASS                # the bailey; the meadow banks round the moat
+            h[c], skin[c] = lv, sk
+    for c in gate:
+        h[c], skin[c] = 11, Blocks.STONE                                          # the gatehouse's two towers on S1
+    extra = [(x, UPPER, z, Blocks.WOOD) for x, z in uppers]
+    b = _raise(h, skin, extra)
+    for x, z in gate:                                                             # crenels
+        if (x + z) % 2 == 0:
+            b.put(x, 12, z, Blocks.STONE)
+    for (x, z), t in walls.items():                                               # ragged wall tops
+        if (x * 3 + z) % 4 == 0:
+            b.put(x, t + 1, z, Blocks.STONE)
+    s.use_blocks(b)
+    s.h = b.ground()
+    for c in s.h:
+        s.surfaces[c] = {Blocks.GRASS: "grass", Blocks.DRY: "dry"}.get(skin.get(c), "stone")
+    MS.solid(s, sorted(huts | water))
+    for c in sorted(water):
+        MS.S_hang(s, "c_pc_water1", *c)
+    _ladder(s, "c_lad_10_14", (7, 8), (7, 7), 0)
+    _ladder(s, "c_lad_10_14", (15, 7), (15, 8), 2)
+    s.road |= set(stair) | set(causeway) | {(x, z) for x in (10, 11, 12) for z in list(range(0, 3)) + list(range(4, 14)) + [20]}
+    # detail: coursed stone on the keep, the stair, the rubble and the gatehouse; broken, overgrown tops and moss down the walls; the
+    # charred joists of the upper floors where they broke at the gap; the fallen middle's rubble; the bailey's stakes, huts and camp;
+    # trees on the wooded bank, willows by the moat
+    stone = {c for c in h if skin[c] == Blocks.STONE and h[c] > BAIL}
+    fit_faces(s, b, stone, lambda x, z, lo, k: ("c_tg_slit%d" if k >= 5 and (x + z) % 3 == 0 else "c_tg_face%d") % k, top=28)
+    tops = set(walls) | set(gate)
+    for c in sorted(tops):
+        MS._at(s, "c_ab_cap%d" % (M.hsh(name, "cap", *c) % 4), c[0], c[1], h[c] + 1, M.hsh(name, "cy", *c) % 4)
+        for (dx, dz), yaw in (((0, -1), 0), ((-1, 0), 3), ((0, 1), 2), ((1, 0), 1)):
+            n = (c[0] + dx, c[1] + dz)
+            if h.get(n, 99) < h[c] - 4 and M.hsh(name, "wm", c[0], c[1], yaw) % 3 == 0:
+                MS._at(s, "c_wf_wallmoss", c[0], c[1], h[c] + 1, yaw)
+    for z in (5, 6, 7):
+        MS._at(s, "c_hk_joists", 9, z, UPPER, 3)                                     # the west floor broken off at the gap
+    for z in (8, 9, 10):
+        MS._at(s, "c_hk_joists", 13, z, UPPER, 1)                                    # the east floor
+    for c in sorted(rubble) + [(10, 12), (12, 13), (9, 5), (13, 6)]:
+        MS._at(s, "c_dam_rubble", c[0], c[1], h[c], M.hsh(name, "rb", *c) % 4)
+    for c, yaw in (((11, 9), 0), ((7, 11), 1)):
+        MS._at(s, "c_ab_beam", c[0], c[1], h[c], yaw)
+    pal = sorted(c for c in h if skin[c] == Blocks.WOOD)
+    for x, z in pal:
+        MS._at(s, "c_cw_stakes", x, z, BAIL, 1 if x in (0, 22) else 0)
+    for model, c, yaw in (("c_f_sacks", (3, 17), 0), ("c_f_crates", (2, 16), 1), ("c_f_casks", (4, 18), 0), ("c_gq_cart", (18, 17), 1),
+                          ("c_f_crates", (19, 18), 0), ("c_f_rack", (17, 18), 2)):
+        MS._at(s, model, c[0], c[1], BAIL, yaw)                                      # the garrison's stores, low, out of the keep's way
+    for model, c, yaw in (("c_brazier", (7, 17), 0), ("c_f_crates", (14, 18), 0), ("c_f_casks", (15, 16), 1), ("c_gq_cart", (6, 15), 1),
+                          ("c_hk_banner", (8, 19), 0), ("c_hk_banner", (14, 19), 0)):
+        if c not in s.taken:
+            MS._at(s, model, c[0], c[1], h[c] + (1 if model == "c_hk_banner" else 0), yaw)
+            if model != "c_hk_banner":
+                MS.solid(s, [c])
+    for c in sorted(c for c in h if skin[c] == Blocks.GRASS and h[c] == BANK and not 9 <= c[0] <= 13):
+        if M.hsh(name, "bk", *c) % 4 == 0:
+            MS._at(s, ("c_tree_broad", "c_tree_tall", "c_tree_young")[M.hsh(name, "bt", *c) % 3], c[0], c[1], BANK, M.hsh(name, "by", *c) % 4)
+            MS.solid(s, [c])
+    for c in sorted(c for c in h if h[c] == BAIL + 1 and any((c[0] + dx, c[1] + dz) in water for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))))[::5]:
+        MS._at(s, "c_tree_willow", c[0], c[1], h[c], M.hsh(name, "wy", *c) % 4)
+        MS.solid(s, [c])
+    S.scatter_cover(s, grass_share=0.4, stone_share=0.06)
+    m.finish((11, 8), arena_r=2, planting=False)
+
+
+def build_abbey(name):
+    """The Ruined Abbey (owner, 2026-12-22, after the gallows failed: references were voxel ruined-abbey dioramas; "needs more").
+    The fields' abbey, burnt out and roofless, raised on its undercroft above the yard: the church fills the room east to west, the nave
+    the arena (6), up broad stairs from both gates. The tall north wall (20) stands with its gallery behind (10, up a stair at the west
+    end); one rib of the fallen vault still spans the nave from the gallery to a broken pier (10), a bridge over the arena; the south
+    wall has fallen outward and its rubble spills down the undercroft's face into the yard, so the camera sees in; the crossing tower
+    at the east end stands to 30, split open toward the nave, its floor at 14 by ladder from the gallery. North of the church the
+    cloister, its walk roofs level with the nave round a sunken garth, and the graveyard terrace; a precinct wall closes the room.
+    Fight tiers: the yard and the garth (3), the graveyard (4), the nave and the cloister roofs (6), the gallery and the rib (10), the
+    tower floor (14)."""
+    m, s = _room(name, "elite", "The Ruined Abbey")
+    YARD, GRAVE, NAVE, GALL, TOWER_FL, NWALL, TOWER, PREC = 3, 4, 6, 10, 14, 20, 30, 7
+    h, skin = {}, {}
+    for x in range(WX):
+        for z in range(D):
+            lv, sk = YARD, Blocks.GRASS
+            if (x in (0, 22) or z in (0, 20)) and not 10 <= x <= 12:
+                lv, sk = PREC, Blocks.STONE                                           # the precinct wall
+            elif 10 <= x <= 12 and z in (0, 20):
+                lv, sk = YARD, Blocks.ROAD
+            h[(x, z)], skin[(x, z)] = lv, sk
+
+    def put(cells, lv, sk=Blocks.STONE):
+        for c in cells:
+            h[c], skin[c] = lv, sk
+
+    put({(x, z) for x in range(2, 22) for z in range(6, 15)}, NAVE)                    # the undercroft platform; the nave's floor
+    put({(x, z) for x in (10, 11, 12) for z in (3, 4, 5)}, 0)
+    for z, lv in ((3, 4), (4, 5), (5, 6)):
+        put({(x, z) for x in (10, 11, 12)}, lv)                                        # the north stair
+    for z, lv in ((15, 5), (16, 4)):
+        put({(x, z) for x in (9, 10, 11, 12, 13)}, lv)                                  # the broad south stair
+    for x in range(2, 18):
+        h[(x, 7)] = 16 if x % 4 == 0 else NWALL                                       # the north wall, window gaps
+    put({(x, 7) for x in (10, 11, 12)}, NAVE)                                           # the north door
+    sw = [10, 12, 8, 7, 11, 9, 7, 0, 0, 0, 0, 0, 10, 13, 9, 12]                         # the south wall, fallen; opening x 9-13
+    for x in range(2, 18):
+        if sw[x - 2]:
+            h[(x, 13)] = sw[x - 2]
+    for x in (4, 6, 8, 15, 17):
+        h[(x, 12)] = 16                                                               # the south arcade's piers
+    h[(14, 12)] = GALL                                                                # the broken pier the rib lands on
+    for z, lv in ((8, 18), (9, 12), (10, 9), (11, 13), (12, 18)):
+        h[(2, z)] = lv                                                                # the west front, gaping
+    put({(x, 8) for x in range(7, 19)}, GALL)                                           # the north aisle gallery
+    for k, x in enumerate(range(3, 7)):
+        h[(x, 8)] = NAVE + 1 + k                                                      # its stair, 7 up to 10
+    put({(x, 8) for x in (10, 11, 12)}, NAVE)                                           # the door passage under the gallery
+    rubble = {}
+    for x in list(range(2, 9)) + list(range(14, 18)):                                 # the fallen wall spills down the undercroft
+        for z, lv in ((14, 6 if x % 3 else 7), (15, 5), (16, 4 if x % 2 else 5), (17, 3 if x % 3 else 4)):
+            rubble[(x, z)] = lv
+    for c, lv in rubble.items():
+        h[c], skin[c] = lv, Blocks.STONE
+    put({(x, z) for x in range(18, 22) for z in range(6, 15)}, TOWER)                  # the crossing tower
+    put({(x, z) for x in (19, 20) for z in range(7, 14)}, NAVE)                        # its floor
+    for z in range(9, 13):
+        h[(18, z)] = NAVE                                                             # split open to the nave
+    for z, lv in ((9, 22), (10, 16), (11, 19), (12, 25)):
+        h[(21, z)] = lv                                                               # its far wall broken too
+    cloister = {(x, z) for x in range(2, 9) for z in range(1, 6)}
+    garth = {(x, z) for x in range(4, 7) for z in range(2, 5)}
+    put(cloister - garth, NAVE)                                                        # the cloister walk roofs
+    for x, z in cloister - garth:
+        if (x in (2, 8) or z == 1) and (x + z) % 2 == 0:
+            h[(x, z)] = NAVE + 3                                                      # their parapet stubs
+    put({(x, z) for x in range(14, 22) for z in range(1, 6)}, GRAVE, Blocks.GRASS)      # the graveyard terrace
+    for z in (1, 2, 3, 4, 5):
+        h[(13, z)] = GRAVE                                                            # its edge, open to the north path
+    tombs = {(x, z) for x in (15, 17, 19) for z in (2, 4)}
+    gates = {(x, z) for x in (8, 9, 13, 14) for z in (19, 20)}
+    put(gates, 10)
+    extra = [(x, TOWER_FL, z, Blocks.WOOD) for x in (19, 20) for z in (9, 10, 11)]
+    extra += [(x, GALL, z, Blocks.STONE) for x in (13, 14) for z in (9, 10, 11)]       # the vault rib across the nave
+    extra += [(x, GALL, 8, Blocks.STONE) for x in (10, 11, 12)]                       # the gallery over the door passage
+    for x, z in gates:
+        if (x + z) % 2:
+            extra.append((x, 11, z, Blocks.STONE))
+    for x in range(18, 22):
+        if x % 2:
+            extra.append((x, TOWER + 1, 6, Blocks.STONE))
+    b = _raise(h, skin, extra)
+    s.use_blocks(b)
+    s.h = b.ground()
+    for c in s.h:
+        s.surfaces[c] = {Blocks.GRASS: "grass", Blocks.DRY: "dry", Blocks.ROAD: "dry"}.get(skin.get(c), "stone")
+    MS.solid(s, sorted(tombs))
+    _ladder(s, "c_lad_10_14", (19, 8), (19, 9), 0)
+    s.road |= {c for c, k in skin.items() if k == Blocks.ROAD}
+    # detail: coursed stone on every wall, tall pointed windows in the church walls, the vault rib, broken arches on the piers, charred
+    # beams and rubble in the nave and down the fallen wall, graves, trees grown up in the yards since the fire
+    church = {(x, 7) for x in range(2, 18)} | {(x, 13) for x in range(2, 18)} | {(2, z) for z in range(8, 13)}
+    stone = {c for c in h if skin[c] == Blocks.STONE and h[c] > YARD} - set(rubble)
+    win = lambda x, z, lo, k: "c_ab_win%d" % k if k >= 5 and lo <= NAVE + 2 and x % 4 != 0 and (x, z) in church else None
+    fit_faces(s, b, church, lambda x, z, lo, k: win(x, z, lo, k) or ("c_tg_face%d" % k), top=32)
+    fit_faces(s, b, stone - church, lambda x, z, lo, k: ("c_tg_slit%d" if k >= 5 and (x + z) % 4 == 0 else "c_tg_face%d") % k, top=32)
+    MS._at(s, "c_ab_rib", 13, 10, NAVE, 0)
+    for x in (4, 6, 8, 15, 17):
+        MS._at(s, "c_ab_springer", x, 12, 16, 0)
+    for c, yaw in (((6, 10), 0), ((8, 11), 1), ((4, 9), 3)):
+        MS._at(s, "c_ab_beam", c[0], c[1], NAVE, yaw)
+        MS.solid(s, [c])
+    for c in sorted(rubble) + [(3, 12), (7, 11), (15, 9), (20, 12)]:
+        if c not in s.taken:
+            MS._at(s, "c_dam_rubble", c[0], c[1], h[c], M.hsh(name, "rb", *c) % 4)
+    for k, c in enumerate(((9, 10), (12, 9), (5, 11), (14, 11), (19, 10), (8, 9))):
+        if c not in s.taken:
+            MS._at(s, "c_bh_ash_" + "abcd"[k % 4], c[0], c[1], h[c], k % 4)
+    for c in sorted(tombs):
+        MS._at(s, "c_grave", c[0], c[1], GRAVE, 2)
+    MS._at(s, "c_rh_greatbell", 16, 10, NAVE, 0)                                     # the tower's bell where it fell into the nave
+    MS.solid(s, [(16, 10), (16, 9)])
+    tops = {c for c in h if skin[c] == Blocks.STONE and h[c] >= PREC and not (c[1] == 8 and c[0] <= 18) and c not in gates}
+    for c in sorted(tops):                                                           # broken, overgrown wall tops
+        MS._at(s, "c_ab_cap%d" % (M.hsh(name, "cap", *c) % 4), c[0], c[1], h[c] + 1, M.hsh(name, "cy", *c) % 4)
+    for c in sorted(church | {c for c in tops if c[0] >= 18 and 6 <= c[1] <= 14}):  # moss and ivy run down the walls
+        for (dx, dz), yaw in (((0, -1), 0), ((-1, 0), 3), ((0, 1), 2), ((1, 0), 1)):
+            n = (c[0] + dx, c[1] + dz)
+            if h.get(n, 99) < h[c] - 3 and M.hsh(name, "wm", c[0], c[1], yaw) % 3 == 0:
+                MS._at(s, "c_wf_wallmoss", c[0], c[1], h[c] + 1, yaw)
+    trees = [((3, 17), "c_tree_broad"), ((6, 18), "c_tree_tall"), ((19, 17), "c_tree_broad"), ((16, 18), "c_tree_young"),
+             ((5, 3), "c_tree_young"), ((20, 2), "c_tree_tall"), ((21, 18), "c_tree_young"), ((1, 9), "c_tree_young")]
+    for c, model in trees:
+        if c not in s.taken:
+            MS._at(s, model, c[0], c[1], h[c], M.hsh(name, "tr", *c) % 4)
+            MS.solid(s, [c])
+    S.scatter_cover(s, grass_share=0.45, stone_share=0.08)
+    m.finish((11, 10), arena_r=2, planting=False)
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--hk-js"]:

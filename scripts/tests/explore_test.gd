@@ -214,7 +214,7 @@ func _check_dressing(path: String) -> void:
 		if file.begins_with("model_") or file.begins_with("prefab_"):
 			_fail(path, "placeholder prop %s" % file)
 		for word: String in BANNED:
-			if file.to_lower().contains(word):
+			if file.to_lower().contains(word) and not file.contains("_aq_portal"):   # the aqueduct's stone tunnel mouth, not a magic portal
 				_fail(path, "banned prop %s" % file)
 
 

@@ -41,6 +41,32 @@ static func _region_chain(region: StringName) -> Array:
 	return out
 
 
+static var _exit_names := {}     # scene path -> its Exits children's names
+
+## The names under a scene's Exits node, read from the packed state (no instancing).
+static func exit_names(path: String) -> Array:
+	if _exit_names.has(path):
+		return _exit_names[path]
+	var out: Array = []
+	var st := (load(path) as PackedScene).get_state()
+	for i in st.get_node_count():
+		if String(st.get_node_path(i, true)) == "./Exits":
+			out.append(String(st.get_node_name(i)))
+	_exit_names[path] = out
+	return out
+
+
+## Only scenes that have every exit the location uses (a hand-made room may carry just N1 and S1).
+static func _fits(c: Array, l) -> Array:
+	var need: Array = []
+	for x in l.exits:
+		if x.scene_exit != "":
+			need.append(x.scene_exit)
+	return c.filter(func(p: String) -> bool:
+		var have := exit_names(p)
+		return need.all(func(n: String) -> bool: return have.has(n)))
+
+
 static func pick(l, seed: int, problems: Array[String]) -> String:
 	var tries: Array = []          # [folder, prefix]
 	if l.kind == &"room":
@@ -70,12 +96,17 @@ static func pick(l, seed: int, problems: Array[String]) -> String:
 		for r: StringName in _region_chain(&"RIVER_VALLEY"):
 			tries.append(["%s/path/%s" % [ROOT, Regions.FOLDER[r]], "%s_none_" % shape])
 	for i in tries.size():
-		var c := _candidates(tries[i][0], tries[i][1])
+		var c := _fits(_candidates(tries[i][0], tries[i][1]), l)
 		if c.is_empty():
 			continue
 		if i > 0:
 			problems.append("explore: fallback location %d (%s %s %s %s) -> %s%s*" % [l.id, l.kind, l.room_type, l.shape, l.modifier,
 					String(tries[i][0]).trim_prefix(ROOT + "/"), tries[i][1]])
 		return c[absi(hash([seed, Tune.SALT_SCENE, l.id])) % c.size()]
+	for t: Array in tries:   # none has the exits: the first set as before (the loader then reports the missing exit)
+		var c := _candidates(t[0], t[1])
+		if not c.is_empty():
+			problems.append("explore: no scene with the exits of location %d (%s %s)" % [l.id, l.kind, l.room_type])
+			return c[absi(hash([seed, Tune.SALT_SCENE, l.id])) % c.size()]
 	problems.append("explore: no scene for location %d (%s %s %s %s)" % [l.id, l.kind, l.room_type, l.shape, l.modifier])
 	return ""

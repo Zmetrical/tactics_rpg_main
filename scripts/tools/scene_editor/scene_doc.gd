@@ -17,6 +17,7 @@ const GROUPS: Array[String] = ["Tiles", "PlayerStarts", "EnemyStarts", "Exits", 
 
 var root_name := "Scene"
 var meta := {}               # String -> Variant (not hand_edited, not road)
+var meta_order: Array[String] = []   # root metadata keys as the file had them (with hand_edited and road): a save keeps that order
 var size := Vector2i.ZERO    # width (x), depth (z)
 var tiles := {}              # Vector2i -> GridMap item (0..3, WALL, 5..11 for levels 4..10)
 var decks := {}              # Vector2i -> tile item of the upper floor over the cell (GridMap layer 1); kept, not edited
@@ -49,6 +50,7 @@ static func load_from(path: String) -> RefCounted:
 func _read(root: Node) -> void:
 	root_name = String(root.name)
 	for k in root.get_meta_list():
+		meta_order.append(String(k))
 		if k != &"hand_edited" and k != &"road":
 			meta[String(k)] = root.get_meta(k)
 	for v: Vector2 in root.get_meta("road", PackedVector2Array()):
@@ -252,18 +254,29 @@ func save(path: String, hand_edited := true) -> Error:
 	var ext := {LIB: ["MeshLibrary", "1_lib"]}
 	var body: PackedStringArray = []
 	body.append('[node name="%s" type="Node3D"]' % root_name)
-	for k in META_ORDER:
-		if meta.has(k):
-			body.append("metadata/%s = %s" % [k, var_to_str(meta[k])])
-	body.append("metadata/hand_edited = %s" % ("true" if hand_edited else "false"))
 	var road_cells := road.keys()
 	road_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	var flat: PackedStringArray = []
 	for c: Vector2i in road_cells:
 		flat.append("%d, %d" % [c.x, c.y])
-	body.append("metadata/road = PackedVector2Array(%s)" % ", ".join(flat))
-	for k: String in meta:
-		if not META_ORDER.has(k):
+	# The file's own order when it was read (a round trip changes no line), else META_ORDER; keys new since then go before road.
+	var order: Array[String] = meta_order.duplicate()
+	if order.is_empty():
+		order.assign(META_ORDER)
+		order.append_array(["hand_edited", "road"])
+	for k: String in META_ORDER + meta.keys():
+		if not order.has(k):
+			order.insert(order.find("road") if order.has("road") else order.size(), k)
+	if not order.has("hand_edited"):
+		order.insert(order.find("road") if order.has("road") else order.size(), "hand_edited")
+	if not order.has("road"):
+		order.append("road")
+	for k: String in order:
+		if k == "hand_edited":
+			body.append("metadata/hand_edited = %s" % ("true" if hand_edited else "false"))
+		elif k == "road":
+			body.append("metadata/road = PackedVector2Array(%s)" % ", ".join(flat))
+		elif meta.has(k):
 			body.append("metadata/%s = %s" % [k, var_to_str(meta[k])])
 	body.append("")
 	var cells: PackedStringArray = []

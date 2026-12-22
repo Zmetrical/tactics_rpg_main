@@ -1,60 +1,166 @@
-[gd_scene load_steps=47 format=3]
+[gd_scene load_steps=148 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_spike_wall.tscn" id="2_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tent_square_01.tscn" id="3_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tent_01.tscn" id="4_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_firepit.tscn" id="5_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_cage_02.tscn" id="6_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_battle_banner_03.tscn" id="7_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_weapon_rack_04.tscn" id="8_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_crate_stack_04.tscn" id="9_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_rock_01.tscn" id="10_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_stack_02.tscn" id="11_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_stack_01.tscn" id="12_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_rock_06.tscn" id="13_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_dead_02.tscn" id="14_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_dead_03.tscn" id="15_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pine_04.tscn" id="16_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_03.tscn" id="17_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_01.tscn" id="18_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_04.tscn" id="19_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_02.tscn" id="20_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pine_03.tscn" id="21_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_dead_04.tscn" id="22_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pine_01.tscn" id="23_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pine_02.tscn" id="24_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_dead_01.tscn" id="25_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_05.tscn" id="26_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_tree_thin_06.tscn" id="27_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_small_03.tscn" id="28_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_small_01.tscn" id="29_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_small_05.tscn" id="30_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_05.tscn" id="31_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_06.tscn" id="32_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_small_02.tscn" id="33_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_02.tscn" id="34_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_bush_small_04.tscn" id="35_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_grass_short_03.tscn" id="36_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_grass_short_02.tscn" id="37_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pebbles_06.tscn" id="38_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_grass_short_01.tscn" id="39_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_pile_01.tscn" id="40_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_pile_02.tscn" id="41_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_rock_pile_01.tscn" id="42_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_pile_03.tscn" id="43_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pebbles_03.tscn" id="44_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_rock_pile_02.tscn" id="45_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pebbles_05.tscn" id="46_s"]
-[node name="Battle1" type="Node3D"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at7_30.tscn" id="2_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at14_30.tscn" id="3_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at21_30.tscn" id="4_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at28_30.tscn" id="5_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face3_at27_30.tscn" id="6_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at9_30.tscn" id="7_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at16_30.tscn" id="8_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at23_30.tscn" id="9_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_27.tscn" id="10_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_27.tscn" id="11_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at21_27.tscn" id="12_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at9_27.tscn" id="13_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at16_27.tscn" id="14_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face4_at23_27.tscn" id="15_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at27_29.tscn" id="16_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_29.tscn" id="17_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_29.tscn" id="18_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at21_29.tscn" id="19_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face1_at28_29.tscn" id="20_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at23_29.tscn" id="21_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at8_29.tscn" id="22_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at15_29.tscn" id="23_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at22_29.tscn" id="24_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_23.tscn" id="25_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_23.tscn" id="26_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at21_23.tscn" id="27_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at8_23.tscn" id="28_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at15_23.tscn" id="29_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face1_at22_23.tscn" id="30_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at23_25.tscn" id="31_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_25.tscn" id="32_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_25.tscn" id="33_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face4_at21_25.tscn" id="34_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at8_25.tscn" id="35_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at15_25.tscn" id="36_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face3_at22_25.tscn" id="37_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_30.tscn" id="38_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_30.tscn" id="39_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at21_30.tscn" id="40_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_28.tscn" id="41_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_28.tscn" id="42_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at21_28.tscn" id="43_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at9_28.tscn" id="44_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at16_28.tscn" id="45_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face5_at23_28.tscn" id="46_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at8_31.tscn" id="47_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at15_31.tscn" id="48_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at22_31.tscn" id="49_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at29_31.tscn" id="50_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_31.tscn" id="51_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_31.tscn" id="52_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at21_31.tscn" id="53_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face3_at28_31.tscn" id="54_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at11_31.tscn" id="55_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at18_31.tscn" id="56_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at25_31.tscn" id="57_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at10_28.tscn" id="58_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at17_28.tscn" id="59_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face4_at24_28.tscn" id="60_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at6_26.tscn" id="61_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at13_26.tscn" id="62_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at20_26.tscn" id="63_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at7_26.tscn" id="64_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at14_26.tscn" id="65_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face5_at21_26.tscn" id="66_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at10_26.tscn" id="67_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at17_26.tscn" id="68_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at24_26.tscn" id="69_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at6_26.tscn" id="70_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at13_26.tscn" id="71_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit6_at20_26.tscn" id="72_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at10_26.tscn" id="73_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at17_26.tscn" id="74_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at6_29.tscn" id="75_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at13_29.tscn" id="76_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at20_29.tscn" id="77_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face3_at26_29.tscn" id="78_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at11_29.tscn" id="79_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at18_29.tscn" id="80_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face4_at25_29.tscn" id="81_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at7_31.tscn" id="82_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at14_31.tscn" id="83_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at21_31.tscn" id="84_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at11_28.tscn" id="85_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at18_28.tscn" id="86_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face3_at25_28.tscn" id="87_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at12_23.tscn" id="88_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face4_at19_23.tscn" id="89_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at10_23.tscn" id="90_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at17_23.tscn" id="91_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at7_26.tscn" id="92_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at14_26.tscn" id="93_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit5_at21_26.tscn" id="94_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at11_26.tscn" id="95_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_slit7_at18_26.tscn" id="96_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face1_at25_26.tscn" id="97_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at12_25.tscn" id="98_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face6_at19_25.tscn" id="99_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face2_at25_27.tscn" id="100_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at12_27.tscn" id="101_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face7_at19_27.tscn" id="102_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tg_face1_at26_27.tscn" id="103_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at31_30.tscn" id="104_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at31_30.tscn" id="105_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap3_at28_27.tscn" id="106_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at28_27.tscn" id="107_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at30_29.tscn" id="108_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at30_29.tscn" id="109_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at24_23.tscn" id="110_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at26_25.tscn" id="111_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at26_25.tscn" id="112_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at31_30.tscn" id="113_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at29_28.tscn" id="114_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at32_31.tscn" id="115_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at32_31.tscn" id="116_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at27_26.tscn" id="117_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at27_26.tscn" id="118_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at27_26.tscn" id="119_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at30_29.tscn" id="120_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap1_at32_31.tscn" id="121_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap3_at32_31.tscn" id="122_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap2_at29_28.tscn" id="123_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at29_28.tscn" id="124_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at24_23.tscn" id="125_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap1_at27_26.tscn" id="126_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap1_at28_27.tscn" id="127_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ab_cap0_at26_25.tscn" id="128_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at11_11.tscn" id="129_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at9_9.tscn" id="130_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at8_8.tscn" id="131_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at10_10.tscn" id="132_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at6_6.tscn" id="133_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="134_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_dam_rubble_at7_7.tscn" id="135_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_young_at4_4.tscn" id="136_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_young_at1_1.tscn" id="137_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_dead_at4_4.tscn" id="138_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_broad_at4_4.tscn" id="139_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_dead_at1_1.tscn" id="140_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_bh_tree_s_at4_4.tscn" id="141_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_broad_at1_1.tscn" id="142_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="143_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="144_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_a.tscn" id="145_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="146_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="147_s"]
+[node name="Hill1" type="Node3D"]
 metadata/location_kind = "room"
 metadata/shape = "room"
 metadata/modifier = "none"
 metadata/region = "ruined_hill"
 metadata/theme = "battle"
-metadata/title = "Bandit Camp"
-metadata/mood = "dusk"
+metadata/title = "The Broken Spire"
+metadata/mood = "noon"
 metadata/hand_edited = false
-metadata/road = PackedVector2Array(0, 6, 0, 7, 0, 8, 0, 13, 0, 14, 0, 15, 0, 20, 0, 21, 0, 22, 1, 6, 1, 7, 1, 8, 1, 13, 1, 14, 1, 15, 1, 20, 1, 21, 1, 22, 2, 6, 2, 7, 2, 8, 2, 12, 2, 13, 2, 14, 2, 15, 2, 16, 2, 17, 2, 18, 2, 19, 2, 20, 2, 21, 3, 4, 3, 5, 3, 6, 3, 7, 3, 8, 3, 9, 3, 10, 3, 11, 3, 12, 3, 13, 3, 14, 3, 15, 3, 16, 3, 17, 3, 18, 3, 19, 3, 20, 4, 4, 4, 5, 4, 6, 4, 7, 4, 8, 4, 9, 4, 10, 4, 11, 4, 12, 4, 13, 4, 14, 4, 15, 5, 3, 5, 4, 6, 0, 6, 1, 6, 2, 6, 3, 6, 4, 6, 26, 6, 27, 6, 28, 7, 0, 7, 1, 7, 2, 7, 3, 7, 4, 7, 26, 7, 27, 7, 28, 8, 0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 26, 8, 27, 8, 28, 9, 3, 9, 4, 9, 26, 9, 27, 10, 3, 10, 4, 10, 26, 10, 27, 11, 3, 11, 4, 11, 26, 11, 27, 12, 2, 12, 3, 12, 4, 12, 26, 12, 27, 13, 0, 13, 1, 13, 2, 13, 3, 13, 26, 13, 27, 13, 28, 14, 0, 14, 1, 14, 2, 14, 3, 14, 24, 14, 25, 14, 26, 14, 27, 14, 28, 15, 0, 15, 1, 15, 2, 15, 3, 15, 4, 15, 15, 15, 21, 15, 22, 15, 23, 15, 24, 15, 25, 15, 26, 15, 27, 15, 28, 16, 3, 16, 4, 16, 15, 16, 16, 16, 17, 16, 18, 16, 19, 16, 20, 16, 21, 16, 22, 16, 23, 16, 24, 16, 25, 17, 3, 17, 4, 17, 14, 17, 15, 17, 24, 17, 25, 18, 3, 18, 4, 18, 5, 18, 6, 18, 7, 18, 8, 18, 14, 18, 15, 18, 24, 18, 25, 18, 26, 18, 27, 19, 2, 19, 3, 19, 4, 19, 5, 19, 6, 19, 7, 19, 8, 19, 13, 19, 14, 19, 15, 19, 26, 19, 27, 20, 0, 20, 1, 20, 2, 20, 3, 20, 4, 20, 7, 20, 8, 20, 9, 20, 10, 20, 11, 20, 12, 20, 13, 20, 14, 20, 15, 20, 16, 20, 26, 20, 27, 20, 28, 21, 0, 21, 1, 21, 2, 21, 7, 21, 8, 21, 9, 21, 10, 21, 11, 21, 12, 21, 13, 21, 14, 21, 15, 21, 16, 21, 26, 21, 27, 21, 28, 22, 0, 22, 1, 22, 7, 22, 8, 22, 12, 22, 13, 22, 14, 22, 15, 22, 16, 22, 27, 22, 28, 23, 7, 23, 8, 23, 13, 23, 14, 23, 15, 23, 16, 24, 7, 24, 8, 24, 15, 24, 16, 25, 7, 25, 8, 25, 15, 25, 16, 25, 17, 25, 18, 25, 19, 25, 20, 26, 6, 26, 7, 26, 8, 26, 13, 26, 14, 26, 15, 26, 16, 26, 17, 26, 18, 26, 19, 26, 20, 26, 21, 27, 6, 27, 7, 27, 8, 27, 13, 27, 14, 27, 15, 27, 20, 27, 21, 27, 22, 28, 6, 28, 7, 28, 8, 28, 13, 28, 14, 28, 15, 28, 20, 28, 21, 28, 22)
+metadata/showcase = true
+metadata/blocks = true
+metadata/road = PackedVector2Array(10, 0, 10, 1, 10, 19, 10, 20, 11, 0, 11, 1, 11, 19, 11, 20, 12, 0, 12, 1, 12, 19, 12, 20)
+metadata/surface_grass = PackedVector2Array(0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 12, 0, 13, 0, 14, 0, 15, 0, 16, 0, 17, 0, 18, 0, 19, 0, 20, 1, 0, 1, 1, 1, 2, 1, 3, 1, 4, 1, 5, 1, 6, 1, 7, 1, 8, 1, 9, 1, 10, 1, 11, 1, 12, 1, 13, 1, 14, 1, 15, 1, 16, 1, 17, 1, 18, 1, 19, 1, 20, 2, 0, 2, 1, 2, 2, 2, 3, 2, 4, 2, 5, 2, 6, 2, 7, 2, 8, 2, 9, 2, 10, 2, 11, 2, 12, 2, 13, 2, 14, 2, 15, 2, 16, 2, 17, 2, 18, 2, 19, 2, 20, 3, 0, 3, 1, 3, 2, 3, 3, 3, 4, 3, 5, 3, 6, 3, 7, 3, 8, 3, 9, 3, 10, 3, 11, 3, 12, 3, 13, 3, 14, 3, 15, 3, 16, 3, 17, 3, 18, 3, 19, 3, 20, 4, 0, 4, 1, 4, 2, 4, 3, 4, 4, 4, 5, 4, 6, 4, 7, 4, 8, 4, 9, 4, 10, 4, 11, 4, 12, 4, 13, 4, 14, 4, 15, 4, 16, 4, 17, 4, 18, 4, 19, 4, 20, 5, 0, 5, 1, 5, 2, 5, 3, 5, 4, 5, 5, 5, 6, 5, 7, 5, 8, 5, 9, 5, 10, 5, 11, 5, 12, 5, 13, 5, 14, 5, 15, 5, 16, 5, 17, 5, 18, 5, 19, 5, 20, 6, 0, 6, 1, 6, 2, 6, 3, 6, 4, 6, 5, 6, 6, 6, 12, 6, 13, 6, 14, 6, 15, 6, 16, 6, 17, 6, 18, 6, 19, 6, 20, 7, 0, 7, 1, 7, 2, 7, 3, 7, 4, 7, 14, 7, 15, 7, 16, 7, 17, 7, 18, 7, 19, 7, 20, 8, 0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 14, 8, 15, 8, 16, 8, 17, 8, 18, 8, 19, 8, 20, 9, 0, 9, 1, 9, 2, 9, 3, 9, 15, 9, 16, 9, 17, 9, 18, 9, 19, 9, 20, 10, 2, 10, 3, 10, 15, 10, 16, 10, 17, 10, 18, 11, 2, 11, 3, 11, 15, 11, 16, 11, 17, 11, 18, 12, 2, 12, 3, 12, 15, 12, 16, 12, 17, 12, 18, 13, 0, 13, 1, 13, 2, 13, 3, 13, 15, 13, 16, 13, 17, 13, 18, 13, 19, 13, 20, 14, 0, 14, 1, 14, 2, 14, 3, 14, 4, 14, 14, 14, 15, 14, 16, 14, 17, 14, 18, 14, 19, 14, 20, 15, 0, 15, 1, 15, 2, 15, 3, 15, 4, 15, 14, 15, 15, 15, 16, 15, 17, 15, 18, 15, 19, 15, 20, 16, 0, 16, 1, 16, 2, 16, 3, 16, 4, 16, 5, 16, 6, 16, 12, 16, 13, 16, 14, 16, 15, 16, 16, 16, 17, 16, 18, 16, 19, 16, 20, 17, 0, 17, 1, 17, 2, 17, 3, 17, 4, 17, 5, 17, 6, 17, 7, 17, 8, 17, 9, 17, 10, 17, 11, 17, 12, 17, 13, 17, 14, 17, 15, 17, 16, 17, 17, 17, 18, 17, 19, 17, 20, 18, 0, 18, 1, 18, 2, 18, 3, 18, 4, 18, 5, 18, 6, 18, 7, 18, 8, 18, 9, 18, 10, 18, 11, 18, 12, 18, 13, 18, 14, 18, 15, 18, 16, 18, 17, 18, 18, 18, 19, 18, 20, 19, 0, 19, 1, 19, 2, 19, 3, 19, 4, 19, 5, 19, 6, 19, 7, 19, 8, 19, 9, 19, 10, 19, 11, 19, 12, 19, 13, 19, 14, 19, 15, 19, 16, 19, 17, 19, 18, 19, 19, 19, 20, 20, 0, 20, 1, 20, 2, 20, 3, 20, 4, 20, 5, 20, 6, 20, 7, 20, 8, 20, 9, 20, 10, 20, 11, 20, 12, 20, 13, 20, 14, 20, 15, 20, 16, 20, 17, 20, 18, 20, 19, 20, 20, 21, 0, 21, 1, 21, 2, 21, 3, 21, 4, 21, 5, 21, 6, 21, 7, 21, 8, 21, 9, 21, 10, 21, 11, 21, 12, 21, 13, 21, 14, 21, 15, 21, 16, 21, 17, 21, 18, 21, 19, 21, 20, 22, 0, 22, 1, 22, 2, 22, 3, 22, 4, 22, 5, 22, 6, 22, 7, 22, 8, 22, 9, 22, 10, 22, 11, 22, 12, 22, 13, 22, 14, 22, 15, 22, 16, 22, 17, 22, 18, 22, 19, 22, 20)
+metadata/surface_dry = PackedVector2Array(7, 7, 7, 8, 7, 9, 7, 10, 7, 11, 8, 6, 8, 7, 8, 11, 8, 12, 9, 5, 9, 6, 10, 0, 10, 1, 10, 5, 10, 19, 10, 20, 11, 0, 11, 1, 11, 5, 11, 19, 11, 20, 12, 0, 12, 1, 12, 5, 12, 19, 12, 20, 13, 5, 13, 6, 14, 6, 14, 7, 14, 11, 15, 7, 15, 8, 15, 9, 15, 10, 15, 11)
+metadata/surface_stone = PackedVector2Array(6, 7, 6, 8, 6, 9, 6, 10, 6, 11, 7, 5, 7, 6, 7, 12, 7, 13, 8, 5, 8, 8, 8, 9, 8, 10, 8, 13, 9, 4, 9, 7, 9, 8, 9, 9, 9, 10, 9, 11, 9, 12, 9, 13, 9, 14, 10, 4, 10, 6, 10, 7, 10, 8, 10, 9, 10, 10, 10, 11, 10, 12, 10, 13, 10, 14, 11, 4, 11, 6, 11, 7, 11, 8, 11, 9, 11, 10, 11, 11, 11, 12, 11, 13, 11, 14, 12, 4, 12, 6, 12, 7, 12, 8, 12, 9, 12, 10, 12, 11, 12, 12, 12, 13, 12, 14, 13, 4, 13, 7, 13, 8, 13, 9, 13, 10, 13, 11, 13, 12, 13, 13, 13, 14, 14, 5, 14, 8, 14, 9, 14, 10, 14, 12, 14, 13, 15, 5, 15, 6, 15, 12, 15, 13, 16, 7, 16, 8, 16, 9, 16, 10, 16, 11)
 
 [node name="Tiles" type="GridMap" parent="."]
 mesh_library = ExtResource("1_lib")
@@ -63,721 +169,989 @@ cell_center_x = false
 cell_center_y = false
 cell_center_z = false
 data = {
-"cells": PackedInt32Array(0, 0, 3, 1, 0, 3, 2, 0, 3, 3, 0, 3, 4, 0, 3, 5, 0, 3, 6, 0, 1, 7, 0, 1, 8, 0, 1, 9, 0, 3, 10, 0, 3, 11, 0, 3, 12, 0, 3, 13, 0, 1, 14, 0, 1, 15, 0, 1, 16, 0, 3, 17, 0, 3, 18, 0, 3, 19, 0, 3, 20, 0, 1, 21, 0, 1, 22, 0, 1, 23, 0, 3, 24, 0, 3, 25, 0, 3, 26, 0, 3, 27, 0, 3, 28, 0, 3, 0, 1, 3, 1, 1, 3, 2, 1, 3, 3, 1, 3, 4, 1, 3, 5, 1, 3, 6, 1, 1, 7, 1, 1, 8, 1, 1, 9, 1, 3, 10, 1, 3, 11, 1, 3, 12, 1, 3, 13, 1, 1, 14, 1, 1, 15, 1, 1, 16, 1, 3, 17, 1, 3, 18, 1, 3, 19, 1, 3, 20, 1, 1, 21, 1, 1, 22, 1, 1, 23, 1, 3, 24, 1, 3, 25, 1, 3, 26, 1, 3, 27, 1, 3, 28, 1, 3, 0, 2, 3, 1, 2, 3, 2, 2, 3, 3, 2, 3, 4, 2, 3, 5, 2, 3, 6, 2, 1, 7, 2, 1, 8, 2, 1, 9, 2, 3, 10, 2, 3, 11, 2, 1, 12, 2, 1, 13, 2, 1, 14, 2, 1, 15, 2, 1, 16, 2, 3, 17, 2, 3, 18, 2, 3, 19, 2, 1, 20, 2, 1, 21, 2, 1, 22, 2, 3, 23, 2, 3, 24, 2, 3, 25, 2, 3, 26, 2, 3, 27, 2, 3, 28, 2, 3, 0, 3, 3, 1, 3, 3, 2, 3, 3, 3, 3, 3, 4, 3, 3, 5, 3, 1, 6, 3, 1, 7, 3, 1, 8, 3, 1, 9, 3, 1, 10, 3, 1, 11, 3, 1, 12, 3, 1, 13, 3, 1, 14, 3, 1, 15, 3, 1, 16, 3, 1, 17, 3, 1, 18, 3, 1, 19, 3, 1, 20, 3, 1, 21, 3, 3, 22, 3, 3, 23, 3, 3, 24, 3, 3, 25, 3, 3, 26, 3, 3, 27, 3, 3, 28, 3, 3, 0, 4, 3, 1, 4, 3, 2, 4, 3, 3, 4, 1, 4, 4, 1, 5, 4, 1, 6, 4, 1, 7, 4, 1, 8, 4, 1, 9, 4, 1, 10, 4, 1, 11, 4, 1, 12, 4, 1, 13, 4, 1, 14, 4, 1, 15, 4, 1, 16, 4, 1, 17, 4, 1, 18, 4, 1, 19, 4, 1, 20, 4, 1, 21, 4, 3, 22, 4, 3, 23, 4, 3, 24, 4, 3, 25, 4, 3, 26, 4, 3, 27, 4, 3, 28, 4, 3, 0, 5, 3, 1, 5, 3, 2, 5, 3, 3, 5, 1, 4, 5, 1, 5, 5, 3, 6, 5, 3, 7, 5, 3, 8, 5, 1, 9, 5, 1, 10, 5, 1, 11, 5, 1, 12, 5, 1, 13, 5, 1, 14, 5, 1, 15, 5, 1, 16, 5, 1, 17, 5, 1, 18, 5, 1, 19, 5, 1, 20, 5, 1, 21, 5, 3, 22, 5, 3, 23, 5, 3, 24, 5, 3, 25, 5, 3, 26, 5, 3, 27, 5, 3, 28, 5, 3, 0, 6, 1, 1, 6, 1, 2, 6, 1, 3, 6, 1, 4, 6, 1, 5, 6, 3, 6, 6, 3, 7, 6, 3, 8, 6, 1, 9, 6, 1, 10, 6, 1, 11, 6, 1, 12, 6, 1, 13, 6, 1, 14, 6, 1, 15, 6, 1, 16, 6, 1, 17, 6, 1, 18, 6, 1, 19, 6, 1, 20, 6, 1, 21, 6, 3, 22, 6, 3, 23, 6, 3, 24, 6, 3, 25, 6, 3, 26, 6, 1, 27, 6, 1, 28, 6, 1, 0, 7, 1, 1, 7, 1, 2, 7, 1, 3, 7, 1, 4, 7, 1, 5, 7, 3, 6, 7, 3, 7, 7, 3, 8, 7, 1, 9, 7, 1, 10, 7, 1, 11, 7, 1, 12, 7, 1, 13, 7, 1, 14, 7, 1, 15, 7, 1, 16, 7, 1, 17, 7, 1, 18, 7, 1, 19, 7, 1, 20, 7, 1, 21, 7, 1, 22, 7, 1, 23, 7, 1, 24, 7, 1, 25, 7, 1, 26, 7, 1, 27, 7, 1, 28, 7, 1, 0, 8, 1, 1, 8, 1, 2, 8, 1, 3, 8, 1, 4, 8, 1, 5, 8, 3, 6, 8, 3, 7, 8, 3, 8, 8, 1, 9, 8, 1, 10, 8, 1, 11, 8, 1, 12, 8, 1, 13, 8, 1, 14, 8, 1, 15, 8, 1, 16, 8, 1, 17, 8, 1, 18, 8, 1, 19, 8, 1, 20, 8, 1, 21, 8, 1, 22, 8, 1, 23, 8, 1, 24, 8, 1, 25, 8, 1, 26, 8, 1, 27, 8, 1, 28, 8, 1, 0, 9, 3, 1, 9, 3, 2, 9, 3, 3, 9, 1, 4, 9, 1, 5, 9, 3, 6, 9, 3, 7, 9, 3, 8, 9, 1, 9, 9, 1, 10, 9, 1, 11, 9, 1, 12, 9, 1, 13, 9, 1, 14, 9, 1, 15, 9, 1, 16, 9, 1, 17, 9, 1, 18, 9, 1, 19, 9, 1, 20, 9, 1, 21, 9, 1, 22, 9, 1, 23, 9, 1, 24, 9, 1, 25, 9, 1, 26, 9, 1, 27, 9, 1, 28, 9, 1, 0, 10, 3, 1, 10, 3, 2, 10, 3, 3, 10, 1, 4, 10, 1, 5, 10, 1, 6, 10, 1, 7, 10, 1, 8, 10, 1, 9, 10, 1, 10, 10, 1, 11, 10, 1, 12, 10, 1, 13, 10, 1, 14, 10, 1, 15, 10, 1, 16, 10, 1, 17, 10, 1, 18, 10, 1, 19, 10, 1, 20, 10, 1, 21, 10, 1, 22, 10, 1, 23, 10, 1, 24, 10, 1, 25, 10, 1, 26, 10, 1, 27, 10, 1, 28, 10, 1, 0, 11, 3, 1, 11, 3, 2, 11, 3, 3, 11, 1, 4, 11, 1, 5, 11, 1, 6, 11, 1, 7, 11, 1, 8, 11, 1, 9, 11, 1, 10, 11, 1, 11, 11, 1, 12, 11, 1, 13, 11, 1, 14, 11, 1, 15, 11, 1, 16, 11, 1, 17, 11, 1, 18, 11, 1, 19, 11, 1, 20, 11, 1, 21, 11, 1, 22, 11, 1, 23, 11, 1, 24, 11, 1, 25, 11, 1, 26, 11, 1, 27, 11, 1, 28, 11, 1, 0, 12, 3, 1, 12, 3, 2, 12, 1, 3, 12, 1, 4, 12, 1, 5, 12, 1, 6, 12, 1, 7, 12, 1, 8, 12, 1, 9, 12, 1, 10, 12, 1, 11, 12, 1, 12, 12, 1, 13, 12, 1, 14, 12, 1, 15, 12, 1, 16, 12, 1, 17, 12, 1, 18, 12, 1, 19, 12, 1, 20, 12, 1, 21, 12, 1, 22, 12, 1, 23, 12, 1, 24, 12, 1, 25, 12, 1, 26, 12, 1, 27, 12, 1, 28, 12, 1, 0, 13, 1, 1, 13, 1, 2, 13, 1, 3, 13, 1, 4, 13, 1, 5, 13, 1, 6, 13, 1, 7, 13, 1, 8, 13, 1, 9, 13, 1, 10, 13, 1, 11, 13, 1, 12, 13, 1, 13, 13, 1, 14, 13, 1, 15, 13, 1, 16, 13, 1, 17, 13, 1, 18, 13, 1, 19, 13, 1, 20, 13, 1, 21, 13, 1, 22, 13, 1, 23, 13, 1, 24, 13, 1, 25, 13, 1, 26, 13, 1, 27, 13, 1, 28, 13, 1, 0, 14, 1, 1, 14, 1, 2, 14, 1, 3, 14, 1, 4, 14, 1, 5, 14, 1, 6, 14, 1, 7, 14, 1, 8, 14, 1, 9, 14, 1, 10, 14, 1, 11, 14, 1, 12, 14, 1, 13, 14, 1, 14, 14, 1, 15, 14, 1, 16, 14, 1, 17, 14, 1, 18, 14, 1, 19, 14, 1, 20, 14, 1, 21, 14, 1, 22, 14, 1, 23, 14, 1, 24, 14, 1, 25, 14, 1, 26, 14, 1, 27, 14, 1, 28, 14, 1, 0, 15, 1, 1, 15, 1, 2, 15, 1, 3, 15, 1, 4, 15, 1, 5, 15, 1, 6, 15, 1, 7, 15, 1, 8, 15, 1, 9, 15, 1, 10, 15, 1, 11, 15, 1, 12, 15, 1, 13, 15, 1, 14, 15, 1, 15, 15, 1, 16, 15, 1, 17, 15, 1, 18, 15, 1, 19, 15, 1, 20, 15, 1, 21, 15, 1, 22, 15, 1, 23, 15, 1, 24, 15, 1, 25, 15, 1, 26, 15, 1, 27, 15, 1, 28, 15, 1, 0, 16, 3, 1, 16, 3, 2, 16, 1, 3, 16, 1, 4, 16, 3, 5, 16, 1, 6, 16, 1, 7, 16, 1, 8, 16, 1, 9, 16, 1, 10, 16, 1, 11, 16, 1, 12, 16, 1, 13, 16, 1, 14, 16, 1, 15, 16, 1, 16, 16, 1, 17, 16, 1, 18, 16, 1, 19, 16, 1, 20, 16, 1, 21, 16, 1, 22, 16, 1, 23, 16, 1, 24, 16, 1, 25, 16, 1, 26, 16, 1, 27, 16, 1, 28, 16, 1, 0, 17, 3, 1, 17, 3, 2, 17, 1, 3, 17, 1, 4, 17, 3, 5, 17, 1, 6, 17, 1, 7, 17, 1, 8, 17, 1, 9, 17, 1, 10, 17, 1, 11, 17, 1, 12, 17, 1, 13, 17, 1, 14, 17, 1, 15, 17, 1, 16, 17, 1, 17, 17, 1, 18, 17, 1, 19, 17, 1, 20, 17, 1, 21, 17, 1, 22, 17, 1, 23, 17, 1, 24, 17, 1, 25, 17, 1, 26, 17, 1, 27, 17, 1, 28, 17, 1, 0, 18, 3, 1, 18, 3, 2, 18, 1, 3, 18, 1, 4, 18, 3, 5, 18, 1, 6, 18, 1, 7, 18, 1, 8, 18, 1, 9, 18, 1, 10, 18, 1, 11, 18, 1, 12, 18, 1, 13, 18, 1, 14, 18, 1, 15, 18, 1, 16, 18, 1, 17, 18, 1, 18, 18, 1, 19, 18, 1, 20, 18, 1, 21, 18, 1, 22, 18, 1, 23, 18, 1, 24, 18, 1, 25, 18, 1, 26, 18, 1, 27, 18, 1, 28, 18, 1, 0, 19, 3, 1, 19, 3, 2, 19, 1, 3, 19, 1, 4, 19, 1, 5, 19, 1, 6, 19, 1, 7, 19, 1, 8, 19, 1, 9, 19, 1, 10, 19, 1, 11, 19, 1, 12, 19, 1, 13, 19, 1, 14, 19, 1, 15, 19, 1, 16, 19, 1, 17, 19, 1, 18, 19, 1, 19, 19, 1, 20, 19, 1, 21, 19, 1, 22, 19, 1, 23, 19, 1, 24, 19, 1, 25, 19, 1, 26, 19, 1, 27, 19, 1, 28, 19, 1, 0, 20, 1, 1, 20, 1, 2, 20, 1, 3, 20, 1, 4, 20, 1, 5, 20, 1, 6, 20, 2, 7, 20, 2, 8, 20, 1, 9, 20, 1, 10, 20, 1, 11, 20, 1, 12, 20, 1, 13, 20, 1, 14, 20, 1, 15, 20, 1, 16, 20, 1, 17, 20, 1, 18, 20, 1, 19, 20, 1, 20, 20, 1, 21, 20, 1, 22, 20, 1, 23, 20, 1, 24, 20, 1, 25, 20, 1, 26, 20, 1, 27, 20, 1, 28, 20, 1, 0, 21, 1, 1, 21, 1, 2, 21, 1, 3, 21, 1, 4, 21, 1, 5, 21, 2, 6, 21, 2, 7, 21, 2, 8, 21, 1, 9, 21, 1, 10, 21, 1, 11, 21, 1, 12, 21, 1, 13, 21, 1, 14, 21, 1, 15, 21, 1, 16, 21, 1, 17, 21, 1, 18, 21, 1, 19, 21, 1, 20, 21, 1, 21, 21, 3, 22, 21, 3, 23, 21, 3, 24, 21, 3, 25, 21, 3, 26, 21, 1, 27, 21, 1, 28, 21, 1, 0, 22, 1, 1, 22, 1, 2, 22, 1, 3, 22, 1, 4, 22, 1, 5, 22, 2, 6, 22, 2, 7, 22, 2, 8, 22, 1, 9, 22, 1, 10, 22, 1, 11, 22, 1, 12, 22, 1, 13, 22, 1, 14, 22, 1, 15, 22, 1, 16, 22, 1, 17, 22, 1, 18, 22, 1, 19, 22, 1, 20, 22, 1, 21, 22, 3, 22, 22, 3, 23, 22, 3, 24, 22, 3, 25, 22, 3, 26, 22, 3, 27, 22, 1, 28, 22, 1, 0, 23, 3, 1, 23, 3, 2, 23, 3, 3, 23, 1, 4, 23, 1, 5, 23, 2, 6, 23, 2, 7, 23, 2, 8, 23, 1, 9, 23, 1, 10, 23, 1, 11, 23, 1, 12, 23, 1, 13, 23, 1, 14, 23, 1, 15, 23, 1, 16, 23, 1, 17, 23, 1, 18, 23, 1, 19, 23, 1, 20, 23, 1, 21, 23, 3, 22, 23, 3, 23, 23, 3, 24, 23, 3, 25, 23, 3, 26, 23, 3, 27, 23, 3, 28, 23, 3, 0, 24, 3, 1, 24, 3, 2, 24, 3, 3, 24, 1, 4, 24, 1, 5, 24, 2, 6, 24, 1, 7, 24, 1, 8, 24, 1, 9, 24, 1, 10, 24, 1, 11, 24, 1, 12, 24, 1, 13, 24, 1, 14, 24, 1, 15, 24, 1, 16, 24, 1, 17, 24, 1, 18, 24, 1, 19, 24, 1, 20, 24, 1, 21, 24, 3, 22, 24, 3, 23, 24, 3, 24, 24, 3, 25, 24, 3, 26, 24, 3, 27, 24, 3, 28, 24, 3, 0, 25, 3, 1, 25, 3, 2, 25, 3, 3, 25, 1, 4, 25, 1, 5, 25, 1, 6, 25, 3, 7, 25, 3, 8, 25, 1, 9, 25, 1, 10, 25, 1, 11, 25, 3, 12, 25, 3, 13, 25, 3, 14, 25, 1, 15, 25, 1, 16, 25, 1, 17, 25, 1, 18, 25, 1, 19, 25, 3, 20, 25, 3, 21, 25, 3, 22, 25, 3, 23, 25, 3, 24, 25, 3, 25, 25, 3, 26, 25, 3, 27, 25, 3, 28, 25, 3, 0, 26, 3, 1, 26, 3, 2, 26, 3, 3, 26, 3, 4, 26, 3, 5, 26, 1, 6, 26, 1, 7, 26, 1, 8, 26, 1, 9, 26, 1, 10, 26, 1, 11, 26, 1, 12, 26, 1, 13, 26, 1, 14, 26, 1, 15, 26, 1, 16, 26, 3, 17, 26, 1, 18, 26, 1, 19, 26, 1, 20, 26, 1, 21, 26, 1, 22, 26, 3, 23, 26, 3, 24, 26, 3, 25, 26, 3, 26, 26, 3, 27, 26, 3, 28, 26, 3, 0, 27, 3, 1, 27, 3, 2, 27, 3, 3, 27, 3, 4, 27, 3, 5, 27, 3, 6, 27, 1, 7, 27, 1, 8, 27, 1, 9, 27, 1, 10, 27, 1, 11, 27, 1, 12, 27, 1, 13, 27, 1, 14, 27, 1, 15, 27, 1, 16, 27, 3, 17, 27, 3, 18, 27, 1, 19, 27, 1, 20, 27, 1, 21, 27, 1, 22, 27, 1, 23, 27, 3, 24, 27, 3, 25, 27, 3, 26, 27, 3, 27, 27, 3, 28, 27, 3, 0, 28, 3, 1, 28, 3, 2, 28, 3, 3, 28, 3, 4, 28, 3, 5, 28, 3, 6, 28, 1, 7, 28, 1, 8, 28, 1, 9, 28, 3, 10, 28, 3, 11, 28, 3, 12, 28, 3, 13, 28, 1, 14, 28, 1, 15, 28, 1, 16, 28, 3, 17, 28, 3, 18, 28, 3, 19, 28, 3, 20, 28, 1, 21, 28, 1, 22, 28, 1, 23, 28, 3, 24, 28, 3, 25, 28, 3, 26, 28, 3, 27, 28, 3, 28, 28, 3)
+"cells": PackedInt32Array(0, 0, 22, 1, 0, 22, 2, 0, 22, 3, 0, 22, 4, 0, 22, 5, 0, 22, 6, 0, 22, 7, 0, 22, 8, 0, 22, 9, 0, 22, 10, 0, 22, 11, 0, 22, 12, 0, 22, 13, 0, 22, 14, 0, 22, 15, 0, 22, 16, 0, 22, 17, 0, 22, 18, 0, 22, 19, 0, 22, 20, 0, 22, 21, 0, 22, 22, 0, 22, 0, 1, 22, 1, 1, 22, 2, 1, 22, 3, 1, 22, 4, 1, 22, 5, 1, 22, 6, 1, 22, 7, 1, 22, 8, 1, 22, 9, 1, 22, 10, 1, 22, 11, 1, 22, 12, 1, 22, 13, 1, 22, 14, 1, 22, 15, 1, 22, 16, 1, 22, 17, 1, 22, 18, 1, 22, 19, 1, 22, 20, 1, 22, 21, 1, 22, 22, 1, 22, 0, 2, 22, 1, 2, 22, 2, 2, 22, 3, 2, 22, 4, 2, 22, 5, 2, 22, 6, 2, 22, 7, 2, 22, 8, 2, 22, 9, 2, 22, 10, 2, 22, 11, 2, 22, 12, 2, 22, 13, 2, 22, 14, 2, 22, 15, 2, 22, 16, 2, 22, 17, 2, 22, 18, 2, 22, 19, 2, 22, 20, 2, 22, 21, 2, 22, 22, 2, 22, 0, 3, 22, 1, 3, 22, 2, 3, 22, 3, 3, 22, 4, 3, 22, 5, 3, 22, 6, 3, 22, 7, 3, 22, 8, 3, 22, 9, 3, 22, 10, 3, 22, 11, 3, 22, 12, 3, 22, 13, 3, 22, 14, 3, 22, 15, 3, 22, 16, 3, 22, 17, 3, 22, 18, 3, 22, 19, 3, 22, 20, 3, 22, 21, 3, 22, 22, 3, 22, 0, 4, 22, 1, 4, 22, 2, 4, 22, 3, 4, 22, 4, 4, 22, 5, 4, 22, 6, 4, 22, 7, 4, 22, 8, 4, 22, 9, 4, 22, 10, 4, 22, 11, 4, 22, 12, 4, 22, 13, 4, 22, 14, 4, 22, 15, 4, 22, 16, 4, 22, 17, 4, 22, 18, 4, 22, 19, 4, 22, 20, 4, 22, 21, 4, 22, 22, 4, 22, 0, 5, 22, 1, 5, 22, 2, 5, 22, 3, 5, 22, 4, 5, 22, 5, 5, 22, 6, 5, 22, 7, 5, 22, 8, 5, 22, 9, 5, 22, 10, 5, 22, 11, 5, 22, 12, 5, 22, 13, 5, 22, 14, 5, 22, 15, 5, 22, 16, 5, 22, 17, 5, 22, 18, 5, 22, 19, 5, 22, 20, 5, 22, 21, 5, 22, 22, 5, 22, 0, 6, 22, 1, 6, 22, 2, 6, 22, 3, 6, 22, 4, 6, 22, 5, 6, 22, 6, 6, 22, 7, 6, 22, 8, 6, 22, 9, 6, 22, 10, 6, 22, 11, 6, 22, 12, 6, 22, 13, 6, 22, 14, 6, 22, 15, 6, 22, 16, 6, 22, 17, 6, 22, 18, 6, 22, 19, 6, 22, 20, 6, 22, 21, 6, 22, 22, 6, 22, 0, 7, 22, 1, 7, 22, 2, 7, 22, 3, 7, 22, 4, 7, 22, 5, 7, 22, 6, 7, 22, 7, 7, 22, 8, 7, 22, 9, 7, 22, 10, 7, 22, 11, 7, 22, 12, 7, 22, 13, 7, 22, 14, 7, 22, 15, 7, 22, 16, 7, 22, 17, 7, 22, 18, 7, 22, 19, 7, 22, 20, 7, 22, 21, 7, 22, 22, 7, 22, 0, 8, 22, 1, 8, 22, 2, 8, 22, 3, 8, 22, 4, 8, 22, 5, 8, 22, 6, 8, 22, 7, 8, 22, 8, 8, 22, 9, 8, 22, 10, 8, 22, 11, 8, 22, 12, 8, 22, 13, 8, 22, 14, 8, 22, 15, 8, 22, 16, 8, 22, 17, 8, 22, 18, 8, 22, 19, 8, 22, 20, 8, 22, 21, 8, 22, 22, 8, 22, 0, 9, 22, 1, 9, 22, 2, 9, 22, 3, 9, 22, 4, 9, 22, 5, 9, 22, 6, 9, 22, 7, 9, 22, 8, 9, 22, 9, 9, 22, 10, 9, 22, 11, 9, 22, 12, 9, 22, 13, 9, 22, 14, 9, 22, 15, 9, 22, 16, 9, 22, 17, 9, 22, 18, 9, 22, 19, 9, 22, 20, 9, 22, 21, 9, 22, 22, 9, 22, 0, 10, 22, 1, 10, 22, 2, 10, 22, 3, 10, 22, 4, 10, 22, 5, 10, 22, 6, 10, 22, 7, 10, 22, 8, 10, 22, 9, 10, 22, 10, 10, 22, 11, 10, 22, 12, 10, 22, 13, 10, 22, 14, 10, 22, 15, 10, 22, 16, 10, 22, 17, 10, 22, 18, 10, 22, 19, 10, 22, 20, 10, 22, 21, 10, 22, 22, 10, 22, 0, 11, 22, 1, 11, 22, 2, 11, 22, 3, 11, 22, 4, 11, 22, 5, 11, 22, 6, 11, 22, 7, 11, 22, 8, 11, 22, 9, 11, 22, 10, 11, 22, 11, 11, 22, 12, 11, 22, 13, 11, 22, 14, 11, 22, 15, 11, 22, 16, 11, 22, 17, 11, 22, 18, 11, 22, 19, 11, 22, 20, 11, 22, 21, 11, 22, 22, 11, 22, 0, 12, 22, 1, 12, 22, 2, 12, 22, 3, 12, 22, 4, 12, 22, 5, 12, 22, 6, 12, 22, 7, 12, 22, 8, 12, 22, 9, 12, 22, 10, 12, 22, 11, 12, 22, 12, 12, 22, 13, 12, 22, 14, 12, 22, 15, 12, 22, 16, 12, 22, 17, 12, 22, 18, 12, 22, 19, 12, 22, 20, 12, 22, 21, 12, 22, 22, 12, 22, 0, 13, 22, 1, 13, 22, 2, 13, 22, 3, 13, 22, 4, 13, 22, 5, 13, 22, 6, 13, 22, 7, 13, 22, 8, 13, 22, 9, 13, 22, 10, 13, 22, 11, 13, 22, 12, 13, 22, 13, 13, 22, 14, 13, 22, 15, 13, 22, 16, 13, 22, 17, 13, 22, 18, 13, 22, 19, 13, 22, 20, 13, 22, 21, 13, 22, 22, 13, 22, 0, 14, 22, 1, 14, 22, 2, 14, 22, 3, 14, 22, 4, 14, 22, 5, 14, 22, 6, 14, 22, 7, 14, 22, 8, 14, 22, 9, 14, 22, 10, 14, 22, 11, 14, 22, 12, 14, 22, 13, 14, 22, 14, 14, 22, 15, 14, 22, 16, 14, 22, 17, 14, 22, 18, 14, 22, 19, 14, 22, 20, 14, 22, 21, 14, 22, 22, 14, 22, 0, 15, 22, 1, 15, 22, 2, 15, 22, 3, 15, 22, 4, 15, 22, 5, 15, 22, 6, 15, 22, 7, 15, 22, 8, 15, 22, 9, 15, 22, 10, 15, 22, 11, 15, 22, 12, 15, 22, 13, 15, 22, 14, 15, 22, 15, 15, 22, 16, 15, 22, 17, 15, 22, 18, 15, 22, 19, 15, 22, 20, 15, 22, 21, 15, 22, 22, 15, 22, 0, 16, 22, 1, 16, 22, 2, 16, 22, 3, 16, 22, 4, 16, 22, 5, 16, 22, 6, 16, 22, 7, 16, 22, 8, 16, 22, 9, 16, 22, 10, 16, 22, 11, 16, 22, 12, 16, 22, 13, 16, 22, 14, 16, 22, 15, 16, 22, 16, 16, 22, 17, 16, 22, 18, 16, 22, 19, 16, 22, 20, 16, 22, 21, 16, 22, 22, 16, 22, 0, 17, 22, 1, 17, 22, 2, 17, 22, 3, 17, 22, 4, 17, 22, 5, 17, 22, 6, 17, 22, 7, 17, 22, 8, 17, 22, 9, 17, 22, 10, 17, 22, 11, 17, 22, 12, 17, 22, 13, 17, 22, 14, 17, 22, 15, 17, 22, 16, 17, 22, 17, 17, 22, 18, 17, 22, 19, 17, 22, 20, 17, 22, 21, 17, 22, 22, 17, 22, 0, 18, 22, 1, 18, 22, 2, 18, 22, 3, 18, 22, 4, 18, 22, 5, 18, 22, 6, 18, 22, 7, 18, 22, 8, 18, 22, 9, 18, 22, 10, 18, 22, 11, 18, 22, 12, 18, 22, 13, 18, 22, 14, 18, 22, 15, 18, 22, 16, 18, 22, 17, 18, 22, 18, 18, 22, 19, 18, 22, 20, 18, 22, 21, 18, 22, 22, 18, 22, 0, 19, 22, 1, 19, 22, 2, 19, 22, 3, 19, 22, 4, 19, 22, 5, 19, 22, 6, 19, 22, 7, 19, 22, 8, 19, 22, 9, 19, 22, 10, 19, 22, 11, 19, 22, 12, 19, 22, 13, 19, 22, 14, 19, 22, 15, 19, 22, 16, 19, 22, 17, 19, 22, 18, 19, 22, 19, 19, 22, 20, 19, 22, 21, 19, 22, 22, 19, 22, 0, 20, 22, 1, 20, 22, 2, 20, 22, 3, 20, 22, 4, 20, 22, 5, 20, 22, 6, 20, 22, 7, 20, 22, 8, 20, 22, 9, 20, 22, 10, 20, 22, 11, 20, 22, 12, 20, 22, 13, 20, 22, 14, 20, 22, 15, 20, 22, 16, 20, 22, 17, 20, 22, 18, 20, 22, 19, 20, 22, 20, 20, 22, 21, 20, 22, 22, 20, 22, 65536, 0, 22, 65537, 0, 22, 65538, 0, 22, 65539, 0, 22, 65540, 0, 22, 65541, 0, 22, 65542, 0, 22, 65543, 0, 22, 65544, 0, 22, 65545, 0, 22, 65546, 0, 22, 65547, 0, 22, 65548, 0, 22, 65549, 0, 22, 65550, 0, 22, 65551, 0, 22, 65552, 0, 22, 65553, 0, 22, 65554, 0, 22, 65555, 0, 22, 65556, 0, 22, 65557, 0, 22, 65558, 0, 22, 65536, 1, 22, 65537, 1, 22, 65538, 1, 22, 65539, 1, 22, 65540, 1, 22, 65541, 1, 22, 65542, 1, 22, 65543, 1, 22, 65544, 1, 22, 65545, 1, 22, 65546, 1, 22, 65547, 1, 22, 65548, 1, 22, 65549, 1, 22, 65550, 1, 22, 65551, 1, 22, 65552, 1, 22, 65553, 1, 22, 65554, 1, 22, 65555, 1, 22, 65556, 1, 22, 65557, 1, 20, 65558, 1, 22, 65536, 2, 22, 65537, 2, 22, 65538, 2, 22, 65539, 2, 22, 65540, 2, 22, 65541, 2, 22, 65542, 2, 22, 65543, 2, 22, 65544, 2, 22, 65545, 2, 22, 65546, 2, 22, 65547, 2, 22, 65548, 2, 22, 65549, 2, 22, 65550, 2, 22, 65551, 2, 22, 65552, 2, 22, 65553, 2, 22, 65554, 2, 22, 65555, 2, 22, 65556, 2, 22, 65557, 2, 20, 65558, 2, 22, 65536, 3, 22, 65537, 3, 22, 65538, 3, 22, 65539, 3, 22, 65540, 3, 22, 65541, 3, 22, 65542, 3, 22, 65543, 3, 22, 65544, 3, 22, 65545, 3, 22, 65546, 3, 22, 65547, 3, 22, 65548, 3, 22, 65549, 3, 22, 65550, 3, 22, 65551, 3, 22, 65552, 3, 22, 65553, 3, 22, 65554, 3, 22, 65555, 3, 22, 65556, 3, 22, 65557, 3, 20, 65558, 3, 22, 65536, 4, 22, 65537, 4, 22, 65538, 4, 22, 65539, 4, 22, 65540, 4, 22, 65541, 4, 22, 65542, 4, 22, 65543, 4, 22, 65544, 4, 22, 65545, 4, 22, 65546, 4, 22, 65547, 4, 22, 65548, 4, 22, 65549, 4, 22, 65550, 4, 22, 65551, 4, 22, 65552, 4, 22, 65553, 4, 22, 65554, 4, 22, 65555, 4, 22, 65556, 4, 22, 65557, 4, 20, 65558, 4, 22, 65536, 5, 22, 65537, 5, 22, 65538, 5, 22, 65539, 5, 22, 65540, 5, 22, 65541, 5, 22, 65542, 5, 22, 65543, 5, 22, 65544, 5, 22, 65545, 5, 22, 65546, 5, 22, 65547, 5, 22, 65548, 5, 22, 65549, 5, 22, 65550, 5, 22, 65551, 5, 22, 65552, 5, 22, 65553, 5, 22, 65554, 5, 22, 65555, 5, 22, 65556, 5, 22, 65557, 5, 22, 65558, 5, 22, 65536, 6, 22, 65537, 6, 22, 65538, 6, 22, 65539, 6, 22, 65540, 6, 22, 65541, 6, 22, 65542, 6, 22, 65543, 6, 22, 65544, 6, 22, 65545, 6, 22, 65546, 6, 22, 65547, 6, 22, 65548, 6, 22, 65549, 6, 22, 65550, 6, 22, 65551, 6, 22, 65552, 6, 22, 65553, 6, 22, 65554, 6, 22, 65555, 6, 22, 65556, 6, 22, 65557, 6, 22, 65558, 6, 22, 65536, 7, 22, 65537, 7, 22, 65538, 7, 22, 65539, 7, 22, 65540, 7, 22, 65541, 7, 22, 65542, 7, 22, 65543, 7, 22, 65544, 7, 22, 65545, 7, 22, 65546, 7, 22, 65547, 7, 22, 65548, 7, 22, 65549, 7, 22, 65550, 7, 22, 65551, 7, 22, 65552, 7, 22, 65553, 7, 22, 65554, 7, 22, 65555, 7, 22, 65556, 7, 22, 65557, 7, 22, 65558, 7, 22, 65536, 8, 22, 65537, 8, 22, 65538, 8, 22, 65539, 8, 22, 65540, 8, 22, 65541, 8, 22, 65542, 8, 22, 65543, 8, 22, 65544, 8, 22, 65545, 8, 22, 65546, 8, 22, 65547, 8, 22, 65548, 8, 22, 65549, 8, 22, 65550, 8, 22, 65551, 8, 22, 65552, 8, 22, 65553, 8, 22, 65554, 8, 22, 65555, 8, 22, 65556, 8, 22, 65557, 8, 22, 65558, 8, 22, 65536, 9, 22, 65537, 9, 22, 65538, 9, 22, 65539, 9, 22, 65540, 9, 22, 65541, 9, 22, 65542, 9, 22, 65543, 9, 22, 65544, 9, 22, 65545, 9, 22, 65546, 9, 22, 65547, 9, 22, 65548, 9, 22, 65549, 9, 22, 65550, 9, 22, 65551, 9, 22, 65552, 9, 22, 65553, 9, 22, 65554, 9, 22, 65555, 9, 22, 65556, 9, 22, 65557, 9, 22, 65558, 9, 22, 65536, 10, 22, 65537, 10, 22, 65538, 10, 22, 65539, 10, 22, 65540, 10, 22, 65541, 10, 22, 65542, 10, 22, 65543, 10, 22, 65544, 10, 22, 65545, 10, 22, 65546, 10, 22, 65547, 10, 22, 65548, 10, 22, 65549, 10, 22, 65550, 10, 22, 65551, 10, 22, 65552, 10, 22, 65553, 10, 22, 65554, 10, 22, 65555, 10, 22, 65556, 10, 22, 65557, 10, 20, 65558, 10, 22, 65536, 11, 22, 65537, 11, 22, 65538, 11, 22, 65539, 11, 22, 65540, 11, 22, 65541, 11, 22, 65542, 11, 22, 65543, 11, 22, 65544, 11, 22, 65545, 11, 22, 65546, 11, 22, 65547, 11, 22, 65548, 11, 22, 65549, 11, 22, 65550, 11, 22, 65551, 11, 22, 65552, 11, 22, 65553, 11, 22, 65554, 11, 22, 65555, 11, 22, 65556, 11, 22, 65557, 11, 20, 65558, 11, 22, 65536, 12, 22, 65537, 12, 22, 65538, 12, 22, 65539, 12, 22, 65540, 12, 22, 65541, 12, 22, 65542, 12, 22, 65543, 12, 22, 65544, 12, 22, 65545, 12, 22, 65546, 12, 22, 65547, 12, 22, 65548, 12, 22, 65549, 12, 22, 65550, 12, 22, 65551, 12, 22, 65552, 12, 22, 65553, 12, 22, 65554, 12, 22, 65555, 12, 22, 65556, 12, 22, 65557, 12, 20, 65558, 12, 22, 65536, 13, 22, 65537, 13, 22, 65538, 13, 22, 65539, 13, 22, 65540, 13, 22, 65541, 13, 22, 65542, 13, 22, 65543, 13, 22, 65544, 13, 22, 65545, 13, 22, 65546, 13, 22, 65547, 13, 22, 65548, 13, 22, 65549, 13, 22, 65550, 13, 22, 65551, 13, 22, 65552, 13, 22, 65553, 13, 22, 65554, 13, 22, 65555, 13, 22, 65556, 13, 22, 65557, 13, 20, 65558, 13, 22, 65536, 14, 22, 65537, 14, 22, 65538, 14, 22, 65539, 14, 22, 65540, 14, 22, 65541, 14, 22, 65542, 14, 22, 65543, 14, 22, 65544, 14, 22, 65545, 14, 22, 65546, 14, 22, 65547, 14, 22, 65548, 14, 22, 65549, 14, 22, 65550, 14, 22, 65551, 14, 22, 65552, 14, 22, 65553, 14, 22, 65554, 14, 22, 65555, 14, 22, 65556, 14, 22, 65557, 14, 20, 65558, 14, 22, 65536, 15, 22, 65537, 15, 20, 65538, 15, 22, 65539, 15, 22, 65540, 15, 22, 65541, 15, 22, 65542, 15, 22, 65543, 15, 22, 65544, 15, 22, 65545, 15, 22, 65546, 15, 22, 65547, 15, 22, 65548, 15, 22, 65549, 15, 22, 65550, 15, 22, 65551, 15, 22, 65552, 15, 22, 65553, 15, 22, 65554, 15, 22, 65555, 15, 22, 65556, 15, 22, 65557, 15, 22, 65558, 15, 22, 65536, 16, 22, 65537, 16, 20, 65538, 16, 22, 65539, 16, 22, 65540, 16, 22, 65541, 16, 22, 65542, 16, 22, 65543, 16, 22, 65544, 16, 22, 65545, 16, 22, 65546, 16, 22, 65547, 16, 22, 65548, 16, 22, 65549, 16, 22, 65550, 16, 22, 65551, 16, 22, 65552, 16, 22, 65553, 16, 22, 65554, 16, 22, 65555, 16, 22, 65556, 16, 22, 65557, 16, 22, 65558, 16, 22, 65536, 17, 22, 65537, 17, 20, 65538, 17, 22, 65539, 17, 22, 65540, 17, 22, 65541, 17, 22, 65542, 17, 22, 65543, 17, 22, 65544, 17, 22, 65545, 17, 22, 65546, 17, 22, 65547, 17, 22, 65548, 17, 22, 65549, 17, 22, 65550, 17, 22, 65551, 17, 22, 65552, 17, 22, 65553, 17, 22, 65554, 17, 22, 65555, 17, 22, 65556, 17, 22, 65557, 17, 22, 65558, 17, 22, 65536, 18, 22, 65537, 18, 20, 65538, 18, 22, 65539, 18, 22, 65540, 18, 22, 65541, 18, 22, 65542, 18, 22, 65543, 18, 22, 65544, 18, 22, 65545, 18, 22, 65546, 18, 22, 65547, 18, 22, 65548, 18, 22, 65549, 18, 22, 65550, 18, 22, 65551, 18, 22, 65552, 18, 22, 65553, 18, 22, 65554, 18, 22, 65555, 18, 22, 65556, 18, 22, 65557, 18, 22, 65558, 18, 22, 65536, 19, 22, 65537, 19, 20, 65538, 19, 22, 65539, 19, 22, 65540, 19, 22, 65541, 19, 20, 65542, 19, 20, 65543, 19, 20, 65544, 19, 20, 65545, 19, 22, 65546, 19, 22, 65547, 19, 22, 65548, 19, 22, 65549, 19, 22, 65550, 19, 20, 65551, 19, 20, 65552, 19, 20, 65553, 19, 20, 65554, 19, 20, 65555, 19, 20, 65556, 19, 22, 65557, 19, 22, 65558, 19, 22, 65536, 20, 22, 65537, 20, 22, 65538, 20, 22, 65539, 20, 22, 65540, 20, 22, 65541, 20, 22, 65542, 20, 22, 65543, 20, 22, 65544, 20, 22, 65545, 20, 22, 65546, 20, 22, 65547, 20, 22, 65548, 20, 22, 65549, 20, 22, 65550, 20, 22, 65551, 20, 22, 65552, 20, 22, 65553, 20, 22, 65554, 20, 22, 65555, 20, 22, 65556, 20, 22, 65557, 20, 22, 65558, 20, 22, 131072, 0, 22, 131073, 0, 22, 131074, 0, 22, 131075, 0, 22, 131076, 0, 22, 131077, 0, 22, 131078, 0, 22, 131079, 0, 22, 131080, 0, 22, 131081, 0, 22, 131082, 0, 22, 131083, 0, 22, 131084, 0, 22, 131085, 0, 22, 131086, 0, 22, 131087, 0, 22, 131088, 0, 22, 131089, 0, 22, 131090, 0, 22, 131091, 0, 22, 131092, 0, 22, 131093, 0, 22, 131094, 0, 22, 131072, 1, 22, 131073, 1, 22, 131074, 1, 22, 131075, 1, 22, 131076, 1, 22, 131077, 1, 22, 131078, 1, 22, 131079, 1, 22, 131080, 1, 22, 131081, 1, 22, 131082, 1, 22, 131083, 1, 22, 131084, 1, 22, 131085, 1, 22, 131086, 1, 22, 131087, 1, 22, 131088, 1, 22, 131089, 1, 22, 131090, 1, 22, 131091, 1, 22, 131092, 1, 22, 131094, 1, 22, 131072, 2, 22, 131073, 2, 22, 131074, 2, 22, 131075, 2, 22, 131076, 2, 22, 131077, 2, 22, 131078, 2, 22, 131079, 2, 22, 131080, 2, 22, 131081, 2, 22, 131082, 2, 22, 131083, 2, 22, 131084, 2, 22, 131085, 2, 22, 131086, 2, 22, 131087, 2, 22, 131088, 2, 22, 131089, 2, 22, 131090, 2, 22, 131091, 2, 22, 131092, 2, 22, 131094, 2, 22, 131072, 3, 22, 131073, 3, 22, 131074, 3, 22, 131075, 3, 22, 131076, 3, 22, 131077, 3, 22, 131078, 3, 22, 131079, 3, 22, 131080, 3, 22, 131081, 3, 22, 131082, 3, 22, 131083, 3, 22, 131084, 3, 22, 131085, 3, 22, 131086, 3, 22, 131087, 3, 22, 131088, 3, 22, 131089, 3, 22, 131090, 3, 22, 131091, 3, 22, 131092, 3, 22, 131094, 3, 22, 131072, 4, 22, 131073, 4, 22, 131074, 4, 22, 131075, 4, 22, 131076, 4, 22, 131077, 4, 22, 131078, 4, 22, 131079, 4, 22, 131080, 4, 22, 131081, 4, 22, 131082, 4, 22, 131083, 4, 22, 131084, 4, 22, 131085, 4, 22, 131086, 4, 22, 131087, 4, 22, 131088, 4, 22, 131089, 4, 22, 131090, 4, 22, 131091, 4, 22, 131092, 4, 22, 131094, 4, 22, 131072, 5, 22, 131073, 5, 22, 131074, 5, 22, 131075, 5, 22, 131076, 5, 22, 131077, 5, 22, 131078, 5, 22, 131079, 5, 22, 131080, 5, 22, 131081, 5, 22, 131082, 5, 22, 131083, 5, 22, 131084, 5, 22, 131085, 5, 22, 131086, 5, 22, 131087, 5, 22, 131088, 5, 22, 131089, 5, 22, 131090, 5, 22, 131091, 5, 22, 131092, 5, 22, 131093, 5, 22, 131094, 5, 22, 131072, 6, 22, 131073, 6, 22, 131074, 6, 22, 131075, 6, 22, 131076, 6, 22, 131077, 6, 22, 131078, 6, 22, 131079, 6, 22, 131080, 6, 22, 131081, 6, 22, 131082, 6, 22, 131083, 6, 22, 131084, 6, 22, 131085, 6, 22, 131086, 6, 22, 131087, 6, 22, 131088, 6, 22, 131089, 6, 22, 131090, 6, 22, 131091, 6, 22, 131092, 6, 22, 131093, 6, 22, 131094, 6, 22, 131072, 7, 22, 131073, 7, 22, 131074, 7, 22, 131075, 7, 22, 131076, 7, 22, 131077, 7, 22, 131078, 7, 22, 131079, 7, 22, 131080, 7, 22, 131081, 7, 22, 131082, 7, 22, 131083, 7, 22, 131084, 7, 22, 131085, 7, 22, 131086, 7, 22, 131087, 7, 22, 131088, 7, 22, 131089, 7, 22, 131090, 7, 22, 131091, 7, 22, 131092, 7, 22, 131093, 7, 22, 131094, 7, 22, 131072, 8, 22, 131073, 8, 22, 131074, 8, 22, 131075, 8, 22, 131076, 8, 22, 131077, 8, 22, 131078, 8, 22, 131079, 8, 22, 131080, 8, 22, 131081, 8, 22, 131082, 8, 22, 131083, 8, 22, 131084, 8, 22, 131085, 8, 22, 131086, 8, 22, 131087, 8, 22, 131088, 8, 22, 131089, 8, 22, 131090, 8, 22, 131091, 8, 22, 131092, 8, 22, 131093, 8, 22, 131094, 8, 22, 131072, 9, 22, 131073, 9, 22, 131074, 9, 22, 131075, 9, 22, 131076, 9, 22, 131077, 9, 22, 131078, 9, 22, 131079, 9, 22, 131080, 9, 22, 131081, 9, 22, 131082, 9, 22, 131083, 9, 22, 131084, 9, 22, 131085, 9, 22, 131086, 9, 22, 131087, 9, 22, 131088, 9, 22, 131089, 9, 22, 131090, 9, 22, 131091, 9, 22, 131092, 9, 22, 131093, 9, 22, 131094, 9, 22, 131072, 10, 22, 131073, 10, 22, 131074, 10, 22, 131075, 10, 22, 131076, 10, 22, 131077, 10, 22, 131078, 10, 22, 131079, 10, 22, 131080, 10, 22, 131081, 10, 22, 131082, 10, 22, 131083, 10, 22, 131084, 10, 22, 131085, 10, 22, 131086, 10, 22, 131087, 10, 22, 131088, 10, 22, 131089, 10, 22, 131090, 10, 22, 131091, 10, 22, 131092, 10, 22, 131094, 10, 22, 131072, 11, 22, 131073, 11, 22, 131074, 11, 22, 131075, 11, 22, 131076, 11, 22, 131077, 11, 22, 131078, 11, 22, 131079, 11, 22, 131080, 11, 22, 131081, 11, 22, 131082, 11, 22, 131083, 11, 22, 131084, 11, 22, 131085, 11, 22, 131086, 11, 22, 131087, 11, 22, 131088, 11, 22, 131089, 11, 22, 131090, 11, 22, 131091, 11, 22, 131092, 11, 22, 131094, 11, 22, 131072, 12, 22, 131073, 12, 22, 131074, 12, 22, 131075, 12, 22, 131076, 12, 22, 131077, 12, 22, 131078, 12, 22, 131079, 12, 22, 131080, 12, 22, 131081, 12, 22, 131082, 12, 22, 131083, 12, 22, 131084, 12, 22, 131085, 12, 22, 131086, 12, 22, 131087, 12, 22, 131088, 12, 22, 131089, 12, 22, 131090, 12, 22, 131091, 12, 22, 131092, 12, 22, 131094, 12, 22, 131072, 13, 22, 131073, 13, 22, 131074, 13, 22, 131075, 13, 22, 131076, 13, 22, 131077, 13, 22, 131078, 13, 22, 131079, 13, 22, 131080, 13, 22, 131081, 13, 22, 131082, 13, 22, 131083, 13, 22, 131084, 13, 22, 131085, 13, 22, 131086, 13, 22, 131087, 13, 22, 131088, 13, 22, 131089, 13, 22, 131090, 13, 22, 131091, 13, 22, 131092, 13, 22, 131094, 13, 22, 131072, 14, 22, 131073, 14, 22, 131074, 14, 22, 131075, 14, 22, 131076, 14, 22, 131077, 14, 22, 131078, 14, 22, 131079, 14, 22, 131080, 14, 22, 131081, 14, 22, 131082, 14, 22, 131083, 14, 22, 131084, 14, 22, 131085, 14, 22, 131086, 14, 22, 131087, 14, 22, 131088, 14, 22, 131089, 14, 22, 131090, 14, 22, 131091, 14, 22, 131092, 14, 22, 131094, 14, 22, 131072, 15, 22, 131074, 15, 22, 131075, 15, 22, 131076, 15, 22, 131077, 15, 22, 131078, 15, 22, 131079, 15, 22, 131080, 15, 22, 131081, 15, 22, 131082, 15, 22, 131083, 15, 22, 131084, 15, 22, 131085, 15, 22, 131086, 15, 22, 131087, 15, 22, 131088, 15, 22, 131089, 15, 22, 131090, 15, 22, 131091, 15, 22, 131092, 15, 22, 131093, 15, 22, 131094, 15, 22, 131072, 16, 22, 131074, 16, 22, 131075, 16, 22, 131076, 16, 22, 131077, 16, 22, 131078, 16, 22, 131079, 16, 22, 131080, 16, 22, 131081, 16, 22, 131082, 16, 22, 131083, 16, 22, 131084, 16, 22, 131085, 16, 22, 131086, 16, 22, 131087, 16, 22, 131088, 16, 22, 131089, 16, 22, 131090, 16, 22, 131091, 16, 22, 131092, 16, 22, 131093, 16, 22, 131094, 16, 22, 131072, 17, 22, 131074, 17, 22, 131075, 17, 22, 131076, 17, 22, 131077, 17, 22, 131078, 17, 22, 131079, 17, 22, 131080, 17, 22, 131081, 17, 22, 131082, 17, 22, 131083, 17, 22, 131084, 17, 22, 131085, 17, 22, 131086, 17, 22, 131087, 17, 22, 131088, 17, 22, 131089, 17, 22, 131090, 17, 22, 131091, 17, 22, 131092, 17, 22, 131093, 17, 22, 131094, 17, 22, 131072, 18, 22, 131074, 18, 22, 131075, 18, 22, 131076, 18, 22, 131077, 18, 22, 131078, 18, 22, 131079, 18, 22, 131080, 18, 22, 131081, 18, 22, 131082, 18, 22, 131083, 18, 22, 131084, 18, 22, 131085, 18, 22, 131086, 18, 22, 131087, 18, 22, 131088, 18, 22, 131089, 18, 22, 131090, 18, 22, 131091, 18, 22, 131092, 18, 22, 131093, 18, 22, 131094, 18, 22, 131072, 19, 22, 131074, 19, 22, 131075, 19, 22, 131076, 19, 22, 131081, 19, 22, 131082, 19, 22, 131083, 19, 22, 131084, 19, 22, 131085, 19, 22, 131092, 19, 22, 131093, 19, 22, 131094, 19, 22, 131072, 20, 22, 131073, 20, 22, 131074, 20, 22, 131075, 20, 22, 131076, 20, 22, 131077, 20, 22, 131078, 20, 22, 131079, 20, 22, 131080, 20, 22, 131081, 20, 22, 131082, 20, 22, 131083, 20, 22, 131084, 20, 22, 131085, 20, 22, 131086, 20, 22, 131087, 20, 22, 131088, 20, 22, 131089, 20, 22, 131090, 20, 22, 131091, 20, 22, 131092, 20, 22, 131093, 20, 22, 131094, 20, 22, 196608, 0, 20, 196609, 0, 20, 196610, 0, 20, 196611, 0, 20, 196612, 0, 20, 196613, 0, 20, 196614, 0, 20, 196615, 0, 20, 196616, 0, 20, 196617, 0, 20, 196618, 0, 25, 196619, 0, 25, 196620, 0, 25, 196621, 0, 20, 196622, 0, 20, 196623, 0, 20, 196624, 0, 20, 196625, 0, 20, 196626, 0, 20, 196627, 0, 20, 196628, 0, 20, 196629, 0, 20, 196630, 0, 20, 196608, 1, 20, 196609, 1, 22, 196610, 1, 22, 196611, 1, 22, 196612, 1, 22, 196613, 1, 22, 196614, 1, 22, 196615, 1, 22, 196616, 1, 22, 196617, 1, 22, 196618, 1, 22, 196619, 1, 22, 196620, 1, 22, 196621, 1, 22, 196622, 1, 22, 196623, 1, 22, 196624, 1, 22, 196625, 1, 22, 196626, 1, 22, 196627, 1, 22, 196628, 1, 22, 196630, 1, 20, 196608, 2, 20, 196609, 2, 22, 196610, 2, 22, 196611, 2, 22, 196612, 2, 22, 196613, 2, 22, 196614, 2, 22, 196615, 2, 22, 196616, 2, 22, 196617, 2, 22, 196618, 2, 22, 196619, 2, 22, 196620, 2, 22, 196621, 2, 22, 196622, 2, 22, 196623, 2, 22, 196624, 2, 22, 196625, 2, 22, 196626, 2, 22, 196627, 2, 22, 196628, 2, 22, 196630, 2, 20, 196608, 3, 20, 196609, 3, 22, 196610, 3, 22, 196611, 3, 22, 196612, 3, 22, 196613, 3, 22, 196614, 3, 22, 196615, 3, 22, 196616, 3, 22, 196617, 3, 22, 196618, 3, 22, 196619, 3, 22, 196620, 3, 22, 196621, 3, 22, 196622, 3, 22, 196623, 3, 22, 196624, 3, 22, 196625, 3, 22, 196626, 3, 22, 196627, 3, 22, 196628, 3, 22, 196630, 3, 20, 196608, 4, 20, 196609, 4, 22, 196610, 4, 22, 196611, 4, 22, 196612, 4, 22, 196613, 4, 22, 196614, 4, 22, 196615, 4, 22, 196616, 4, 22, 196617, 4, 22, 196618, 4, 22, 196619, 4, 22, 196620, 4, 22, 196621, 4, 22, 196622, 4, 22, 196623, 4, 22, 196624, 4, 22, 196625, 4, 22, 196626, 4, 22, 196627, 4, 22, 196628, 4, 22, 196630, 4, 20, 196608, 5, 20, 196609, 5, 22, 196610, 5, 22, 196611, 5, 22, 196612, 5, 22, 196613, 5, 22, 196614, 5, 22, 196615, 5, 22, 196616, 5, 22, 196617, 5, 22, 196618, 5, 22, 196619, 5, 22, 196620, 5, 22, 196621, 5, 22, 196622, 5, 22, 196623, 5, 22, 196624, 5, 22, 196625, 5, 22, 196626, 5, 22, 196627, 5, 22, 196628, 5, 22, 196629, 5, 22, 196630, 5, 20, 196608, 6, 20, 196609, 6, 22, 196610, 6, 22, 196611, 6, 22, 196612, 6, 22, 196613, 6, 22, 196614, 6, 22, 196615, 6, 22, 196616, 6, 22, 196617, 6, 22, 196618, 6, 22, 196619, 6, 22, 196620, 6, 22, 196621, 6, 22, 196622, 6, 22, 196623, 6, 22, 196624, 6, 22, 196625, 6, 22, 196626, 6, 22, 196627, 6, 22, 196628, 6, 22, 196629, 6, 22, 196630, 6, 20, 196608, 7, 20, 196609, 7, 22, 196610, 7, 22, 196611, 7, 22, 196612, 7, 22, 196613, 7, 22, 196614, 7, 22, 196615, 7, 22, 196616, 7, 22, 196617, 7, 22, 196618, 7, 22, 196619, 7, 22, 196620, 7, 22, 196621, 7, 22, 196622, 7, 22, 196623, 7, 22, 196624, 7, 22, 196625, 7, 22, 196626, 7, 22, 196627, 7, 22, 196628, 7, 22, 196629, 7, 22, 196630, 7, 20, 196608, 8, 20, 196609, 8, 22, 196610, 8, 22, 196611, 8, 22, 196612, 8, 22, 196613, 8, 22, 196614, 8, 22, 196615, 8, 22, 196616, 8, 22, 196617, 8, 22, 196618, 8, 22, 196619, 8, 22, 196620, 8, 22, 196621, 8, 22, 196622, 8, 22, 196623, 8, 22, 196624, 8, 22, 196625, 8, 22, 196626, 8, 22, 196627, 8, 22, 196628, 8, 22, 196629, 8, 22, 196630, 8, 20, 196608, 9, 20, 196609, 9, 22, 196610, 9, 22, 196611, 9, 22, 196612, 9, 22, 196613, 9, 22, 196614, 9, 22, 196615, 9, 22, 196616, 9, 22, 196617, 9, 22, 196618, 9, 22, 196619, 9, 22, 196620, 9, 22, 196621, 9, 22, 196622, 9, 22, 196623, 9, 22, 196624, 9, 22, 196625, 9, 22, 196626, 9, 22, 196627, 9, 22, 196628, 9, 22, 196629, 9, 22, 196630, 9, 20, 196608, 10, 20, 196609, 10, 22, 196610, 10, 22, 196611, 10, 22, 196612, 10, 22, 196613, 10, 22, 196614, 10, 22, 196615, 10, 22, 196616, 10, 22, 196617, 10, 22, 196618, 10, 22, 196619, 10, 22, 196620, 10, 22, 196621, 10, 22, 196622, 10, 22, 196623, 10, 22, 196624, 10, 22, 196625, 10, 22, 196626, 10, 22, 196627, 10, 22, 196628, 10, 22, 196630, 10, 20, 196608, 11, 20, 196609, 11, 22, 196610, 11, 22, 196611, 11, 22, 196612, 11, 22, 196613, 11, 22, 196614, 11, 22, 196615, 11, 22, 196616, 11, 22, 196617, 11, 22, 196618, 11, 22, 196619, 11, 22, 196620, 11, 22, 196621, 11, 22, 196622, 11, 22, 196623, 11, 22, 196624, 11, 22, 196625, 11, 22, 196626, 11, 22, 196627, 11, 22, 196628, 11, 22, 196630, 11, 20, 196608, 12, 20, 196609, 12, 22, 196610, 12, 22, 196611, 12, 22, 196612, 12, 22, 196613, 12, 22, 196614, 12, 22, 196615, 12, 22, 196616, 12, 22, 196617, 12, 22, 196618, 12, 22, 196619, 12, 22, 196620, 12, 22, 196621, 12, 22, 196622, 12, 22, 196623, 12, 22, 196624, 12, 22, 196625, 12, 22, 196626, 12, 22, 196627, 12, 22, 196628, 12, 22, 196630, 12, 20, 196608, 13, 20, 196609, 13, 22, 196610, 13, 22, 196611, 13, 22, 196612, 13, 22, 196613, 13, 22, 196614, 13, 22, 196615, 13, 22, 196616, 13, 22, 196617, 13, 22, 196618, 13, 22, 196619, 13, 22, 196620, 13, 22, 196621, 13, 22, 196622, 13, 22, 196623, 13, 22, 196624, 13, 22, 196625, 13, 22, 196626, 13, 22, 196627, 13, 22, 196628, 13, 22, 196630, 13, 20, 196608, 14, 20, 196609, 14, 22, 196610, 14, 22, 196611, 14, 22, 196612, 14, 22, 196613, 14, 22, 196614, 14, 22, 196615, 14, 22, 196616, 14, 22, 196617, 14, 22, 196618, 14, 22, 196619, 14, 22, 196620, 14, 22, 196621, 14, 22, 196622, 14, 22, 196623, 14, 22, 196624, 14, 22, 196625, 14, 22, 196626, 14, 22, 196627, 14, 22, 196628, 14, 22, 196630, 14, 20, 196608, 15, 20, 196610, 15, 22, 196611, 15, 22, 196612, 15, 22, 196613, 15, 22, 196614, 15, 22, 196615, 15, 22, 196616, 15, 22, 196617, 15, 22, 196618, 15, 22, 196619, 15, 22, 196620, 15, 22, 196621, 15, 22, 196622, 15, 22, 196623, 15, 22, 196624, 15, 22, 196625, 15, 22, 196626, 15, 22, 196627, 15, 22, 196628, 15, 22, 196629, 15, 22, 196630, 15, 20, 196608, 16, 20, 196610, 16, 22, 196611, 16, 22, 196612, 16, 22, 196613, 16, 22, 196614, 16, 22, 196615, 16, 22, 196616, 16, 22, 196617, 16, 22, 196618, 16, 22, 196619, 16, 22, 196620, 16, 22, 196621, 16, 22, 196622, 16, 22, 196623, 16, 22, 196624, 16, 22, 196625, 16, 22, 196626, 16, 22, 196627, 16, 22, 196628, 16, 22, 196629, 16, 22, 196630, 16, 20, 196608, 17, 20, 196610, 17, 22, 196611, 17, 22, 196612, 17, 22, 196613, 17, 22, 196614, 17, 22, 196615, 17, 22, 196616, 17, 22, 196617, 17, 22, 196618, 17, 22, 196619, 17, 22, 196620, 17, 22, 196621, 17, 22, 196622, 17, 22, 196623, 17, 22, 196624, 17, 22, 196625, 17, 22, 196626, 17, 22, 196627, 17, 22, 196628, 17, 22, 196629, 17, 22, 196630, 17, 20, 196608, 18, 20, 196610, 18, 22, 196611, 18, 22, 196612, 18, 22, 196613, 18, 22, 196614, 18, 22, 196615, 18, 22, 196616, 18, 22, 196617, 18, 22, 196618, 18, 22, 196619, 18, 22, 196620, 18, 22, 196621, 18, 22, 196622, 18, 22, 196623, 18, 22, 196624, 18, 22, 196625, 18, 22, 196626, 18, 22, 196627, 18, 22, 196628, 18, 22, 196629, 18, 22, 196630, 18, 20, 196608, 19, 20, 196610, 19, 22, 196611, 19, 22, 196612, 19, 22, 196617, 19, 22, 196618, 19, 22, 196619, 19, 22, 196620, 19, 22, 196621, 19, 22, 196628, 19, 22, 196629, 19, 22, 196630, 19, 20, 196608, 20, 20, 196609, 20, 20, 196610, 20, 20, 196611, 20, 20, 196612, 20, 20, 196613, 20, 20, 196614, 20, 20, 196615, 20, 20, 196616, 20, 20, 196617, 20, 20, 196618, 20, 25, 196619, 20, 25, 196620, 20, 25, 196621, 20, 20, 196622, 20, 20, 196623, 20, 20, 196624, 20, 20, 196625, 20, 20, 196626, 20, 20, 196627, 20, 20, 196628, 20, 20, 196629, 20, 20, 196630, 20, 20, 262145, 1, 20, 262146, 1, 20, 262147, 1, 24, 262148, 1, 24, 262149, 1, 20, 262150, 1, 20, 262151, 1, 20, 262152, 1, 20, 262153, 1, 20, 262154, 1, 25, 262155, 1, 25, 262156, 1, 25, 262157, 1, 20, 262158, 1, 20, 262159, 1, 20, 262160, 1, 20, 262161, 1, 20, 262162, 1, 20, 262163, 1, 20, 262164, 1, 20, 262145, 2, 20, 262146, 2, 20, 262147, 2, 24, 262148, 2, 24, 262149, 2, 24, 262150, 2, 24, 262151, 2, 24, 262152, 2, 24, 262153, 2, 24, 262154, 2, 24, 262155, 2, 24, 262156, 2, 24, 262157, 2, 24, 262158, 2, 24, 262159, 2, 24, 262160, 2, 24, 262161, 2, 24, 262162, 2, 24, 262163, 2, 20, 262164, 2, 20, 262145, 3, 20, 262146, 3, 20, 262147, 3, 24, 262148, 3, 24, 262149, 3, 24, 262150, 3, 24, 262151, 3, 24, 262152, 3, 24, 262153, 3, 24, 262154, 3, 24, 262155, 3, 24, 262156, 3, 24, 262157, 3, 24, 262158, 3, 24, 262159, 3, 24, 262160, 3, 24, 262161, 3, 24, 262162, 3, 24, 262163, 3, 20, 262164, 3, 20, 262145, 4, 20, 262146, 4, 20, 262147, 4, 24, 262148, 4, 24, 262149, 4, 24, 262150, 4, 24, 262151, 4, 24, 262152, 4, 24, 262153, 4, 24, 262154, 4, 24, 262155, 4, 24, 262156, 4, 24, 262157, 4, 24, 262158, 4, 24, 262159, 4, 24, 262160, 4, 24, 262161, 4, 24, 262162, 4, 24, 262163, 4, 20, 262164, 4, 20, 262145, 5, 20, 262146, 5, 20, 262147, 5, 24, 262148, 5, 24, 262149, 5, 24, 262150, 5, 24, 262151, 5, 24, 262152, 5, 24, 262153, 5, 24, 262154, 5, 24, 262155, 5, 24, 262156, 5, 24, 262157, 5, 24, 262158, 5, 24, 262159, 5, 24, 262160, 5, 24, 262161, 5, 24, 262162, 5, 24, 262163, 5, 24, 262164, 5, 20, 262165, 5, 20, 262145, 6, 20, 262146, 6, 20, 262147, 6, 24, 262148, 6, 24, 262149, 6, 24, 262150, 6, 24, 262151, 6, 24, 262152, 6, 24, 262153, 6, 24, 262154, 6, 24, 262155, 6, 24, 262156, 6, 24, 262157, 6, 24, 262158, 6, 24, 262159, 6, 24, 262160, 6, 24, 262161, 6, 24, 262162, 6, 24, 262163, 6, 24, 262164, 6, 20, 262165, 6, 20, 262145, 7, 20, 262146, 7, 20, 262147, 7, 24, 262148, 7, 24, 262149, 7, 24, 262150, 7, 24, 262151, 7, 24, 262152, 7, 24, 262153, 7, 24, 262154, 7, 24, 262155, 7, 24, 262156, 7, 24, 262157, 7, 24, 262158, 7, 24, 262159, 7, 24, 262160, 7, 24, 262161, 7, 24, 262162, 7, 24, 262163, 7, 24, 262164, 7, 20, 262165, 7, 20, 262145, 8, 20, 262146, 8, 20, 262147, 8, 24, 262148, 8, 24, 262149, 8, 24, 262150, 8, 24, 262151, 8, 24, 262152, 8, 24, 262153, 8, 24, 262154, 8, 24, 262155, 8, 24, 262156, 8, 24, 262157, 8, 24, 262158, 8, 24, 262159, 8, 24, 262160, 8, 24, 262161, 8, 24, 262162, 8, 24, 262163, 8, 24, 262164, 8, 20, 262165, 8, 20, 262145, 9, 20, 262146, 9, 20, 262147, 9, 24, 262148, 9, 24, 262149, 9, 24, 262150, 9, 24, 262151, 9, 24, 262152, 9, 24, 262153, 9, 24, 262154, 9, 24, 262155, 9, 24, 262156, 9, 24, 262157, 9, 24, 262158, 9, 24, 262159, 9, 24, 262160, 9, 24, 262161, 9, 24, 262162, 9, 24, 262163, 9, 24, 262164, 9, 20, 262165, 9, 20, 262145, 10, 20, 262146, 10, 20, 262147, 10, 24, 262148, 10, 24, 262149, 10, 24, 262150, 10, 24, 262151, 10, 24, 262152, 10, 24, 262153, 10, 24, 262154, 10, 24, 262155, 10, 24, 262156, 10, 24, 262157, 10, 24, 262158, 10, 24, 262159, 10, 24, 262160, 10, 24, 262161, 10, 24, 262162, 10, 24, 262163, 10, 20, 262164, 10, 20, 262145, 11, 20, 262146, 11, 20, 262147, 11, 24, 262148, 11, 24, 262149, 11, 24, 262150, 11, 24, 262151, 11, 24, 262152, 11, 24, 262153, 11, 24, 262154, 11, 24, 262155, 11, 24, 262156, 11, 24, 262157, 11, 24, 262158, 11, 24, 262159, 11, 24, 262160, 11, 24, 262161, 11, 24, 262162, 11, 24, 262163, 11, 20, 262164, 11, 20, 262145, 12, 20, 262146, 12, 20, 262147, 12, 24, 262148, 12, 24, 262149, 12, 24, 262150, 12, 24, 262151, 12, 24, 262152, 12, 24, 262153, 12, 24, 262154, 12, 24, 262155, 12, 24, 262156, 12, 24, 262157, 12, 24, 262158, 12, 24, 262159, 12, 24, 262160, 12, 24, 262161, 12, 24, 262162, 12, 24, 262163, 12, 20, 262164, 12, 20, 262145, 13, 20, 262146, 13, 20, 262147, 13, 24, 262148, 13, 24, 262149, 13, 24, 262150, 13, 24, 262151, 13, 24, 262152, 13, 24, 262153, 13, 24, 262154, 13, 24, 262155, 13, 24, 262156, 13, 24, 262157, 13, 24, 262158, 13, 24, 262159, 13, 24, 262160, 13, 24, 262161, 13, 24, 262162, 13, 24, 262163, 13, 20, 262164, 13, 20, 262145, 14, 20, 262146, 14, 20, 262147, 14, 24, 262148, 14, 24, 262149, 14, 24, 262150, 14, 24, 262151, 14, 24, 262152, 14, 24, 262153, 14, 24, 262154, 14, 24, 262155, 14, 24, 262156, 14, 24, 262157, 14, 24, 262158, 14, 24, 262159, 14, 24, 262160, 14, 24, 262161, 14, 24, 262162, 14, 24, 262163, 14, 20, 262164, 14, 20, 262146, 15, 20, 262147, 15, 20, 262148, 15, 24, 262149, 15, 24, 262150, 15, 24, 262151, 15, 24, 262152, 15, 24, 262153, 15, 24, 262154, 15, 24, 262155, 15, 24, 262156, 15, 24, 262157, 15, 24, 262158, 15, 24, 262159, 15, 24, 262160, 15, 24, 262161, 15, 24, 262162, 15, 24, 262163, 15, 24, 262164, 15, 20, 262165, 15, 20, 262146, 16, 20, 262147, 16, 20, 262148, 16, 24, 262149, 16, 24, 262150, 16, 24, 262151, 16, 24, 262152, 16, 24, 262153, 16, 24, 262154, 16, 24, 262155, 16, 24, 262156, 16, 24, 262157, 16, 24, 262158, 16, 24, 262159, 16, 24, 262160, 16, 24, 262161, 16, 24, 262162, 16, 24, 262163, 16, 24, 262164, 16, 20, 262165, 16, 20, 262146, 17, 20, 262147, 17, 20, 262148, 17, 24, 262149, 17, 20, 262150, 17, 20, 262151, 17, 20, 262152, 17, 20, 262153, 17, 24, 262154, 17, 24, 262155, 17, 24, 262156, 17, 24, 262157, 17, 24, 262158, 17, 20, 262159, 17, 20, 262160, 17, 20, 262161, 17, 20, 262162, 17, 20, 262163, 17, 20, 262164, 17, 20, 262165, 17, 20, 262146, 18, 20, 262147, 18, 20, 262148, 18, 20, 262149, 18, 20, 262150, 18, 20, 262151, 18, 20, 262152, 18, 20, 262153, 18, 24, 262154, 18, 24, 262155, 18, 24, 262156, 18, 24, 262157, 18, 24, 262158, 18, 20, 262159, 18, 20, 262160, 18, 20, 262161, 18, 20, 262162, 18, 20, 262163, 18, 20, 262164, 18, 20, 262165, 18, 20, 262146, 19, 20, 262147, 19, 20, 262148, 19, 20, 262153, 19, 20, 262154, 19, 25, 262155, 19, 25, 262156, 19, 25, 262157, 19, 20, 262164, 19, 20, 262165, 19, 20, 327683, 1, 24, 327684, 1, 24, 327683, 2, 24, 327684, 2, 24, 327685, 2, 24, 327686, 2, 24, 327687, 2, 24, 327688, 2, 24, 327689, 2, 20, 327690, 2, 20, 327691, 2, 20, 327692, 2, 20, 327693, 2, 20, 327694, 2, 24, 327695, 2, 24, 327696, 2, 24, 327697, 2, 24, 327698, 2, 24, 327683, 3, 24, 327684, 3, 24, 327685, 3, 24, 327686, 3, 24, 327687, 3, 24, 327688, 3, 24, 327689, 3, 24, 327690, 3, 24, 327691, 3, 24, 327692, 3, 24, 327693, 3, 24, 327694, 3, 24, 327695, 3, 24, 327696, 3, 24, 327697, 3, 24, 327698, 3, 24, 327683, 4, 24, 327684, 4, 24, 327685, 4, 24, 327686, 4, 24, 327687, 4, 24, 327688, 4, 24, 327689, 4, 24, 327690, 4, 24, 327691, 4, 24, 327692, 4, 24, 327693, 4, 24, 327694, 4, 24, 327695, 4, 24, 327696, 4, 24, 327697, 4, 24, 327698, 4, 24, 327683, 5, 24, 327684, 5, 24, 327685, 5, 24, 327686, 5, 24, 327687, 5, 24, 327688, 5, 24, 327689, 5, 24, 327690, 5, 24, 327691, 5, 24, 327692, 5, 24, 327693, 5, 24, 327694, 5, 24, 327695, 5, 24, 327696, 5, 24, 327697, 5, 24, 327698, 5, 24, 327699, 5, 24, 327683, 6, 24, 327684, 6, 24, 327685, 6, 24, 327686, 6, 24, 327687, 6, 24, 327688, 6, 24, 327689, 6, 24, 327690, 6, 24, 327691, 6, 24, 327692, 6, 24, 327693, 6, 24, 327694, 6, 24, 327695, 6, 24, 327696, 6, 24, 327697, 6, 24, 327698, 6, 24, 327699, 6, 24, 327683, 7, 24, 327684, 7, 24, 327685, 7, 24, 327686, 7, 24, 327687, 7, 24, 327688, 7, 24, 327689, 7, 24, 327690, 7, 24, 327691, 7, 24, 327692, 7, 24, 327693, 7, 24, 327694, 7, 24, 327695, 7, 24, 327696, 7, 24, 327697, 7, 24, 327698, 7, 24, 327699, 7, 24, 327683, 8, 24, 327684, 8, 24, 327685, 8, 24, 327686, 8, 24, 327687, 8, 24, 327688, 8, 24, 327689, 8, 24, 327690, 8, 24, 327691, 8, 24, 327692, 8, 24, 327693, 8, 24, 327694, 8, 24, 327695, 8, 24, 327696, 8, 24, 327697, 8, 24, 327698, 8, 24, 327699, 8, 24, 327683, 9, 24, 327684, 9, 24, 327685, 9, 24, 327686, 9, 24, 327687, 9, 24, 327688, 9, 24, 327689, 9, 24, 327690, 9, 24, 327691, 9, 24, 327692, 9, 24, 327693, 9, 24, 327694, 9, 24, 327695, 9, 24, 327696, 9, 24, 327697, 9, 24, 327698, 9, 24, 327699, 9, 24, 327683, 10, 24, 327684, 10, 24, 327685, 10, 24, 327686, 10, 24, 327687, 10, 24, 327688, 10, 24, 327689, 10, 24, 327690, 10, 24, 327691, 10, 24, 327692, 10, 24, 327693, 10, 24, 327694, 10, 24, 327695, 10, 24, 327696, 10, 24, 327697, 10, 24, 327698, 10, 24, 327683, 11, 24, 327684, 11, 24, 327685, 11, 24, 327686, 11, 24, 327687, 11, 24, 327688, 11, 24, 327689, 11, 24, 327690, 11, 24, 327691, 11, 24, 327692, 11, 24, 327693, 11, 24, 327694, 11, 24, 327695, 11, 24, 327696, 11, 24, 327697, 11, 24, 327698, 11, 24, 327683, 12, 24, 327684, 12, 24, 327685, 12, 24, 327686, 12, 24, 327687, 12, 24, 327688, 12, 24, 327689, 12, 24, 327690, 12, 24, 327691, 12, 24, 327692, 12, 24, 327693, 12, 24, 327694, 12, 24, 327695, 12, 24, 327696, 12, 24, 327697, 12, 24, 327698, 12, 24, 327683, 13, 24, 327684, 13, 24, 327685, 13, 24, 327686, 13, 24, 327687, 13, 24, 327688, 13, 24, 327689, 13, 24, 327690, 13, 24, 327691, 13, 24, 327692, 13, 24, 327693, 13, 24, 327694, 13, 24, 327695, 13, 24, 327696, 13, 24, 327697, 13, 24, 327698, 13, 24, 327683, 14, 24, 327684, 14, 24, 327685, 14, 24, 327686, 14, 24, 327687, 14, 24, 327688, 14, 24, 327689, 14, 24, 327690, 14, 24, 327691, 14, 24, 327692, 14, 24, 327693, 14, 24, 327694, 14, 24, 327695, 14, 24, 327696, 14, 24, 327697, 14, 24, 327698, 14, 24, 327684, 15, 24, 327685, 15, 24, 327686, 15, 24, 327687, 15, 24, 327688, 15, 24, 327689, 15, 24, 327690, 15, 24, 327691, 15, 24, 327692, 15, 24, 327693, 15, 24, 327694, 15, 24, 327695, 15, 24, 327696, 15, 24, 327697, 15, 24, 327698, 15, 24, 327699, 15, 24, 327684, 16, 24, 327685, 16, 24, 327686, 16, 24, 327687, 16, 24, 327688, 16, 24, 327689, 16, 24, 327690, 16, 24, 327691, 16, 24, 327692, 16, 24, 327693, 16, 24, 327694, 16, 24, 327695, 16, 24, 327696, 16, 24, 327697, 16, 24, 327698, 16, 24, 327699, 16, 24, 327684, 17, 24, 327689, 17, 24, 327690, 17, 24, 327691, 17, 24, 327692, 17, 24, 327693, 17, 24, 327689, 18, 20, 327690, 18, 20, 327691, 18, 20, 327692, 18, 20, 327693, 18, 20, 393219, 1, 24, 393220, 1, 24, 393219, 2, 24, 393220, 2, 24, 393221, 2, 24, 393222, 2, 24, 393223, 2, 24, 393224, 2, 24, 393230, 2, 24, 393231, 2, 24, 393232, 2, 24, 393233, 2, 24, 393234, 2, 24, 393219, 3, 24, 393220, 3, 24, 393221, 3, 24, 393222, 3, 24, 393223, 3, 24, 393224, 3, 24, 393225, 3, 20, 393226, 3, 20, 393227, 3, 20, 393228, 3, 20, 393229, 3, 20, 393230, 3, 24, 393231, 3, 24, 393232, 3, 24, 393233, 3, 24, 393234, 3, 24, 393219, 4, 24, 393220, 4, 24, 393221, 4, 24, 393222, 4, 24, 393223, 4, 24, 393224, 4, 24, 393225, 4, 24, 393226, 4, 24, 393227, 4, 24, 393228, 4, 24, 393229, 4, 24, 393230, 4, 24, 393231, 4, 24, 393232, 4, 24, 393233, 4, 24, 393234, 4, 24, 393219, 5, 24, 393220, 5, 24, 393221, 5, 24, 393222, 5, 24, 393223, 5, 24, 393224, 5, 24, 393225, 5, 24, 393226, 5, 24, 393227, 5, 24, 393228, 5, 24, 393229, 5, 24, 393230, 5, 24, 393231, 5, 24, 393232, 5, 24, 393233, 5, 24, 393234, 5, 24, 393235, 5, 24, 393219, 6, 24, 393220, 6, 24, 393221, 6, 24, 393222, 6, 24, 393223, 6, 24, 393224, 6, 24, 393225, 6, 24, 393226, 6, 24, 393227, 6, 24, 393228, 6, 24, 393229, 6, 24, 393230, 6, 24, 393231, 6, 24, 393232, 6, 24, 393233, 6, 24, 393234, 6, 24, 393235, 6, 24, 393219, 7, 24, 393220, 7, 24, 393221, 7, 24, 393222, 7, 24, 393223, 7, 24, 393224, 7, 24, 393225, 7, 24, 393226, 7, 24, 393227, 7, 24, 393228, 7, 24, 393229, 7, 24, 393230, 7, 24, 393231, 7, 24, 393232, 7, 24, 393233, 7, 24, 393234, 7, 24, 393235, 7, 24, 393219, 8, 24, 393220, 8, 24, 393221, 8, 24, 393222, 8, 24, 393223, 8, 24, 393224, 8, 24, 393225, 8, 24, 393226, 8, 24, 393227, 8, 24, 393228, 8, 24, 393229, 8, 24, 393230, 8, 24, 393231, 8, 24, 393232, 8, 24, 393233, 8, 24, 393234, 8, 24, 393235, 8, 24, 393219, 9, 24, 393220, 9, 24, 393221, 9, 24, 393222, 9, 24, 393223, 9, 24, 393224, 9, 24, 393225, 9, 24, 393226, 9, 24, 393227, 9, 24, 393228, 9, 24, 393229, 9, 24, 393230, 9, 24, 393231, 9, 24, 393232, 9, 24, 393233, 9, 24, 393234, 9, 24, 393235, 9, 24, 393219, 10, 24, 393220, 10, 24, 393221, 10, 24, 393222, 10, 24, 393223, 10, 24, 393224, 10, 24, 393225, 10, 24, 393226, 10, 24, 393227, 10, 24, 393228, 10, 24, 393229, 10, 24, 393230, 10, 24, 393231, 10, 24, 393232, 10, 24, 393233, 10, 24, 393234, 10, 24, 393219, 11, 24, 393220, 11, 24, 393221, 11, 24, 393222, 11, 24, 393223, 11, 24, 393224, 11, 24, 393225, 11, 24, 393226, 11, 24, 393227, 11, 24, 393228, 11, 24, 393229, 11, 24, 393230, 11, 24, 393231, 11, 24, 393232, 11, 24, 393233, 11, 24, 393234, 11, 24, 393219, 12, 24, 393220, 12, 24, 393221, 12, 24, 393222, 12, 24, 393223, 12, 24, 393224, 12, 24, 393225, 12, 24, 393226, 12, 24, 393227, 12, 24, 393228, 12, 24, 393229, 12, 24, 393230, 12, 24, 393231, 12, 24, 393232, 12, 24, 393233, 12, 24, 393234, 12, 24, 393219, 13, 24, 393220, 13, 24, 393221, 13, 24, 393222, 13, 24, 393223, 13, 24, 393224, 13, 24, 393225, 13, 24, 393226, 13, 24, 393227, 13, 24, 393228, 13, 24, 393229, 13, 24, 393230, 13, 24, 393231, 13, 24, 393232, 13, 24, 393233, 13, 24, 393234, 13, 24, 393219, 14, 24, 393220, 14, 24, 393221, 14, 24, 393222, 14, 24, 393223, 14, 24, 393224, 14, 24, 393225, 14, 24, 393226, 14, 24, 393227, 14, 24, 393228, 14, 24, 393229, 14, 24, 393230, 14, 24, 393231, 14, 24, 393232, 14, 24, 393233, 14, 24, 393234, 14, 24, 393220, 15, 24, 393221, 15, 24, 393222, 15, 24, 393223, 15, 24, 393224, 15, 24, 393225, 15, 24, 393226, 15, 24, 393227, 15, 24, 393228, 15, 24, 393229, 15, 24, 393230, 15, 24, 393231, 15, 24, 393232, 15, 24, 393233, 15, 24, 393234, 15, 24, 393235, 15, 24, 393220, 16, 24, 393221, 16, 24, 393222, 16, 24, 393223, 16, 24, 393224, 16, 24, 393225, 16, 24, 393226, 16, 24, 393227, 16, 24, 393228, 16, 24, 393229, 16, 24, 393230, 16, 24, 393231, 16, 24, 393232, 16, 24, 393233, 16, 24, 393234, 16, 24, 393235, 16, 24, 393220, 17, 24, 393225, 17, 20, 393226, 17, 20, 393227, 17, 20, 393228, 17, 20, 393229, 17, 20, 458755, 1, 20, 458756, 1, 20, 458755, 2, 20, 458756, 2, 20, 458757, 2, 20, 458758, 2, 20, 458759, 2, 20, 458760, 2, 20, 458766, 2, 20, 458767, 2, 20, 458768, 2, 20, 458769, 2, 20, 458770, 2, 20, 458755, 3, 20, 458756, 3, 20, 458757, 3, 20, 458758, 3, 20, 458759, 3, 20, 458760, 3, 20, 458766, 3, 20, 458767, 3, 20, 458768, 3, 20, 458769, 3, 20, 458770, 3, 20, 458755, 4, 20, 458756, 4, 20, 458757, 4, 20, 458758, 4, 20, 458759, 4, 20, 458760, 4, 20, 458761, 4, 24, 458762, 4, 24, 458763, 4, 24, 458764, 4, 24, 458765, 4, 24, 458766, 4, 20, 458767, 4, 20, 458768, 4, 20, 458769, 4, 20, 458770, 4, 20, 458755, 5, 20, 458756, 5, 20, 458757, 5, 20, 458758, 5, 20, 458759, 5, 24, 458760, 5, 24, 458761, 5, 24, 458762, 5, 24, 458763, 5, 24, 458764, 5, 24, 458765, 5, 24, 458766, 5, 24, 458767, 5, 24, 458768, 5, 20, 458769, 5, 20, 458770, 5, 20, 458771, 5, 20, 458755, 6, 20, 458756, 6, 20, 458757, 6, 20, 458758, 6, 20, 458759, 6, 24, 458760, 6, 24, 458761, 6, 24, 458762, 6, 22, 458763, 6, 22, 458764, 6, 22, 458765, 6, 24, 458766, 6, 24, 458767, 6, 24, 458768, 6, 20, 458769, 6, 20, 458770, 6, 20, 458771, 6, 20, 458755, 7, 20, 458756, 7, 20, 458757, 7, 20, 458758, 7, 24, 458759, 7, 24, 458760, 7, 24, 458761, 7, 22, 458762, 7, 22, 458763, 7, 22, 458764, 7, 22, 458765, 7, 22, 458766, 7, 24, 458767, 7, 24, 458768, 7, 24, 458769, 7, 20, 458770, 7, 20, 458771, 7, 20, 458755, 8, 20, 458756, 8, 20, 458757, 8, 20, 458758, 8, 24, 458759, 8, 24, 458760, 8, 22, 458761, 8, 22, 458762, 8, 22, 458763, 8, 22, 458764, 8, 22, 458765, 8, 22, 458766, 8, 22, 458767, 8, 24, 458768, 8, 24, 458769, 8, 20, 458770, 8, 20, 458771, 8, 20, 458755, 9, 20, 458756, 9, 20, 458757, 9, 20, 458758, 9, 24, 458759, 9, 24, 458760, 9, 22, 458761, 9, 22, 458762, 9, 22, 458763, 9, 22, 458764, 9, 22, 458765, 9, 22, 458766, 9, 22, 458767, 9, 24, 458768, 9, 24, 458769, 9, 20, 458770, 9, 20, 458771, 9, 20, 458755, 10, 20, 458756, 10, 20, 458757, 10, 20, 458758, 10, 24, 458759, 10, 24, 458760, 10, 22, 458761, 10, 22, 458762, 10, 22, 458763, 10, 22, 458764, 10, 22, 458765, 10, 22, 458766, 10, 22, 458767, 10, 24, 458768, 10, 24, 458769, 10, 20, 458770, 10, 20, 458755, 11, 20, 458756, 11, 20, 458757, 11, 20, 458758, 11, 24, 458759, 11, 24, 458760, 11, 24, 458761, 11, 22, 458762, 11, 22, 458763, 11, 22, 458764, 11, 22, 458765, 11, 22, 458766, 11, 24, 458767, 11, 24, 458768, 11, 24, 458769, 11, 20, 458770, 11, 20, 458755, 12, 20, 458756, 12, 20, 458757, 12, 20, 458758, 12, 20, 458759, 12, 24, 458760, 12, 24, 458761, 12, 24, 458762, 12, 22, 458763, 12, 22, 458764, 12, 22, 458765, 12, 24, 458766, 12, 24, 458767, 12, 24, 458768, 12, 20, 458769, 12, 20, 458770, 12, 20, 458755, 13, 20, 458756, 13, 20, 458757, 13, 20, 458758, 13, 20, 458759, 13, 24, 458760, 13, 24, 458761, 13, 24, 458762, 13, 24, 458763, 13, 24, 458764, 13, 24, 458765, 13, 24, 458766, 13, 24, 458767, 13, 24, 458768, 13, 20, 458769, 13, 20, 458770, 13, 20, 458755, 14, 20, 458756, 14, 20, 458757, 14, 20, 458758, 14, 20, 458759, 14, 20, 458760, 14, 20, 458761, 14, 24, 458762, 14, 24, 458763, 14, 24, 458764, 14, 24, 458765, 14, 24, 458766, 14, 20, 458767, 14, 20, 458768, 14, 20, 458769, 14, 20, 458770, 14, 20, 458756, 15, 20, 458757, 15, 20, 458758, 15, 20, 458759, 15, 20, 458760, 15, 20, 458761, 15, 20, 458762, 15, 20, 458763, 15, 20, 458764, 15, 20, 458765, 15, 20, 458766, 15, 20, 458767, 15, 20, 458768, 15, 20, 458769, 15, 20, 458770, 15, 20, 458771, 15, 20, 458756, 16, 20, 458757, 16, 20, 458758, 16, 20, 458759, 16, 20, 458760, 16, 20, 458761, 16, 20, 458762, 16, 20, 458763, 16, 20, 458764, 16, 20, 458765, 16, 20, 458766, 16, 20, 458767, 16, 20, 458768, 16, 20, 458769, 16, 20, 458770, 16, 20, 458771, 16, 20, 458756, 17, 20, 524297, 4, 24, 524298, 4, 24, 524299, 4, 24, 524300, 4, 24, 524301, 4, 24, 524295, 5, 24, 524296, 5, 24, 524297, 5, 24, 524298, 5, 24, 524299, 5, 24, 524300, 5, 24, 524301, 5, 24, 524302, 5, 24, 524303, 5, 24, 524295, 6, 24, 524296, 6, 24, 524297, 6, 24, 524301, 6, 24, 524302, 6, 24, 524303, 6, 24, 524294, 7, 24, 524295, 7, 24, 524296, 7, 24, 524302, 7, 24, 524303, 7, 24, 524304, 7, 24, 524294, 8, 24, 524295, 8, 24, 524303, 8, 24, 524304, 8, 24, 524294, 9, 24, 524295, 9, 24, 524303, 9, 24, 524304, 9, 24, 524294, 10, 24, 524295, 10, 24, 524303, 10, 24, 524304, 10, 24, 524294, 11, 24, 524295, 11, 24, 524296, 11, 24, 524302, 11, 24, 524303, 11, 24, 524304, 11, 24, 524295, 12, 24, 524296, 12, 24, 524297, 12, 24, 524301, 12, 22, 524302, 12, 22, 524303, 12, 24, 524295, 13, 24, 524296, 13, 22, 524297, 13, 22, 524298, 13, 24, 524299, 13, 24, 524300, 13, 24, 524301, 13, 24, 524302, 13, 24, 524303, 13, 24, 524297, 14, 24, 524298, 14, 22, 524299, 14, 24, 524300, 14, 24, 524301, 14, 22, 589833, 4, 24, 589834, 4, 24, 589835, 4, 24, 589836, 4, 24, 589837, 4, 24, 589831, 5, 24, 589832, 5, 24, 589833, 5, 24, 589834, 5, 24, 589835, 5, 24, 589836, 5, 24, 589837, 5, 24, 589838, 5, 24, 589839, 5, 24, 589831, 6, 24, 589832, 6, 24, 589833, 6, 24, 589837, 6, 24, 589838, 6, 24, 589839, 6, 24, 589830, 7, 24, 589831, 7, 24, 589832, 7, 24, 589838, 7, 24, 589839, 7, 24, 589840, 7, 24, 589830, 8, 24, 589831, 8, 24, 589839, 8, 24, 589840, 8, 24, 589830, 9, 24, 589839, 9, 24, 589840, 9, 24, 589830, 10, 24, 589839, 10, 24, 589840, 10, 24, 589830, 11, 24, 589838, 11, 24, 589839, 11, 24, 589840, 11, 24, 589831, 12, 24, 589833, 12, 24, 589839, 12, 24, 589831, 13, 24, 589834, 13, 24, 589835, 13, 22, 589836, 13, 22, 589837, 13, 24, 589838, 13, 24, 589839, 13, 24, 589833, 14, 24, 589835, 14, 24, 589836, 14, 24, 655369, 4, 24, 655370, 4, 24, 655371, 4, 24, 655372, 4, 24, 655373, 4, 24, 655367, 5, 24, 655368, 5, 24, 655369, 5, 24, 655370, 5, 24, 655371, 5, 24, 655372, 5, 24, 655373, 5, 24, 655374, 5, 24, 655375, 5, 24, 655367, 6, 24, 655373, 6, 24, 655374, 6, 24, 655375, 6, 24, 655366, 7, 24, 655374, 7, 24, 655375, 7, 24, 655376, 7, 24, 655366, 8, 24, 655375, 8, 24, 655376, 8, 24, 655366, 9, 24, 655375, 9, 24, 655376, 9, 24, 655366, 10, 24, 655375, 10, 24, 655376, 10, 24, 655366, 11, 24, 655374, 11, 24, 655375, 11, 24, 655376, 11, 24, 655367, 12, 24, 655369, 12, 22, 655375, 12, 24, 655367, 13, 24, 655370, 13, 22, 655373, 13, 22, 655374, 13, 22, 655375, 13, 22, 655369, 14, 24, 655371, 14, 24, 655372, 14, 24, 720905, 4, 24, 720906, 4, 24, 720907, 4, 24, 720908, 4, 24, 720909, 4, 24, 720903, 5, 24, 720904, 5, 24, 720909, 5, 24, 720910, 5, 24, 720911, 5, 24, 720903, 6, 24, 720909, 6, 24, 720910, 6, 24, 720911, 6, 24, 720902, 7, 24, 720910, 7, 24, 720911, 7, 24, 720912, 7, 24, 720902, 8, 24, 720911, 8, 24, 720912, 8, 24, 720902, 9, 24, 720911, 9, 24, 720912, 9, 24, 720902, 10, 24, 720911, 10, 24, 720912, 10, 24, 720902, 11, 24, 720910, 11, 24, 720911, 11, 24, 720912, 11, 24, 720903, 12, 24, 720911, 12, 24, 720903, 13, 22, 720905, 14, 22, 720907, 14, 22, 720908, 14, 22, 786441, 4, 24, 786442, 4, 24, 786443, 4, 24, 786444, 4, 24, 786445, 4, 24, 786439, 5, 24, 786440, 5, 24, 786446, 5, 24, 786447, 5, 24, 786439, 6, 24, 786447, 6, 24, 786438, 7, 24, 786448, 7, 24, 786438, 8, 24, 786447, 8, 24, 786448, 8, 24, 786438, 9, 24, 786447, 9, 24, 786448, 9, 24, 786438, 10, 24, 786447, 10, 24, 786448, 10, 24, 786438, 11, 24, 786446, 11, 24, 786447, 11, 24, 786448, 11, 24, 786439, 12, 24, 786447, 12, 24, 851977, 4, 24, 851978, 4, 24, 851979, 4, 24, 851980, 4, 24, 851981, 4, 24, 851975, 5, 24, 851976, 5, 24, 851982, 5, 24, 851983, 5, 24, 851975, 6, 24, 851983, 6, 24, 851974, 7, 24, 851984, 7, 24, 851974, 8, 24, 851984, 8, 24, 851974, 9, 24, 851984, 9, 24, 851974, 10, 24, 851984, 10, 24, 851974, 11, 24, 851982, 11, 24, 851984, 11, 24, 851975, 12, 24, 851983, 12, 24, 917513, 4, 24, 917514, 4, 24, 917515, 4, 24, 917516, 4, 24, 917517, 4, 24, 917511, 5, 24, 917512, 5, 24, 917518, 5, 24, 917519, 5, 24, 917511, 6, 24, 917514, 6, 24, 917515, 6, 24, 917516, 6, 24, 917519, 6, 24, 917510, 7, 24, 917513, 7, 24, 917514, 7, 24, 917515, 7, 24, 917516, 7, 24, 917517, 7, 24, 917520, 7, 24, 917510, 8, 24, 917512, 8, 24, 917513, 8, 24, 917514, 8, 24, 917515, 8, 24, 917516, 8, 24, 917517, 8, 24, 917518, 8, 24, 917520, 8, 24, 917510, 9, 24, 917512, 9, 24, 917513, 9, 24, 917514, 9, 24, 917515, 9, 24, 917516, 9, 24, 917517, 9, 24, 917518, 9, 24, 917520, 9, 24, 917510, 10, 24, 917520, 10, 24, 917510, 11, 24, 917520, 11, 24, 917511, 12, 24, 917519, 12, 24, 983049, 4, 24, 983050, 4, 24, 983051, 4, 24, 983052, 4, 24, 983053, 4, 24, 983047, 5, 24, 983048, 5, 24, 983054, 5, 24, 983055, 5, 24, 983047, 6, 24, 983055, 6, 24, 983046, 7, 24, 983056, 7, 24, 983046, 8, 24, 983056, 8, 24, 983046, 9, 24, 983056, 9, 24, 983046, 10, 24, 983056, 10, 24, 983046, 11, 24, 983056, 11, 24, 983047, 12, 24, 983055, 12, 24, 1048585, 4, 24, 1048586, 4, 24, 1048587, 4, 24, 1048588, 4, 24, 1048589, 4, 24, 1048583, 5, 24, 1048584, 5, 24, 1048590, 5, 24, 1048591, 5, 24, 1048583, 6, 24, 1048591, 6, 24, 1048582, 7, 24, 1048592, 7, 24, 1048582, 8, 24, 1048592, 8, 24, 1048582, 9, 24, 1048592, 9, 24, 1048582, 10, 24, 1048592, 10, 24, 1048582, 11, 24, 1048592, 11, 24, 1048583, 12, 24, 1048591, 12, 24, 1114121, 4, 24, 1114122, 4, 24, 1114123, 4, 24, 1114124, 4, 24, 1114125, 4, 24, 1114119, 5, 24, 1114120, 5, 24, 1114126, 5, 24, 1114127, 5, 24, 1114119, 6, 24, 1114127, 6, 24, 1114118, 7, 24, 1114128, 7, 24, 1114118, 8, 24, 1114128, 8, 24, 1114118, 9, 24, 1114128, 9, 24, 1114118, 10, 24, 1114128, 10, 24, 1114118, 11, 24, 1114128, 11, 24, 1114119, 12, 24, 1114127, 12, 24, 1179657, 4, 24, 1179658, 4, 24, 1179659, 4, 24, 1179660, 4, 24, 1179661, 4, 24, 1179655, 5, 24, 1179656, 5, 24, 1179662, 5, 24, 1179663, 5, 24, 1179655, 6, 24, 1179663, 6, 24, 1179654, 7, 24, 1179664, 7, 24, 1179654, 8, 24, 1179664, 8, 24, 1179654, 9, 24, 1179664, 9, 24, 1179654, 10, 24, 1179664, 10, 24, 1179654, 11, 24, 1179664, 11, 24, 1179655, 12, 24, 1179663, 12, 24, 1245193, 4, 24, 1245194, 4, 24, 1245195, 4, 24, 1245196, 4, 24, 1245197, 4, 24, 1245191, 5, 24, 1245192, 5, 24, 1245198, 5, 24, 1245199, 5, 24, 1245191, 6, 24, 1245199, 6, 24, 1245190, 7, 24, 1245200, 7, 24, 1245190, 8, 24, 1245200, 8, 24, 1245190, 9, 24, 1245200, 9, 24, 1245190, 10, 24, 1245200, 10, 24, 1245190, 11, 24, 1245200, 11, 24, 1245191, 12, 24, 1245199, 12, 24, 1310729, 4, 24, 1310730, 4, 24, 1310731, 4, 24, 1310732, 4, 24, 1310733, 4, 24, 1310727, 5, 24, 1310728, 5, 24, 1310734, 5, 24, 1310735, 5, 24, 1310727, 6, 24, 1310735, 6, 24, 1310726, 7, 24, 1310736, 7, 24, 1310726, 8, 24, 1310736, 8, 24, 1310726, 9, 24, 1310736, 9, 24, 1310726, 10, 24, 1310736, 10, 24, 1310726, 11, 24, 1310736, 11, 24, 1310727, 12, 24, 1310735, 12, 24, 1376265, 4, 24, 1376266, 4, 24, 1376267, 4, 24, 1376268, 4, 24, 1376269, 4, 24, 1376263, 5, 24, 1376264, 5, 24, 1376270, 5, 24, 1376271, 5, 24, 1376263, 6, 24, 1376271, 6, 24, 1376262, 7, 24, 1376272, 7, 24, 1376262, 8, 24, 1376272, 8, 24, 1376262, 9, 24, 1376272, 9, 24, 1376262, 10, 24, 1376272, 10, 24, 1376262, 11, 24, 1376272, 11, 24, 1376263, 12, 24, 1376271, 12, 24, 1441801, 4, 24, 1441802, 4, 24, 1441803, 4, 24, 1441804, 4, 24, 1441805, 4, 24, 1441799, 5, 24, 1441800, 5, 24, 1441806, 5, 24, 1441807, 5, 24, 1441799, 6, 24, 1441807, 6, 24, 1441798, 7, 24, 1441808, 7, 24, 1441798, 8, 24, 1441808, 8, 24, 1441798, 9, 24, 1441808, 9, 24, 1441798, 10, 24, 1441808, 10, 24, 1441798, 11, 24, 1441808, 11, 24, 1441799, 12, 24, 1441807, 12, 24, 1507337, 4, 24, 1507338, 4, 24, 1507339, 4, 24, 1507340, 4, 24, 1507341, 4, 24, 1507335, 5, 24, 1507336, 5, 24, 1507342, 5, 24, 1507343, 5, 24, 1507335, 6, 24, 1507343, 6, 24, 1507334, 7, 24, 1507344, 7, 24, 1507334, 8, 24, 1507344, 8, 24, 1507334, 9, 24, 1507344, 9, 24, 1507334, 10, 22, 1507344, 10, 24, 1507334, 11, 24, 1507344, 11, 22, 1507335, 12, 24, 1507343, 12, 22, 1572873, 4, 24, 1572874, 4, 24, 1572875, 4, 24, 1572876, 4, 24, 1572877, 4, 24, 1572871, 5, 24, 1572872, 5, 24, 1572878, 5, 24, 1572879, 5, 24, 1572871, 6, 24, 1572879, 6, 24, 1572870, 7, 24, 1572880, 7, 24, 1572870, 8, 24, 1572880, 8, 24, 1572870, 9, 24, 1572880, 9, 24, 1572880, 10, 24, 1572870, 11, 24, 1572871, 12, 24, 1638409, 4, 24, 1638410, 4, 24, 1638411, 4, 24, 1638412, 4, 24, 1638413, 4, 24, 1638407, 5, 24, 1638408, 5, 24, 1638414, 5, 24, 1638415, 5, 24, 1638407, 6, 24, 1638415, 6, 24, 1638406, 7, 24, 1638416, 7, 24, 1638406, 8, 24, 1638416, 8, 22, 1638406, 9, 24, 1638416, 9, 24, 1638416, 10, 22, 1638406, 11, 22, 1638407, 12, 24, 1703945, 4, 22, 1703946, 4, 22, 1703947, 4, 22, 1703948, 4, 22, 1703949, 4, 24, 1703943, 5, 24, 1703944, 5, 24, 1703950, 5, 24, 1703951, 5, 24, 1703943, 6, 24, 1703951, 6, 24, 1703942, 7, 24, 1703952, 7, 22, 1703942, 8, 24, 1703942, 9, 24, 1703952, 9, 24, 1703943, 12, 24, 1769485, 4, 24, 1769479, 5, 24, 1769480, 5, 24, 1769486, 5, 24, 1769487, 5, 24, 1769479, 6, 24, 1769487, 6, 24, 1769478, 7, 24, 1769478, 8, 22, 1769478, 9, 24, 1769488, 9, 22, 1769479, 12, 24, 1835021, 4, 24, 1835015, 5, 24, 1835016, 5, 22, 1835022, 5, 24, 1835023, 5, 24, 1835015, 6, 22, 1835023, 6, 22, 1835014, 7, 24, 1835014, 9, 24, 1835015, 12, 24, 1900557, 4, 22, 1900551, 5, 24, 1900558, 5, 24, 1900559, 5, 24, 1900550, 7, 24, 1900550, 9, 22, 1900551, 12, 24, 1966087, 5, 22, 1966094, 5, 24, 1966095, 5, 24, 1966086, 7, 22, 1966087, 12, 24, 2031630, 5, 22, 2031631, 5, 22, 2031623, 12, 22)
 }
 
 [node name="PlayerStarts" type="Node3D" parent="."]
 [node name="P1" type="Marker3D" parent="PlayerStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 10)
 [node name="P2" type="Marker3D" parent="PlayerStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 3.5, 10)
 [node name="P3" type="Marker3D" parent="PlayerStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 9)
 [node name="P4" type="Marker3D" parent="PlayerStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 11)
 [node name="P5" type="Marker3D" parent="PlayerStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.5, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 3.5, 10)
 [node name="EnemyStarts" type="Node3D" parent="."]
 [node name="E1" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.5, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 16)
 metadata/group = "camp"
 [node name="E2" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.5, 12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 3.5, 16)
 metadata/group = "camp"
 [node name="E3" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.5, 16)
 metadata/group = "camp"
 [node name="E4" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 2.5, 18)
 metadata/group = "camp"
 [node name="E5" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.5, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 4.0, 14)
 metadata/group = "camp"
 [node name="E6" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 3.5, 16)
 metadata/group = "camp"
 [node name="E7" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.5, 17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 12)
 metadata/group = "camp"
 [node name="E8" type="Marker3D" parent="EnemyStarts"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0.5, 12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.5, 16)
 metadata/group = "camp"
 [node name="Exits" type="Node3D" parent="."]
-[node name="E0" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 6)
-[node name="C1" type="Marker3D" parent="Exits/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 7)
-[node name="C2" type="Marker3D" parent="Exits/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 8)
-[node name="E1" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 13)
-[node name="C1" type="Marker3D" parent="Exits/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 14)
-[node name="C2" type="Marker3D" parent="Exits/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 15)
-[node name="E2" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 20)
-[node name="C1" type="Marker3D" parent="Exits/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 21)
-[node name="C2" type="Marker3D" parent="Exits/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 22)
-[node name="N0" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 0)
-[node name="C1" type="Marker3D" parent="Exits/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 0)
-[node name="C2" type="Marker3D" parent="Exits/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 0)
 [node name="N1" type="Node3D" parent="Exits"]
 [node name="C0" type="Marker3D" parent="Exits/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.5, 0)
 [node name="C1" type="Marker3D" parent="Exits/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.5, 0)
 [node name="C2" type="Marker3D" parent="Exits/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.5, 0)
-[node name="N2" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 0)
-[node name="C1" type="Marker3D" parent="Exits/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 0)
-[node name="C2" type="Marker3D" parent="Exits/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 0)
-[node name="S0" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 28)
-[node name="C1" type="Marker3D" parent="Exits/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 28)
-[node name="C2" type="Marker3D" parent="Exits/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 0)
 [node name="S1" type="Node3D" parent="Exits"]
 [node name="C0" type="Marker3D" parent="Exits/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.5, 20)
 [node name="C1" type="Marker3D" parent="Exits/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.5, 20)
 [node name="C2" type="Marker3D" parent="Exits/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.5, 28)
-[node name="S2" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 28)
-[node name="C1" type="Marker3D" parent="Exits/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 28)
-[node name="C2" type="Marker3D" parent="Exits/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 28)
-[node name="W0" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 20)
-[node name="C1" type="Marker3D" parent="Exits/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 21)
-[node name="C2" type="Marker3D" parent="Exits/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 22)
-[node name="W1" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 13)
-[node name="C1" type="Marker3D" parent="Exits/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 14)
-[node name="C2" type="Marker3D" parent="Exits/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 15)
-[node name="W2" type="Node3D" parent="Exits"]
-[node name="C0" type="Marker3D" parent="Exits/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 6)
-[node name="C1" type="Marker3D" parent="Exits/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 7)
-[node name="C2" type="Marker3D" parent="Exits/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 20)
 [node name="Entries" type="Node3D" parent="."]
-[node name="E0" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 7)
-[node name="C1" type="Marker3D" parent="Entries/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 6)
-[node name="C2" type="Marker3D" parent="Entries/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 8)
-[node name="C3" type="Marker3D" parent="Entries/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 6)
-[node name="C4" type="Marker3D" parent="Entries/E0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 7)
-[node name="E1" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 14)
-[node name="C1" type="Marker3D" parent="Entries/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 13)
-[node name="C2" type="Marker3D" parent="Entries/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 15)
-[node name="C3" type="Marker3D" parent="Entries/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 13)
-[node name="C4" type="Marker3D" parent="Entries/E1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 14)
-[node name="E2" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 21)
-[node name="C1" type="Marker3D" parent="Entries/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 20)
-[node name="C2" type="Marker3D" parent="Entries/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 22)
-[node name="C3" type="Marker3D" parent="Entries/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 20)
-[node name="C4" type="Marker3D" parent="Entries/E2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0.5, 21)
-[node name="N0" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 1)
-[node name="C1" type="Marker3D" parent="Entries/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 1)
-[node name="C2" type="Marker3D" parent="Entries/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 1)
-[node name="C3" type="Marker3D" parent="Entries/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 2)
-[node name="C4" type="Marker3D" parent="Entries/N0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 2)
 [node name="N1" type="Node3D" parent="Entries"]
 [node name="C0" type="Marker3D" parent="Entries/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 2.0, 1)
 [node name="C1" type="Marker3D" parent="Entries/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.0, 1)
 [node name="C2" type="Marker3D" parent="Entries/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.5, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 2.0, 1)
 [node name="C3" type="Marker3D" parent="Entries/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.5, 2)
 [node name="C4" type="Marker3D" parent="Entries/N1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 2)
-[node name="N2" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 1)
-[node name="C1" type="Marker3D" parent="Entries/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 1)
-[node name="C2" type="Marker3D" parent="Entries/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 1)
-[node name="C3" type="Marker3D" parent="Entries/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 2)
-[node name="C4" type="Marker3D" parent="Entries/N2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 2)
-[node name="S0" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 27)
-[node name="C1" type="Marker3D" parent="Entries/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 27)
-[node name="C2" type="Marker3D" parent="Entries/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.5, 27)
-[node name="C3" type="Marker3D" parent="Entries/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 26)
-[node name="C4" type="Marker3D" parent="Entries/S0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 26)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 2.5, 2)
 [node name="S1" type="Node3D" parent="Entries"]
 [node name="C0" type="Marker3D" parent="Entries/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 27)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 2.0, 19)
 [node name="C1" type="Marker3D" parent="Entries/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 27)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.0, 19)
 [node name="C2" type="Marker3D" parent="Entries/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.5, 27)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 2.0, 19)
 [node name="C3" type="Marker3D" parent="Entries/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 26)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.5, 18)
 [node name="C4" type="Marker3D" parent="Entries/S1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.5, 26)
-[node name="S2" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 27)
-[node name="C1" type="Marker3D" parent="Entries/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 27)
-[node name="C2" type="Marker3D" parent="Entries/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 27)
-[node name="C3" type="Marker3D" parent="Entries/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, 26)
-[node name="C4" type="Marker3D" parent="Entries/S2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 26)
-[node name="W0" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 21)
-[node name="C1" type="Marker3D" parent="Entries/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 20)
-[node name="C2" type="Marker3D" parent="Entries/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 22)
-[node name="C3" type="Marker3D" parent="Entries/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 20)
-[node name="C4" type="Marker3D" parent="Entries/W0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 21)
-[node name="W1" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 14)
-[node name="C1" type="Marker3D" parent="Entries/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 13)
-[node name="C2" type="Marker3D" parent="Entries/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 15)
-[node name="C3" type="Marker3D" parent="Entries/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 13)
-[node name="C4" type="Marker3D" parent="Entries/W1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 14)
-[node name="W2" type="Node3D" parent="Entries"]
-[node name="C0" type="Marker3D" parent="Entries/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 7)
-[node name="C1" type="Marker3D" parent="Entries/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 6)
-[node name="C2" type="Marker3D" parent="Entries/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 8)
-[node name="C3" type="Marker3D" parent="Entries/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 6)
-[node name="C4" type="Marker3D" parent="Entries/W2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 2.5, 18)
 [node name="Deploy" type="Node3D" parent="."]
 [node name="Interact" type="Node3D" parent="."]
 [node name="RivalSpots" type="Node3D" parent="."]
 [node name="R1" type="Marker3D" parent="RivalSpots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.5, 19)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 9)
 [node name="R2" type="Marker3D" parent="RivalSpots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 3.5, 10)
 [node name="R3" type="Marker3D" parent="RivalSpots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0.5, 18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.5, 4)
 [node name="R4" type="Marker3D" parent="RivalSpots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, 19)
-[node name="SpikeWall0" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 24)
-[node name="SpikeWall1" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 21)
-[node name="SpikeWall2" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 18)
-[node name="SpikeWall3" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 15)
-[node name="SpikeWall4" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 12)
-[node name="SpikeWall5" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 9)
-[node name="SpikeWall6" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.5, 6)
-[node name="TentSquare017" parent="." instance=ExtResource("3_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 0.5, 18)
-[node name="Tent018" parent="." instance=ExtResource("4_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 0.5, 10)
-[node name="Firepit9" parent="." instance=ExtResource("5_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 0.5, 14)
-[node name="Cage0210" parent="." instance=ExtResource("6_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 0.5, 22)
-[node name="BattleBanner0311" parent="." instance=ExtResource("7_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 0.5, 14)
-[node name="WeaponRack0412" parent="." instance=ExtResource("8_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 0.5, 6)
-[node name="CrateStack0413" parent="." instance=ExtResource("9_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 0.5, 7)
-[node name="Rock0114" parent="." instance=ExtResource("10_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 1.5, 8)
-[node name="StoneStack0215" parent="." instance=ExtResource("11_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 1.5, 25)
-[node name="StoneStack0216" parent="." instance=ExtResource("11_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 9)
-[node name="StoneStack0117" parent="." instance=ExtResource("12_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 16)
-[node name="Rock0618" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.5, 0)
-[node name="Rock0619" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.5, 28)
-[node name="StoneStack0220" parent="." instance=ExtResource("11_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23, 1.5, 6)
-[node name="Rock0621" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 24, 1.5, 21)
-[node name="Rock0622" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 1.5, 1)
-[node name="Rock0623" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.5, 23)
-[node name="StoneStack0124" parent="." instance=ExtResource("12_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11, 1.5, 28)
-[node name="Rock0625" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11, 1.5, 1)
-[node name="TreeDead0226" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1.5, 23)
-[node name="TreeDead0227" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 1.5, 26)
-[node name="TreeDead0328" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 1.5, 3)
-[node name="Pine0429" parent="." instance=ExtResource("16_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, 1.5, 26)
-[node name="TreeDead0330" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23, 1.5, 24)
-[node name="TreeDead0231" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 1.5, 22)
-[node name="TreeDead0232" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 11)
-[node name="TreeThin0333" parent="." instance=ExtResource("17_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 1.5, 4)
-[node name="TreeDead0234" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 17)
-[node name="Pine0435" parent="." instance=ExtResource("16_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25, 1.5, 2)
-[node name="TreeThin0136" parent="." instance=ExtResource("18_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 3)
-[node name="TreeDead0237" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 1.5, 0)
-[node name="TreeDead0338" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28, 1.5, 0)
-[node name="TreeThin0439" parent="." instance=ExtResource("19_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 22, 1.5, 22)
-[node name="TreeDead0240" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1.5, 1)
-[node name="TreeThin0241" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 1.5, 23)
-[node name="TreeDead0342" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, 17)
-[node name="TreeDead0343" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 1.5, 0)
-[node name="TreeThin0244" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 1.5, 28)
-[node name="Pine0345" parent="." instance=ExtResource("21_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 1.5, 5)
-[node name="TreeDead0346" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 23, 1.5, 3)
-[node name="Pine0447" parent="." instance=ExtResource("16_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1.5, 2)
-[node name="Pine0348" parent="." instance=ExtResource("21_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 27)
-[node name="TreeDead0349" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28, 1.5, 26)
-[node name="TreeDead0350" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 1.5, 28)
-[node name="TreeThin0251" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.5, 5)
-[node name="TreeDead0452" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 26)
-[node name="Pine0153" parent="." instance=ExtResource("23_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 1.5, 0)
-[node name="TreeDead0254" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 1.5, 0)
-[node name="Pine0455" parent="." instance=ExtResource("16_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 1.5, 24)
-[node name="TreeDead0456" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 1.5, 1)
-[node name="Pine0257" parent="." instance=ExtResource("24_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 21, 1.5, 6)
-[node name="TreeDead0158" parent="." instance=ExtResource("25_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, 3)
-[node name="TreeDead0459" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 1.5, 24)
-[node name="TreeDead0160" parent="." instance=ExtResource("25_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.5, 28)
-[node name="TreeThin0561" parent="." instance=ExtResource("26_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 1.5, 5)
-[node name="TreeThin0562" parent="." instance=ExtResource("26_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 28)
-[node name="TreeThin0563" parent="." instance=ExtResource("26_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 1.5, 25)
-[node name="TreeDead0264" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 1.5, 5)
-[node name="TreeDead0165" parent="." instance=ExtResource("25_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 28, 1.5, 28)
-[node name="TreeDead0366" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 23, 1.5, 0)
-[node name="TreeThin0567" parent="." instance=ExtResource("26_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 27, 1.5, 2)
-[node name="Pine0468" parent="." instance=ExtResource("16_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 1.5, 25)
-[node name="TreeThin0669" parent="." instance=ExtResource("27_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 1.5, 28)
-[node name="TreeDead0370" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 1.5, 0)
-[node name="TreeDead0471" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, 1.5, 25)
-[node name="TreeThin0372" parent="." instance=ExtResource("17_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 1.5, 9)
-[node name="Pine0373" parent="." instance=ExtResource("21_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 24, 1.5, 26)
-[node name="TreeThin0274" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 19)
-[node name="TreeDead0175" parent="." instance=ExtResource("25_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, 1.5, 22)
-[node name="TreeDead0376" parent="." instance=ExtResource("15_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 1.5, 28)
-[node name="TreeDead0277" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 1.5, 2)
-[node name="TreeDead0478" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, 1.5, 28)
-[node name="TreeDead0479" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 1.5, 26)
-[node name="TreeThin0480" parent="." instance=ExtResource("19_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 1.5, 27)
-[node name="Pine0181" parent="." instance=ExtResource("23_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 25)
-[node name="TreeThin0282" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 23, 1.5, 5)
-[node name="TreeDead0183" parent="." instance=ExtResource("25_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 9)
-[node name="BushSmall0384" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 28, 1.5, 27)
-[node name="BushSmall0185" parent="." instance=ExtResource("29_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1.5, 28)
-[node name="BushSmall0586" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 1.5, 3)
-[node name="Bush0587" parent="." instance=ExtResource("31_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 2)
-[node name="Bush0688" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 1.5, 4)
-[node name="BushSmall0589" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 1.5, 6)
-[node name="BushSmall0590" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 23)
-[node name="BushSmall0291" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 1)
-[node name="Bush0292" parent="." instance=ExtResource("34_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 1.5, 26)
-[node name="Bush0693" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 23, 1.5, 1)
-[node name="BushSmall0394" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 1.5, 2)
-[node name="BushSmall0395" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 6)
-[node name="BushSmall0496" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 4)
-[node name="BushSmall0497" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 27)
-[node name="Bush0598" parent="." instance=ExtResource("31_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 1.5, 10)
-[node name="BushSmall0399" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 1.5, 5)
-[node name="BushSmall03100" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 1.5, 28)
-[node name="BushSmall02101" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 27, 1.5, 26)
-[node name="BushSmall02102" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.5, 21)
-[node name="BushSmall03103" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 1.5, 1)
-[node name="Bush05104" parent="." instance=ExtResource("31_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27, 1.5, 4)
-[node name="BushSmall05105" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.5, 0)
-[node name="BushSmall02106" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 0)
-[node name="BushSmall05107" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.5, 4)
-[node name="BushSmall01108" parent="." instance=ExtResource("29_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25, 1.5, 6)
-[node name="BushSmall04109" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 1.5, 1)
-[node name="BushSmall04110" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 10)
-[node name="BushSmall01111" parent="." instance=ExtResource("29_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.5, 25)
-[node name="Bush06112" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 1.5, 28)
-[node name="BushSmall03113" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 18)
-[node name="Bush05114" parent="." instance=ExtResource("31_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 1.5, 4)
-[node name="BushSmall05115" parent="." instance=ExtResource("30_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 1.5, 27)
-[node name="BushSmall01116" parent="." instance=ExtResource("29_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 3)
-[node name="BushSmall04117" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 24)
-[node name="BushSmall02118" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 1.5, 0)
-[node name="BushSmall03119" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 27, 1.5, 24)
-[node name="BushSmall01120" parent="." instance=ExtResource("29_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, 28)
-[node name="Bush06121" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 1.5, 12)
-[node name="BushSmall03122" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 25, 1.5, 21)
-[node name="BushSmall02123" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 26, 1.5, 3)
-[node name="BushSmall02124" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 1.5, 6)
-[node name="BushSmall04125" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 1.5, 4)
-[node name="BushSmall03126" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 1.5, 5)
-[node name="BushSmall03127" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 1.5, 1)
-[node name="Bush06128" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, 1.5, 0)
-[node name="BushSmall03129" parent="." instance=ExtResource("28_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 1.5, 2)
-[node name="BushSmall04130" parent="." instance=ExtResource("35_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 1.5, 25)
-[node name="Bush06131" parent="." instance=ExtResource("32_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 1.5, 18)
-[node name="TreeThin02132" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.0, 23)
-[node name="Bush05133" parent="." instance=ExtResource("31_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.0, 23)
-[node name="Rock06134" parent="." instance=ExtResource("13_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 12)
-[node name="GrassShort03135" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 0.5, 21)
-[node name="GrassShort02136" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 0.5, 15)
-[node name="Pebbles06137" parent="." instance=ExtResource("38_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 1.5, 1)
-[node name="GrassShort01138" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 0.5, 6)
-[node name="StonePile01139" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 0.5, 12)
-[node name="GrassShort03140" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 1.0, 23)
-[node name="GrassShort01141" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 1.5, 28)
-[node name="StonePile02142" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 13)
-[node name="GrassShort02143" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 1.5, 5)
-[node name="StonePile02144" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.5, 14)
-[node name="GrassShort02145" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 24)
-[node name="RockPile01146" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 0.5, 13)
-[node name="GrassShort02147" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.5, 8)
-[node name="RockPile01148" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28, 1.5, 24)
-[node name="StonePile03149" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, 1.5, 27)
-[node name="StonePile03150" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 1.0, 22)
-[node name="GrassShort01151" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 1.5, 25)
-[node name="GrassShort03152" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 0.5, 16)
-[node name="RockPile01153" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 0.5, 24)
-[node name="StonePile02154" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 3)
-[node name="Pebbles03155" parent="." instance=ExtResource("44_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 1.5, 2)
-[node name="RockPile01156" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.5, 26)
-[node name="StonePile02157" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0.5, 18)
-[node name="StonePile03158" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 2)
-[node name="StonePile01159" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 0.5, 6)
-[node name="GrassShort03160" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 0.5, 24)
-[node name="RockPile02161" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 0.5, 25)
-[node name="StonePile01162" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 19)
-[node name="GrassShort03163" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.5, 1)
-[node name="StonePile01164" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 26, 1.5, 4)
-[node name="Pebbles03165" parent="." instance=ExtResource("44_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11, 0.5, 12)
-[node name="GrassShort03166" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 0.5, 11)
-[node name="GrassShort02167" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0.5, 13)
-[node name="StonePile01168" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 0.5, 6)
-[node name="Pebbles05169" parent="." instance=ExtResource("46_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 1)
-[node name="GrassShort03170" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 7)
-[node name="GrassShort01171" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 9)
-[node name="GrassShort01172" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 1.5, 3)
-[node name="RockPile01173" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 25)
-[node name="RockPile01174" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 1.5, 1)
-[node name="GrassShort03175" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 23, 1.5, 27)
-[node name="RockPile01176" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 0.5, 9)
-[node name="RockPile02177" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 0.5, 17)
-[node name="GrassShort03178" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 0.5, 20)
-[node name="GrassShort03179" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 0.5, 25)
-[node name="StonePile02180" parent="." instance=ExtResource("41_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 20)
+[node name="MapCTgSlit7At7300" parent="." instance=ExtResource("2_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCTgSlit7At14301" parent="." instance=ExtResource("3_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCTgSlit7At21302" parent="." instance=ExtResource("4_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCTgFace2At28303" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCTgSlit7At7304" parent="." instance=ExtResource("2_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgSlit7At14305" parent="." instance=ExtResource("3_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgSlit7At21306" parent="." instance=ExtResource("4_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgFace2At28307" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgFace3At27308" parent="." instance=ExtResource("6_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 15.0, 7)
+[node name="MapCTgSlit7At9309" parent="." instance=ExtResource("7_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgSlit7At163010" parent="." instance=ExtResource("8_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgSlit7At233011" parent="." instance=ExtResource("9_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 15.0, 7)
+[node name="MapCTgFace7At72712" parent="." instance=ExtResource("10_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace7At142713" parent="." instance=ExtResource("11_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace6At212714" parent="." instance=ExtResource("12_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace7At92715" parent="." instance=ExtResource("13_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace7At162716" parent="." instance=ExtResource("14_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace4At232717" parent="." instance=ExtResource("15_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 13.5, 8)
+[node name="MapCTgFace2At272918" parent="." instance=ExtResource("16_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 14.5, 9)
+[node name="MapCTgFace7At72919" parent="." instance=ExtResource("17_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace7At142920" parent="." instance=ExtResource("18_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace7At212921" parent="." instance=ExtResource("19_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace1At282922" parent="." instance=ExtResource("20_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace6At232923" parent="." instance=ExtResource("21_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 14.5, 9)
+[node name="MapCTgFace7At82924" parent="." instance=ExtResource("22_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace7At152925" parent="." instance=ExtResource("23_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace7At222926" parent="." instance=ExtResource("24_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 14.5, 9)
+[node name="MapCTgFace7At72327" parent="." instance=ExtResource("25_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace7At142328" parent="." instance=ExtResource("26_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace2At212329" parent="." instance=ExtResource("27_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace7At82330" parent="." instance=ExtResource("28_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace7At152331" parent="." instance=ExtResource("29_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace1At222332" parent="." instance=ExtResource("30_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 11.5, 10)
+[node name="MapCTgFace2At232533" parent="." instance=ExtResource("31_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 12.5, 11)
+[node name="MapCTgFace7At72534" parent="." instance=ExtResource("32_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace7At142535" parent="." instance=ExtResource("33_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace4At212536" parent="." instance=ExtResource("34_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace7At72537" parent="." instance=ExtResource("32_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 12.5, 11)
+[node name="MapCTgFace7At142538" parent="." instance=ExtResource("33_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 12.5, 11)
+[node name="MapCTgFace4At212539" parent="." instance=ExtResource("34_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 12.5, 11)
+[node name="MapCTgFace7At82540" parent="." instance=ExtResource("35_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace7At152541" parent="." instance=ExtResource("36_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace3At222542" parent="." instance=ExtResource("37_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 12.5, 11)
+[node name="MapCTgFace7At73043" parent="." instance=ExtResource("38_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.0, 5)
+[node name="MapCTgFace7At143044" parent="." instance=ExtResource("39_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.0, 5)
+[node name="MapCTgFace7At213045" parent="." instance=ExtResource("40_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.0, 5)
+[node name="MapCTgFace2At283046" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.0, 5)
+[node name="MapCTgFace7At73047" parent="." instance=ExtResource("38_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.0, 5)
+[node name="MapCTgFace7At143048" parent="." instance=ExtResource("39_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.0, 5)
+[node name="MapCTgFace7At213049" parent="." instance=ExtResource("40_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.0, 5)
+[node name="MapCTgFace2At283050" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.0, 5)
+[node name="MapCTgFace2At283051" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 15.0, 5)
+[node name="MapCTgFace2At283052" parent="." instance=ExtResource("5_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.0, 5)
+[node name="MapCTgFace7At72853" parent="." instance=ExtResource("41_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace7At142854" parent="." instance=ExtResource("42_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace7At212855" parent="." instance=ExtResource("43_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace7At92856" parent="." instance=ExtResource("44_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 14.0, 6)
+[node name="MapCTgFace7At162857" parent="." instance=ExtResource("45_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 14.0, 6)
+[node name="MapCTgFace5At232858" parent="." instance=ExtResource("46_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 14.0, 6)
+[node name="MapCTgFace7At92859" parent="." instance=ExtResource("44_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace7At162860" parent="." instance=ExtResource("45_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace5At232861" parent="." instance=ExtResource("46_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 14.0, 6)
+[node name="MapCTgFace7At83162" parent="." instance=ExtResource("47_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.5, 12)
+[node name="MapCTgFace7At153163" parent="." instance=ExtResource("48_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.5, 12)
+[node name="MapCTgFace7At223164" parent="." instance=ExtResource("49_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.5, 12)
+[node name="MapCTgFace2At293165" parent="." instance=ExtResource("50_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.5, 12)
+[node name="MapCTgFace7At73166" parent="." instance=ExtResource("51_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At143167" parent="." instance=ExtResource("52_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At213168" parent="." instance=ExtResource("53_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace3At283169" parent="." instance=ExtResource("54_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At113170" parent="." instance=ExtResource("55_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 15.5, 12)
+[node name="MapCTgFace7At183171" parent="." instance=ExtResource("56_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 15.5, 12)
+[node name="MapCTgFace6At253172" parent="." instance=ExtResource("57_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 15.5, 12)
+[node name="MapCTgFace7At83173" parent="." instance=ExtResource("47_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At153174" parent="." instance=ExtResource("48_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At223175" parent="." instance=ExtResource("49_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace2At293176" parent="." instance=ExtResource("50_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.5, 12)
+[node name="MapCTgFace7At72877" parent="." instance=ExtResource("41_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 14.0, 5)
+[node name="MapCTgFace7At142878" parent="." instance=ExtResource("42_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 14.0, 5)
+[node name="MapCTgFace7At212879" parent="." instance=ExtResource("43_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 14.0, 5)
+[node name="MapCTgFace7At92880" parent="." instance=ExtResource("44_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 14.0, 5)
+[node name="MapCTgFace7At162881" parent="." instance=ExtResource("45_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 14.0, 5)
+[node name="MapCTgFace5At232882" parent="." instance=ExtResource("46_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 14.0, 5)
+[node name="MapCTgFace7At102883" parent="." instance=ExtResource("58_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 14.0, 5)
+[node name="MapCTgFace7At172884" parent="." instance=ExtResource("59_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 14.0, 5)
+[node name="MapCTgFace4At242885" parent="." instance=ExtResource("60_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 14.0, 5)
+[node name="MapCTgFace7At62686" parent="." instance=ExtResource("61_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 13.0, 4)
+[node name="MapCTgFace7At132687" parent="." instance=ExtResource("62_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 13.0, 4)
+[node name="MapCTgFace6At202688" parent="." instance=ExtResource("63_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 13.0, 4)
+[node name="MapCTgFace7At72689" parent="." instance=ExtResource("64_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 13.0, 4)
+[node name="MapCTgFace7At142690" parent="." instance=ExtResource("65_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 13.0, 4)
+[node name="MapCTgFace5At212691" parent="." instance=ExtResource("66_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 13.0, 4)
+[node name="MapCTgFace7At102692" parent="." instance=ExtResource("67_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 13.0, 4)
+[node name="MapCTgFace7At172693" parent="." instance=ExtResource("68_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 13.0, 4)
+[node name="MapCTgFace2At242694" parent="." instance=ExtResource("69_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 13.0, 4)
+[node name="MapCTgFace7At62695" parent="." instance=ExtResource("61_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 13.0, 4)
+[node name="MapCTgFace7At132696" parent="." instance=ExtResource("62_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 13.0, 4)
+[node name="MapCTgFace6At202697" parent="." instance=ExtResource("63_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 13.0, 4)
+[node name="MapCTgFace7At102698" parent="." instance=ExtResource("67_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 13.0, 4)
+[node name="MapCTgFace7At172699" parent="." instance=ExtResource("68_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 13.0, 4)
+[node name="MapCTgFace2At2426100" parent="." instance=ExtResource("69_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 13.0, 4)
+[node name="MapCTgFace7At626101" parent="." instance=ExtResource("61_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 13.0, 4)
+[node name="MapCTgFace7At1326102" parent="." instance=ExtResource("62_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 13.0, 4)
+[node name="MapCTgFace6At2026103" parent="." instance=ExtResource("63_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 13.0, 4)
+[node name="MapCTgFace7At1026104" parent="." instance=ExtResource("67_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, 13.0, 4)
+[node name="MapCTgFace7At1726105" parent="." instance=ExtResource("68_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, 13.0, 4)
+[node name="MapCTgFace2At2426106" parent="." instance=ExtResource("69_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, 13.0, 4)
+[node name="MapCTgSlit7At626107" parent="." instance=ExtResource("70_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 13.0, 4)
+[node name="MapCTgSlit7At1326108" parent="." instance=ExtResource("71_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 13.0, 4)
+[node name="MapCTgSlit6At2026109" parent="." instance=ExtResource("72_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 13.0, 4)
+[node name="MapCTgSlit7At1026110" parent="." instance=ExtResource("73_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 13.0, 4)
+[node name="MapCTgSlit7At1726111" parent="." instance=ExtResource("74_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 13.0, 4)
+[node name="MapCTgFace2At2426112" parent="." instance=ExtResource("69_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 13.0, 4)
+[node name="MapCTgFace7At629113" parent="." instance=ExtResource("75_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 14.5, 4)
+[node name="MapCTgFace7At1329114" parent="." instance=ExtResource("76_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 14.5, 4)
+[node name="MapCTgFace7At2029115" parent="." instance=ExtResource("77_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 14.5, 4)
+[node name="MapCTgFace2At2729116" parent="." instance=ExtResource("16_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 14.5, 4)
+[node name="MapCTgFace3At2629117" parent="." instance=ExtResource("78_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 14.5, 4)
+[node name="MapCTgFace7At1129118" parent="." instance=ExtResource("79_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 14.5, 4)
+[node name="MapCTgFace7At1829119" parent="." instance=ExtResource("80_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 14.5, 4)
+[node name="MapCTgFace4At2529120" parent="." instance=ExtResource("81_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 14.5, 4)
+[node name="MapCTgFace7At729121" parent="." instance=ExtResource("17_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 14.5, 4)
+[node name="MapCTgFace7At1429122" parent="." instance=ExtResource("18_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 14.5, 4)
+[node name="MapCTgFace7At2129123" parent="." instance=ExtResource("19_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 14.5, 4)
+[node name="MapCTgFace1At2829124" parent="." instance=ExtResource("20_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 14.5, 4)
+[node name="MapCTgFace7At731125" parent="." instance=ExtResource("51_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 15.5, 5)
+[node name="MapCTgFace7At1431126" parent="." instance=ExtResource("52_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 15.5, 5)
+[node name="MapCTgFace7At2131127" parent="." instance=ExtResource("53_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 15.5, 5)
+[node name="MapCTgFace3At2831128" parent="." instance=ExtResource("54_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 15.5, 5)
+[node name="MapCTgFace7At1131129" parent="." instance=ExtResource("55_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 15.5, 5)
+[node name="MapCTgFace7At1831130" parent="." instance=ExtResource("56_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 15.5, 5)
+[node name="MapCTgFace6At2531131" parent="." instance=ExtResource("57_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 15.5, 5)
+[node name="MapCTgFace7At1131132" parent="." instance=ExtResource("55_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 15.5, 5)
+[node name="MapCTgFace7At1831133" parent="." instance=ExtResource("56_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 15.5, 5)
+[node name="MapCTgFace6At2531134" parent="." instance=ExtResource("57_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 15.5, 5)
+[node name="MapCTgSlit7At731135" parent="." instance=ExtResource("82_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 15.5, 5)
+[node name="MapCTgSlit7At1431136" parent="." instance=ExtResource("83_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 15.5, 5)
+[node name="MapCTgSlit7At2131137" parent="." instance=ExtResource("84_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 15.5, 5)
+[node name="MapCTgFace3At2831138" parent="." instance=ExtResource("54_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 15.5, 5)
+[node name="MapCTgFace3At2831139" parent="." instance=ExtResource("54_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 15.5, 5)
+[node name="MapCTgSlit7At731140" parent="." instance=ExtResource("82_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="MapCTgSlit7At1431141" parent="." instance=ExtResource("83_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="MapCTgSlit7At2131142" parent="." instance=ExtResource("84_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="MapCTgFace3At2831143" parent="." instance=ExtResource("54_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="MapCTgFace7At1128144" parent="." instance=ExtResource("85_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace7At1828145" parent="." instance=ExtResource("86_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace3At2528146" parent="." instance=ExtResource("87_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace7At1128147" parent="." instance=ExtResource("85_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 14.0, 6)
+[node name="MapCTgFace7At1828148" parent="." instance=ExtResource("86_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 14.0, 6)
+[node name="MapCTgFace3At2528149" parent="." instance=ExtResource("87_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 14.0, 6)
+[node name="MapCTgFace7At728150" parent="." instance=ExtResource("41_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace7At1428151" parent="." instance=ExtResource("42_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace7At2128152" parent="." instance=ExtResource("43_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 14.0, 6)
+[node name="MapCTgFace7At1223153" parent="." instance=ExtResource("88_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 11.5, 12)
+[node name="MapCTgFace4At1923154" parent="." instance=ExtResource("89_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 11.5, 12)
+[node name="MapCTgFace7At823155" parent="." instance=ExtResource("28_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgFace7At1523156" parent="." instance=ExtResource("29_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgFace1At2223157" parent="." instance=ExtResource("30_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgFace7At1023158" parent="." instance=ExtResource("90_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 11.5, 12)
+[node name="MapCTgFace6At1723159" parent="." instance=ExtResource("91_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 11.5, 12)
+[node name="MapCTgFace7At723160" parent="." instance=ExtResource("25_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgFace7At1423161" parent="." instance=ExtResource("26_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgFace2At2123162" parent="." instance=ExtResource("27_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 11.5, 12)
+[node name="MapCTgSlit7At726163" parent="." instance=ExtResource("92_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.0, 7)
+[node name="MapCTgSlit7At1426164" parent="." instance=ExtResource("93_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.0, 7)
+[node name="MapCTgSlit5At2126165" parent="." instance=ExtResource("94_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.0, 7)
+[node name="MapCTgSlit7At1126166" parent="." instance=ExtResource("95_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgSlit7At1826167" parent="." instance=ExtResource("96_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgFace1At2526168" parent="." instance=ExtResource("97_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgFace1At2526169" parent="." instance=ExtResource("97_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 13.0, 7)
+[node name="MapCTgSlit7At726170" parent="." instance=ExtResource("92_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgSlit7At1426171" parent="." instance=ExtResource("93_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgSlit5At2126172" parent="." instance=ExtResource("94_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.0, 7)
+[node name="MapCTgFace7At1225173" parent="." instance=ExtResource("98_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 8)
+[node name="MapCTgFace6At1925174" parent="." instance=ExtResource("99_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 8)
+[node name="MapCTgFace7At725175" parent="." instance=ExtResource("32_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 8)
+[node name="MapCTgFace7At1425176" parent="." instance=ExtResource("33_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 8)
+[node name="MapCTgFace4At2125177" parent="." instance=ExtResource("34_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 8)
+[node name="MapCTgFace2At2527178" parent="." instance=ExtResource("100_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.5, 9)
+[node name="MapCTgFace7At1227179" parent="." instance=ExtResource("101_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace7At1927180" parent="." instance=ExtResource("102_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace1At2627181" parent="." instance=ExtResource("103_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace2At2527182" parent="." instance=ExtResource("100_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 13.5, 9)
+[node name="MapCTgFace7At727183" parent="." instance=ExtResource("10_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace7At1427184" parent="." instance=ExtResource("11_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace6At2127185" parent="." instance=ExtResource("12_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.5, 9)
+[node name="MapCTgFace7At1225186" parent="." instance=ExtResource("98_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 10)
+[node name="MapCTgFace6At1925187" parent="." instance=ExtResource("99_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 10)
+[node name="MapCTgFace2At2325188" parent="." instance=ExtResource("31_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 12.5, 10)
+[node name="MapCTgFace7At725189" parent="." instance=ExtResource("32_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 10)
+[node name="MapCTgFace7At1425190" parent="." instance=ExtResource("33_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 10)
+[node name="MapCTgFace4At2125191" parent="." instance=ExtResource("34_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 10)
+[node name="MapCTgFace7At1223192" parent="." instance=ExtResource("88_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 11.5, 11)
+[node name="MapCTgFace4At1923193" parent="." instance=ExtResource("89_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 11.5, 11)
+[node name="MapCTgFace7At723194" parent="." instance=ExtResource("25_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 11.5, 11)
+[node name="MapCTgFace7At1423195" parent="." instance=ExtResource("26_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 11.5, 11)
+[node name="MapCTgFace2At2123196" parent="." instance=ExtResource("27_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 11.5, 11)
+[node name="MapCTgFace7At723197" parent="." instance=ExtResource("25_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 11.5, 11)
+[node name="MapCTgFace7At1423198" parent="." instance=ExtResource("26_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 11.5, 11)
+[node name="MapCTgFace2At2123199" parent="." instance=ExtResource("27_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 11.5, 11)
+[node name="MapCAbCap2At3130200" parent="." instance=ExtResource("104_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCWfWallmossAt3130201" parent="." instance=ExtResource("105_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 15.0, 7)
+[node name="MapCAbCap3At2827202" parent="." instance=ExtResource("106_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 13.5, 8)
+[node name="MapCWfWallmossAt2827203" parent="." instance=ExtResource("107_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 13.5, 8)
+[node name="MapCAbCap2At3029204" parent="." instance=ExtResource("108_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 14.5, 9)
+[node name="MapCWfWallmossAt3029205" parent="." instance=ExtResource("109_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 14.5, 9)
+[node name="MapCAbCap0At2423206" parent="." instance=ExtResource("110_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 11.5, 10)
+[node name="MapCAbCap2At2625207" parent="." instance=ExtResource("111_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 12.5, 11)
+[node name="MapCWfWallmossAt2625208" parent="." instance=ExtResource("112_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 12.5, 11)
+[node name="MapCAbCap0At3130209" parent="." instance=ExtResource("113_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 15.0, 5)
+[node name="MapCAbCap0At2928210" parent="." instance=ExtResource("114_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 14.0, 6)
+[node name="MapCAbCap2At3231211" parent="." instance=ExtResource("115_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 15.5, 12)
+[node name="MapCWfWallmossAt3231212" parent="." instance=ExtResource("116_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 15.5, 12)
+[node name="MapCAbCap0At2928213" parent="." instance=ExtResource("114_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 14.0, 5)
+[node name="MapCAbCap0At2726214" parent="." instance=ExtResource("117_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 13.0, 4)
+[node name="MapCWfWallmossAt2726215" parent="." instance=ExtResource("118_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 13.0, 4)
+[node name="MapCAbCap2At2726216" parent="." instance=ExtResource("119_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 13.0, 4)
+[node name="MapCAbCap0At2726217" parent="." instance=ExtResource("117_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11, 13.0, 4)
+[node name="MapCWfWallmossAt2726218" parent="." instance=ExtResource("118_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 13.0, 4)
+[node name="MapCAbCap2At2726219" parent="." instance=ExtResource("119_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 13.0, 4)
+[node name="MapCAbCap0At3029220" parent="." instance=ExtResource("120_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 14.5, 4)
+[node name="MapCWfWallmossAt3029221" parent="." instance=ExtResource("109_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 14.5, 4)
+[node name="MapCAbCap1At3231222" parent="." instance=ExtResource("121_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 15.5, 5)
+[node name="MapCWfWallmossAt3231223" parent="." instance=ExtResource("116_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 15.5, 5)
+[node name="MapCAbCap3At3231224" parent="." instance=ExtResource("122_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 15.5, 5)
+[node name="MapCWfWallmossAt3231225" parent="." instance=ExtResource("116_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="MapCAbCap2At2928226" parent="." instance=ExtResource("123_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 14.0, 6)
+[node name="MapCWfWallmossAt2928227" parent="." instance=ExtResource("124_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 14.0, 6)
+[node name="MapCWfWallmossAt2928228" parent="." instance=ExtResource("124_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 14.0, 6)
+[node name="MapCAbCap0At2423229" parent="." instance=ExtResource("110_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 11.5, 12)
+[node name="MapCWfWallmossAt2423230" parent="." instance=ExtResource("125_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 11.5, 12)
+[node name="MapCAbCap1At2726231" parent="." instance=ExtResource("126_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.0, 7)
+[node name="MapCWfWallmossAt2726232" parent="." instance=ExtResource("118_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.0, 7)
+[node name="MapCWfWallmossAt2726233" parent="." instance=ExtResource("118_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.0, 7)
+[node name="MapCAbCap2At2625234" parent="." instance=ExtResource("111_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 12.5, 8)
+[node name="MapCAbCap1At2827235" parent="." instance=ExtResource("127_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 13.5, 9)
+[node name="MapCWfWallmossAt2827236" parent="." instance=ExtResource("107_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 13.5, 9)
+[node name="MapCWfWallmossAt2827237" parent="." instance=ExtResource("107_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 13.5, 9)
+[node name="MapCAbCap0At2625238" parent="." instance=ExtResource("128_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 10)
+[node name="MapCAbCap0At2423239" parent="." instance=ExtResource("110_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 11.5, 11)
+[node name="MapCWfWallmossAt2423240" parent="." instance=ExtResource("125_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 11.5, 11)
+[node name="MapCDamRubbleAt1111241" parent="." instance=ExtResource("129_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 5.5, 13)
+[node name="MapCDamRubbleAt99242" parent="." instance=ExtResource("130_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11, 4.5, 13)
+[node name="MapCDamRubbleAt88243" parent="." instance=ExtResource("131_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 4.0, 12)
+[node name="MapCDamRubbleAt1010244" parent="." instance=ExtResource("132_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 5.0, 13)
+[node name="MapCDamRubbleAt88245" parent="." instance=ExtResource("131_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 4.0, 14)
+[node name="MapCDamRubbleAt1010246" parent="." instance=ExtResource("132_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 5.0, 13)
+[node name="MapCDamRubbleAt66247" parent="." instance=ExtResource("133_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 3.0, 17)
+[node name="Blocker248" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 3.0, 17)
+[node name="MapCDamRubbleAt77249" parent="." instance=ExtResource("135_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 3.5, 16)
+[node name="Blocker250" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 3.5, 16)
+[node name="MapCDamRubbleAt77251" parent="." instance=ExtResource("135_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 3.5, 15)
+[node name="Blocker252" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.5, 15)
+[node name="MapCTreeYoungAt44253" parent="." instance=ExtResource("136_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 2.0, 8)
+[node name="Blocker254" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.0, 8)
+[node name="MapCTreeYoungAt11255" parent="." instance=ExtResource("137_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 0.5, 15)
+[node name="Blocker256" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 15)
+[node name="MapCTreeYoungAt44257" parent="." instance=ExtResource("136_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 2.0, 17)
+[node name="Blocker258" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 17)
+[node name="MapCTreeYoungAt44259" parent="." instance=ExtResource("136_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 2.0, 18)
+[node name="Blocker260" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 18)
+[node name="MapCTreeDeadAt44261" parent="." instance=ExtResource("138_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 2.0, 19)
+[node name="Blocker262" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 2.0, 19)
+[node name="MapCTreeBroadAt44263" parent="." instance=ExtResource("139_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 2.0, 18)
+[node name="Blocker264" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 2.0, 18)
+[node name="MapCTreeDeadAt11265" parent="." instance=ExtResource("140_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 0.5, 19)
+[node name="Blocker266" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.5, 19)
+[node name="MapCBhTreeSAt44267" parent="." instance=ExtResource("141_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 2.0, 17)
+[node name="Blocker268" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 2.0, 17)
+[node name="MapCTreeDeadAt44269" parent="." instance=ExtResource("138_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 2.0, 18)
+[node name="Blocker270" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2.0, 18)
+[node name="MapCTreeYoungAt11271" parent="." instance=ExtResource("137_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 2)
+[node name="Blocker272" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 2)
+[node name="MapCTreeYoungAt44273" parent="." instance=ExtResource("136_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 21, 2.0, 9)
+[node name="Blocker274" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 2.0, 9)
+[node name="MapCTreeBroadAt11275" parent="." instance=ExtResource("142_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 21, 0.5, 10)
+[node name="Blocker276" parent="." instance=ExtResource("134_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0.5, 10)
+[node name="Scatter277" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 5)
+[node name="Scatter278" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 1.5, 7)
+[node name="Scatter279" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 9)
+[node name="Scatter280" parent="." instance=ExtResource("145_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 10)
-[node name="RockPile01181" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 0.5, 12)
-[node name="Pebbles05182" parent="." instance=ExtResource("46_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 1.5, 1)
-[node name="RockPile02183" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 27, 1.5, 25)
-[node name="GrassShort03184" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0.5, 7)
-[node name="Pebbles03185" parent="." instance=ExtResource("44_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 25, 1.5, 28)
-[node name="RockPile01186" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 19)
-[node name="StonePile01187" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 1.0, 22)
-[node name="StonePile02188" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, 0.5, 8)
-[node name="RockPile01189" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 23, 1.5, 28)
-[node name="StonePile03190" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.5, 8)
-[node name="GrassShort02191" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 0.5, 5)
-[node name="RockPile02192" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 0.5, 6)
-[node name="GrassShort02193" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 23, 1.5, 23)
-[node name="GrassShort01194" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25, 1.5, 25)
-[node name="GrassShort01195" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 0.5, 16)
-[node name="RockPile02196" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.5, 13)
-[node name="StonePile03197" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 1.5, 6)
-[node name="RockPile02198" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 22, 1.5, 24)
-[node name="RockPile01199" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0.5, 19)
-[node name="StonePile02200" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1.5, 18)
-[node name="StonePile01201" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 24, 1.5, 23)
-[node name="Pebbles05202" parent="." instance=ExtResource("46_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0.5, 12)
-[node name="RockPile02203" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 0.5, 14)
-[node name="StonePile02204" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 24, 1.5, 25)
-[node name="StonePile01205" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 21, 1.5, 25)
-[node name="GrassShort01206" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 1.5, 5)
-[node name="GrassShort03207" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 1.5, 1)
-[node name="GrassShort03208" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.5, 22)
-[node name="StonePile02209" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0.5, 25)
-[node name="StonePile03210" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 26, 1.5, 2)
-[node name="StonePile02211" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 0.5, 8)
-[node name="StonePile03212" parent="." instance=ExtResource("43_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 6)
-[node name="RockPile02213" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 0.5, 22)
-[node name="RockPile01214" parent="." instance=ExtResource("42_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 0.5, 7)
-[node name="StonePile02215" parent="." instance=ExtResource("41_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 26)
-[node name="StonePile01216" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0.5, 16)
-[node name="StonePile01217" parent="." instance=ExtResource("40_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.5, 4)
-[node name="GrassShort01218" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 0.5, 6)
-[node name="RockPile02219" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.5, 24)
-[node name="RockPile02220" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 0.5, 8)
-[node name="GrassShort02221" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 28)
-[node name="GrassShort01222" parent="." instance=ExtResource("39_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 0.5, 19)
-[node name="RockPile02223" parent="." instance=ExtResource("45_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 1.5, 5)
-[node name="GrassShort02224" parent="." instance=ExtResource("37_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 1.5, 2)
+[node name="Scatter281" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 11)
+[node name="Scatter282" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 1.5, 15)
+[node name="Scatter283" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 17)
+[node name="Scatter284" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 19)
+[node name="Scatter285" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 20)
+[node name="Scatter286" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 1.5, 0)
+[node name="Scatter287" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.0, 1)
+[node name="Scatter288" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 2.0, 3)
+[node name="Scatter289" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 2.0, 4)
+[node name="Scatter290" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.0, 9)
+[node name="Scatter291" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 2.0, 10)
+[node name="Scatter292" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 2.0, 11)
+[node name="Scatter293" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 0.5, 16)
+[node name="Scatter294" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.5, 18)
+[node name="Scatter295" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1.5, 20)
+[node name="Scatter296" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 1.5, 0)
+[node name="Scatter297" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 2.0, 1)
+[node name="Scatter298" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 2.0, 2)
+[node name="Scatter299" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 4)
+[node name="Scatter300" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 5)
+[node name="Scatter301" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 7)
+[node name="Scatter302" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 2.0, 8)
+[node name="Scatter303" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 2.0, 9)
+[node name="Scatter304" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 2.0, 12)
+[node name="Scatter305" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 2.0, 15)
+[node name="Scatter306" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.0, 16)
+[node name="Scatter307" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 3.5, 4)
+[node name="Scatter308" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 3.5, 6)
+[node name="Scatter309" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 3.5, 11)
+[node name="Scatter310" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 3.5, 12)
+[node name="Scatter311" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 2.0, 17)
+[node name="Scatter312" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 2.0, 18)
+[node name="Scatter313" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 1.5, 20)
+[node name="Scatter314" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 3.5, 1)
+[node name="Scatter315" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 3.5, 10)
+[node name="Scatter316" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 3.5, 13)
+[node name="Scatter317" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 2.0, 19)
+[node name="Scatter318" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 1.5, 20)
+[node name="Scatter319" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 1.5, 0)
+[node name="Scatter320" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 3.5, 3)
+[node name="Scatter321" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 3.5, 7)
+[node name="Scatter322" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 3.5, 8)
+[node name="Scatter323" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 3.5, 9)
+[node name="Scatter324" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 3.5, 10)
+[node name="Scatter325" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 3.5, 11)
+[node name="Scatter326" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 3.5, 13)
+[node name="Scatter327" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 0.5, 19)
+[node name="Scatter328" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.5, 20)
+[node name="Scatter329" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 2.0, 1)
+[node name="Scatter330" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 3.5, 3)
+[node name="Scatter331" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 3.5, 5)
+[node name="Scatter332" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 3.5, 12)
+[node name="Scatter333" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.5, 13)
+[node name="Scatter334" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 3.5, 14)
+[node name="Scatter335" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 3.5, 15)
+[node name="Scatter336" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 2.0, 17)
+[node name="Scatter337" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2.0, 18)
+[node name="Scatter338" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0.5, 19)
+[node name="Scatter339" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 1.5, 0)
+[node name="Scatter340" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 3.5, 2)
+[node name="Scatter341" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 3.5, 4)
+[node name="Scatter342" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 14.0, 6)
+[node name="Scatter343" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 3.5, 14)
+[node name="Scatter344" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 3.5, 16)
+[node name="Scatter345" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 0.5, 19)
+[node name="Scatter346" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 1.5, 0)
+[node name="Scatter347" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8, 2.0, 1)
+[node name="Scatter348" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 3.5, 14)
+[node name="Scatter349" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 3.5, 15)
+[node name="Scatter350" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 3.5, 16)
+[node name="Scatter351" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2.0, 18)
+[node name="Scatter352" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 2.0, 1)
+[node name="Scatter353" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 3.5, 16)
+[node name="Scatter354" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9, 2.5, 18)
+[node name="Scatter355" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.0, 19)
+[node name="Scatter356" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 3.5, 15)
+[node name="Scatter357" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 3.0, 17)
+[node name="Scatter358" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 15)
+[node name="Scatter359" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.5, 16)
+[node name="Scatter360" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 3.5, 9)
+[node name="Scatter361" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 2.5, 18)
+[node name="Scatter362" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 3.5, 15)
+[node name="Scatter363" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.5, 16)
+[node name="Scatter364" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 1.5, 20)
+[node name="Scatter365" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 1.5, 0)
+[node name="Scatter366" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 2.0, 1)
+[node name="Scatter367" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 3.5, 2)
+[node name="Scatter368" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 3.5, 4)
+[node name="Scatter369" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 3.5, 8)
+[node name="Scatter370" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 3.5, 15)
+[node name="Scatter371" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 14, 2.0, 17)
+[node name="Scatter372" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 0.5, 19)
+[node name="Scatter373" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 3.5, 4)
+[node name="Scatter374" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 15.5, 5)
+[node name="Scatter375" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 6.0, 10)
+[node name="Scatter376" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 3.5, 15)
+[node name="Scatter377" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 2.0, 18)
+[node name="Scatter378" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 1.5, 0)
+[node name="Scatter379" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 3.5, 4)
+[node name="Scatter380" parent="." instance=ExtResource("147_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 12.5, 10)
+[node name="Scatter381" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 3.5, 12)
+[node name="Scatter382" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 3.5, 13)
+[node name="Scatter383" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 3.5, 14)
+[node name="Scatter384" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 3.5, 16)
+[node name="Scatter385" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 2.0, 18)
+[node name="Scatter386" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0.5, 19)
+[node name="Scatter387" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 3.5, 2)
+[node name="Scatter388" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 3.5, 5)
+[node name="Scatter389" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3.5, 7)
+[node name="Scatter390" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 3.5, 10)
+[node name="Scatter391" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3.5, 11)
+[node name="Scatter392" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 3.5, 12)
+[node name="Scatter393" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17, 3.5, 16)
+[node name="Scatter394" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 2.0, 17)
+[node name="Scatter395" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 0.5, 19)
+[node name="Scatter396" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 2)
+[node name="Scatter397" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 3.5, 3)
+[node name="Scatter398" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 4)
+[node name="Scatter399" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 3.5, 7)
+[node name="Scatter400" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 8)
+[node name="Scatter401" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 10)
+[node name="Scatter402" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18, 3.5, 16)
+[node name="Scatter403" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 2.0, 17)
+[node name="Scatter404" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.5, 19)
+[node name="Scatter405" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 1.5, 20)
+[node name="Scatter406" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 1.5, 0)
+[node name="Scatter407" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 2.0, 1)
+[node name="Scatter408" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 2.0, 4)
+[node name="Scatter409" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.5, 6)
+[node name="Scatter410" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 3.5, 8)
+[node name="Scatter411" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 2.0, 10)
+[node name="Scatter412" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 2.0, 11)
+[node name="Scatter413" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 2.0, 13)
+[node name="Scatter414" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 2.0, 14)
+[node name="Scatter415" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19, 0.5, 19)
+[node name="Scatter416" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 1.5, 20)
+[node name="Scatter417" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 1.5, 0)
+[node name="Scatter418" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 2.0, 1)
+[node name="Scatter419" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 2.0, 2)
+[node name="Scatter420" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 2.0, 6)
+[node name="Scatter421" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 2.0, 7)
+[node name="Scatter422" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 2.0, 9)
+[node name="Scatter423" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 2.0, 10)
+[node name="Scatter424" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 2.0, 12)
+[node name="Scatter425" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 2.0, 14)
+[node name="Scatter426" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 2.0, 15)
+[node name="Scatter427" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 2.0, 16)
+[node name="Scatter428" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 2.0, 17)
+[node name="Scatter429" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 2.0, 18)
+[node name="Scatter430" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 21, 1.5, 0)
+[node name="Scatter431" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 0.5, 3)
+[node name="Scatter432" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 2.0, 5)
+[node name="Scatter433" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 21, 2.0, 7)
+[node name="Scatter434" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 2.0, 8)
+[node name="Scatter435" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 0.5, 11)
+[node name="Scatter436" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 0.5, 14)
+[node name="Scatter437" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 21, 2.0, 15)
+[node name="Scatter438" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 21, 2.0, 16)
+[node name="Scatter439" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 1.5, 1)
+[node name="Scatter440" parent="." instance=ExtResource("146_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 22, 1.5, 2)
+[node name="Scatter441" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 4)
+[node name="Scatter442" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 1.5, 5)
+[node name="Scatter443" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 7)
+[node name="Scatter444" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 9)
+[node name="Scatter445" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 1.5, 11)
+[node name="Scatter446" parent="." instance=ExtResource("144_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 1.5, 13)
+[node name="Scatter447" parent="." instance=ExtResource("143_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 1.5, 14)
+[node name="Scatter448" parent="." instance=ExtResource("145_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 1.5, 19)

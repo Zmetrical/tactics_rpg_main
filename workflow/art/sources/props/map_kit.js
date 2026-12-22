@@ -2435,6 +2435,54 @@ for (let n = 0; n < 4; n++) PIECES['c_ab_cap' + n] = piece(k => {
 	if (n % 2 === 0) for (let i = 0; i < 3; i++) k.B('blade', -4 + i * 3 + n, 1, -2 + i * 2, 0.2, 4 + i, 3);
 	if (n === 3) { k.B('bark', 2, 0, 1, 1.5, 9, 1.5); k.C('leaf', 2.7, 8, 1.7, 7, 6, 7); }
 });
+// ---------------------------------------------------------------- the ruined hill (hill_2 burnt hall, hill_3 gaol)
+// a charred cruck frame of the burnt hall (zero = the hall floor at the frame's middle; its feet stand in the footing walls at z +-64):
+// two curved blades meeting at the apex, a collar between them; 0 whole, 1 the south blade snapped at the knee, 2 only the north
+// blade standing, its fallen partner lying across the floor
+const hrLimb = (k, [x0, y0, z0], [x1, y1, z1], t) => {    // a charred timber: dense overlapping cubes so it reads as one beam
+	const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / (t * 0.3)));
+	for (let i = 0; i <= n; i++) k.C('soot', x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n - t / 2, z0 + (z1 - z0) * i / n, t, t, t);
+};
+const hrCruck = v => piece(k => {
+	const blade = (sz, top) => {
+		hrLimb(k, [0, 0, 64 * sz], [0, 58, 54 * sz], 9);
+		if (top) hrLimb(k, [0, 58, 54 * sz], [0, 112, 4 * sz], 8);
+		else { k.C('soot', 0, 56, 52 * sz, 8, 6, 9, [0, 0, 24]); k.C('bark', 0, 58, 50 * sz, 5, 4, 5); }
+	};
+	blade(-1, true); blade(1, v === 0);
+	if (v === 0) { k.B('soot', -3, 84, -26, 6, 5, 52); k.B('bark', -2, 89, -14, 4, 2, 14); }
+	if (v === 1) k.B('soot', -3, 84, -26, 6, 5, 22);
+	if (v === 2) { hrLimb(k, [-6, 2, 60], [10, 8, -10], 8); k.C('bark', 12, 2, -14, 10, 4, 8); }
+	k.C('soot', 0, 0, 0, 30, 1, 40);
+});
+for (let v = 0; v < 3; v++) PIECES['c_hr_cruck' + v] = hrCruck(v);
+// a charred purlin of the burnt hall's roof, running along x from the cruck it starts at (zero = its underside at that cruck):
+// 0 whole to the next cruck three tiles on, 1 burnt through, a stub drooping and splintered
+PIECES.c_hr_purlin0 = piece(k => { k.B('soot', 0, 0, -3, 48, 6, 6); k.B('bark', 10, 6, -2, 8, 1, 4); k.B('bark', 32, 6, -2, 6, 1, 4); });
+PIECES.c_hr_purlin1 = piece(k => {
+	k.B('soot', 0, 0, -3, 14, 6, 6); k.C('soot', 19, -3, 0, 12, 5, 5, [0, 0, -24]); k.C('bark', 25, -7, 0, 4, 3, 3); k.C('flame', 4, 6, 0, 3, 1, 3);
+});
+// a barred cell door in a gaol wall (zero = the gallery floor; on the -z face of the cell's tile): a stone frame, an iron-barred door
+// with a grille, a bolt and a ring, straw spilling under it
+PIECES.c_hg_door = piece(k => {
+	k.B('stone', -7, 0, -9.4, 3, 30, 2.2); k.B('stone', 4, 0, -9.4, 3, 30, 2.2); k.B('stone', -8, 28, -9.6, 16, 4, 2.6);
+	k.B('soot', -4, 0, -8.6, 8, 28, 0.6);
+	for (let x = -3.5; x < 4; x += 2.5) k.B('iron', x, 0, -9.3, 1, 28, 1);
+	for (const y of [6, 16, 25]) k.B('iron', -4, y, -9.5, 8, 1.2, 1.2);
+	k.B('iron', 4, 13, -10.2, 2.5, 3, 1); k.C('iron', -1, 10, -10.4, 3, 3, 0.6); k.C('hay', 0, 0, -11, 10, 1, 4);
+});
+// the gaol's hanging cage (zero = the walkway floor at the post): a post on the walkway's edge, an arm reaching out over the pit, a
+// chain, and a barred iron cage swinging well below the walkway with a scrap of cloth in it
+PIECES.c_hg_cage = piece(k => {
+	k.B('soot', -3, 0, 3, 6, 64, 6); k.B('soot', -3, 58, -26, 6, 6, 35); hrLimb(k, [0, 38, 6], [0, 60, -8], 4);
+	for (let y = 58; y > -12; y -= 4) k.B('soot', -1, y - 3, -23, 2, 3, 2);
+	const cy = -50, cz = -22;
+	k.B('soot', -11, cy, cz - 11, 22, 3, 22); k.B('soot', -11, cy + 34, cz - 11, 22, 3, 22); k.C('soot', 0, cy + 37, cz, 10, 4, 10);
+	for (const [x, z] of [[-11, -11], [9, -11], [-11, 9], [9, 9]]) k.B('soot', x, cy, cz + z, 2, 37, 2);
+	for (let i = -6; i <= 6; i += 4) { k.B('soot', i, cy + 3, cz - 11, 1.5, 31, 1.5); k.B('soot', i, cy + 3, cz + 9.5, 1.5, 31, 1.5); k.B('soot', -11, cy + 3, cz + i, 1.5, 31, 1.5); k.B('soot', 9.5, cy + 3, cz + i, 1.5, 31, 1.5); }
+	k.B('iron', -11, cy + 17, cz - 11.5, 22, 2, 23);
+	k.B('canvas', -7, cy + 3, cz - 6, 13, 8, 11); k.C('rock', 3, cy + 3, cz + 3, 6, 2, 3);
+});
 // <<< hay keep floors
 
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {

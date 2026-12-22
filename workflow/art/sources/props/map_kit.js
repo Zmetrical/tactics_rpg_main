@@ -1647,6 +1647,743 @@ const NAMES = Object.keys(PIECES);
 // Darker than the paint ramps: at full strength the sun and the watercolor pass take these to near paper.
 const TONE = { stripe: 0.72, stone: 0.68, rock: 0.68, strata: 0.74, banner: 0.7, slate: 0.72 };
 
+// timber helpers shared with the Crag Watchpost's pieces (the fields rooms use them)
+const cwPalisade = (k, x0, z0, along, len, y, gap) => {      // a plank parapet along x (along = 'x') or z, uneven tops, a gap [a, b) for a door
+	for (let a = 0; a < len; a += 4) {
+		if (gap && a >= gap[0] && a < gap[1]) continue;
+		const h = 12 + ((a / 4) % 3 === 1 ? 4 : 0) + ((a / 4) % 5 === 2 ? -2 : 0);
+		if (along === 'x') k.B('plank', x0 + a, y, z0, 3.5, h, 2); else k.B('plank', x0, y, z0 + a, 2, h, 3.5);
+	}
+	if (along === 'x') k.B('bark', x0, y + 6, z0 - 0.5, len, 2, 3); else k.B('bark', x0 - 0.5, y + 6, z0, 3, 2, len);
+};
+const cwSpike = (k, x, y, z, h) => { k.B('bark', x - 1.5, y, z - 1.5, 3, h, 3); k.B('bark', x - 1, y + h, z - 1, 2, 3, 2); k.B('iron', x - 0.5, y + h + 3, z - 0.5, 1, 3, 1); };
+const cwThatch = (k, x0, z0, w, d, y, steps) => {            // a thatched gable roof, its ridge along x: fine courses of thatch over a
+	const inset = (d / 2 + 3) / steps;                          // timber eave, plank gable ends, a dark ridge, crossed horns at the peaks
+	k.B('bark', x0 - 3, y - 2, z0 - 4, w + 6, 2, d + 8);
+	for (let i = 0; i < steps; i++) {
+		const z = z0 - 3 + i * inset, len = d + 6 - 2 * i * inset;
+		if (len <= 0) break;
+		k.B('hay', x0 - 3, y + i * 3, z, w + 6, 3, len);
+		if (i > 0) for (const gx of [x0 - 1, x0 + w - 1]) k.B('plank', gx, y + i * 3 - 3, z + 2, 2, 3, Math.max(1, len - 4));
+	}
+	const top = y + steps * 3;
+	k.B('bark', x0 - 4, top - 1, z0 + d / 2 - 2, w + 8, 3, 4);
+	for (const gx of [x0 - 3, x0 + w + 1]) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.B('bark', gx, top + i * 2, z0 + d / 2 - 1 + s * (i * 1.6), 2, 2.5, 2);
+	for (let i = 1; i < steps; i += 3) k.B('moss', x0 + (i * 11) % Math.max(1, w - 6), y + i * 3 + 3, z0 - 3 + i * inset, 6, 1, 3);
+};
+const cwBrace = (k, x0, y0, z0, dx, dz, rise) => {           // a diagonal brace of small timbers from (x0, y0, z0) to (x0 + dx, y0 + rise, z0 + dz)
+	for (let i = 0; i <= 12; i++) k.B('bark', x0 + dx * i / 12 - 1.5, y0 + rise * i / 12, z0 + dz * i / 12 - 1.5, 3, rise / 12 + 1.5, 3);
+};
+// ---------------------------------------------------------------- The Hay Yard Fort (fields_3)
+// the bandits' hay keep (zero = the rick mound's top at its middle tile; 3 x 3 tiles, x and z -24 .. 24; about 14 levels tall, y 112):
+// a stone footing, a timber store with plank walls between posts and a barred door (south), a jettied hay loft over it, open between
+// its posts and stuffed with bales, a hoist beam out to the south with a bale on the rope, a fighting gallery with a spiked parapet on
+// brackets, a tall thatched roof with a lookout turret and banners; ricks heaped against the foot
+PIECES.c_hy_keep = piece(k => {
+	k.B('stone', -24, 0, -24, 48, 6, 48);
+	for (let a = -22; a < 22; a += 9) for (const [x, z] of [[a, -24.5], [a, 22.5], [-24.5, a], [22.5, a]]) k.B('rock', x, 0, z, 5, 3, 2);
+	k.B('plank', -21, 6, -21, 42, 34, 42);
+	for (const x of [-22, -8, 6, 19]) for (const z of [-22, 19]) k.B('bark', x, 6, z, 3, 34, 3);
+	for (const z of [-8, 6]) for (const x of [-22, 19]) k.B('bark', x, 6, z, 3, 34, 3);
+	for (const y of [20, 37]) k.B('bark', -22, y, -22, 44, 3, 44);
+	k.B('soot', -6, 6, 20.6, 12, 18, 1); for (let x = -5; x <= 3; x += 4) k.B('iron', x, 6, 21, 1.5, 18, 1); k.B('bark', -8, 24, 20.5, 16, 3, 2);
+	for (const [x, z] of [[-14, -21.6], [10, -21.6], [-14, 20.6], [10, 20.6]]) k.B('soot', x, 26, z, 5, 7, 1);
+	for (const [x, z] of [[-21.6, -4], [20.6, -4]]) k.B('soot', x, 26, z, 1, 7, 5);
+	// the jettied hay loft
+	k.B('bark', -28, 40, -28, 56, 4, 56);
+	for (let a = -26; a <= 22; a += 8) for (const [x, z] of [[a, -28], [a, 26], [-28, a], [26, a]]) cwBrace(k, x + 1, 30, z + 1, 0, 0, 10);
+	for (const x of [-28, -10, 8, 25]) for (const z of [-28, 25]) k.B('bark', x, 44, z, 3, 28, 3);
+	for (const z of [-10, 8]) for (const x of [-28, 25]) k.B('bark', x, 44, z, 3, 28, 3);
+	for (let x = -25; x < 24; x += 8) for (let z = -25; z < 24; z += 8) for (let y = 44; y < 66; y += 6) {
+		if ((x * 7 + z * 3 + y) % 5 === 0) continue;
+		k.B('hay', x + ((y + z) % 3) - 1, y, z + ((x + y) % 3) - 1, 7.5, 6, 7.5);
+	}
+	for (const y of [56]) k.B('bark', -28, y, -28, 56, 2, 56);
+	k.B('bark', -28, 70, -28, 56, 4, 56);
+	// the hoist beam to the south, the rope and a bale
+	k.B('bark', -2, 64, 20, 4, 4, 22); k.B('bark', -1.5, 60, 38, 3, 4, 3);
+	k.B('burlap', -0.5, 34, 39, 1, 30, 1); k.B('hay', -5, 26, 35, 10, 8, 9); k.B('iron', -2, 33, 38, 4, 1, 4);
+	// the fighting gallery
+	k.B('plank', -32, 74, -32, 64, 3, 64);
+	for (let a = -30; a <= 26; a += 8) for (const [x, z] of [[a, -32], [a, 30], [-32, a], [30, a]]) cwBrace(k, x + 1, 64, z + 1, 0, 0, 10);
+	cwPalisade(k, -32, -32, 'x', 64, 77, null); cwPalisade(k, -32, 30, 'x', 64, 77, [28, 36]);
+	cwPalisade(k, -32, -32, 'z', 64, 77, null); cwPalisade(k, 30, -32, 'z', 64, 77, null);
+	for (const x of [-31, 31]) for (const z of [-31, 31]) cwSpike(k, x, 77, z, 22);
+	// the roof and the lookout turret
+	for (const x of [-26, 23]) for (const z of [-26, 23]) k.B('bark', x, 77, z, 3, 18, 3);
+	cwThatch(k, -30, -30, 60, 60, 95, 9);
+	k.B('plank', -7, 104, -7, 14, 14, 14); for (const x of [-8, 6]) for (const z of [-8, 6]) k.B('bark', x, 104, z, 2, 16, 2);
+	cwThatch(k, -9, -9, 18, 18, 120, 4);
+	k.B('bark', -0.5, 126, -0.5, 1, 14, 1); k.B('banner', 0.5, 132, -0.5, 8, 6, 1);
+	k.B('banner', 32.5, 50, -4, 1, 18, 8); k.B('banner', -4, 50, 32.5, 8, 18, 1); k.B('banner', -33.5, 50, -4, 1, 18, 8);
+	// ricks heaped against the foot
+	for (const [x, z, w] of [[26, -18, 9], [26, 10, 10], [10, 26, 9]]) {
+		k.B('hay', x, 0, z, w, 8, w); k.B('hay', x + 1.5, 8, z + 1.5, w - 3, 5, w - 3); k.B('hay', x + 3, 13, z + 3, w - 6, 3, w - 6);
+	}
+});
+
+// the hay keep's roof after the fire (fields_3; zero = the walls' top at the middle tile, x tile 11, z tile 5; over 13 x 7 tiles,
+// x -104 .. 104, z -56 .. 56). The north slope keeps its old brown thatch, sagging and holed near the ridge, its dormers and fringe; the
+// south slope, over the breach, burnt away to its frame: charred rafters from the ridge to the wall plate, some snapped short, two broken
+// purlins across them, rags of thatch caught on them; the ridge beam cracked in the middle and sagging; smoke still rising
+PIECES.c_up3_hk_roof = piece(k => {
+	const N = 17, H = 3.5, HW = 112, HD = 64, TOP = N * H;
+	const hole = (x, i) => i > N - 6 && Math.abs(Math.sin(x * 0.29 + i * 1.7)) > 0.62;
+	for (let i = 0; i < N; i++) {                                                    // the north slope's thatch, to the ridge
+		const hd = HD * (1 - i / N), hw = HW - i * 3.4, y = i * H, mat = i % 4 === 3 ? 'hay' : 'burlap';
+		if (hd < 2) break;
+		for (let x = -hw; x < hw; x += 16) {
+			const w = Math.min(16, hw - x);
+			if (!hole(x, i)) k.B(i > N - 4 ? 'soot' : mat, x, y, -hd, w, H, hd - 2);
+		}
+		if (i % 5 === 2) for (let x = -hw + 10; x < hw - 10; x += 37) k.B('moss', x + (i * 13) % 20, y + H - 0.5, -hd + 1, 9, 1, 4);
+	}
+	for (let x = -HW + 2; x < HW - 2; x += 4) k.B('hay', x, -3 - (x * 7 & 3), -HD - 1, 3.5, 3 + (x * 7 & 3), 3);   // the fringe
+	k.B('soot', -HW + 4, 0, -3, HW * 2 - 8, 3, 3);                                    // the thatch's burnt edge along the ridge line
+	for (const x of [-56, 0, 56]) {                                                // dormers on the north slope
+		const z = -44, y = 12;
+		k.B('plank', x - 9, y, z - 6, 18, 14, 14); k.B('soot', x - 5, y + 3, z - 6.6, 10, 8, 1); k.B('bark', x - 9, y, z - 7, 18, 2, 1.5);
+		for (let j = 0; j < 4; j++) k.B('burlap', x - 11 + j * 2.5, y + 14 + j * 3, z - 8, 22 - j * 5, 3, 18 - j);
+	}
+	const slope = t => [TOP - 2 - t * (TOP - 2), t * HD];                          // a rafter's line, ridge (t 0) to wall plate (t 1)
+	for (let x = -HW + 12, n = 0; x <= HW - 12; x += 25, n++) {                    // the south slope's rafters, charred, some snapped
+		const reach = [1, 0.5, 1, 0.75, 1, 0.4, 1, 1, 0.6][n % 9];
+		const [y, z] = slope(reach / 2), L = Math.hypot(TOP - 2, HD) * reach, ang = Math.atan2(TOP - 2, HD) * 180 / Math.PI;
+		k.C('char', x, y - 5, z, 5, 6, L, [ang, 0, 0]);                                 // one straight beam along the slope
+		if (reach < 1) { const [y, z] = slope(1); k.B('char', x - 2.5, y, z - 12, 5, 5, 11); }   // its foot still on the wall plate
+	}
+	{ const [y, z] = slope(0.55);                                                    // a purlin, broken through
+		for (const [a, b] of [[-HW + 12, -30], [6, 60]]) k.B('char', a, y + 1, z - 3, b - a, 5, 5); }
+	k.B('char', -HW + 4, 0, HD - 4, HW * 2 - 8, 3, 4);                               // the wall plate
+	for (let x = -HW + 14; x < HW - 14; x += 8) {                                  // the ridge beam, cracked and sagging in the middle
+		const sag = Math.max(0, 14 - Math.abs(x) / 4);
+		if (Math.abs(x) > 3) k.B('char', x, TOP - 3 - sag, -3, 8, 4, 6);
+	}
+	for (const [x, t, w] of [[-70, 0.2, 14], [24, 0.5, 18], [80, 0.15, 10], [-20, 0.8, 12]]) {   // rags of thatch on the frame
+		const [y, z] = slope(t); k.B('burlap', x, y + 1, z - 4, w, 2.5, 8); k.B('soot', x + 2, y + 3, z - 3, w - 4, 1, 5);
+	}
+	k.C('soot', -30, TOP - 6, 20, 16, 5, 12); k.C('soot', -26, TOP + 2, 18, 10, 6, 9); k.C('soot', -22, TOP + 10, 16, 6, 6, 6);   // smoke
+});
+// the burnt top of a timber wall (zero = the wall's top; one tile): charred post stubs of uneven height, a snapped rail hanging from one,
+// a slanted broken beam, embers of soot on the top
+PIECES.c_hk_stubs = piece(k => {
+	k.B('soot', -8, -1, -8, 16, 1.5, 16);
+	[[-7, -7, 18], [5, -7, 9], [-7, 5, 12], [5, 5, 24]].forEach(([x, z, h], i) => { k.B('char', x, 0, z, 2.5, h, 2.5); k.B('char', x + 0.5, h, z + 0.5, 1.5, 2, 1.5); });
+	for (let i = 0; i < 5; i++) k.B('char', -5 + i * 2.2, 14 - i * 2.4, -7, 2.5, 2.5, 2.5);
+	k.B('char', -6, 4, 0, 13, 2.5, 2.5); k.B('burlap', 1, 0, -3, 5, 1.5, 4);
+});
+// charred joists at a floor's burnt edge (zero = the floor's walk; along x, sticking out south, +z): broken beams of uneven length,
+// a few loose boards, soot on the edge
+PIECES.c_hk_joists = piece(k => {
+	[9, 4, 12, 6].forEach((len, i) => { const x = -7 + i * 4; k.B('char', x, -4, 6, 2.5, 4, len); k.B('char', x + 0.5, -6, 6 + len - 2, 1.5, 2, 2); });
+	k.B('soot', -8, -1, 7, 16, 1, 1); k.B('plank', -6, -0.5, 8, 6, 1, 3); k.B('char', 2, -1.5, 10, 5, 1, 2);
+});
+// one tile of the hay keep's timber storey, its north face, jettied (zero = the storey's floor walk; the face stands 3.5 out at z -11.5;
+// six levels tall, y 0 .. 48): a soffit and two curved brackets under the sill, corner posts, sill, middle and top rails, a curved brace,
+// pale daub panels between
+PIECES.c_hk_frame = piece(k => {
+	k.B('plank', -8, -2, -11.5, 16, 2, 3.5); k.B('bark', -8, -3.5, -11.8, 16, 1.5, 1.5);
+	for (const x of [-7, 5]) for (let i = 0; i < 4; i++) k.B('bark', x, -4 - i * 3, -11 + i * 0.8, 2, 3, 2);
+	k.B('bark', -8, 0, -11, 16, 48, 2.5);
+	for (const x of [-8, 6]) k.B('bark', x, 0, -12.5, 2, 48, 1.6);
+	for (const y of [0, 23, 46]) k.B('bark', -8, y, -12.6, 16, 2, 1.7);
+	for (const [y0, y1] of [[2, 23], [25, 46]]) k.B('plaster', -6, y0, -11.8, 12, y1 - y0, 0.9);
+	for (let i = 0; i < 7; i++) k.B('bark', -6 + i * 1.7, 3 + i * 2.9, -12.4, 2, 3, 1.4);
+	for (let i = 0; i < 7; i++) k.B('bark', 4 - i * 1.7, 26 + i * 2.9, -12.4, 2, 3, 1.4);
+});
+// one tile of the hay keep's stone, its north face (zero = the walk of the yard, level 3; the face at z -8; `h` texels tall): coursed
+// rubble of uneven stones standing a little proud, a battered plinth at the foot (ground faces only), a string course at the top, a slit
+const hkStone = (h, plinth, slit, corbels) => piece(k => {
+	let row = 0;
+	for (let y = 0; y < h - 3; row++) {
+		const rh = 5 + (row * 3) % 4;
+		for (let x = -8 + ((row * 5) % 6); x < 8;) {
+			const w = 5 + ((row * 7 + Math.round(x) * 3) & 3) * 1.5, ww = Math.min(w, 8 - x);
+			if (ww > 0.5) k.B('stone', x, y, -8.4 - ((row + Math.round(x)) % 3) * 0.4, ww - 0.6, rh - 0.6, 1.4);
+			x += w;
+		}
+		y += rh;
+	}
+	if (plinth) { k.B('stone', -8, 0, -10.5, 16, 5, 2.6); k.B('stone', -8, 5, -9.6, 16, 3, 1.7); k.B('moss', -6, 0, -10.8, 7, 2, 1); }
+	k.B('stone', -8, h - 3, -10, 16, 3, 2.2);
+	if (slit) { k.B('soot', -1, h * 0.45, -9.6, 2, 11, 1.6); k.B('stone', -2.5, h * 0.45 + 11, -9.8, 5, 2, 1.8); }
+	if (corbels) for (const x of [-6, 2]) { k.B('stone', x, h - 8, -10.5, 4, 3, 2.5); k.B('stone', x + 0.5, h - 11, -9.8, 3, 3, 1.8); }
+});
+PIECES.c_hk_stone = hkStone(56, true, false, false);
+PIECES.c_hk_stoneslit = hkStone(56, true, true, false);
+PIECES.c_hk_tower = hkStone(64, false, true, true);
+PIECES.c_hk_inner = hkStone(48, false, false, false);
+// the bandits' standard (zero = the ground or walk; one tile): a tall pole, a long tattered banner, a cross-bar, iron tip
+PIECES.c_hk_banner = piece(k => {
+	k.B('bark', -1, 0, -1, 2, 52, 2); k.B('bark', -1, 48, -7, 2, 2, 14); k.B('iron', -0.5, 52, -0.5, 1, 4, 1);
+	k.B('banner', -0.5, 26, -6, 1, 22, 12); k.B('banner', -0.5, 22, -6, 1, 4, 5); k.B('banner', -0.5, 22, 2, 1, 4, 4);
+});
+
+// ---------------------------------------------------------------- the toll gate (fields_1, The Holloway)
+// coursed stone faces of 1..7 levels (zero = the foot of the face; the north face of a tile): the gate's masonry fitted to every wall
+for (let n = 1; n <= 7; n++) PIECES['c_tg_face' + n] = hkStone(n * 8, false, false, false);
+for (let n = 5; n <= 7; n++) PIECES['c_tg_slit' + n] = hkStone(n * 8, false, true, false);
+// the portcullis (zero = the lane floor at the gate's north mouth, the middle of three tiles): a rounded stone arch round the 3 x 3 tile
+// passage, the iron grate half raised in it, its spiked teeth hanging over the lane, chains up to the winch slots
+PIECES.c_tg_portcullis = piece(k => {
+	for (const x of [-26, 22]) k.B('stone', x, 0, -11, 4, 22, 4);                    // the jambs
+	for (let i = 0; i <= 8; i++) {                                                  // the arch's voussoirs
+		const a = Math.PI * i / 8, x = -24 * Math.cos(a), y = 16 + 10 * Math.sin(a);
+		k.C('stone', x, y, -9, 5, 5, 5.5);
+	}
+	k.B('stone', -28, 27, -11.5, 56, 3, 4);
+	for (let x = -21; x <= 21; x += 6) { k.B('iron', x - 1, 10, -8.5, 2, 16, 2); k.B('iron', x - 0.5, 7, -8.3, 1, 3, 1.4); }   // bars, teeth
+	for (const y of [12, 18, 24]) k.B('iron', -22, y, -8.8, 44, 1.6, 1.4);
+	for (const x of [-16, 16]) for (let y = 26; y < 40; y += 3) k.B('iron', x - 0.5, y, -8.6, 1, 2.2, 1);  // chains to the slots
+});
+// a turret's slate cap (zero = the turret top at tile (4, 7); covers tiles x 3..4, z 5..10): a steep hipped roof with an overhang, a
+// lead ridge, a finial and a pennant; the east turret is the same turned round at (18, 8)
+PIECES.c_tg_cap = piece(k => {
+	const cx = -8, cz = 8, N = 12, H = 4;
+	for (let i = 0; i < N; i++) {
+		const hw = 19 - i * 1.35, hd = 51 - i * 1.35;
+		if (hw < 2) break;
+		k.B(i % 3 === 2 ? 'stone' : 'slate', cx - hw, i * H, cz - hd, hw * 2, H, hd * 2);
+		if (i === 0) k.B('stone', cx - hw - 1, -2, cz - hd - 1, hw * 2 + 2, 2, hd * 2 + 2);
+	}
+	k.B('iron', cx - 1.5, N * H, cz - 36, 3, 2, 72);                                  // the lead ridge
+	for (const dz of [-36, 36]) { k.B('iron', cx - 0.5, N * H, cz + dz - 0.5, 1, 12, 1); k.B('banner', cx, N * H + 7, cz + dz, 0.6, 4, 7); }
+	for (const dz of [-24, 0, 24]) { k.B('stone', cx - 20, 14, cz + dz - 4, 4, 9, 8); k.B('slate', cx - 22, 22, cz + dz - 5, 6, 3, 10); k.B('soot', cx - 20.6, 16, cz + dz - 2, 1, 5, 4); }   // dormer loops, west
+});
+// the fallen gallery (zero = the yard floor, the hall's south foot at the middle tile x 11, z 12; seven tiles wide): the timber gallery
+// that ran along the hall's open south side, fallen in two lengths: snapped posts still standing, decks leaning from the hall floor
+// (7 levels up) down into the yard, broken rails, planks and a rope; the middle three tiles left clear over the gate passage
+PIECES.c_tg_fall = piece(k => {
+	const T = 56, top = 30, run = 40, tilt = Math.atan2(top, run) * 180 / Math.PI, L = Math.hypot(top, run);
+	for (const [x0, w] of [[-56, 36], [22, 34]]) {
+		k.C('plank', x0 + w / 2, top / 2 - 1.5, -6 + run / 2, w, 3, L, [tilt, 0, 0]);   // the deck, fallen on a snapped post, its foot in the yard
+		for (let x = x0 + 3; x < x0 + w; x += 11) k.C('bark', x, top / 2 - 4, -6 + run / 2, 3, 3, L - 2, [tilt, 0, 0]);
+		k.B('char', x0 + w / 2 - 2, 0, -6, 4, top, 4);                                    // the post it rests on
+		for (let x = x0 + 2; x < x0 + w - 4; x += 12) k.B('char', x, 0, -9, 3, 12 + ((x * 7) & 15), 3);   // snapped posts by the wall
+		k.C('bark', x0 + w / 2, 1.5, run + 2, w * 0.8, 3, 3, [0, 18, 0]);              // a rail thrown down, planks
+		k.B('plank', x0 + 4, 0, run - 6, 10, 1.5, 5); k.B('plank', x0 + w - 14, 0, run + 4, 12, 1.5, 4); k.B('plank', x0 + 9, 0, 6, 8, 1.5, 9);
+	}
+	k.B('bark', -60, T - 1, -9, 120, 3, 3);                                         // the hall's edge beam, the stubs of the joists
+	for (let x = -56; x < 56; x += 10) k.B('char', x, T - 3, -7, 3, 3, 4 + ((x * 5) & 3));
+	for (const x of [-44, 30]) for (let y = 34; y < T; y += 3) k.B('iron', x, y, -7.5, 1, 2, 1);   // a chain still hanging from the beam
+});
+// the chain across the north lane (zero = the lane floor, middle of three tiles): two iron-shod posts, a sagging chain between them,
+// the toll board nailed to a third post, a lantern
+PIECES.c_tg_chain = piece(k => {
+	for (const x of [-22, 20]) { k.B('bark', x, 0, -1, 3, 18, 3); k.B('iron', x - 0.5, 15, -1.5, 4, 2, 4); }
+	for (let i = 0; i <= 10; i++) { const t = i / 10, x = -20 + 40 * t, y = 15 - 7 * Math.sin(Math.PI * t); k.B('iron', x, y, -0.5, 3.5, 1.5, 1.5); }
+	k.B('bark', 26, 0, -1, 2.5, 22, 2.5); k.B('plank', 21, 13, -2.5, 13, 9, 1.5); for (const y of [15, 18]) k.B('soot', 23, y, -3.2, 9, 1, 0.8);
+	k.B('iron', -24, 18, -1, 1, 4, 1); k.B('flame', -25, 13, -1.5, 3, 3, 3); k.B('iron', -26, 12, -2, 5, 1, 4);
+});
+
+// ---------------------------------------------------------------- the tourney ground (fields_2, The Tilted Meadow)
+// timber scaffold faces of 1..7 levels (zero = the foot; the north face of a tile): a plank riser for one level, posts, rails and
+// cross braces over a plank skin for more; the grandstand's and the side stands' bare sides
+for (let n = 1; n <= 7; n++) PIECES['c_tn_brace' + n] = piece(k => {
+	const h = n * 8;
+	k.B('plank', -8, 0, -8.6, 16, h, 1);
+	if (n === 1) { k.B('bark', -8, h - 1.5, -9.4, 16, 1.5, 1); return; }
+	for (const x of [-8, 6]) k.B('bark', x, 0, -10, 2, h, 2);
+	for (let y = 0; y + 8 <= h; y += 16) {
+		k.B('bark', -8, y + 7, -9.8, 16, 1.5, 1.4);
+		const L = Math.hypot(12, Math.min(16, h - y)), a = Math.atan2(Math.min(16, h - y), 12) * 180 / Math.PI;
+		k.C('bark', 0, y + Math.min(16, h - y) / 2 - 0.75, -9.5, L, 1.5, 1, [0, 0, a]);
+		k.C('bark', 0, y + Math.min(16, h - y) / 2 - 0.75, -9.7, L, 1.5, 1, [0, 0, -a]);
+	}
+});
+// the cloth hung from a gallery's edge (zero = the deck; the north face of a tile): a balustrade of posts and a rail on the deck,
+// striped cloth hanging below it, a painted shield in the middle
+PIECES.c_tn_valance = piece(k => {
+	for (const x of [-8, 6]) k.B('bark', x, 0, -8.5, 2, 9, 2); k.B('bark', -8, 8, -9, 16, 2, 2.5);
+	for (let i = 0; i < 4; i++) k.B(i % 2 ? 'canvas' : 'banner', -8 + i * 4, -18 + (i % 2) * 2, -9.6, 4, 18 - (i % 2) * 2, 1);
+	k.B('bark', -8, -1.5, -10, 16, 1.5, 1.5);
+	k.B('iron', -4, -13, -10.6, 8, 9, 1); k.B('banner', -3, -12, -11, 6, 7, 0.6); k.B('canvas', -0.75, -12, -11.3, 1.5, 7, 0.5);
+	k.B('iron', -3, -6, -10.6, 6, 2, 1);
+});
+// the gallery roof over a tile's depth of two (zero = the roof's foot at the front post top; tile z 1, reaching back over z 0):
+// a plank lean-to rising to the back screen, a scalloped striped valance along its front, a post down to the deck
+PIECES.c_tn_roof = piece(k => {
+	const tilt = Math.atan2(6, 32) * 180 / Math.PI;
+	k.C('plank', 0, 2, -8, 17, 2, 33, [-tilt, 0, 0]);
+	for (let i = 0; i < 4; i++) k.B(i % 2 ? 'canvas' : 'banner', -8 + i * 4, -6 + (i % 2) * 2, 7.4, 4, 6 - (i % 2) * 2, 1);
+	k.B('bark', -1, -32, 6, 2.5, 32, 2.5);
+	k.B('bark', -8.5, -1, 6.5, 17, 2, 2);
+});
+// the royal box's canopy (zero = the top of its posts at tile x 11, z 3; over x 8..14, z 0..5): a striped pavilion roof in courses
+// rising to a ridge, a scalloped valance round its eaves, a gable over the front with the lord's arms, a spire and pennants
+PIECES.c_tn_box = piece(k => {
+	const cz = -8, HW = 58, HD = 50, N = 9, H = 4;
+	for (let i = 0; i < N; i++) {
+		const hw = HW - i * 4.5, hd = HD - i * 5.2;
+		for (let x = -hw, j = 0; x < hw; x += 8, j++) k.B(j % 2 ? 'canvas' : 'banner', x, i * H, cz - hd, Math.min(8, hw - x), H, hd * 2);
+	}
+	for (let x = -HW, j = 0; x < HW; x += 8, j++) {                                    // the valance, front and back
+		for (const z of [cz - HD - 1, cz + HD]) k.B(j % 2 ? 'banner' : 'canvas', x, -7 + (j % 2) * 2, z, 8, 7 - (j % 2) * 2, 1);
+	}
+	for (let z = cz - HD, j = 0; z < cz + HD; z += 8, j++) for (const x of [-HW - 1, HW]) k.B(j % 2 ? 'banner' : 'canvas', x, -7 + (j % 2) * 2, z, 1, 7 - (j % 2) * 2, 8);
+	k.B('bark', -HW, -1.5, cz - HD, HW * 2, 1.5, HD * 2);
+	for (let i = 0; i < 6; i++) k.B('plank', -20 + i * 3.5, i * 4, cz + HD - 2, 40 - i * 7, 4, 3);    // the front gable
+	k.B('iron', -7, 6, cz + HD + 1, 14, 14, 1.2); k.B('banner', -6, 7, cz + HD + 1.6, 12, 12, 0.6); k.B('flame', -1, 9, cz + HD + 2, 2, 8, 0.6);
+	k.B('bark', -1.5, N * H, cz - 1.5, 3, 22, 3); k.B('iron', -1, N * H + 22, cz - 1, 2, 4, 2);                       // the spire
+	k.B('banner', 1.5, N * H + 12, cz - 0.5, 14, 8, 1); k.B('banner', 15, N * H + 14, cz - 0.5, 6, 4, 1);
+	for (const [x, z] of [[-HW, cz - HD], [HW, cz - HD], [-HW, cz + HD], [HW, cz + HD]]) { k.B('bark', x - 1, 0, z - 1, 2, 18, 2); k.B('banner', x, 10, z - 0.5, 7, 6, 1); }
+});
+PIECES.c_tn_box_torn = piece(k => {
+	const burnt = x => x > -6;   // the east half burnt away to its frame
+	const cz = -8, HW = 58, HD = 50, N = 9, H = 4;
+	for (let i = 0; i < N; i++) {
+		const hw = HW - i * 4.5, hd = HD - i * 5.2;
+		for (let x = -hw, j = 0; x < hw; x += 8, j++) {
+			if (!burnt(x) || (i === 0 && j % 3 === 0)) k.B(j % 2 ? 'canvas' : 'banner', x, i * H, cz - hd, Math.min(8, hw - x), H, hd * 2);
+		}
+	}
+	for (let x = -HW, j = 0; x < HW; x += 8, j++) {                                    // the valance, front and back
+		for (const z of [cz - HD - 1, cz + HD]) if (!burnt(x) || j % 3 === 1) k.B(j % 2 ? 'banner' : 'canvas', x, -7 + (j % 2) * 2, z, 8, 7 - (j % 2) * 2, 1);
+	}
+	for (let z = cz - HD, j = 0; z < cz + HD; z += 8, j++) for (const x of [-HW - 1, HW]) k.B(j % 2 ? 'banner' : 'canvas', x, -7 + (j % 2) * 2, z, 1, 7 - (j % 2) * 2, 8);
+	k.B('bark', -HW, -1.5, cz - HD, HW * 2, 1.5, HD * 2);
+	for (let i = 0; i < 6; i++) k.B('plank', -20 + i * 3.5, i * 4, cz + HD - 2, 40 - i * 7, 4, 3);    // the front gable
+	k.B('iron', -7, 6, cz + HD + 1, 14, 14, 1.2); k.B('banner', -6, 7, cz + HD + 1.6, 12, 12, 0.6); k.B('flame', -1, 9, cz + HD + 2, 2, 8, 0.6);
+	k.B('bark', -1.5, N * H, cz - 1.5, 3, 22, 3); k.B('iron', -1, N * H + 22, cz - 1, 2, 4, 2);                       // the spire
+	k.B('banner', 1.5, N * H + 14, cz - 0.5, 8, 6, 1);
+	for (const [x, z] of [[-HW, cz - HD], [HW, cz - HD], [-HW, cz + HD], [HW, cz + HD]]) { k.B('bark', x - 1, 0, z - 1, 2, 18, 2); k.B('banner', x, 10, z - 0.5, 7, 6, 1); }
+	const ang = Math.atan2(N * H, HD) * 180 / Math.PI, L = Math.hypot(N * H, HD);    // charred rafters, eave to ridge, some snapped
+	for (let x = -4, j = 0; x < HW; x += 10, j++) for (const sgn of [-1, 1]) {
+		const l = L * (j % 3 === 1 ? 0.55 : 1);
+		k.C('char', x, N * H / 2 * (l / L) - 1.25, cz + sgn * (HD - HD / 2 * (l / L)), 2.5, 2.5, l, [sgn * ang, 0, 0]);
+	}
+	k.C('char', HW / 2 - 4, N * H - 2, cz, HW, 2.5, 2.5, [0, 0, -6]);                      // the ridge beam, sagging
+});
+// a row of seats on a stand (zero = the row's top; one tile, facing south): plank boards on the top, a bench board along the front,
+// its legs
+PIECES.c_tn_seat = piece(k => {
+	for (let x = -8; x < 8; x += 4) k.B('plank', x + 0.2, -0.6, -8, 3.6, 0.8, 16);
+	k.B('plank', -8, 3, 2, 16, 1.5, 5); k.B('bark', -8, 2, 6.5, 16, 1, 1);
+	for (const x of [-7, 5]) k.B('bark', x, 0, 3, 2, 3, 2);
+});
+// the ruin (the tournament ended in fire): burnt seats, the torn valance, the torn canopy, a fallen pavilion
+PIECES.c_tn_seat_burnt = piece(k => {
+	for (let x = -8, i = 0; x < 8; x += 4, i++) if (i !== 2) k.B(i % 2 ? 'char' : 'soot', x + 0.2, -0.6, -8 + (i * 5) % 6, 3.6, 0.8, 16 - (i * 5) % 6);
+	k.B('char', -8, 2.4, 2, 9, 1.5, 5); k.C('char', 4, 1, 4, 8, 1.5, 4, [0, 0, -20]);
+	k.B('char', -7, 0, 3, 2, 2.5, 2); k.B('soot', -5, -0.4, -4, 6, 0.6, 5);
+});
+PIECES.c_tn_valance_torn = piece(k => {
+	k.B('bark', -8, 0, -8.5, 2, 9, 2); k.B('bark', -8, 8, -9, 9, 2, 2.5); k.C('bark', 4, 6, -9, 8, 2, 2, [0, 0, -25]);
+	[[0, 'banner', 14], [1, 'canvas', 6], [2, 'banner', 9], [3, 'canvas', 3]].forEach(([i, m, l]) => k.B(m, -8 + i * 4, -l, -9.6, 4, l, 1));
+	k.B('soot', -8, -3, -9.8, 16, 1.5, 0.6);
+});
+// a fallen pavilion (zero = the ground, middle of 3 x 3 tiles): the pole snapped, the striped cloth collapsed in a heap over the
+// stumps of its walls, a guy rope trailing, the pennant in the dirt
+PIECES.c_tn_pavilion_down = piece(k => {
+	for (let i = 0; i < 10; i++) { const a = i * 0.63, r = 6 + (i * 7) % 12; k.C(i % 2 ? 'canvas' : 'banner', Math.cos(a) * r, 0, Math.sin(a) * r, 14, 3 + (i % 3) * 2, 10, [0, i * 37, (i % 2 ? 8 : -6)]); }
+	k.C('banner', 0, 4, 0, 18, 6, 16, [0, 20, 0]); k.C('canvas', -2, 9, 1, 10, 4, 9, [0, 50, 0]);
+	k.B('bark', -1, 0, -1, 2, 14, 2); k.C('bark', 10, 3, 8, 2, 2, 26, [0, 40, -10]);
+	for (const [x, z] of [[-18, -6], [16, -10], [-8, 18]]) k.B('canvas', x, 0, z, 5, 5 + ((x * 3) & 3), 2);
+	k.B('banner', 18, 0.2, 14, 10, 0.6, 4);
+});
+// the tilt (zero = the yard; one tile along x): the barrier the knights ride either side of, posts and two rails boarded in red and
+// white, a cap rail
+PIECES.c_tn_tilt = piece(k => {
+	k.B('bark', -1.5, 0, -1.5, 3, 12, 3);
+	for (let i = 0; i < 4; i++) k.B(i % 2 ? 'canvas' : 'banner', -8 + i * 4, 1, -1, 4, 8, 2);
+	k.B('plank', -8, 9, -2, 16, 2, 4); k.B('bark', -8, 4, -1.4, 16, 1.2, 2.8);
+});
+// a tournament pavilion (zero = the ground, middle of 3 x 3 tiles): a round striped tent, its walls, a cone roof, a scalloped valance,
+// the door flaps tied back, the centre pole and a long pennant
+PIECES.c_tn_pavilion = piece(k => {
+	const R = 21, seg = 16;
+	for (let i = 0; i < seg; i++) {
+		const a = i / seg * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+		if (!(i >= 3 && i <= 5)) k.C(i % 2 ? 'canvas' : 'banner', x, 0, z, 9, 18, 2, [0, -a * 180 / Math.PI + 90, 0]);
+		k.C(i % 2 ? 'banner' : 'canvas', x * 1.08, 13, z * 1.08, 9, 6, 1.5, [0, -a * 180 / Math.PI + 90, 0]);   // the valance
+	}
+	for (let i = 0; i < 14; i++) {                                                 // the cone: thin courses, each an octagon
+		const r = R + 2 - i * 1.6, mat = Math.floor(i / 2) % 2 ? 'canvas' : 'banner';
+		if (r < 1) break;
+		for (const rot of [0, 22.5, 45, 67.5]) k.C(mat, 0, 18 + i * 2.2, 0, r * 2 * 0.92, 2.2, r * 2 * 0.38, [0, rot, 0]);
+		for (const rot of [0, 22.5, 45, 67.5]) k.C(mat, 0, 18 + i * 2.2, 0, r * 2 * 0.38, 2.2, r * 2 * 0.92, [0, rot, 0]);
+	}
+	k.B('bark', -1, 0, -1, 2, 56, 2); k.B('banner', 1, 44, -0.5, 16, 5, 1); k.B('banner', 17, 45, -0.5, 6, 3, 1);
+	for (const x of [-6, 6]) k.B('canvas', x - 1, 0, 19, 3, 16, 2);
+});
+
+// ---------------------------------------------------------------- the siege belfry (fields_5)
+// the belfry's side, 1..7 levels (zero = the run's foot; the north face of a tile): a plank skin under raw hides nailed on in
+// overlapping rows against fire arrows, battens across, the posts of its frame at the edges
+for (let n = 1; n <= 7; n++) PIECES['c_sb_hide' + n] = piece(k => {
+	const h = n * 8;
+	k.B('plank', -8, 0, -8.6, 16, h, 1);
+	for (let y = 0, i = 0; y < h; y += 7, i++) k.B(i % 4 === 2 ? 'soot' : 'burlap', -8 + (i % 2) * 3, y, -9.6, 13 - (i % 2), Math.min(8, h - y), 1);
+	for (const x of [-8, 6]) k.B('bark', x, 0, -10.2, 2, h, 2);
+	for (let y = 6; y < h; y += 16) k.B('bark', -8, y, -10.4, 16, 1.5, 1.2);
+	for (let y = 3; y < h; y += 8) k.B('iron', -1, y, -10.4, 1, 1, 0.8);
+});
+// the belfry's roof (zero = level ROOF + 1 over tile 11, 9; over x 9..13, z 7..11): a steep hide roof on rafters, a ridge, the
+// open front gable toward the wall with a hoarding of planks, a banner pole
+PIECES.c_sb_roof = piece(k => {
+	pitched(k, 'soot', 0, -6, 0, 84, 84, 34, true, 'plank');
+	for (let x = -36; x <= 36; x += 18) for (const sg of [-1, 1]) k.C('burlap', x, 6, sg * 22, 10, 3, 26, [sg * -38, 0, 0]);   // hides laid over it
+	for (let x = -40; x <= 40; x += 16) k.B('bark', x - 1, -8, -42, 2, 4, 84);
+	k.B('bark', -42, -8, -42, 84, 3, 3); k.B('bark', -42, -8, 40, 84, 3, 3);
+	k.B('bark', -1, 28, -6, 2, 30, 2); k.B('banner', 1, 44, -5.5, 16, 10, 1); k.B('banner', 17, 46, -5.5, 6, 5, 1);
+});
+// the drawbridge (zero = the wall walk; tile 11, 6, three tiles wide): planks on two beams, a rail of cleats, the chains running
+// back up to the belfry's frame
+PIECES.c_sb_bridge = piece(k => {
+	for (let x = -24; x < 24; x += 4) k.B('plank', x + 0.2, -1.5, -8, 3.6, 1.5, 16);
+	for (const x of [-22, 18]) k.B('bark', x, -4, -8, 4, 3, 16);
+	for (let z = -6; z < 8; z += 4) k.B('bark', -24, 0, z, 48, 0.8, 1);
+	for (const x of [-22, 21]) k.C('iron', x, 0, 6, 1.2, 1.2, 34, [-52, 0, 0]);
+});
+// a belfry wheel (zero = the moat's floor, against the tile's west edge): a great solid wheel of planks with an iron tyre and a hub,
+// half sunk in the water
+PIECES.c_sb_wheel = piece(k => {
+	const R = 18, Y = 12;
+	for (let i = 0; i < 6; i++) k.C(i % 2 ? 'plank' : 'bark', -3, Y - R, 0, 4, R * 2, 11, [i * 30, 0, 0]);
+	for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.C('iron', -4.5, Y + Math.sin(a) * R - 1.25, Math.cos(a) * R, 2.5, 2.5, 8, [-i * 22.5, 0, 0]); }
+	k.C('iron', 0, Y - 3, 0, 6, 6, 6); k.C('bark', -6, Y - 2, 0, 8, 4, 4);
+});
+// the trebuchet (zero = the ground at tile 18, 14; over x 16..20, z 13..16): a sledge of beams, two A-frames, the axle, the long arm
+// cocked down at the back with its sling laid in the trough, the counterweight box of stones up high, a winch
+PIECES.c_sb_trebuchet = piece(k => {
+	const zc = 8, AX = 62;
+	for (const x of [-30, 26]) k.B('bark', x, 0, zc - 30, 4, 5, 60);
+	for (const z of [zc - 30, zc - 2, zc + 26]) k.B('bark', -30, 5, z, 60, 4, 4);
+	for (const x of [-16, 12]) {
+		k.C('bark', x + 2, 0, zc - 12, 4, AX + 8, 4, [-17, 0, 0]); k.C('bark', x + 2, 0, zc + 12, 4, AX + 8, 4, [17, 0, 0]);
+		k.B('bark', x, 26, zc - 14, 4, 3, 28);
+	}
+	k.C('iron', 0, AX - 2, zc, 34, 4, 4);
+	const ang = Math.atan2(52, 44) * 180 / Math.PI;                                           // the arm through the axle: long end down south
+	k.C('bark', 0, 49 - 3.5, zc + 11, 7, 7, 102, [ang, 0, 0]); k.C('iron', 0, 49 - 4, zc + 11, 8, 1, 30, [ang, 0, 0]);
+	for (const x of [-5, 4]) k.B('bark', x, 74, zc - 23, 2, 16, 2);                             // the counterweight box hung from its short end
+	k.C('plank', 0, 56, zc - 22, 24, 20, 22); k.C('stone', 0, 76, zc - 22, 18, 4, 16); k.C('iron', 0, 66, zc - 22, 26, 2, 24);
+	k.B('plank', -6, 5, zc + 26, 12, 3, 22); k.C('burlap', 0, 8, zc + 34, 8, 4, 10);            // the trough and the sling
+	k.C('stone', 0, 8, zc + 44, 9, 8, 9);
+	k.C('bark', -26, 10, zc + 20, 4, 14, 4); k.C('bark', 22, 10, zc + 20, 4, 14, 4); k.C('bark', -2, 20, zc + 20, 52, 4, 4);
+});
+// a mantlet (zero = the ground, one tile, facing north): a wheeled screen of planks the archers sheltered behind, a prop at the back,
+// arrows stuck in it
+PIECES.c_sb_mantlet = piece(k => {
+	k.C('plank', 0, 2, -2, 15, 18, 2.5, [-10, 0, 0]); for (const x of [-6, 0, 6]) k.C('bark', x, 2, -3.5, 2, 18, 1, [-10, 0, 0]);
+	k.C('bark', 0, 0, 4, 2, 16, 2, [28, 0, 0]);
+	for (const x of [-7, 7]) k.C('plank', x, 0, -1, 2, 6, 6);
+	for (const [x, y] of [[-3, 12], [4, 9], [1, 15]]) k.C('bark', x, y, -5, 0.8, 0.8, 7, [-20, 0, 0]);
+});
+// fascines in the moat (zero = the water, one tile): bundles of brushwood thrown in to fill it, half sunk, tied with withies
+PIECES.c_sb_fascine = piece(k => {
+	for (const [x, z, r] of [[-3, -3, 20], [3, 2, -35], [-2, 5, 70], [4, -5, 5]]) {
+		k.C('bark', x, -2, z, 16, 4, 4, [0, r, 0]);
+		k.C('hay', x, -1, z, 15, 3, 3, [0, r, 0]);
+	}
+});
+
+// >>> hay keep floors (generated by tools/scenes/field_rooms.py hk_js; do not edit)
+PIECES.c_up1_hk_loft = piece(k => {
+	k.B('plank', -72, -2, -72, 16, 2, 16);
+	k.B('bark', -72, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -56, 16, 2, 16);
+	k.B('bark', -72, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -40, 16, 2, 16);
+	k.B('bark', -72, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -24, 16, 2, 16);
+	k.B('bark', -72, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -8, 16, 2, 16);
+	k.B('bark', -72, -1.6, 0, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, 8, 16, 2, 16);
+	k.B('bark', -72, -1.6, 16, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, 24, 16, 2, 16);
+	k.B('bark', -72, -1.6, 32, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, 40, 16, 2, 16);
+	k.B('bark', -72, -1.6, 48, 16, 1.8, 1.5);
+	k.B('char', -67, -4, 54, 2.5, 4, 4);
+	k.B('char', -63, -4, 54, 2.5, 4, 12);
+	k.B('char', -59, -4, 54, 2.5, 4, 6);
+	k.B('soot', -72, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', -56, -2, -72, 16, 2, 16);
+	k.B('bark', -56, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -56, 16, 2, 16);
+	k.B('bark', -56, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -40, 16, 2, 16);
+	k.B('bark', -56, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -24, 16, 2, 16);
+	k.B('bark', -56, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -8, 16, 2, 16);
+	k.B('bark', -56, -1.6, -8, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, 8, 16, 2, 16);
+	k.B('bark', -56, -1.6, 8, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, 24, 16, 2, 16);
+	k.B('bark', -56, -1.6, 24, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, 40, 16, 2, 16);
+	k.B('bark', -56, -1.6, 40, 16, 1.8, 1.5);
+	k.B('char', -55, -4, 54, 2.5, 4, 9);
+	k.B('char', -47, -4, 54, 2.5, 4, 12);
+	k.B('char', -43, -4, 54, 2.5, 4, 6);
+	k.B('soot', -56, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', -40, -2, -72, 16, 2, 16);
+	k.B('bark', -40, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -56, 16, 2, 16);
+	k.B('bark', -40, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -40, 16, 2, 16);
+	k.B('bark', -40, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -24, 16, 2, 16);
+	k.B('bark', -40, -1.6, -16, 16, 1.8, 1.5);
+	k.B('char', -39, -4, -10, 2.5, 4, 9);
+	k.B('char', -35, -4, -10, 2.5, 4, 4);
+	k.B('char', -27, -4, -10, 2.5, 4, 6);
+	k.B('soot', -40, -1.2, -12, 16, 1.4, 3);
+	k.B('plank', -24, -2, -72, 16, 2, 16);
+	k.B('bark', -24, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -56, 16, 2, 16);
+	k.B('bark', -24, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -40, 16, 2, 16);
+	k.B('bark', -24, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -24, 16, 2, 16);
+	k.B('bark', -24, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -8, 16, 2, 16);
+	k.B('bark', -24, -1.6, -8, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, 8, 16, 2, 16);
+	k.B('bark', -24, -1.6, 8, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, 24, 16, 2, 16);
+	k.B('bark', -24, -1.6, 24, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, 40, 16, 2, 16);
+	k.B('bark', -24, -1.6, 40, 16, 1.8, 1.5);
+	k.B('char', -23, -4, 54, 2.5, 4, 9);
+	k.B('char', -19, -4, 54, 2.5, 4, 4);
+	k.B('char', -15, -4, 54, 2.5, 4, 12);
+	k.B('soot', -24, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', -8, -2, -72, 16, 2, 16);
+	k.B('bark', -8, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -56, 16, 2, 16);
+	k.B('bark', -8, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -40, 16, 2, 16);
+	k.B('bark', -8, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -24, 16, 2, 16);
+	k.B('bark', -8, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -8, 16, 2, 16);
+	k.B('bark', -8, -1.6, 0, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, 8, 16, 2, 16);
+	k.B('bark', -8, -1.6, 16, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, 24, 16, 2, 16);
+	k.B('bark', -8, -1.6, 32, 16, 1.8, 1.5);
+	k.B('char', -3, -4, 38, 2.5, 4, 4);
+	k.B('char', 1, -4, 38, 2.5, 4, 12);
+	k.B('char', 5, -4, 38, 2.5, 4, 6);
+	k.B('soot', -8, -1.2, 36, 16, 1.4, 3);
+	k.B('plank', 8, -2, -72, 16, 2, 16);
+	k.B('bark', 8, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -56, 16, 2, 16);
+	k.B('bark', 8, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -40, 16, 2, 16);
+	k.B('bark', 8, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -24, 16, 2, 16);
+	k.B('bark', 8, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -8, 16, 2, 16);
+	k.B('bark', 8, -1.6, -8, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, 8, 16, 2, 16);
+	k.B('bark', 8, -1.6, 8, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, 24, 16, 2, 16);
+	k.B('bark', 8, -1.6, 24, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, 40, 16, 2, 16);
+	k.B('bark', 8, -1.6, 40, 16, 1.8, 1.5);
+	k.B('char', 9, -4, 54, 2.5, 4, 9);
+	k.B('char', 17, -4, 54, 2.5, 4, 12);
+	k.B('char', 21, -4, 54, 2.5, 4, 6);
+	k.B('soot', 8, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', 24, -2, -72, 16, 2, 16);
+	k.B('bark', 24, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, -56, 16, 2, 16);
+	k.B('bark', 24, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, -40, 16, 2, 16);
+	k.B('bark', 24, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, -24, 16, 2, 16);
+	k.B('bark', 24, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, -8, 16, 2, 16);
+	k.B('bark', 24, -1.6, 0, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, 8, 16, 2, 16);
+	k.B('bark', 24, -1.6, 16, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, 24, 16, 2, 16);
+	k.B('bark', 24, -1.6, 32, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, 40, 16, 2, 16);
+	k.B('bark', 24, -1.6, 48, 16, 1.8, 1.5);
+	k.B('char', 25, -4, 54, 2.5, 4, 9);
+	k.B('char', 29, -4, 54, 2.5, 4, 4);
+	k.B('char', 37, -4, 54, 2.5, 4, 6);
+	k.B('soot', 24, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', 40, -2, -72, 16, 2, 16);
+	k.B('bark', 40, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -56, 16, 2, 16);
+	k.B('bark', 40, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -40, 16, 2, 16);
+	k.B('bark', 40, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -24, 16, 2, 16);
+	k.B('bark', 40, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -8, 16, 2, 16);
+	k.B('bark', 40, -1.6, -8, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, 8, 16, 2, 16);
+	k.B('bark', 40, -1.6, 8, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, 24, 16, 2, 16);
+	k.B('bark', 40, -1.6, 24, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, 40, 16, 2, 16);
+	k.B('bark', 40, -1.6, 40, 16, 1.8, 1.5);
+	k.B('char', 41, -4, 54, 2.5, 4, 9);
+	k.B('char', 45, -4, 54, 2.5, 4, 4);
+	k.B('char', 49, -4, 54, 2.5, 4, 12);
+	k.B('soot', 40, -1.2, 52, 16, 1.4, 3);
+	k.B('plank', 56, -2, -72, 16, 2, 16);
+	k.B('bark', 56, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -56, 16, 2, 16);
+	k.B('bark', 56, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -40, 16, 2, 16);
+	k.B('bark', 56, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -24, 16, 2, 16);
+	k.B('bark', 56, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -8, 16, 2, 16);
+	k.B('bark', 56, -1.6, 0, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, 8, 16, 2, 16);
+	k.B('bark', 56, -1.6, 16, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, 24, 16, 2, 16);
+	k.B('bark', 56, -1.6, 32, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, 40, 16, 2, 16);
+	k.B('bark', 56, -1.6, 48, 16, 1.8, 1.5);
+	k.B('char', 61, -4, 54, 2.5, 4, 4);
+	k.B('char', 65, -4, 54, 2.5, 4, 12);
+	k.B('char', 69, -4, 54, 2.5, 4, 6);
+	k.B('soot', 56, -1.2, 52, 16, 1.4, 3);
+	k.B('hay', -70, 0, -54, 13, 9, 13); k.B('hay', -69, 9, -53, 10, 5, 10); k.B('hay', -67, 14, -51, 6, 4, 6); k.B('bark', -64, 18, -48, 1, 3, 1);
+	k.B('hay', 57, 0, -70, 13, 9, 13); k.B('hay', 59, 9, -69, 10, 5, 10); k.B('hay', 61, 14, -67, 6, 4, 6); k.B('bark', 63, 18, -64, 1, 3, 1);
+	k.B('hay', -6, 0, -38, 13, 9, 13); k.B('hay', -5, 9, -37, 10, 5, 10); k.B('hay', -3, 14, -35, 6, 4, 6); k.B('bark', 0, 18, -32, 1, 3, 1);
+	k.B('hay', -54, 0, 9, 13, 9, 13); k.B('hay', -53, 9, 11, 10, 5, 10); k.B('hay', -51, 14, 13, 6, 4, 6); k.B('bark', -48, 18, 15, 1, 3, 1);
+	k.B('iron', 61, 0, 13, 6, 7, 6); k.C('flame', 64, 7, 16, 4, 4, 4); k.C('soot', 64, 0, 16, 10, 0.6, 10);
+	k.B('iron', -67, 0, -19, 6, 7, 6); k.C('flame', -64, 7, -16, 4, 4, 4); k.C('soot', -64, 0, -16, 10, 0.6, 10);
+	k.B('plank', 24, -2, -40, 16, 42, 16); k.B('bark', 24, 39, -26, 16, 1.5, 2);
+	k.B('plank', 24, -2, -24, 16, 34, 16); k.B('bark', 24, 31, -10, 16, 1.5, 2);
+	k.B('plank', 24, -2, -8, 16, 26, 16); k.B('bark', 24, 23, 6, 16, 1.5, 2);
+	k.B('plank', 24, -2, 8, 16, 18, 16); k.B('bark', 24, 15, 22, 16, 1.5, 2);
+	k.B('plank', 24, -2, 24, 16, 10, 16); k.B('bark', 24, 7, 38, 16, 1.5, 2);
+});
+PIECES.c_up2_hk_upper = piece(k => {
+	k.B('plank', -72, -2, -72, 16, 2, 16);
+	k.B('bark', -72, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -56, 16, 2, 16);
+	k.B('bark', -72, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -40, 16, 2, 16);
+	k.B('bark', -72, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -72, -2, -24, 16, 2, 16);
+	k.B('bark', -72, -1.6, -16, 16, 1.8, 1.5);
+	k.B('char', -67, -4, -10, 2.5, 4, 4);
+	k.B('char', -63, -4, -10, 2.5, 4, 12);
+	k.B('char', -59, -4, -10, 2.5, 4, 6);
+	k.B('soot', -72, -1.2, -12, 16, 1.4, 3);
+	k.B('plank', -56, -2, -72, 16, 2, 16);
+	k.B('bark', -56, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -56, 16, 2, 16);
+	k.B('bark', -56, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -40, 16, 2, 16);
+	k.B('bark', -56, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -24, 16, 2, 16);
+	k.B('bark', -56, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', -56, -2, -8, 16, 2, 16);
+	k.B('bark', -56, -1.6, -8, 16, 1.8, 1.5);
+	k.B('char', -55, -4, 6, 2.5, 4, 9);
+	k.B('char', -47, -4, 6, 2.5, 4, 12);
+	k.B('char', -43, -4, 6, 2.5, 4, 6);
+	k.B('soot', -56, -1.2, 4, 16, 1.4, 3);
+	k.B('plank', -40, -2, -72, 16, 2, 16);
+	k.B('bark', -40, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -56, 16, 2, 16);
+	k.B('bark', -40, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -40, 16, 2, 16);
+	k.B('bark', -40, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -40, -2, -24, 16, 2, 16);
+	k.B('bark', -40, -1.6, -16, 16, 1.8, 1.5);
+	k.B('char', -39, -4, -10, 2.5, 4, 9);
+	k.B('char', -35, -4, -10, 2.5, 4, 4);
+	k.B('char', -27, -4, -10, 2.5, 4, 6);
+	k.B('soot', -40, -1.2, -12, 16, 1.4, 3);
+	k.B('plank', -24, -2, -72, 16, 2, 16);
+	k.B('bark', -24, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -56, 16, 2, 16);
+	k.B('bark', -24, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -40, 16, 2, 16);
+	k.B('bark', -24, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -24, 16, 2, 16);
+	k.B('bark', -24, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', -24, -2, -8, 16, 2, 16);
+	k.B('bark', -24, -1.6, -8, 16, 1.8, 1.5);
+	k.B('char', -23, -4, 6, 2.5, 4, 9);
+	k.B('char', -19, -4, 6, 2.5, 4, 4);
+	k.B('char', -15, -4, 6, 2.5, 4, 12);
+	k.B('soot', -24, -1.2, 4, 16, 1.4, 3);
+	k.B('plank', -8, -2, -72, 16, 2, 16);
+	k.B('bark', -8, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -56, 16, 2, 16);
+	k.B('bark', -8, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -40, 16, 2, 16);
+	k.B('bark', -8, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -24, 16, 2, 16);
+	k.B('bark', -8, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', -8, -2, -8, 16, 2, 16);
+	k.B('bark', -8, -1.6, 0, 16, 1.8, 1.5);
+	k.B('char', -3, -4, 6, 2.5, 4, 4);
+	k.B('char', 1, -4, 6, 2.5, 4, 12);
+	k.B('char', 5, -4, 6, 2.5, 4, 6);
+	k.B('soot', -8, -1.2, 4, 16, 1.4, 3);
+	k.B('plank', 8, -2, -72, 16, 2, 16);
+	k.B('bark', 8, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -56, 16, 2, 16);
+	k.B('bark', 8, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -40, 16, 2, 16);
+	k.B('bark', 8, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -24, 16, 2, 16);
+	k.B('bark', 8, -1.6, -24, 16, 1.8, 1.5);
+	k.B('plank', 8, -2, -8, 16, 2, 16);
+	k.B('bark', 8, -1.6, -8, 16, 1.8, 1.5);
+	k.B('char', 9, -4, 6, 2.5, 4, 9);
+	k.B('char', 17, -4, 6, 2.5, 4, 12);
+	k.B('char', 21, -4, 6, 2.5, 4, 6);
+	k.B('soot', 8, -1.2, 4, 16, 1.4, 3);
+	k.B('plank', 24, -2, -72, 16, 2, 16);
+	k.B('bark', 24, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', 24, -2, -56, 16, 2, 16);
+	k.B('bark', 24, -1.6, -48, 16, 1.8, 1.5);
+	k.B('char', 25, -4, -42, 2.5, 4, 9);
+	k.B('char', 29, -4, -42, 2.5, 4, 4);
+	k.B('char', 37, -4, -42, 2.5, 4, 6);
+	k.B('soot', 24, -1.2, -44, 16, 1.4, 3);
+	k.B('plank', 40, -2, -72, 16, 2, 16);
+	k.B('bark', 40, -1.6, -72, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -56, 16, 2, 16);
+	k.B('bark', 40, -1.6, -56, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -40, 16, 2, 16);
+	k.B('bark', 40, -1.6, -40, 16, 1.8, 1.5);
+	k.B('plank', 40, -2, -24, 16, 2, 16);
+	k.B('bark', 40, -1.6, -24, 16, 1.8, 1.5);
+	k.B('char', 41, -4, -10, 2.5, 4, 9);
+	k.B('char', 45, -4, -10, 2.5, 4, 4);
+	k.B('char', 49, -4, -10, 2.5, 4, 12);
+	k.B('soot', 40, -1.2, -12, 16, 1.4, 3);
+	k.B('plank', 56, -2, -72, 16, 2, 16);
+	k.B('bark', 56, -1.6, -64, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -56, 16, 2, 16);
+	k.B('bark', 56, -1.6, -48, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -40, 16, 2, 16);
+	k.B('bark', 56, -1.6, -32, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -24, 16, 2, 16);
+	k.B('bark', 56, -1.6, -16, 16, 1.8, 1.5);
+	k.B('plank', 56, -2, -8, 16, 2, 16);
+	k.B('bark', 56, -1.6, 0, 16, 1.8, 1.5);
+	k.B('char', 61, -4, 6, 2.5, 4, 4);
+	k.B('char', 65, -4, 6, 2.5, 4, 12);
+	k.B('char', 69, -4, 6, 2.5, 4, 6);
+	k.B('soot', 56, -1.2, 4, 16, 1.4, 3);
+	k.B('hay', -54, 0, -70, 13, 9, 13); k.B('hay', -53, 9, -69, 10, 5, 10); k.B('hay', -51, 14, -67, 6, 4, 6); k.B('bark', -48, 18, -64, 1, 3, 1);
+	k.B('hay', 41, 0, -54, 13, 9, 13); k.B('hay', 43, 9, -53, 10, 5, 10); k.B('hay', 45, 14, -51, 6, 4, 6); k.B('bark', 47, 18, -48, 1, 3, 1);
+	k.B('hay', -22, 0, -54, 13, 9, 13); k.B('hay', -21, 9, -53, 10, 5, 10); k.B('hay', -19, 14, -51, 6, 4, 6); k.B('bark', -16, 18, -48, 1, 3, 1);
+	k.B('iron', 13, 0, -67, 6, 7, 6); k.C('flame', 16, 7, -64, 4, 4, 4); k.C('soot', 16, 0, -64, 10, 0.6, 10);
+});
+// <<< hay keep floors
+
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {
 	if (sheet) {
 		const all = [];

@@ -138,6 +138,28 @@ The rest is landscape and set pieces. Land too steep to climb is what closes mos
 - Nothing blocking stands on a road, an exit, an entry or a marker **[checked: exits connected]**.
 - Only the road to exits in use is painted. Grass grows over the rest.
 
+### Landmark or road (owner, 2026-12-22)
+
+A fight room is a landmark: never a road scene with a building beside it. Full list; every fight room meets every row.
+
+| | Road scene | Landmark (fight room) |
+|---|---|---|
+| Subject | The landscape passed through | One place people built: camp, fort, barn, keep, stone ring |
+| The road | The spine, exit to exit across the map | Ends at the landmark: each exit's track stops at a gate or yard; no painted road crosses the room |
+| Centre | The road and its scenery | One open arena (yard, floor, court) at the foot of or inside the landmark |
+| Edge | Open: the land runs on past it | Closed: a wall, palisade, bank or cliff rings the arena; it is entered by gates |
+| Ground | Grass, dirt track | Worked ground: flagstones, threshing floor, trampled yard |
+| Heights | Terraces as scenery | Heights for the fight: walls, lofts, towers overlooking the arena |
+| Hero | A natural feature may carry it (a tree, a falls) | Always built by people; the story happened there |
+| Scale | Modest: the land is the show | Extravagant: the region's main set piece, as ambitious as quarry_2 or waterfall_1. Three or more fighting tiers (ditch, yard, rampart, tower top); the hero towers over everything else in the room and the whole room is shaped around it |
+
+**The bar is `windmill_1` (owner, 2026-12-22): a landmark is a boss room.** The hero is not in the room, it *is* the room: one structure
+about nine tiles across fills the middle, taller than anything around it, and the fight is on it and inside it, across its floors (open
+on one side, cut away or broken, so the camera sees in). The land round it is plain and low so the hero stays in the face of the camera.
+A building beside a yard, a tower on a mound or a camp of small kit pieces is not a landmark.
+
+A landmark must look like the place the region is remembered for, never a road scene with more fences. If the first blockout could pass for a road square with a building added, start again bigger (owner, 2026-12-22).
+
 ## 9. Hero
 
 One thing the eye goes to first. **Size follows importance**, and a small lone tower in a field is never a landmark.

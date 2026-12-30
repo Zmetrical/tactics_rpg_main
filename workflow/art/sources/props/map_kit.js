@@ -2573,3 +2573,86 @@ const rwCone = (r, tall) => piece(k => {
 });
 PIECES.c_rw_cone3 = rwCone(1.6, 56);
 PIECES.c_rw_cone5 = rwCone(2.1, 76);
+// ---------------------------------------------------------------- deep forest landmark rooms (forest_3 The Hollow Oak, forest_4 The Outlaw Treetops)
+// a giant's crown sitting on a trunk's flat top (zero = that top): boughs out from the middle, then uneven heads of leaves; `off` moves the
+// middle (texels) when the trunk's centre is not the anchor tile's, `bias` leans the crown into the room, `n` heads, `r` their size
+// a whole giant (zero = the ground at its foot): one bark trunk `th` texels high on flaring buttresses, ridged, a burl or two; the crown on top
+const foGiant = (off, tr, th, reach, seed) => piece(k => {
+	const [ox, oz] = off;
+	for (let y = -8, i = 0; y < th; y += 16, i++) clump(k, 'bark', ox, y, oz, tr * (1.06 - 0.12 * y / th), 18);
+	for (let i = 0; i < 9; i++) {
+		const a = i / 9 * Math.PI * 2 + seed * 0.7, r = tr * (1.0 - 0.06 * (i % 3)), rot = [0, -Math.round(a * 180 / Math.PI / 22.5) * 22.5, 0];
+		k.C('bark', ox + Math.cos(a) * r, -8, oz + Math.sin(a) * r, 7, th * (0.55 + (i % 4) * 0.12), 7, rot);                 // ridges
+		if (i % 3 !== 1) k.C('bark', ox + Math.cos(a) * (tr + 8), -10, oz + Math.sin(a) * (tr + 8), 18, 26 - (i % 2) * 8, 12, rot);   // buttresses
+	}
+	for (const [f, y] of [[0.3, 0.4], [2.2, 0.62]]) clump(k, 'bark', ox + Math.cos(f) * tr, th * y, oz + Math.sin(f) * tr, 8, 12);
+	for (let i = 0; i < 14; i++) { const a = i * 1.7 + seed, y = th * (0.2 + (i % 7) * 0.09); k.C('leaf', ox + Math.cos(a) * (tr + 1), y, oz + Math.sin(a) * (tr + 1), 5, 5 + (i % 3) * 3, 4, [0, -Math.round(a * 180 / Math.PI / 22.5) * 22.5, 0]); }
+	const K = { C: (m, x, y, z, ...r) => k.C(m, x, y + th, z, ...r), B: (m, x, y, z, ...r) => k.B(m, x, y + th, z, ...r) };
+	crownOn(K, off, tr, reach, seed);
+});
+const crownOn = (k, off, tr, reach, seed) => {
+	const [ox, oz] = off, rnd = i => { const v = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+	// the bole carries on above the trunk's blocks, a little wider so it hides their top edge, and narrows to the fork
+	[[1.08, -12, 20], [0.95, 6, 18], [0.78, 22, 16], [0.58, 36, 14]].forEach(([f, y, h]) => clump(k, 'bark', ox, y, oz, tr * f, h));
+	for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + seed; k.C('bark', ox + Math.cos(a) * tr * 0.98, -14, oz + Math.sin(a) * tr * 0.98, 8, 40, 8, [0, -Math.round(a * 180 / Math.PI / 22.5) * 22.5, 0]); }
+	// great limbs out of the bole, thick where they leave it and thinning, out and up, each ending in its own head of leaves
+	const n = 6;
+	for (let i = 0; i < n; i++) {
+		const a = (i + rnd(i) * 0.5) / n * Math.PI * 2, y0 = 14 + rnd(i + 10) * 22, r0 = tr * (0.5 + (y0 < 26 ? 0.25 : 0));
+		const out = tr + reach * (0.55 + rnd(i + 20) * 0.4), y1 = y0 + 24 + rnd(i + 30) * 22;
+		const x0 = ox + Math.cos(a) * r0, z0 = oz + Math.sin(a) * r0, x1 = ox + Math.cos(a) * out, z1 = oz + Math.sin(a) * out;
+		for (let t = 0; t <= 1.001; t += 0.1) {
+			const w = 26 - t * 18;
+			k.C('bark', x0 + (x1 - x0) * t, y0 + (y1 - y0) * Math.sqrt(t) - w / 2, z0 + (z1 - z0) * t, w, w, w, [0, -Math.round(a * 180 / Math.PI / 22.5) * 22.5, 0]);
+		}
+		const xm = x0 + (x1 - x0) * 0.55, zm = z0 + (z1 - z0) * 0.55, ym = y0 + (y1 - y0) * 0.75, b = a + (i % 2 ? 0.8 : -0.8);
+		for (let t = 0; t <= 1.001; t += 0.25) k.C('bark', xm + Math.cos(b) * 20 * t, ym + 10 * t - 3, zm + Math.sin(b) * 20 * t, 7, 7, 7);
+		foliage(k, xm + Math.cos(b) * 22, ym + 16, zm + Math.sin(b) * 22, reach * 0.32, seed * 20 + i + 50);
+		foliage(k, x1, y1 + reach * 0.24, z1, reach * (0.44 + rnd(i + 40) * 0.12), seed * 20 + i + 1);
+		for (const [dx, dz, len] of [[6, 4, 16], [-7, -3, 12], [2, -8, 20]]) { k.C('leaf', x1 + dx, y1 - len + 2, z1 + dz, 3, len, 3); k.C('leaf', x1 + dx, y1 - len - 2, z1 + dz, 2, 4, 2); }
+	}
+	// the middle: heads over the fork
+	foliage(k, ox, 72, oz, tr * 0.95, seed * 20 + 90); foliage(k, ox + tr * 0.4, 86, oz - tr * 0.3, tr * 0.6, seed * 20 + 91); foliage(k, ox - tr * 0.4, 80, oz + tr * 0.4, tr * 0.6, seed * 20 + 92);
+};
+PIECES.c_fo_crown_oak = foGiant([8, 8], 42, 112, 64, 1);                               // the oak: its middle on the anchor's south-east corner
+PIECES.c_fo_crown_a = foGiant([0, 0], 38, 144, 50, 2);
+PIECES.c_fo_crown_b = foGiant([0, 0], 38, 152, 46, 3);
+PIECES.c_fo_crown_c = foGiant([0, 0], 38, 144, 54, 4);
+// the oak's hollow: a dark mouth in the trunk face behind the anchor tile (zero = the shoulder it opens on), swollen bark round it,
+// a lamp hung in it and a curtain of sacking half drawn
+PIECES.c_fo_hollow = piece(k => {
+	k.C('soot', 8, 0, -9, 22, 30, 2);
+	for (const [x, y, w, h] of [[-5, 0, 6, 32], [21, 0, 6, 30], [8, 29, 26, 6], [8, 35, 16, 4]]) k.C('bark', x, y, -8, w, h, 4);
+	k.B('burlap', 0, 6, -8.5, 7, 24, 1); k.B('bark', -3, 29, -8.5, 22, 2, 2);
+	k.B('iron', 12, 20, -9, 3, 4, 3); k.B('flame', 12.5, 17, -8.5, 2, 3, 2);
+	k.C('hay', 8, 0, -6, 14, 2, 4);
+});
+// an outlaw's hut on a platform, one tile (zero = the deck): plank walls against the trunk behind (+z), the door to the front (-z), a
+// thatched roof; `v` changes the lean-to and what is hung on it
+const foHut = v => piece(k => {
+	k.B('plank', -7, 0, -5, 14, 17, 12); k.B('bark', -8, 0, -6, 2, 19, 2); k.B('bark', 6, 0, -6, 2, 19, 2);
+	for (const y of [5, 11]) k.B('bark', -8, y, -6.5, 16, 1, 1);
+	k.B('soot', -3, 0, -6, 6, 11, 1.5); k.B('burlap', -3, 6, -6.5, 6, 5, 1);
+	for (let i = 0; i < 4; i++) k.B('hay', -9 + i * 0.3, 17 + i * 3, -8 + i * 3, 18 - i * 0.6, 3, 16 - i * 3);
+	k.B('hay', -9, 16, -9, 18, 2, 5);
+	if (v === 0) { k.B('canvas', 7, 4, -4, 1, 9, 6); k.B('bark', 7.5, 13, -5, 1, 1, 8); }
+	if (v === 1) { for (const z of [-3, 1]) clump(k, 'plank', -10, 0, z, 2.5, 7); }
+	if (v === 2) { k.B('burlap', -10, 0, -4, 4, 6, 6); k.B('bark', 8, 8, -3, 1, 10, 1); k.B('iron', 8.5, 12, -3, 1, 4, 3); }
+});
+PIECES.c_fo_hut0 = foHut(0); PIECES.c_fo_hut1 = foHut(1); PIECES.c_fo_hut2 = foHut(2);
+// a rope rail along one edge of a platform tile (zero = the deck; the rail on the -z edge): two posts and two sagging ropes
+PIECES.c_fo_rail = piece(k => {
+	for (const x of [-7, 5]) k.B('bark', x, -2, -8, 2, 14, 2);
+	k.B('burlap', -8, 10, -7.5, 16, 1, 1); k.B('burlap', -8, 5, -7.5, 16, 1, 1); k.B('burlap', -2, 4, -7.5, 4, 1, 1);
+});
+return async function mapKit(build, { sheet = false, only = NAMES } = {}) {
+	if (sheet) {
+		const all = [];
+		only.forEach((name, i) => {
+			const dx = (i % 6) * 112 - 280, dz = Math.floor(i / 6) * 96 - 192;
+			for (const [mat, f, t, rot] of PIECES[name]) all.push([mat, [f[0] + dx, f[1], f[2] + dz], [t[0] + dx, t[1], t[2] + dz], rot]);
+		});
+		return build(['map_sheet'], { map_sheet: { cubes: all, keep: true, tone: TONE } });
+	}
+	return build(only, Object.fromEntries(only.map(n => [n, { cubes: PIECES[n], dir: 'map', tone: TONE }])));
+};

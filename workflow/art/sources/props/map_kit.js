@@ -2496,3 +2496,80 @@ return async function mapKit(build, { sheet = false, only = NAMES } = {}) {
 	}
 	return build(only, Object.fromEntries(only.map(n => [n, { cubes: PIECES[n], dir: 'map', tone: TONE }])));
 };
+// ---------------------------------------------------------------- river valley landmarks (owner, 2026-12-30: bridge tower, water castle, wreck)
+// a ship's planked side of 1..7 levels (zero = the foot of the face; the north face of a tile): clinker strakes in two tones, a tarred
+// waterline, a heavy wale under the top; the `win` variant has a stern-gallery window with a round head and a frame
+const rwHull = (n, win) => piece(k => {
+	const h = n * 8;
+	k.B('plank', -8, 0, -10, 16, h, 2);                                                   // flat and plain, NDS-style (owner): one wale, no strakes
+	if (h >= 16) k.B('bark', -8, h - 7, -11, 16, 4, 2);
+	if (win) {
+		const y0 = Math.max(6, h - 30);
+		k.B('soot', -4, y0, -11, 8, 14, 1); k.C('soot', 0, y0 + 14, -10.6, 6, 3, 1);
+		k.B('plank', -5.5, y0 - 2, -11.6, 11, 2, 2); k.B('plank', -0.5, y0, -11.4, 1, 14, 0.8); k.B('plank', -4, y0 + 7, -11.4, 8, 1, 0.8);
+		for (const x of [-6, 4.5]) k.B('bark', x, y0 - 2, -11.8, 1.5, 19, 1.5);
+	}
+});
+for (let n = 1; n <= 7; n++) PIECES['c_rw_hull' + n] = rwHull(n, false);
+for (let n = 4; n <= 7; n++) PIECES['c_rw_hullwin' + n] = rwHull(n, true);
+// a flat deck board over a tile (zero = the deck): one plank tone and a single seam, NDS-style (owner)
+// the wreck's deck (zero = the deck): four dark weathered boards, flat; v1 a board gone to a black hole, v2 moss creeping over it,
+// v3 a board sprung and tilted up, v0 whole. Dark bark, not the pale plank: on the deck the pale wood washes out to sand (owner).
+const rwDeck = v => piece(k => {
+	for (let i = 0; i < 4; i++) {
+		const z = -8 + i * 4;
+		if (v === 1 && i === 2) { k.B('soot', -8, 0, z, 16, 0.4, 4); k.B('bark', -8, 0, z, 5, 1, 4); continue; }
+		if (v === 3 && i === 1) { k.B('bark', -8, 0, z, 16, 1, 4, [0, 0, 8]); continue; }
+		k.B('soot', -8, 0, z, 16, 1, 4);
+		k.B('char', -8, 1, z + 3.6, 16, 0.2, 0.4);
+	}
+	if (v === 2) { k.B('leaf', -6, 1, -6, 7, 0.5, 6); k.B('leaf', 0, 1, 2, 5, 0.5, 4); k.B('leaf', -2, 1, -1, 3, 0.8, 3); }
+});
+PIECES.c_rw_deck0 = rwDeck(0); PIECES.c_rw_deck1 = rwDeck(1); PIECES.c_rw_deck2 = rwDeck(2); PIECES.c_rw_deck3 = rwDeck(3);
+// weed hanging down a hull side (zero = the deck edge, on the -z face): moss and weed strands of different lengths, as the tide left them
+PIECES.c_rw_weed = piece(k => {
+	for (const [x, l] of [[-6, 14], [-3, 22], [0, 10], [3, 26], [6, 16]]) { k.B('leaf', x, -l, -11.4, 2, l, 1); k.B('mire', x, -l - 4, -11.4, 2, 4, 1); }
+	k.B('leaf', -8, -3, -11.6, 16, 3, 1);
+});
+// a mast (zero = the deck it stands on): a fished spar with iron bands and rope wooldings, a yard across it, the top broken off for `broken`
+const rwMast = (len, yard, broken) => piece(k => {
+	k.C('bark', 0, 0, 0, 10, 4, 10); k.C('plank', 0, 0, 0, 7, len, 7);
+	for (let y = 10; y < len - 6; y += 18) { k.C('iron', 0, y, 0, 8, 1.5, 8); k.C('canvas', 0, y + 4, 0, 8, 3, 8); }
+	if (yard) { k.C('bark', 0, yard, 0, 4, 4, 70); for (const z of [-30, 30]) k.C('canvas', 0, yard - 3, z, 3, 3, 3); }
+	if (broken) { k.C('plank', 1, len, 1, 4, 5, 4, [0, 0, 14]); k.C('plank', -2, len, -1, 3, 3, 3); }
+	else { k.C('bark', 0, len, 0, 9, 3, 9); k.C('plank', 0, len + 3, 0, 4, 14, 4); }
+});
+PIECES.c_rw_mast10 = rwMast(64, 0, true);
+PIECES.c_rw_mast20 = rwMast(100, 78, true);
+PIECES.c_rw_mast26 = rwMast(112, 92, false);
+// the ship's wheel on its stand (zero = the deck; the wheel faces north)
+PIECES.c_rw_wheel = piece(k => {
+	k.B('bark', -3, 0, -2, 6, 13, 5); k.B('plank', -4, 13, -2.5, 8, 2, 6);
+	k.C('bark', 0, 17, -4, 5, 5, 2);
+	for (let a = 0; a < 180; a += 22.5) k.C('plank', 0, 19.5, -4.5, 1.5, 22, 1.2, [0, 0, a]);
+	for (let a = 0; a < 360; a += 30) { const r = 8.5, t = a * Math.PI / 180; k.C('bark', r * Math.cos(t), 19.5 + r * Math.sin(t) - 1, -4.5, 5, 2, 1.8, [0, 0, a + 90]); }
+});
+// a stern lantern on its iron bracket (zero = the top of the bulwark)
+PIECES.c_rw_lantern = piece(k => {
+	k.B('iron', -1, 0, -1, 2, 14, 2); k.B('iron', -1, 13, -1, 2, 2, 7);
+	k.B('iron', -3, 6, 2, 6, 1.5, 6); k.B('soot', -2.5, 7.5, 2.5, 5, 6, 5); k.B('iron', -3, 13.5, 2, 6, 1.5, 6); k.C('iron', 0, 15, 5, 2, 2, 2);
+});
+// merlons on a wall-walk's outer edge (zero = the walk; the north edge of the tile): two merlons and an embrasure between
+PIECES.c_rw_merlons = piece(k => {
+	k.B('stone', -8, 0, -8, 16, 4, 4);
+	for (const x of [-8, 2]) { k.B('stone', x, 4, -8, 6, 10, 4); k.B('stone', x - 0.3, 14, -8.3, 6.6, 1.5, 4.6); }
+	k.B('moss', -3, 4, -7, 4, 1, 2);
+});
+// a conical slate roof for a round tower of radius `r` tiles (zero = the tower top at its centre): an octagonal eave, courses rising
+// to a lead finial and a pennant
+const rwCone = (r, tall) => piece(k => {
+	const w0 = r * 32 + 8, H = tall;
+	k.C('stone', 0, -2, 0, w0 - 4, 2, w0 - 4); k.C('stone', 0, -2, 0, w0 - 4, 2, w0 - 4, [0, 45, 0]);
+	for (let y = 0; y < H; y += 4) {
+		const w = Math.max(3, w0 * (1 - y / H));
+		k.C('slate', 0, y, 0, w, 4, w); k.C('slate', 0, y, 0, w * 0.98, 4, w * 0.98, [0, 45, 0]);
+	}
+	k.C('iron', 0, H, 0, 2, 12, 2); k.C('banner', 0, H + 6, 5, 1, 6, 9);
+});
+PIECES.c_rw_cone3 = rwCone(1.6, 56);
+PIECES.c_rw_cone5 = rwCone(2.1, 76);

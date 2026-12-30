@@ -56,7 +56,7 @@ def main():
         if not args.no_import:
             subprocess.run([exe, "--headless", "--path", ROOT, "--import"], env=env, capture_output=True, timeout=600)
         for name in args.scenes:
-            run = subprocess.run([exe, "--path", ROOT, "-s", "res://scripts/tools/scene_check.gd"],
+            run = subprocess.run([exe, "--windowed", "--path", ROOT, "-s", "res://scripts/tools/scene_check.gd"],  # windowed: no fullscreen flash for the owner
                                  env=dict(env, SCENE=res(name)), capture_output=True, text=True, errors="replace", timeout=300)
             lines = [line for line in run.stdout.splitlines()
                      if line.startswith(("FAIL", "LOOK", "reach:", "trees:", "sibling:", "picture", "scene_check:"))]

@@ -160,6 +160,8 @@ A building beside a yard, a tower on a mound or a camp of small kit pieces is no
 
 A landmark must look like the place the region is remembered for, never a road scene with more fences. If the first blockout could pass for a road square with a building added, start again bigger (owner, 2026-12-22).
 
+**Every room kind is a landmark (owner, 2026-12-31):** junctions, campfires, shops and rival camps are remade at landmark size too: the whole room is the crossroads, the camp, the market or the rival's camp, edge to edge. Their rows in the hero table below give the subject, not the size.
+
 ## 9. Hero
 
 One thing the eye goes to first. **Size follows importance**, and a small lone tower in a field is never a landmark.

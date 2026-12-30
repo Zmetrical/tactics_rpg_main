@@ -1640,7 +1640,26 @@ Object.assign(PIECES, {
 		k.C('iron', -5, 0, -5, 5, 4, 5); k.C('leaf', 3, 0, 6, 8, 2, 5);
 	}),
 	// an iron brazier still burning
-	c_brazier: piece(k => { for (const s of [-1, 1]) k.C('iron', s * 3, 0, 0, 1.5, 10, 1.5, [0, 0, s * 22.5]); k.C('iron', 0, 9, 0, 9, 4, 9); k.C('flame', 0, 13, 0, 7, 5, 7); k.C('hay', 0, 14, 0, 3, 7, 3, [0, 45, 0]); }),
+	c_mc_cross: piece(k => {
+		const oct = (m, y, r, h) => { k.C(m, 0, y, 0, r * 2, h, r * 0.83); k.C(m, 0, y, 0, r * 0.83, h, r * 2); k.C(m, 0, y, 0, r * 1.45, h, r * 1.45); };
+		oct('stone', 0, 23, 3); oct('stone', 3, 21, 3);
+		for (let i = 0; i < 8; i++) {
+			const a = (i + 0.5) * Math.PI / 4, x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+			k.C('stone', x, 6, z, 4, 26, 4); k.C('soot', x, 6, z, 5, 2, 5); k.C('stone', x, 30, z, 5, 3, 5);
+			const b = (i + 1) * Math.PI / 4, ax = Math.cos(b) * 17.5, az = Math.sin(b) * 17.5;
+			k.C('stone', ax, 28, az, 6, 5, 6);
+		}
+		k.C('stone', 0, 6, 0, 6, 30, 6); k.C('soot', 0, 6, 0, 8, 3, 8);
+		oct('stone', 33, 21, 4); oct('soot', 37, 22, 1); oct('stone', 38, 19, 4);
+		for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4, x = Math.cos(a) * 19, z = Math.sin(a) * 19; k.C('stone', x, 38, z, 3, 12, 3); k.C('stone', x, 50, z, 2, 4, 2); }
+		for (const [y, r] of [[42, 14], [48, 11], [54, 9], [60, 7], [66, 6], [72, 5], [78, 4], [84, 3], [90, 2.5], [96, 2]]) {
+			oct('stone', y, r, 6);
+			if (r > 3) for (const [x, z] of [[r, 0], [-r, 0], [0, r], [0, -r]]) k.C('stone', x, y + 3, z, 2, 2, 2);
+		}
+		k.C('stone', 0, 102, 0, 2, 16, 2); k.C('stone', 0, 111, 0, 9, 2, 2);
+		k.C('moss', -14, 3, 12, 7, 1, 4); k.C('moss', 15, 0, -10, 6, 1, 5); k.C('moss', 6, 41, 12, 6, 1, 2); k.C('leaf', 14.5, 8, 7, 1, 18, 2);
+		k.C('burlap', 8, 6, -6, 4, 4, 4); k.C('burlap', -7, 6, 8, 5, 5, 4); k.C('hay', -9, 6, -7, 4, 3, 4);
+	}),	c_brazier: piece(k => { for (const s of [-1, 1]) k.C('iron', s * 3, 0, 0, 1.5, 10, 1.5, [0, 0, s * 22.5]); k.C('iron', 0, 9, 0, 9, 4, 9); k.C('flame', 0, 13, 0, 7, 5, 7); k.C('hay', 0, 14, 0, 3, 7, 3, [0, 45, 0]); }),
 });
 
 const NAMES = Object.keys(PIECES);

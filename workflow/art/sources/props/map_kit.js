@@ -2504,6 +2504,119 @@ PIECES.c_hg_cage = piece(k => {
 });
 // <<< hay keep floors
 
+// Game-scale pieces (owner 2026-12-31, style_direction.md "Game scale for props and buildings"): props about three units
+// tall, a cottage five tiles by four, designed at that size with fixed part sizes so bigger objects get more parts, never
+// scaled up. Not yet used by scenes: they take these as their layouts are redone around the bigger footprints.
+Object.assign(PIECES, (() => {
+	const P = {};
+	// a round as a stepped pixel circle of three straight boxes (two crossed squares read as a star)
+	const ab = r => [Math.round(r * 0.55), Math.round(r * 0.85)];
+	const oct = (k, m, x, y, z, r, h) => { const [a, b] = ab(r); k.C(m, x, y, z, r * 2, h, a * 2); k.C(m, x, y, z, a * 2, h, r * 2); k.C(m, x, y, z, b * 2, h, b * 2); };
+	const vround = (k, m, x, y, z, r, t) => { const [a, b] = ab(r); k.C(m, x, y - a, z, r * 2, a * 2, t); k.C(m, x, y - r, z, a * 2, r * 2, t); k.C(m, x, y - b, z, b * 2, b * 2, t); };   // upright, facing z
+	const cask = (k, x, z, r, h) => { oct(k, 'plank', x, 0, z, r, h); for (const y of [3, h - 5]) oct(k, 'iron', x, y, z, r + 0.5, 2); oct(k, 'bark', x, h, z, r - 1, 1); };
+	const wheel = (k, x, y, z, r, s) => {   // a spoked wheel on the side s of a cart: iron tyre, plank face, two spokes, hub
+		vround(k, 'iron', x, y, z, r, 3); vround(k, 'plank', x, y, z + s, r - 3, 3);
+		k.C('bark', x, y - r + 3, z + s * 2, 3, r * 2 - 6, 2); k.C('bark', x, y - 1.5, z + s * 2, r * 2 - 6, 3, 2);
+		k.C('iron', x, y - 3, z + s * 3, 6, 6, 3); };
+	const win = (k, x, y, z, w = 12, h = 14) => {   // the kit's window at this scale: dark opening, lintel, sill, mullion, shutters
+		k.C('soot', x, y, z, w, h, 1.5); k.C('bark', x, y + h, z, w + 4, 3, 2.5); k.C('stone', x, y - 2, z + 0.5, w + 4, 2, 3);
+		k.C('bark', x, y, z + 0.5, 2, h, 1); for (const s of [-1, 1]) k.C('plank', x + s * (w / 2 + 2.5), y, z, 4, h, 2); };
+	const winX = (k, x, z, y, s, w = 12, h = 14) => {   // the same window on an east (s = 1) or west (s = -1) face at x
+		k.C('soot', x, y, z, 1.5, h, w); k.C('bark', x + s * 0.5, y + h, z, 2.5, 3, w + 4); k.C('stone', x + s * 0.5, y - 2, z, 3, 2, w + 4);
+		k.C('bark', x + s * 0.5, y, z, 1, h, 2); for (const d of [-1, 1]) k.C('plank', x, y, z + d * (w / 2 + 2.5), 2, h, 4); };
+	const crate = (k, x, y, z, s, yaw) => {   // a framed crate: plank body, bark corner posts and top rims, the lid sunk inside
+		const r = yaw ? [0, yaw, 0] : undefined, p = yaw ? [x, y + s / 2, z] : undefined, e = s / 2 - 1.5;
+		k.C('plank', x, y, z, s - 2, s - 1, s - 2, r, p);
+		for (const dx of [-1, 1]) for (const dz of [-1, 1]) k.C('bark', x + dx * e, y, z + dz * e, 3, s, 3, r, p);
+		for (const d of [-1, 1]) { k.C('bark', x, y + s - 3, z + d * e, s, 3, 3, r, p); k.C('bark', x + d * e, y + s - 3, z, 3, 3, s, r, p); } };
+
+	// a market stall, three tiles by two, ~62 tall at the back: counter, shelves behind, striped awning with a valance
+	P.c_gs_stall = piece(k => {
+		k.B('plank', -22, 0, 0, 44, 17, 14);                                         // counter
+		for (const x of [-23, 19]) k.B('bark', x, 0, 11, 4, 18, 4);                  // its front legs
+		k.B('bark', -24, 17, -1, 48, 3, 17);                                         // counter top
+		for (const x of [-22, 18]) { k.B('bark', x, 0, -14, 4, 62, 4); k.B('bark', x, 20, 11, 4, 30, 4); }   // posts, back and front
+		k.B('plank', -18, 20, -14, 36, 32, 2);                                       // back board
+		for (const y of [30, 42]) k.B('bark', -18, y, -12, 36, 3, 7);                // two shelves
+		k.C('burlap', -12, 33, -9, 7, 7, 5); k.C('hay', -3, 33, -9, 8, 5, 5); k.C('plank', 7, 33, -9, 7, 6, 5); k.C('roof', 7, 39, -9, 5, 2, 4);
+		k.C('hay', -9, 45, -9, 10, 4, 5); k.C('canvas', 5, 45, -9, 10, 5, 5);
+		k.B('stripe', -26, 55, -17, 52, 3, 34, [22.5, 0, 0], [0, 56.5, 0]);          // awning, low at the front
+		k.B('stripe', -26, 47, 14, 52, 3, 3);                                        // valance
+		for (let x = -24; x < 24; x += 10) k.B('roof', x, 43, 14.5, 6, 4, 2);        // its scallops
+		for (const [x, m] of [[-15, 'roof'], [-5, 'hay'], [5, 'burlap']]) { k.C('plank', x, 20, 6, 8, 4, 8); k.C(m, x, 24, 6, 6, 2, 6); }   // baskets of goods
+		k.C('hay', 15, 20, 6, 7, 3, 5); k.C('hay', 15, 23, 6, 5, 3, 4);              // loaves
+		cask(k, 29, 8, 5, 14);                                                       // a cask beside
+	});
+	// a hand cart, two tiles long plus shafts, spoked wheels ~24 across, stakes and a load
+	P.c_gs_cart = piece(k => {
+		k.B('plank', -20, 14, -11, 40, 4, 22);                                       // bed
+		for (const z of [-12, 9]) k.B('plank', -20, 18, z, 40, 9, 3);                // sides
+		k.B('plank', -21, 18, -9, 3, 9, 18); k.B('plank', 18, 18, -9, 3, 12, 18);    // tail and front board
+		for (const x of [-18, -6, 6, 16]) for (const z of [-14, 11]) k.B('bark', x, 14, z, 3, 16, 3);   // stakes
+		k.C('bark', 0, 10.5, 0, 6, 3, 30);                                           // axle
+		for (const s of [-1, 1]) wheel(k, 0, 12, s * 15, 12, s);
+		for (const z of [-8, 5]) k.B('bark', 20, 10, z, 26, 3, 3, [0, 0, -15], [20, 11.5, z + 1.5]);   // shafts down to the ground
+		k.B('bark', 42, 4, -8, 3, 3, 16);                                            // their crossbar
+		k.C('burlap', -12, 18, -3, 11, 10, 10); k.C('hay', -12, 28, -3, 4, 2, 4);    // sacks, tied
+		k.C('burlap', -2, 18, 3, 10, 9, 9); k.C('hay', -2, 27, 3, 4, 2, 4);
+		k.C('hay', -14, 18, 5, 8, 5, 6);                                             // a hay bundle
+		oct(k, 'plank', 9, 18, -4, 5, 13); for (const y of [20, 28]) oct(k, 'iron', 9, y, -4, 5.5, 2);   // a cask
+	});
+	// a well, two tiles, ~58 tall: stone ring with a cap, two posts, a drum and crank, gable roof, a hanging bucket
+	P.c_gs_well = piece(k => {
+		oct(k, 'stone', 0, 0, 0, 14, 13); oct(k, 'rock', 0, 13, 0, 15, 3); oct(k, 'water', 0, 16, 0, 11, 1);
+		for (const x of [-18, 14]) k.B('bark', x, 0, -2, 4, 52, 4);                  // posts
+		k.B('bark', -20, 52, -2, 40, 4, 4);                                          // ridge beam
+		k.C('bark', 0, 34.5, 0, 36, 3, 3);                                           // axle
+		k.C('plank', 0, 32, 0, 22, 8, 4); k.C('plank', 0, 34, 0, 22, 4, 8); k.C('plank', 0, 32.5, 0, 22, 7, 7);   // rope drum, stepped round
+		k.B('bark', 18, 34.5, -1.5, 4, 3, 3); k.B('bark', 21, 27, -1.5, 3, 11, 3); k.B('bark', 21, 27, -5, 3, 3, 4);   // crank
+		k.C('canvas', 0, 25, 3, 2, 8, 2); k.C('plank', 0, 18, 3, 7, 7, 7); k.C('iron', 0, 22, 3, 8, 2, 8);   // rope and bucket
+		for (const d of [1, -1]) k.C('roof', 0, 50, d * 9, 42, 3, 20, [d * 35, 0, 0], [0, 51.5, d * 9]);   // roof
+		k.C('plank', 10, 16, 10, 6, 6, 6); k.C('iron', 10, 19, 10, 7, 2, 7);         // a bucket on the rim
+	});
+	// a stack of goods: a big framed crate, a smaller one turned on top, a cask, a sack
+	P.c_gs_crates = piece(k => {
+		crate(k, -4, 0, 0, 22); crate(k, -5, 22, -1, 14, 22.5);
+		cask(k, 14, 8, 7, 22);
+		k.C('burlap', 13, 0, -9, 9, 10, 8); k.C('hay', 13, 10, -9, 4, 2, 4);
+	});
+	// a fence tile, one tile long so runs join: a post with a cap, two rails, the gap open
+	P.c_gs_fence = piece(k => {
+		k.B('bark', -8, 0, -2.5, 5, 30, 5); k.C('bark', -5.5, 30, 0, 7, 2, 7);
+		for (const y of [9, 21]) k.B('plank', -8, y, -1.5, 16, 4, 3);
+	});
+	// a cottage designed at the same scale, five tiles by four: stone ground floor, jettied timber and plaster upper floor,
+	// stepped gable roof with the timbered gable to the front, chimney; parts keep the kit's sizes, the house gets more of them
+	P.c_gs_cottage = piece(k => {
+		const W = 80, D = 64, hw = 40, hd = 32;
+		k.B('stone', -hw, -8, -hd, W, 38, D);                                        // ground floor
+		k.B('stone', -hw - 1, 28, -hd - 1, W + 2, 3, D + 2);                         // string course
+		k.B('plaster', -hw + 1, 31, -hd - 2, W - 2, 30, D + 4);                      // upper floor, out over the street
+		for (const y of [31, 45, 58]) k.B('bark', -hw, y, -hd - 3, W, 3, D + 6);     // rails
+		for (const x of [-hw, -21, -2, 17, hw - 4]) for (const z of [hd - 1, -hd - 3]) k.B('bark', x, 31, z, 4, 30, 4);   // posts, front and back
+		for (const x of [-hw - 1, hw - 3]) for (const z of [-12, 10]) k.B('bark', x, 31, z, 4, 30, 4);              // posts, the sides
+		for (const [x, d] of [[-11.5, 1], [-11.5, -1]]) k.C('bark', x + d * 4, 33, hd + 1.5, 3, 13, 2, [0, 0, d * 30]);   // a braced bay
+		for (const x of [-30.5, 7.5, 26.5]) win(k, x, 47, hd + 1.5);                // upper windows
+		k.C('soot', -6, 0, hd + 0.5, 18, 31, 1.5); k.C('plank', -6, 0, hd + 0.5, 14, 28, 2);   // door
+		k.C('bark', -6, 28, hd + 1, 20, 4, 3); k.C('iron', -1, 13, hd + 2, 2, 2, 1); k.C('stone', -6, -1, hd + 2, 20, 2, 5);
+		for (const x of [-28, 20]) win(k, x, 12, hd + 0.5);
+		for (const sd of [-1, 1]) { for (const z of [-23, 1, 24]) winX(k, sd * (hw + 1.5), z, 47, sd, 8); winX(k, sd * (hw + 0.5), 0, 12, sd); }   // side windows                          // ground windows
+		const steps = 8, rise = 40;
+		for (let i = 0; i < steps; i++) {
+			const w = Math.round((W + 8) * (1 - i / steps)), h = rise / steps;
+			k.C('roof', 0, 61 + i * h, 0, w, h, D + 10); if (w > 8) k.C('plaster', 0, 61 + i * h - 0.5, 0, w - 8, h, D + 11);
+		}
+		k.C('bark', 0, 61 + rise, 0, 4, 3, D + 12);                                  // ridge
+		const z = hd + 6;                                                            // the gable timbers
+		k.C('bark', 0, 61, z, 3, rise - 2, 1.5); k.C('bark', 0, 61, z, W - 6, 3, 1.5); k.C('bark', 0, 77, z, 44, 3, 1.5);
+		for (const d of [-1, 1]) k.C('bark', d * 16, 63, z, 3, 22, 1.5, [0, 0, d * 45]);
+		win(k, 0, 66, z - 0.5, 8, 8);                                                // a loft window
+		k.B('stone', 22, 61, -22, 10, 48, 10); k.B('soot', 23, 109, -21, 8, 2, 8);  // chimney
+		cask(k, 14, hd + 6, 5, 14);                                                  // a cask by the door
+		k.B('bark', -hw - 7, 0, -20, 6, 22, 30); for (let i = 0; i < 3; i++) k.B('plank', -hw - 8, 22 + i * 2, -21 + i * 2, 8, 2, 32 - i * 4);   // woodpile under a lean-to
+	});
+	return P;
+})());
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {
 	if (sheet) {
 		const all = [];

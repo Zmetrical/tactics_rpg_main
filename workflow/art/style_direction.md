@@ -56,6 +56,35 @@ Full list.
 - **Props are as wide as the tiles they block:** one tile, two, a building's footprint. A family keeps its footprint,
   block type and height from `tools/synty_manifest.txt` when it is remade.
 
+## Game scale for props and buildings
+
+Chosen by the owner on 2026-12-31, against a sample in `tools/scenes/scale_sample.py`. Real-world proportions made
+props look small and their parts thin, like models scaled into the game. Props and buildings are **designed at game
+scale**, never scaled up from a smaller model.
+
+| Measure | Value |
+|---|---|
+| Props (stall, well, cart, crate stack) | About **three units tall**, 55 to 65 texels at the tallest part; a market stall is three tiles by two |
+| Fences and rails | One tile long, so runs join; about 30 texels tall; a capped post and two rails, the gap left open |
+| A cottage | About **two units to the eaves**, five tiles by four, two storeys, roof to about 100 texels |
+| Posts | 3 to 5 texels; load-bearing 4 to 5 |
+| Boards, beams, rims, rails | 3 texels, 2 only for spokes and small trim |
+| Goods on a prop | 5 to 10 texels each |
+| Doors | About 28 texels, taller than a unit |
+
+Examples, not a full list: other props follow the same part sizes.
+
+- **Parts keep a fixed size; a bigger object gets more parts, not fatter ones.** Multiplying a model's sizes reads as
+  scaled: posts and goods swell together.
+- **One big mass, a few medium parts, then accents.** The counter and awning are a stall; the shelves, baskets and
+  valance are its accents.
+- **Dress the tops.** The camera looks down: goods on counters, load in carts, water and a bucket in the well, lids on
+  crates.
+- **Tall parts at the back**, so the prop does not hide the play space behind it.
+- **Rounds are stepped**: three straight boxes as a pixel circle (wells, casks, wheels). Two squares crossed at 45
+  degrees read as a star and turn the texels diagonal.
+- **Every side holds up**: windows on all four walls of a house, since the camera turns.
+
 ## Texture: pixel art on every face
 
 Each face is drawn, not filled. Detail is made of small clean shapes, not noise.

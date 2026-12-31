@@ -2,7 +2,7 @@
 clearings, built as the village scenes are; the camps are landmarks of the deep wood. Run: python tools/scenes/forest_kinds.py [name...]"""
 import sys
 
-from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed,
+from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed, gs_all, bunting, FR,
                           grove, crops, tufts, free, stair, block_rect, M, Blocks, PLANS)
 
 R = "deep_forest"
@@ -28,119 +28,136 @@ def palisade(H, name, cells, inside):
 
 def woods(H, name, cells, every=3):
     """The deep wood, thickest at the room's rim, thin toward the middle so the place itself shows."""
-    rim = {c for c in cells if c[0] <= 2 or c[0] >= 20 or c[1] <= 2 or c[1] >= 18}
+    w, d = max(c[0] for c in H.h) + 1, max(c[1] for c in H.h) + 1
+    rim = {c for c in cells if c[0] <= 2 or c[0] >= w - 3 or c[1] <= 2 or c[1] >= d - 3}
     grove(H, name, {c for c in rim if free(H, c)}, 4, WOOD, "wd")
     grove(H, name, {c for c in cells - rim if free(H, c)}, 9, WOOD, "wi")
+
+
+FR.SIZES["forest_junction_1"] = (26, 26)   # owner 2026-12-31: towns at game scale on a village-size map, two red-roof houses
 
 
 @plan("forest_junction_1", R, "junction", "The Oak Green", "dusk")
 def oak_green(H, name, s):
     """The roads meet on the green of a forest village, and on the green stands the great oak the village is named for, its crown
-    over half the room; the road bends round its roots. The foresters' houses ring the green on their banks, the woodpiles and the
-    saw horse by the lane; the deep wood presses in behind. Tiers: the lane (5), the green (6), the house banks (8), the wood (11)."""
+    over half the room; the road bends round its roots. The shop and a forester's cottage face the green from their banks, the
+    woodpile and the axe stump by the lane; the deep wood presses in behind. Tiers: the lane (5), the green (6), the house banks
+    (7), the wood (8)."""
     def rule(x, z):
-        r = ((x - 11) ** 2 + (z - 10) ** 2) ** 0.5
-        return 6 if r < 6.5 else 8 if r < 9.5 else 11
+        r = ((x - 13) ** 2 + (z - 12) ** 2) ** 0.5
+        return 6 if r < 7.5 else 7 if r < 11 else 8
     zones(H, name, rule, 1.3)
-    path(H, [(11, 20), (11, 16), (7, 14), (7, 7), (11, 5), (11, 0)], [5, 6, 6, 6, 6, 9])
-    fixed(H, "c_fo_crown_oak", 13, 10, 0)
-    block_rect(H, 12, 9, 14, 11)
-    level(H, box(11, 8, 15, 12), 6)
-    for model, x, z, yaw in (("c_house_low", 3, 9, 1), ("c_house_cot", 4, 4, 1), ("c_mw_hut", 18, 5, 3), ("c_house_cot", 19, 11, 3),
-                             ("c_house_low", 17, 17, 2), ("c_house_cot", 4, 17, 2)):
-        house(H, model, x, z, yaw)
-    wares(H, [("c_woodstack", 9, 12, 0), ("c_vb_logs", 15, 15, 1), ("c_wt_axestump", 9, 9, 0), ("c_cart", 14, 6, 1), ("c_well", 9, 15, 0),
-              ("c_brazier", 16, 9, 0), ("c_f_casks", 10, 7, 0), ("c_washing", 2, 12, 0), ("c_hives", 20, 15, 0)])
-    hung(H, [("c_vb_bunting", 10, 11, 1)])
-    woods(H, name, {c for c in H.h if H.h[c] >= 11}, 2)
+    path(H, [(13, 25), (13, 19), (8, 17), (8, 8), (13, 6), (13, 0)], [5, 6, 6, 6, 6, 8])
+    fixed(H, "c_fo_crown_oak", 15, 12, 0)
+    block_rect(H, 14, 11, 16, 13)
+    level(H, box(13, 10, 17, 14), 6)
+    gs_all(H, [
+        ("c_gs_house_shop", 4, 11, 3, 7), ("c_gs_cottage", 21, 13, 1, 7),       # both face the green
+        ("c_gs_logs", 17, 18, 0, None), ("c_gs_stump", 11, 10, 0, 6), ("c_gs_cart", 17, 7, 0, None), ("c_gs_well", 9, 21, 0, None),
+        ("c_gs_brazier", 18, 11, 0, 6), ("c_gs_casks", 17, 4, 0, None), ("c_gs_hives", 22, 19, 0, None), ("c_gs_washing", 3, 16, 0, 7),
+    ])
+    bunting(H, 8, 15, 0)
+    woods(H, name, {c for c in H.h if H.h[c] >= 8}, 2)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
-    H.arena = (9, 11)
+    H.boulders = False
+    H.arena = (11, 13)
+
+
+FR.SIZES["forest_junction_2"] = (26, 26)
 
 
 @plan("forest_junction_2", R, "junction", "The Stockade Gate", "dusk")
 def stockade_gate(H, name, s):
     """The foresters' stockade where the roads meet: the timber wall rings the village with a gate tower over the road at each end;
-    inside, the headman's hall on its mound, the houses and smoke-sheds round the yard; outside, the wood comes to the ditch.
-    Tiers: the ditch (4), the outside (6), the yard (7), the hall mound (10)."""
+    inside, the headman's hall on its mound, the shop and a cottage facing the street across the yard, hides drying by the wall;
+    outside, the wood comes to the ditch. Tiers: the ditch (5), the outside (6), the yard (7), the hall mound (10)."""
     def rule(x, z):
-        if 2.5 <= x <= 19.5 and 2.5 <= z <= 17.5:
-            return 10 if (x < 8 and z < 8) else 7
-        return 4 if (1.5 <= x <= 20.5 and 1.5 <= z <= 18.5) else 6
+        if 2.5 <= x <= 23.5 and 2.5 <= z <= 22.5:
+            return 10 if (x < 9 and z < 9) else 7
+        return 5 if (1.5 <= x <= 24.5 and 1.5 <= z <= 23.5) else 6
     zones(H, name, rule, 0.4)
-    path(H, [(11, 20), (11, 18), (11, 2), (11, 0)], [6, 7, 7, 6])
+    path(H, [(13, 25), (13, 23), (13, 2), (13, 0)], [6, 7, 7, 6])
     yard = {c for c in H.h if H.h[c] in (7, 10)}
     ring = {c for c in yard if any((c[0] + dx, c[1] + dz) not in yard for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
     palisade(H, name, ring - set(H.way) - set(H.verge), yard)
-    for z, yaw in ((17, 0), (3, 0)):
-        fixed(H, "c_hf_gatetower", 11, z, yaw)
+    for z, yaw in ((22, 0), (3, 0)):
+        fixed(H, "c_hf_gatetower", 13, z, yaw)
     piece(H, "c_hf_hall", 5, 5, 1)
-    for model, x, z, yaw in (("c_house_low", 16, 5, 3), ("c_house_cot", 16, 10, 3), ("c_mw_hut", 5, 14, 1), ("c_house_cot", 16, 15, 3)):
-        house(H, model, x, z, yaw)
-    stair(H, (8, 9), (6, 9))
-    hung(H, [("c_hk_banner", 10, 16, 2), ("c_hk_banner", 12, 16, 2)])
-    wares(H, [("c_woodstack", 9, 13, 0), ("c_cart", 13, 12, 1), ("c_f_rack", 8, 11, 1), ("c_well", 13, 7, 0), ("c_brazier", 9, 7, 0),
-              ("c_f_crates", 13, 15, 0), ("c_vb_logs", 4, 11, 0)])
+    stair(H, (11, 6), (8, 6))
+    gs_all(H, [
+        ("c_gs_house_shop", 18, 8, 1, 7), ("c_gs_cottage", 18, 17, 1, 7),       # doors to the street
+        ("c_gs_logs", 8, 17, 0, 7), ("c_gs_cart", 9, 13, 0, 7), ("c_gs_well", 19, 12, 0, 7), ("c_gs_brazier", 10, 9, 0, 7),
+        ("c_gs_weaponrack", 5, 20, 0, 7), ("c_gs_hides", 5, 13, 0, 7), ("c_gs_crates", 21, 4, 0, 7),
+    ])
+    hung(H, [("c_hk_banner", 12, 21, 2), ("c_hk_banner", 14, 21, 2)])
     woods(H, name, {c for c in H.h if H.h[c] == 6}, 2)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
-    H.arena = (10, 10)
+    H.boulders = False
+    H.arena = (10, 15)
+
+
+FR.SIZES["forest_shop_1"] = (26, 26)
 
 
 @plan("forest_shop_1", R, "shop", "The Woodcutters' Market", "dusk")
 def woodcutters_market(H, name, s):
     """Market day in the felling: a clearing cut out of the deep wood, its stumps still standing, where the woodcutters sell what the
-    forest gives; stalls between the log stacks and the saw pit, the woodcutters' houses on the bank, the timber stacked for the
-    carts by the road; the giants left standing at the clearing's edge. Tiers: the clearing (5), the stack yard (6), the bank (9),
-    the wood (12)."""
+    forest gives; stalls between the stumps, the timber shop facing the road across the stack yard, a woodcutter's cottage on the
+    south bank, the logs stacked for the carts; the giants left standing at the clearing's edge. Tiers: the clearing (5), the stack
+    yard (6), the bank (7), the wood (8)."""
     def rule(x, z):
-        if 4 <= x <= 18 and 4 <= z <= 17:
-            return 5 if x < 13 else 6
-        return 9 if z > 17 or x < 4 else 12
+        if 4 <= x <= 22 and 4 <= z <= 21:
+            return 5 if x < 14 else 6
+        return 7 if z > 21 or x < 4 else 8
     zones(H, name, rule, 1.5)
-    path(H, [(11, 20), (11, 17), (14, 15), (14, 7), (11, 5), (11, 0)], [7, 6, 6, 6, 6, 10])
+    path(H, [(13, 25), (13, 21), (16, 19), (16, 8), (13, 6), (13, 0)], [7, 6, 6, 6, 6, 8])
     giant(H, 3, 3)
-    giant(H, 19, 16)
-    for model, x, z, yaw in (("c_house_low", 2, 10, 1), ("c_house_cot", 3, 16, 1), ("c_mw_hut", 19, 4, 3), ("c_house_shop", 19, 10, 3)):
-        house(H, model, x, z, yaw)
-    hung(H, [("c_vb_bunting", 9, 10, 0)])
-    wares(H, [("c_stall_bread", 7, 7, 0), ("c_stall_cloth", 10, 7, 0), ("c_stall_bread", 7, 13, 2), ("c_stall_cloth", 10, 14, 2),
-              ("c_vb_logs", 16, 9, 1), ("c_vb_logs", 16, 12, 1), ("c_log", 6, 10, 1), ("c_woodstack", 12, 11, 0), ("c_cart", 15, 17, 1),
-              ("c_f_rack", 5, 15, 1), ("c_f_anvil", 17, 6, 0), ("c_well", 9, 11, 0), ("c_f_crates", 12, 8, 0), ("c_f_sacks", 6, 5, 0)])
-    for c in sorted(box(5, 5, 12, 16)):
-        if free(H, c) and M.hsh(name, "st", *c) % 9 == 0:
-            H.props.append(("c_wt_axestump", c[0], c[1], M.hsh(name, "sy", *c) % 4))
-    s.interact += [("trader", (8, 9)), ("recruiter", (10, 12))]
-    woods(H, name, {c for c in H.h if H.h[c] >= 9}, 2)
+    giant(H, 23, 20)
+    gs_all(H, [
+        ("c_gs_house_shop", 20, 12, 1, 6), ("c_gs_cottage", 8, 23, 3, 7),       # doors to the road
+        ("c_gs_stall", 6, 7, 0, 5), ("c_gs_stall_cloth", 11, 7, 0, 5), ("c_gs_stall", 6, 16, 0, 5), ("c_gs_stall_cloth", 11, 16, 0, 5),
+        ("c_gs_well", 20, 21, 0, 6), ("c_gs_stump", 9, 12, 0, 5), ("c_gs_logs", 20, 7, 0, 6), ("c_gs_logs", 20, 17, 0, 6),
+        ("c_gs_cart", 17, 24, 0, 7), ("c_gs_crates", 6, 11, 0, 5), ("c_gs_stump", 4, 19, 0, 5), ("c_gs_stump", 12, 19, 0, 5),
+    ])
+    bunting(H, 16, 16, 0)
+    s.interact += [("trader", (8, 10)), ("recruiter", (11, 13))]
+    woods(H, name, {c for c in H.h if H.h[c] >= 7}, 2)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
-    H.arena = (8, 11)
+    H.boulders = False
+    H.arena = (9, 11)
+
+
+FR.SIZES["forest_shop_2"] = (26, 26)
 
 
 @plan("forest_shop_2", R, "shop", "The Three Giants", "dusk")
 def three_giants(H, name, s):
     """The forest market under the three giants: three great trees stand in a triangle on their root mounds, the stalls in their
-    shade and between their roots, the village's houses up the banks round them, lanterns on the stalls at dusk; the road threads
-    between the giants. Tiers: the market floor (6), the root mounds (8), the banks (9-11)."""
+    shade, lanterns lit at dusk; the shop and a cottage face the road from the banks round them; the road threads between the
+    giants. Tiers: the market floor (6), the root mounds and the north and south banks (7), the east and west banks (8)."""
     def rule(x, z):
-        for cx, cz in ((6, 6), (16, 8), (8, 15)):
+        for cx, cz in ((7, 7), (19, 9), (9, 18)):
             if (x - cx) ** 2 + (z - cz) ** 2 < 7:
-                return 8
-        if x < 2.5 or x > 19.5:
-            return 11
-        return 9 if z > 18 or z < 2 else 6
+                return 7
+        if x < 2.5 or x > 23.5:
+            return 8
+        return 7 if z > 22 or z < 2 else 6
     zones(H, name, rule, 0.9)
-    path(H, [(11, 20), (11, 17), (12, 12), (11, 7), (11, 0)], [8, 6, 6, 6, 9])
-    for x, z in ((6, 6), (16, 8), (8, 15)):
+    path(H, [(13, 25), (13, 21), (14, 14), (13, 8), (13, 0)], [7, 6, 6, 6, 7])
+    for x, z in ((7, 7), (19, 9), (9, 18)):
         giant(H, x, z)
-    for model, x, z, yaw in (("c_house_low", 20, 14, 3), ("c_house_cot", 2, 10, 1), ("c_house_shop", 16, 18, 2), ("c_mw_hut", 4, 19, 2),
-                             ("c_house_cot", 18, 2, 0)):
-        house(H, model, x, z, yaw)
-    hung(H, [("c_vb_bunting", 9, 9, 0), ("c_vb_bunting", 14, 12, 1)])
-    wares(H, [("c_stall_bread", 9, 7, 1), ("c_stall_cloth", 14, 6, 3), ("c_stall_bread", 14, 14, 3), ("c_stall_cloth", 9, 12, 1),
-              ("c_brazier", 13, 10, 0), ("c_f_crates", 10, 10, 0), ("c_f_casks", 15, 11, 0), ("c_cart", 5, 11, 0), ("c_well", 17, 12, 0),
-              ("c_woodstack", 4, 14, 0), ("c_f_rack", 13, 16, 0)])
-    s.interact += [("trader", (10, 8)), ("recruiter", (13, 13))]
-    woods(H, name, {c for c in H.h if H.h[c] >= 9}, 2)
+    gs_all(H, [
+        ("c_gs_house_shop", 21, 17, 1, 6), ("c_gs_cottage", 4, 12, 3, 6),       # doors to the road
+        ("c_gs_stall", 10, 11, 0, 6), ("c_gs_stall_cloth", 17, 13, 0, 6), ("c_gs_stall", 17, 5, 0, 6), ("c_gs_stall", 10, 4, 0, 6),
+        ("c_gs_lantern", 15, 11, 0, 6), ("c_gs_lantern", 11, 16, 0, 6), ("c_gs_crates", 10, 14, 0, 6), ("c_gs_casks", 17, 21, 0, 6),
+        ("c_gs_cart", 5, 21, 0, None), ("c_gs_logs", 4, 4, 0, None),
+    ])
+    bunting(H, 13, 5, 0)
+    s.interact += [("trader", (12, 12)), ("recruiter", (16, 16))]
+    woods(H, name, {c for c in H.h if H.h[c] >= 7 and (c[0] < 3 or c[0] > 22 or c[1] < 2 or c[1] > 22)}, 2)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
-    H.arena = (11, 10)
+    H.boulders = False
+    H.arena = (12, 9)
 
 
 @plan("forest_campfire_1", R, "campfire", "The Hunters' Lodge", "dusk")

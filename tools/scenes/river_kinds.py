@@ -3,7 +3,7 @@ stilt houses, built as the village scenes are; the camps are landmarks of the ri
 level 4, as the Pond Green): quays at 4 stand just over it, boats and lilies at 4. Run: python tools/scenes/river_kinds.py [name...]"""
 import sys
 
-from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed,
+from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed, gs_all, bunting, FR,
                           grove, crops, tufts, free, stair, block_rect, M, Blocks, PLANS)
 
 R = "river_valley"
@@ -42,144 +42,161 @@ def boats(H, items):
     H.fixed += [("c_boat", x, z, WET + 1, yaw) for x, z, yaw in items]
 
 
+FR.SIZES["river_junction_1"] = (26, 26)   # owner 2026-12-31: towns at game scale on a village-size map, two red-roof houses
+
+
 @plan("river_junction_1", R, "junction", "The Mill Bridge")
 def mill_bridge(H, name, s):
     """Where the roads meet, the river runs east-west through the town and the road crosses it on the old stone bridge; the mill's
-    great wheel turns against the north bank beside it, the houses crowd both banks down to the water on their quays, boats tied
-    below. Tiers: the river (3), the quays (4), the south town (6), the north town (7-9)."""
+    great wheel turns against the north bank beside it, the shop stands over the north quay and a tall house on the south bank,
+    both facing the street, boats tied below. Tiers: the river (3), the quays (4), the banks (5), the north lane (6)."""
     def rule(x, z):
-        if 8.5 <= z <= 11.5:
+        if 9.5 <= z <= 13.5:
             return WET
-        if z > 11.5:
-            return 4 if z < 13.5 else 6
-        return 4 if z > 6.5 else 7 if z > 3.5 else 9
+        if z > 13.5:
+            return 4 if z < 15.5 else 5
+        return 4 if z > 7.5 else 5 if z > 4 else 6
     zones(H, name, rule, 0.9)
-    path(H, [(11, 20), (11, 14), (11, 6), (11, 0)], [6, 5, 5, 9])
-    level(H, box(10, 8, 12, 12), 5, Blocks.STONE)                      # the bridge over the river
-    wet = water(H, name, [c for c in box(0, 9, 22, 11) if not 10 <= c[0] <= 12])
+    path(H, [(13, 25), (13, 16), (13, 7), (13, 0)], [5, 5, 5, 6])
+    level(H, box(12, 9, 14, 14), 5, Blocks.STONE)                      # the bridge over the river
+    wet = water(H, name, [c for c in box(0, 10, 25, 13) if not 12 <= c[0] <= 14])
     quays = {c for c in H.h if H.h[c] == 4}
     for c in quays:
         H.skin[c] = Blocks.STONE
-    rails(H, quays | set(box(10, 8, 12, 12)), wet)
-    fixed(H, "c_mw_wheel", 15, 9, 0, lv=WET)
-    piece(H, "c_mw_hut", 15, 6, 1)
-    for model, x, z, yaw in (("c_house_tall", 5, 6, 0), ("c_house_shop", 19, 6, 0), ("c_house_cot", 5, 2, 0), ("c_house_low", 19, 2, 0),
-                             ("c_house_shop", 5, 14, 2), ("c_house_cot", 16, 14, 2), ("c_house_low", 20, 15, 2), ("c_house_tall", 3, 18, 1),
-                             ("c_house_cot", 17, 18, 2)):
-        house(H, model, x, z, yaw)
-    boats(H, [(3, 10, 1), (7, 9, 1), (19, 11, 1)])
-    hung(H, [("c_vb_bunting", 9, 13, 1)])
-    wares(H, [("c_cart", 13, 16, 1), ("c_f_casks", 9, 7, 0), ("c_f_sacks", 13, 7, 0), ("c_f_crates", 2, 12, 0), ("c_well", 8, 16, 0),
-              ("c_washing", 21, 12, 0), ("c_woodstack", 13, 3, 0), ("c_stall_bread", 8, 4, 1), ("c_hives", 21, 19, 0)])
-    finish_town(H, name, TREES, {c for c in H.h if H.h[c] >= 7 or c[1] >= 19}, {c for c in H.h if H.h[c] == 6 and c[0] >= 13})
-    H.arena = (11, 16)
+    rails(H, quays | set(box(12, 9, 14, 14)), wet)
+    fixed(H, "c_mw_wheel", 17, 10, 0, lv=WET)
+    piece(H, "c_mw_hut", 17, 7, 1)
+    gs_all(H, [
+        ("c_gs_house_shop", 21, 6, 1, 5), ("c_gs_house_tall", 6, 19, 3, 5),     # doors to the street
+        ("c_gs_stall", 8, 5, 0, 5), ("c_gs_casks", 9, 15, 0, 4), ("c_gs_sacks", 16, 3, 0, 6), ("c_gs_crates", 21, 15, 0, 4),
+        ("c_gs_cart", 17, 19, 0, 5), ("c_gs_well", 9, 23, 0, 5), ("c_gs_washing", 22, 18, 0, 5), ("c_gs_hives", 22, 22, 0, 5),
+    ])
+    bunting(H, 13, 17, 0)
+    boats(H, [(3, 11, 1), (8, 12, 1), (21, 12, 1)])
+    finish_town(H, name, TREES, {c for c in H.h if c[1] <= 2 or c[1] >= 24}, {c for c in H.h if H.h[c] == 5 and c[0] >= 16 and c[1] >= 20}, every=4)
+    H.boulders = False
+    H.arena = (13, 21)
+
+
+FR.SIZES["river_junction_2"] = (26, 26)
 
 
 @plan("river_junction_2", R, "junction", "The Canal Street")
 def canal_street(H, name, s):
-    """The roads meet on the canal street: two canals run north-south either side of the road, the houses stand along them with
-    their doors on the water, little bridges cross to them, boats tied at every step; the street climbs a lock at its north end.
-    Tiers: the canals (3), the street and its banks (5), the lock head (8), the back gardens (6-7)."""
+    """The roads meet on the canal street: two canals run north-south either side of the road, the shop on the west bank and a tall
+    house on the east face the street across the water, little bridges cross to their doors, boats tied along; the street climbs
+    a lock at its north end. Tiers: the canals (3), the street (5), the banks (6), the lock head (8)."""
     def rule(x, z):
-        if 6.5 <= x <= 8.5 or 13.5 <= x <= 15.5:
+        if 8.5 <= x <= 10.5 or 15.5 <= x <= 17.5:
             return WET
-        return 6 if x < 6.5 or x > 15.5 else 5
+        return 6 if x < 8.5 or x > 17.5 else 5
     zones(H, name, rule, 0.3)
-    path(H, [(11, 20), (11, 6), (11, 2), (11, 0)], [5, 5, 8, 8])
-    canal = [c for c in H.h if (7 <= c[0] <= 8 or 14 <= c[0] <= 15) and c[1] >= 4 and c not in H.way and c not in H.verge]
+    path(H, [(13, 25), (13, 6), (13, 2), (13, 0)], [5, 5, 8, 8])
+    canal = [c for c in H.h if (9 <= c[0] <= 10 or 16 <= c[0] <= 17) and c[1] >= 4 and c not in H.way and c not in H.verge]
     wet = water(H, name, canal, lilies=6, reeds=False)
-    level(H, box(0, 0, 22, 3), 8)
+    level(H, box(0, 0, 25, 3), 8)
     for c in H.h:
-        if 9 <= c[0] <= 13 and 4 <= c[1] <= 20:
+        if 11 <= c[0] <= 15 and 4 <= c[1] <= 25:
             H.skin[c] = Blocks.STONE
-    for z in (8, 15):                                                  # the little bridges over the canals
-        for x in (7, 8, 14, 15):
-            H.h[(x, z)], H.skin[(x, z)] = 5, Blocks.STONE
-    wet -= {(x, z) for z in (8, 15) for x in (7, 8, 14, 15)}
+    spans = [(x, 12) for x in (9, 10)] + [(x, 14) for x in (16, 17)]  # the little bridges to the two doors
+    for c in spans:
+        H.h[c], H.skin[c] = 5, Blocks.STONE
+    wet -= set(spans)
     H.water = [(sorted(wet), "c_pc_water%d" % WET)]
     rails(H, {c for c in H.h if H.h[c] in (5, 6)}, wet)
-    for model, x, z, yaw in (("c_house_tall", 4, 6, 1), ("c_house_shop", 4, 11, 1), ("c_house_cot", 4, 16, 1), ("c_house_low", 18, 6, 3),
-                             ("c_house_tall", 18, 12, 3), ("c_house_shop", 18, 17, 3), ("c_house_cot", 5, 1, 0), ("c_house_low", 17, 1, 0)):
-        house(H, model, x, z, yaw)
-    boats(H, [(7, 11, 0), (15, 5, 0), (14, 18, 0), (8, 19, 0)])
-    hung(H, [("c_vb_bunting", 11, 10, 0), ("c_vb_bunting", 11, 16, 0)])
-    wares(H, [("c_stall_bread", 10, 12, 1), ("c_f_casks", 12, 7, 0), ("c_cart", 12, 17, 1), ("c_f_crates", 10, 5, 0), ("c_well", 2, 2, 0),
-              ("c_washing", 1, 9, 0), ("c_hives", 21, 9, 0), ("c_woodstack", 21, 19, 0)])
-    finish_town(H, name, TREES, {c for c in H.h if H.h[c] >= 8 or c[0] in (0, 22)}, {c for c in H.h if H.h[c] == 6 and (c[0] <= 1 or c[0] >= 21)})
-    H.arena = (11, 13)
+    gs_all(H, [
+        ("c_gs_house_shop", 4, 12, 3, 6), ("c_gs_house_tall", 22, 14, 1, 6),    # doors on the water, to the bridges
+        ("c_gs_stall", 5, 19, 0, 6), ("c_gs_casks", 5, 6, 0, 6), ("c_gs_well", 3, 2, 0, 8), ("c_gs_crates", 21, 7, 0, 6),
+        ("c_gs_washing", 21, 22, 0, 6), ("c_gs_cart", 4, 23, 0, 6), ("c_gs_hives", 23, 2, 0, 8),
+    ])
+    bunting(H, 13, 9, 0)
+    bunting(H, 13, 19, 0)
+    boats(H, [(9, 7, 0), (17, 6, 0), (16, 21, 0), (10, 22, 0)])
+    finish_town(H, name, TREES, {c for c in H.h if H.h[c] >= 8 and (c[0] < 7 or c[0] > 19) or c[0] in (0, 25)},
+                {c for c in H.h if H.h[c] == 6 and (c[0] <= 1 or c[0] >= 24)}, every=4)
+    H.boulders = False
+    H.arena = (13, 14)
+
+
+FR.SIZES["river_shop_1"] = (26, 26)
 
 
 @plan("river_shop_1", R, "shop", "The Quay Market")
 def quay_market(H, name, s):
     """Market day on the river quay: the river runs down the west, the stone quay along it is crowded with stalls and goods off the
-    boats, a timber crane swings bales ashore, the merchants' houses and the warehouse stand behind; the road comes along the quay
-    and climbs past the houses. Tiers: the river (3), the quay (4), the town (7), the bluff (10)."""
+    boats, a timber crane swings bales ashore; the merchant's shop and the smithy face the quay from the town behind, the warehouse
+    barn on the bluff; the road comes along the quay and climbs past them. Tiers: the river (3), the quay (4), the town (7), the
+    bluff (8)."""
     def rule(x, z):
-        if x < 4.5:
+        if x < 5:
             return WET
-        if x < 10.5:
+        if x < 12:
             return 4
-        return 10 if x > 18.5 and z < 9 else 7
+        return 8 if x > 21 and z < 10 else 7
     zones(H, name, rule, 0.8)
-    path(H, [(11, 20), (11, 17), (8, 15), (8, 6), (11, 4), (11, 0)], [5, 5, 4, 4, 6, 8])
+    path(H, [(13, 25), (13, 21), (9, 18), (9, 7), (13, 5), (13, 0)], [5, 5, 4, 4, 6, 8])
     wet = water(H, name, [c for c in H.h if c[0] <= 4])
     quay = {c for c in H.h if H.h[c] == 4}
     for c in quay:
         H.skin[c] = Blocks.STONE
     rails(H, quay, wet)
-    fixed(H, "c_rh_crane", 6, 4, 1, lv=4)
-    block_rect(H, 5, 3, 7, 5)
-    for model, x, z, yaw in (("c_house_shop", 13, 7, 3), ("c_house_tall", 13, 12, 3), ("c_house_smith", 17, 14, 3), ("c_house_low", 13, 17, 2),
-                             ("c_house_cot", 20, 18, 2), ("c_house_cot", 15, 2, 0)):
-        house(H, model, x, z, yaw)
-    piece(H, "c_vb_barn", 19, 5, 2, 0)
-    boats(H, [(2, 6, 0), (3, 11, 0), (2, 16, 0), (1, 2, 0)])
-    hung(H, [("c_vb_bunting", 6, 9, 0), ("c_vb_bunting", 6, 14, 0)])
-    wares(H, [("c_stall_bread", 6, 8, 1), ("c_stall_cloth", 6, 11, 1), ("c_stall_bread", 6, 13, 1), ("c_stall_cloth", 9, 17, 2),
-              ("c_f_crates", 5, 7, 0), ("c_f_casks", 5, 15, 0), ("c_f_sacks", 9, 3, 0), ("c_cart", 10, 11, 0), ("c_f_goods", 5, 17, 0),
-              ("c_well", 16, 9, 0), ("c_f_anvil", 16, 16, 0), ("c_woodstack", 21, 11, 0)])
-    s.interact += [("trader", (7, 10)), ("recruiter", (10, 14))]
-    finish_town(H, name, TREES, {c for c in H.h if H.h[c] >= 10 or (H.h[c] == 7 and c[0] >= 21)}, {c for c in H.h if H.h[c] == 7 and c[1] >= 19})
-    H.arena = (9, 9)
+    fixed(H, "c_rh_crane", 7, 4, 1, lv=4)
+    block_rect(H, 6, 3, 8, 5)
+    piece(H, "c_vb_barn", 22, 5, 2, 0)
+    gs_all(H, [
+        ("c_gs_house_shop", 16, 9, 1, 7), ("c_gs_house_smith", 16, 17, 1, 7),   # doors to the quay
+        ("c_gs_stall", 6, 12, 3, 4), ("c_gs_stall_cloth", 6, 16, 3, 4), ("c_gs_crates", 6, 8, 0, 4), ("c_gs_casks", 6, 21, 0, 4),
+        ("c_gs_well", 20, 12, 0, 7), ("c_gs_anvil", 20, 17, 0, 7), ("c_gs_logs", 23, 13, 0, 7), ("c_gs_hives", 23, 22, 0, 7),
+    ])
+    bunting(H, 9, 10, 0)
+    bunting(H, 9, 15, 0)
+    boats(H, [(2, 7, 0), (3, 12, 0), (2, 18, 0), (1, 3, 0)])
+    s.interact += [("trader", (7, 10)), ("recruiter", (11, 14))]
+    finish_town(H, name, TREES, {c for c in H.h if H.h[c] == 8 and c[0] > 20 or (H.h[c] == 7 and c[0] >= 24)}, {c for c in H.h if H.h[c] == 7 and c[1] >= 23}, every=4)
+    H.boulders = False
+    H.arena = (10, 12)
+
+
+FR.SIZES["river_shop_2"] = (26, 26)
 
 
 @plan("river_shop_2", R, "shop", "The Fish Market")
 def fish_market(H, name, s):
-    """The fishers' market on the lagoon: the fishers' houses stand on stilts out in the water east of the road, their nets hung on
-    poles, the market's stalls along the boardwalk quay where the boats come in; the town and its gardens rise on the west bank.
-    Tiers: the lagoon (3), the quay (4), the town (6-8)."""
+    """The fishers' market on the lagoon: the fishers' huts stand on stilts out in the water east of the road, their nets hung on
+    poles, the market's stalls along the boardwalk quay where the boats come in; the shop and a cottage face the street from the
+    west bank, gardens behind. Tiers: the lagoon (3), the boardwalk quay (5), the town (6), the north-west rise (7)."""
     def rule(x, z):
-        if x > 13.5 and 3 < z < 18:
+        if x > 17.5 and 3 < z < 21:
             return WET
-        if x > 12.5:
-            return 4
-        return 8 if x < 5.5 and z < 9 else 6
+        if x > 14.5:
+            return 5
+        return 7 if x < 6.5 and z < 10 else 6
     zones(H, name, rule, 1.2)
-    path(H, [(11, 20), (11, 0)], [5, 7])
+    path(H, [(13, 25), (13, 0)], [5, 6])
     wet = water(H, name, [c for c in H.h if H.h[c] == WET])
-    quay = {c for c in H.h if H.h[c] == 4}
+    quay = {c for c in H.h if H.h[c] == 5 and c[0] > 14}
     for c in quay:
         H.skin[c] = Blocks.WOOD
     rails(H, quay, wet)
-    for x, z, yaw in ((17, 6, 3), (19, 11, 3), (17, 15, 3)):
+    for x, z, yaw in ((20, 7, 3), (23, 12, 3), (20, 17, 3)):
         fixed(H, "c_sh_hut", x, z, yaw, lv=WET)
         block_rect(H, x - 1, z - 1, x + 1, z + 1)
-    for x, z, yaw in ((15, 9, 1), (21, 8, 1), (15, 13, 1), (21, 15, 0)):
+    for x, z, yaw in ((19, 10, 1), (24, 9, 1), (19, 14, 1), (24, 18, 0)):
         fixed(H, "c_sh_pile", x, z, yaw, lv=WET)
-    for x, z, yaw in ((13, 8, 1), (13, 14, 1), (14, 18, 0)):
+    gs_all(H, [
+        ("c_gs_house_shop", 4, 4, 3, 7), ("c_gs_cottage", 5, 15, 3, 6),         # doors to the street
+        ("c_gs_stall", 16, 6, 1, 5), ("c_gs_stall_cloth", 16, 10, 1, 5), ("c_gs_stall", 16, 17, 1, 5), ("c_gs_casks", 21, 1, 0, 5),
+        ("c_gs_well", 9, 10, 0, 6), ("c_gs_cart", 9, 15, 0, 6), ("c_gs_logs", 9, 5, 0, 6), ("c_gs_hives", 2, 22, 0, 6),
+    ])
+    for x, z, yaw in ((16, 14, 1), (16, 22, 0)):
         if free(H, (x, z)):
             fixed(H, "c_sh_nets", x, z, yaw)
-    for model, x, z, yaw in (("c_house_shop", 3, 3, 0), ("c_house_tall", 7, 3, 0), ("c_house_cot", 3, 12, 1), ("c_house_low", 7, 17, 2),
-                             ("c_house_cot", 3, 18, 2)):
-        house(H, model, x, z, yaw)
-    boats(H, [(15, 5, 1), (20, 4, 0), (16, 17, 1), (21, 12, 0)])
-    hung(H, [("c_vb_bunting", 12, 10, 1)])
-    wares(H, [("c_stall_bread", 13, 10, 3), ("c_stall_cloth", 13, 12, 3), ("c_stall_bread", 13, 5, 3), ("c_f_casks", 14, 3, 0),
-              ("c_f_crates", 13, 17, 0), ("c_f_rack", 9, 9, 1), ("c_cart", 8, 12, 0), ("c_well", 7, 9, 0), ("c_washing", 1, 8, 0),
-              ("c_woodstack", 8, 6, 0), ("c_hives", 1, 15, 0)])
-    s.interact += [("trader", (12, 11)), ("recruiter", (9, 14))]
-    finish_town(H, name, TREES, {c for c in H.h if H.h[c] == 8 or c[0] <= 1}, {c for c in H.h if H.h[c] == 6 and c[0] <= 8 and 6 <= c[1] <= 15})
-    H.arena = (10, 15)
+    bunting(H, 13, 12, 0)
+    boats(H, [(19, 5, 1), (23, 4, 0), (19, 20, 1), (24, 14, 0)])
+    s.interact += [("trader", (15, 8)), ("recruiter", (10, 18))]
+    finish_town(H, name, TREES, {c for c in H.h if H.h[c] == 7 and c[0] < 7 or c[0] <= 1}, {c for c in H.h if H.h[c] == 6 and c[0] <= 9 and c[1] >= 19}, every=4)
+    H.boulders = False
+    H.arena = (11, 19)
 
 
 @plan("river_campfire_1", R, "campfire", "The Ferry Landing")

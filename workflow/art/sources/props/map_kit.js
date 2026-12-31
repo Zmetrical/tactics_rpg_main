@@ -606,18 +606,29 @@ const clump = (k, mat, x, y, z, r, h) => {
 };
 // a head of leaves: a core and a shell of smaller blocks at uneven sizes and heights, so no two read alike and none reads
 // as a stack of plates. `seed` picks the shape
+// a mass of leaves as square blocks (owner 2026-12-31: no disc-shaped leaves, "just like the rest"): a core box and lumps of
+// uneven cubes on its sides and top, every one square to the axes, so no head reads as a plate or a round slab
+const leafHead = (k, mat, x, y, z, r, h) => {
+	const rnd = i => { const v = Math.sin((x * 3.1 + z * 7.7 + y) * 0.917 + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+	k.C(mat, x, y, z, r * 1.5, h, r * 1.4);
+	for (let i = 0; i < 6; i++) {
+		const a = i / 6 * Math.PI * 2 + rnd(i), s = Math.max(4, Math.round(r * (0.55 + rnd(i + 10) * 0.35)));
+		k.C(mat, x + Math.cos(a) * r * 0.72, y + (rnd(i + 20) - 0.6) * h * 0.5, z + Math.sin(a) * r * 0.72, s, Math.max(4, Math.round(h * (0.5 + rnd(i + 30) * 0.4))), s);
+	}
+	for (let i = 0; i < 3; i++) { const s = Math.max(4, Math.round(r * (0.5 + rnd(i + 40) * 0.3))); k.C(mat, x + (rnd(i + 50) - 0.5) * r, y + h * 0.45, z + (rnd(i + 60) - 0.5) * r, s, Math.max(3, Math.round(s * 0.6)), s); }
+};
 const foliage = (k, x, y, z, r, seed) => {
 	const rnd = i => { const v = Math.sin(seed * 78.233 + i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-	clump(k, 'leaf', x, y - r * 0.45, z, r * 0.68, Math.round(r * 0.95));
+	leafHead(k, 'leaf', x, y - r * 0.45, z, r * 0.68, Math.round(r * 0.95));
 	const n = Math.max(9, Math.round(r * 0.8));
 	for (let i = 0; i < n; i++) {
 		const a = (i + rnd(i) * 0.6) / n * Math.PI * 2, out = r * (0.62 + rnd(i + 20) * 0.34), s = Math.max(4, Math.round(r * (0.32 + rnd(i + 40) * 0.3)));
 		const dy = (rnd(i + 60) - 0.55) * r * 0.95;
-		k.C('leaf', x + Math.cos(a) * out, y + dy - s / 2, z + Math.sin(a) * out * 0.85, s, s, s, [0, rnd(i + 80) < 0.4 ? 45 : rnd(i + 80) < 0.6 ? 22.5 : 0, 0]);
+		k.C('leaf', x + Math.cos(a) * out, y + dy - s / 2, z + Math.sin(a) * out * 0.85, s, s, s);
 	}
 	for (let i = 0; i < Math.round(n * 0.5); i++) {
 		const s = Math.max(4, Math.round(r * (0.25 + rnd(i + 100) * 0.25)));
-		k.C('leaf', x + (rnd(i + 120) - 0.5) * r * 1.3, y + r * (0.3 + rnd(i + 140) * 0.22), z + (rnd(i + 160) - 0.5) * r, s, s, s, [0, rnd(i + 180) < 0.5 ? 45 : 0, 0]);
+		k.C('leaf', x + (rnd(i + 120) - 0.5) * r * 1.3, y + r * (0.3 + rnd(i + 140) * 0.22), z + (rnd(i + 160) - 0.5) * r, s, s, s);
 	}
 };
 // a root column a unit stands on, its top at level L: bark down to the ground, the worn top paler
@@ -2931,6 +2942,103 @@ Object.assign(PIECES, (() => {
 		oct(k, 'bark', 0, 0, 0, 9, 13); k.C('iron', 0, 13, 0, 10, 8, 8); k.C('iron', 0, 21, 0, 24, 6, 11); k.C('iron', 15, 22, 0, 8, 4, 6); k.C('iron', -14, 21, 0, 4, 5, 8);
 		k.C('bark', 2, 27, -2, 14, 5, 5, [0, 22.5, 0]); k.C('iron', 8, 27, 1, 6, 5, 7, [0, 22.5, 0]); k.C('iron', -6, 27, 3, 12, 3, 5, [0, -22.5, 0]);
 		oct(k, 'plank', 18, 0, 12, 6, 10); oct(k, 'water', 18, 10, 12, 5, 1); for (const y of [2, 7]) oct(k, 'iron', 18, y, 12, 6.5, 2);
+	});
+	// ---- the game-scale house set (owner 2026-12-31: "new house set based on the original"): the village houses of
+	// village_1 redrawn at the cottage's size and part sizes. Zero = the plot; storeys 30 texels; five tiles wide.
+	const gsHouse = o => piece(k => {
+		const W = o.W || 80, D = o.D || 64, hw = W / 2, hd = D / 2, n = o.n || 2, dx = o.door || 0;
+		const T = n === 1 ? 30 : 31 + 30 * (n - 1);
+		if (o.base === 'plaster') {                                                  // timber and plaster from a stone plinth
+			k.B('stone', -hw, -8, -hd, W, 14, D); k.B('plaster', -hw + 1, 6, -hd + 1, W - 2, 24, D - 2);
+			for (const x of [-hw, -2, hw - 4]) for (const z of [hd - 3, -hd - 1]) k.B('bark', x, 6, z, 4, 24, 4);
+			for (const x of [-hw - 1, hw - 3]) k.B('bark', x, 6, -2, 4, 24, 4);
+			k.B('bark', -hw - 0.5, 27, -hd - 0.5, W + 1, 3, D + 1);
+		} else k.B('stone', -hw, -8, -hd, W, 38, D);
+		if (n > 1) k.B('stone', -hw - 1, 28, -hd - 1, W + 2, 3, D + 2);
+		for (let i = 1; i < n; i++) {                                                // jettied upper floors
+			const y = 31 + 30 * (i - 1);
+			k.B('plaster', -hw + 1, y, -hd - 2, W - 2, 30, D + 4);
+			for (const h of [0, 14, 27]) k.B('bark', -hw, y + h, -hd - 3, W, 3, D + 6);
+			for (const x of [-hw, -21, -2, 17, hw - 4]) for (const z of [hd - 1, -hd - 3]) k.B('bark', x, y, z, 4, 30, 4);
+			for (const x of [-hw - 1, hw - 3]) for (const z of [-12, 10]) k.B('bark', x, y, z, 4, 30, 4);
+			for (const x of [-30.5, 7.5, 26.5]) { win(k, x, y + 16, hd + 1.5); win(k, -x, y + 16, -hd - 1.5); }
+			for (const s of [-1, 1]) for (const z of [-23, 1, 24]) winX(k, s * (hw + 1.5), z, y + 16, s, 8);
+		}
+		// the door, its lintel and step; ground windows on all four sides
+		k.C('soot', dx, 0, hd + 0.5, 18, 31, 1.5); k.C('plank', dx, 0, hd + 0.5, 14, 28, 2);
+		k.C('bark', dx, 28, hd + 1, 20, 4, 3); k.C('iron', dx + 5, 13, hd + 2, 2, 2, 1); k.C('stone', dx, -1, hd + 2, 20, 2, 5);
+		for (const x of o.shop ? [] : [-28, -6, 18, 28].filter(x => Math.abs(x - dx) > 18 && Math.abs(x) < hw - 6)) win(k, x, 12, hd + 0.5);
+		for (const x of [-22, 22]) win(k, x, 12, -hd - 0.5);
+		for (const s of [-1, 1]) winX(k, s * (hw + 0.5), 0, 12, s);
+		if (o.shop) {                                                                // an open shop front: counter, goods, propped shutter
+			const sx = dx > 0 ? -18 : 18;
+			k.C('soot', sx, 8, hd + 0.5, 30, 18, 1.5); k.C('plank', sx, 0, hd + 3, 32, 10, 6); k.C('bark', sx, 10, hd + 3, 34, 3, 8);
+			k.B('stripe', sx - 17, 26, hd, 34, 3, 12, [-22.5, 0, 0], [sx, 27, hd]);
+			for (const [x, m] of [[-10, 'hay'], [0, 'banner'], [9, 'burlap']]) k.C(m, sx + x, 13, hd + 3, 7, 6, 5);
+		}
+		if (o.sign) {                                                                // a hanging sign on a bracket by the door
+			const sx = dx + (dx > 0 ? -14 : 14) * (o.shop ? -1 : 1), y = n > 1 ? 34 : 24;
+			k.C('bark', sx, y + 8, hd + 6, 4, 4, 12); k.C('iron', sx, y, hd + 10, 2, 8, 2); k.C('plank', sx, y - 12, hd + 10, 14, 12, 3); k.C('banner', sx, y - 9, hd + 11, 8, 6, 2);
+		}
+		// the roof in steps: gable to the front (ns) or to the sides
+		const R = o.rise || 40, steps = 8, h = R / steps;
+		for (let i = 0; i < steps; i++) {
+			const t = 1 - i / steps;
+			if (o.ns !== false) { const w = Math.round((W + 8) * t); k.C(o.roof, 0, T + i * h, 0, w, h, D + 10); if (w > 8) k.C('plaster', 0, T + i * h - 0.5, 0, w - 8, h, D + 11); }
+			else { const d = Math.round((D + 8) * t); k.C(o.roof, 0, T + i * h, 0, W + 10, h, d); if (d > 8) k.C('plaster', 0, T + i * h - 0.5, 0, W + 11, h, d - 8); }
+		}
+		if (o.ns !== false) {
+			k.C('bark', 0, T + R, 0, 4, 3, D + 12);
+			const z = hd + 6;
+			k.C('bark', 0, T, z, 3, R - 2, 1.5); k.C('bark', 0, T, z, W - 6, 3, 1.5); k.C('bark', 0, T + 16, z, 44, 3, 1.5);
+			for (const d of [-1, 1]) k.C('bark', d * 16, T + 2, z, 3, 22, 1.5, [0, 0, d * 45]);
+			win(k, 0, T + 5, z - 0.5, 8, 8);
+		} else {
+			k.C('bark', 0, T + R, 0, W + 12, 3, 4);
+			for (const s of [-1, 1]) { const x = s * (hw + 6); k.C('bark', x, T, 0, 1.5, R - 2, 3); k.C('bark', x, T, 0, 1.5, 3, D - 6); winX(k, x - s * 0.5, 0, T + 5, s, 8, 8); }
+		}
+		const cx = o.chim === undefined ? 22 : o.chim;
+		k.B('stone', cx, T, -22, 10, R + 8, 10); k.B('soot', cx + 1, T + R + 8, -21, 8, 2, 8);
+		if (o.vine) for (let i = 0; i < 18; i++) k.C('leaf', -hw + 4 + (i % 3) * 3, i * 3, hd + 1, 5 + (i % 2), 5, 3);
+		if (o.smith) {                                                               // the forge under a lean-to on the east side
+			const x0 = hw;
+			for (const z of [-20, 16]) k.B('bark', x0 + 22, 0, z, 5, 34, 5);
+			k.B('slate', x0, 34, -24, 30, 4, 46, [0, 0, -15], [x0, 36, 0]);
+			k.B('stone', x0 + 2, 0, -22, 18, 20, 20); k.C('flame', x0 + 11, 20, -12, 12, 5, 12); k.C('soot', x0 + 11, 25, -12, 14, 2, 14);
+			k.B('stone', x0 + 4, 20, -22, 14, 60, 10); k.B('soot', x0 + 5, 80, -21, 12, 2, 8);
+			oct(k, 'bark', x0 + 12, 0, 10, 5, 8); k.C('iron', x0 + 12, 8, 10, 14, 5, 7); k.C('iron', x0 + 21, 9, 10, 5, 3, 4);
+		}
+	});
+	P.c_gs_house_shop = gsHouse({ roof: 'roof', door: -18, shop: true, sign: true, chim: -30 });
+	P.c_gs_house_low = gsHouse({ n: 1, base: 'plaster', roof: 'hay', rise: 36, ns: false, door: -8, vine: true, chim: 24 });
+	P.c_gs_house_tall = gsHouse({ n: 3, D: 80, roof: 'roof', rise: 44, chim: 22 });
+	P.c_gs_house_back = gsHouse({ roof: 'slate', ns: false, door: 14, chim: -30 });
+	P.c_gs_house_smith = gsHouse({ roof: 'roof', door: -14, sign: true, smith: true, chim: -30 });
+	// the church tower at game scale, four tiles square: buttressed corners, a round-headed door, lancets, the belfry with its
+	// bell, a stepped slate spire and a cross; ivy up one side
+	P.c_gs_church = piece(k => {
+		const hw = 32;
+		k.B('stone', -hw, -8, -hw, 64, 160, 64);
+		for (const y of [40, 92, 140]) k.B('stone', -hw - 2, y, -hw - 2, 68, 5, 68);
+		for (const x of [-hw - 4, hw - 6]) for (const z of [-hw - 4, hw - 6]) { k.B('stone', x, -8, z, 10, 100, 10); k.B('stone', x + 1, 92, z + 1, 8, 20, 8); }
+		k.C('soot', 0, 0, hw + 0.5, 22, 36, 1.5); k.C('plank', 0, 0, hw + 0.5, 18, 32, 2); k.C('stone', 0, 36, hw + 1, 26, 5, 3); k.C('stone', 0, 41, hw + 1, 18, 4, 3);
+		k.C('iron', 5, 16, hw + 2, 3, 3, 1); k.C('stone', 0, -1, hw + 2, 28, 2, 6); k.C('stone', 0, -2, hw + 6, 32, 2, 6);
+		for (const s of [-1, 1]) for (const f of [0, 1]) {                         // lancets on every face
+			const y = 54 + f * 46;
+			k.C('soot', 0, y, s * (hw + 0.5), 8, 22, 1.5); k.C('stone', 0, y + 22, s * (hw + 1), 12, 4, 3); k.C('stone', 0, y - 3, s * (hw + 1), 12, 3, 3);
+			k.C('soot', s * (hw + 0.5), y, 0, 1.5, 22, 8); k.C('stone', s * (hw + 1), y + 22, 0, 3, 4, 12); k.C('stone', s * (hw + 1), y - 3, 0, 3, 3, 12);
+		}
+		k.B('stone', -hw, 152, -hw, 64, 6, 64);                                     // the belfry: corner piers, openings, the bell
+		for (const x of [-hw, hw - 12]) for (const z of [-hw, hw - 12]) k.B('stone', x, 158, z, 12, 34, 12);
+		for (const s of [-1, 1]) { k.B('stone', -hw, 158, s > 0 ? hw - 4 : -hw, 64, 6, 4); k.B('stone', s > 0 ? hw - 4 : -hw, 158, -hw, 4, 6, 64); }
+		k.B('bark', -hw + 6, 186, -3, 52, 6, 6);
+		[[11, 4], [10, 5], [9, 5], [7, 5], [5, 4]].reduce((y, [r, h]) => { oct(k, 'iron', 0, y, 0, r, h); return y - h; }, 182);
+		k.B('stone', -hw - 2, 192, -hw - 2, 68, 6, 68);
+		for (const x of [-hw - 2, hw - 6]) for (const z of [-hw - 2, hw - 6]) k.B('stone', x, 198, z, 8, 10, 8);
+		[[60, 198], [52, 208], [44, 218], [36, 228], [28, 238], [20, 248], [12, 258]].forEach(([w, y]) => k.C('slate', 0, y, 0, w, 10, w));
+		k.C('iron', 0, 268, 0, 4, 16, 4); k.C('iron', 0, 276, 0, 12, 4, 4);
+		for (let i = 0; i < 30; i++) k.C('leaf', hw - 14 + (i % 3) * 3, i * 3.5, hw + 1, 5 + (i % 2), 5, 3);
+		for (let i = 0; i < 20; i++) k.C('leaf', hw + 1, i * 3, -10 + (i % 4) * 3, 3, 5, 5 + (i % 2));
 	});
 	// owner 2026-12-31, "the thinnest": no stick under 5 texels either way, no board under 3; grown about its own middle so
 	// the layout and the gaps between parts stay. Water and leaf are surfaces, left alone.

@@ -23,6 +23,12 @@ from mountain_scenes import S, M, Blocks, _vn
 WX, D = 23, 21
 PLANS = {}
 ALL = [(x, z) for x in range(WX) for z in range(D)]
+SIZES = {}   # rooms built bigger than WX x D, as (width, depth); a plan reads its own cells from all_cells(name)
+
+
+def all_cells(name):
+    w, d = SIZES.get(name, (WX, D))
+    return [(x, z) for x in range(w) for z in range(d)]
 NB = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -109,12 +115,24 @@ def crops(H, name, cells, salt="cr"):
 def keep_edge(name, prop):
     """Trees on the outer rings wall the scene off from the other camera turns: keep one small tree in four there."""
     model, x, z = prop[0], prop[1], prop[2]
-    if model not in SR.TREE_MODELS or 2 <= x <= WX - 3 and 2 <= z <= D - 3:
+    w, d = SIZES.get(name, (WX, D))
+    if model not in SR.TREE_MODELS or 2 <= x <= w - 3 and 2 <= z <= d - 3:
         return True
     return model in ("cliff_pine", "c_tree_young") and M.hsh(name, "rim", x, z) % 4 == 0
 
 
 def make(name):
+    """A room; one bigger than 21 tiles widens the shared helpers' map bound while it builds (they clip at HM.W / SR.W)."""
+    w, d = SIZES.get(name, (WX, D))
+    old = HM.W, SR.W
+    HM.W = SR.W = max(old[0], w, d) if name in SIZES else old[0]
+    try:
+        return _make(name)
+    finally:
+        HM.W, SR.W = old
+
+
+def _make(name):
     if name == "fields_3":
         return build_hay_keep(name)
     if name == "fields_1":
@@ -128,16 +146,20 @@ def make(name):
     if name == "fields_6":
         return build_split_keep(name)
     f, kind, title, mood = PLANS[name]
-    m = S.Map(name, WX, "lavender_grove", kind, title, mood)
+    w, d = SIZES.get(name, (WX, D))
+    m = S.Map(name, w, "lavender_grove", kind, title, mood)
     s = m.s
-    s.d = D
+    s.d = d
     s.h = {}
-    s.exits = {side + "1": M.side_cells(s, side, WX // 2) for side in ("N", "S")}
+    s.exits = {side + "1": M.side_cells(s, side, w // 2) for side in ("N", "S")}
     s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
     s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
+    if kind in ("junction", "shop") and name in SIZES:             # the game-scale towns: planting with intent
+        import kinds_common
+        kinds_common.tidy_town(H, name)
     for c in s.reserved:                                       # the exits at the road's own level where it meets the edge
         assert c in H.way or c in H.verge, "%s: exit cell %s off the road" % (name, c)
     H.props = [p for p in H.props if keep_edge(name, p)]
@@ -160,7 +182,8 @@ def make(name):
     for c in getattr(H, "reeds", []):
         if c in s.h and c not in s.taken and c not in s.road:
             m.put("reeds_01", *c)
-    S.scatter_cover(s, grass_share=0.18, stone_share=0.04)
+    if not getattr(H, "tidy", False):                          # tidy: planting only where beds() puts it
+        S.scatter_cover(s, grass_share=0.18, stone_share=0.04)
     m.finish(H.arena, arena_r=3, planting=False)
 
 

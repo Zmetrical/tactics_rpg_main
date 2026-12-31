@@ -22,18 +22,30 @@ def plan(name, region, kind, title, mood="noon"):
 
 
 def make(name):
-    """field_rooms.make, for any region."""
+    """field_rooms.make, for any region; a room in FR.SIZES is built at its own size (the helpers' map bound widened meanwhile)."""
+    w, d = FR.SIZES.get(name, (FR.WX, FR.D))
+    old = HM.W, SR.W
+    HM.W = SR.W = max(old[0], w, d) if name in FR.SIZES else old[0]
+    try:
+        return _make(name, w, d)
+    finally:
+        HM.W, SR.W = old
+
+
+def _make(name, w, d):
     f, region, kind, title, mood = PLANS[name]
-    m = S.Map(name, FR.WX, region, kind, title, mood)
+    m = S.Map(name, w, region, kind, title, mood)
     s = m.s
-    s.d = FR.D
+    s.d = d
     s.h = {}
-    s.exits = {side + "1": M.side_cells(s, side, FR.WX // 2) for side in ("N", "S")}
+    s.exits = {side + "1": M.side_cells(s, side, w // 2) for side in ("N", "S")}
     s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
     s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
+    if kind in ("junction", "shop") and name in FR.SIZES:          # the game-scale towns: planting with intent
+        tidy_town(H, name)
     for c in s.reserved:
         assert c in H.way or c in H.verge, "%s: exit cell %s off the road" % (name, c)
     H.props = [p for p in H.props if FR.keep_edge(name, p)]
@@ -56,13 +68,14 @@ def make(name):
     for c in getattr(H, "reeds", []):
         if c in s.h and c not in s.taken and c not in s.road:
             m.put("reeds_01", *c)
-    S.scatter_cover(s, grass_share=0.18, stone_share=0.04)
+    if not getattr(H, "tidy", False):                          # tidy: planting only where beds() puts it
+        S.scatter_cover(s, grass_share=0.18, stone_share=0.04)
     m.finish(H.arena, arena_r=3, planting=False)
 
 
 def zones(H, name, rule, wobble=1.5):
     """Terrain from rule(x, z) -> level, its outlines bitten by noise so no terrace edge runs ruler-straight."""
-    for x, z in ALL:
+    for x, z in FR.all_cells(name):
         H.h[(x, z)] = rule(x + wobble * nz(name, "xb", x, z), z + wobble * nz(name, "zb", x, z))
     H.h = merge(H.h, set())
 
@@ -140,3 +153,122 @@ def finish_town(H, name, trees, hills=(), crop_cells=(), tuft=("c_flowers_a", "c
     grove(H, name, {c for c in land if c in set(hills)}, every, trees, "tw")
     crops(H, name, {c for c in land if c in set(crop_cells)})
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", tuft)
+
+
+# ---------------------------------------------------------------- game-scale pieces (owner 2026-12-31): c_gs_* props and houses
+# cover several tiles. gs() reads a model's footprint from its glTF, turned by its yaw, levels and blocks those tiles, and
+# refuses to land on the street, a stair or another piece (the verge it may overhang), so a layout that does not fit fails loudly.
+_GS_BOUNDS = {}
+
+
+def gs_bounds(model):
+    """(x0, x1, z0, z1) of a kit model in tiles, about its anchor tile's centre. Turned boxes are read unturned."""
+    if model not in _GS_BOUNDS:
+        import json
+        with open(os.path.join(M.ROOT, "art", "kit", "props", "map", model + ".gltf"), encoding="utf-8") as f:
+            g = json.load(f)
+        lo, hi = [1e9, 1e9], [-1e9, -1e9]
+        for n in g["nodes"]:
+            if "mesh" not in n:
+                continue
+            t = n.get("translation", [0, 0, 0])
+            for p in g["meshes"][n["mesh"]]["primitives"]:
+                a = g["accessors"][p["attributes"]["POSITION"]]
+                for i, ax in enumerate((0, 2)):
+                    lo[i], hi[i] = min(lo[i], t[ax] + a["min"][ax]), max(hi[i], t[ax] + a["max"][ax])
+        _GS_BOUNDS[model] = (lo[0], hi[0], lo[1], hi[1])
+    return _GS_BOUNDS[model]
+
+
+def gs_cells(model, x, z, yaw=0, slack=0.3):
+    """The tiles a model covers at (x, z) turned `yaw` quarter turns; an overhang under `slack` of a tile is not counted."""
+    x0, x1, z0, z1 = gs_bounds(model)
+    for _ in range(yaw % 4):                    # a quarter turn takes the front (+z, south) to -x: yaw 1 faces west, 3 east
+        x0, x1, z0, z1 = -z1, -z0, x0, x1
+    import math
+    rng = lambda a, b: range(math.floor(a + 0.5 + slack), math.ceil(b - 0.5 - slack) + 1)
+    return [(x + dx, z + dz) for dx in rng(x0, x1) for dz in rng(z0, z1)]
+
+
+def gs(H, model, x, z, yaw=0, lv=None, level=True, slack=0.3):
+    """Set a game-scale piece on its plot: level and block the tiles it covers (zero = the plot's top). A bigger `slack` lets
+    roof eaves hang into the next tile."""
+    lv = H.h[(x, z)] if lv is None else lv
+    cells = [c for c in gs_cells(model, x, z, yaw, slack) if c in H.h]
+    bad = [c for c in cells if c in H.way or c in H.block or c in FR.stair_cells(H)]
+    assert not bad, "%s at %s lands on %s" % (model, (x, z), bad)
+    for c in (c for c in cells if c not in H.verge):                  # eaves may hang over the verge, as the village houses do
+        if level:
+            H.h[c] = lv
+        H.block.append(c)
+    H.fixed.append((model, x, z, lv, yaw))
+
+
+def gs_all(H, items):
+    """gs() for a list of (model, x, z, yaw, level or None): stalls and wells fit their tiles, houses' eaves overhang."""
+    for model, x, z, yaw, lv in items:
+        gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
+
+
+def bunting(H, x, z, yaw=0):
+    """The game-scale bunting across a street: its two poles block the tiles two either side of (x, z)."""
+    dx, dz = (2, 0) if yaw % 2 == 0 else (0, 2)
+    H.block += [(x - dx, z - dz), (x + dx, z + dz)]
+    H.fixed.append(("c_gs_bunting", x, z, H.h[(x, z)], yaw))
+
+
+def beds(H, name, kinds=("c_flowers_a", "c_flowers_b"), edge=("c_wf_ferns", "c_fern")):
+    """Planting with intent (owner 2026-12-31: scattered tufts looked messy, bare ground looked superficial). Every plant has a
+    reason to be where it is: a low hedge along the top of every terrace drop, ferns in the shade at the foot of every terrace
+    wall, a flower bed along the foot of every building and piece (one kind per stretch, in runs with gaps), a fern skirt round
+    each tree, clumps of bushes along the roadside, in runs with breaks and
+    never at a stair, a band of wild growth along the map's rim. Open ground between them stays grass."""
+    taken = {(p[1], p[2]) for p in H.props} | {(a[1], a[2]) for a in H.ats} | {(f[1], f[2]) for f in H.fixed}
+    stairs = FR.stair_cells(H)
+    xs, zs = [c[0] for c in H.h], [c[1] for c in H.h]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    trees = {(p[1], p[2]) for p in H.props}
+    NB4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    def near_way(c):
+        return any((c[0] + dx, c[1] + dz) in H.way or (c[0] + dx, c[1] + dz) in stairs for dx, dz in NB4)
+    def near_stair(c):                                                 # the foot and head of a stair stay clear
+        return any((c[0] + dx, c[1] + dz) in stairs for dx in (-1, 0, 1) for dz in (-1, 0, 1))
+    def run(salt, c, n=3):                                             # runs of ~3 tiles on, the odd one off: a bed, not a dot
+        return M.hsh(name, salt, c[0] // n, c[1] // n) % 4 != 0
+    for c in sorted(H.verge):                                          # the roadside: bush clumps on the shoulder, in runs with breaks
+        x, z = c
+        if (c in H.way or c in H.block or c in taken or near_stair(c) or min(x - x0, x1 - x, z - z0, z1 - z) <= 2
+                or not M.hsh(name, "rs", x // 3, z // 3) % 3 or not M.hsh(name, "rb", x, z) % 4):
+            continue
+        H.ats.append((("c_wf_ferns", "c_fern", "c_wf_ferns", "c_flowers_b")[M.hsh(name, "rsk", x // 3, z // 3) % 4], x, z, H.h[c]))
+        taken.add(c)
+    for c in sorted(H.h):
+        if c in H.way or c in H.verge or c in H.block or c in taken or c in H.skin or c in stairs:
+            continue
+        x, z = c
+        lv = H.h[c]
+        drop = [(dx, dz) for dx, dz in NB4 if H.h.get((x + dx, z + dz), lv) <= lv - 2]
+        rise = any(H.h.get((x + dx, z + dz), lv) >= lv + 2 for dx, dz in NB4)
+        wall = any((x + dx, z + dz) in H.block and abs(H.h.get((x + dx, z + dz), lv) - lv) <= 1 for dx, dz in NB4)
+        tree = any((x + dx, z + dz) in trees for dx, dz in NB4)
+        rim = min(x - x0, x1 - x, z - z0, z1 - z) <= 1
+        if drop and not near_way(c):
+            H.fixed.append(("c_lg_lowhedge", x, z, lv, 0 if drop[0][0] == 0 else 1))
+        elif wall and run("bd", c):
+            H.ats.append((kinds[M.hsh(name, "bk", x // 4, z // 4) % len(kinds)], x, z, lv))
+        elif rise and run("ft", c):
+            H.ats.append(("c_wf_ferns", x, z, lv))
+        elif tree and M.hsh(name, "sk", x, z) % 2 == 0:
+            H.ats.append(("c_fern", x, z, lv))
+        elif rim and run("rm", c, 2) and (min(x - x0, x1 - x, z - z0, z1 - z) == 0 or M.hsh(name, "r2", x, z) % 2 == 0):
+            H.ats.append((edge[M.hsh(name, "rk", x // 4, z // 4) % len(edge)], x, z, lv))
+
+
+def tidy_town(H, name):
+    """A town's planting redone with intent: the plan's scattered tufts taken up, beds() planted, the builders' own random
+    ferns and scatter switched off (H.tidy). A plan that already planted beds() is left as it is."""
+    if getattr(H, "tidy", False):
+        return
+    H.ats = [a for a in H.ats if a[0] not in ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns")]
+    H.tidy = True
+    beds(H, name)

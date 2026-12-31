@@ -67,15 +67,17 @@ scale**, never scaled up from a smaller model.
 | Props (stall, well, cart, crate stack) | About **three units tall**, 55 to 65 texels at the tallest part; a market stall is three tiles by two |
 | Fences and rails | One tile long, so runs join; about 30 texels tall; a capped post and two rails, the gap left open |
 | A cottage | About **two units to the eaves**, five tiles by four, two storeys, roof to about 100 texels |
-| Posts | 3 to 5 texels; load-bearing 4 to 5 |
-| Boards, beams, rims, rails | 3 texels, 2 only for spokes and small trim |
+| Sticks: posts, rails, slats, handles, spokes, lines | **At least 5 texels both ways** (owner: thinner reads as "the thinnest") |
+| Boards, panels, trim | At least 3 texels thick |
 | Goods on a prop | 5 to 10 texels each |
 | Doors | About 28 texels, taller than a unit |
+| Interior furniture (shelves, hearth, bed) | Tall pieces about **two units**, 45 to 50 texels; tables and counters about one unit; the same part sizes |
 
 Examples, not a full list: other props follow the same part sizes.
 
 - **Parts keep a fixed size; a bigger object gets more parts, not fatter ones.** Multiplying a model's sizes reads as
-  scaled: posts and goods swell together.
+  scaled: posts and goods swell together. The minimums are enforced in code: `thicken` in the game-scale block of
+  `map_kit.js` grows any thinner part about its own middle, so gaps stay open.
 - **One big mass, a few medium parts, then accents.** The counter and awning are a stall; the shelves, baskets and
   valance are its accents.
 - **Dress the tops.** The camera looks down: goods on counters, load in carts, water and a bucket in the well, lids on
@@ -84,6 +86,12 @@ Examples, not a full list: other props follow the same part sizes.
 - **Rounds are stepped**: three straight boxes as a pixel circle (wells, casks, wheels). Two squares crossed at 45
   degrees read as a star and turn the texels diagonal.
 - **Every side holds up**: windows on all four walls of a house, since the camera turns.
+- **Round ends face the camera** on anything lying down (casks, logs, wheels); the cut faces read pale so the shape
+  shows, a barrel seen from the side reads as a fence.
+
+The game-scale set is every `c_gs_*` piece in `map_kit.js`, 50 in all; `tools/scenes/gs_batch.py <batch>` lays out each
+batch for review (1 village and yard, 2 camp and war, 3 and 3b work and odd, 4 interiors). They replace the older
+`c_*` props when a scene is reworked; the older ones stay until then.
 
 ## Texture: pixel art on every face
 

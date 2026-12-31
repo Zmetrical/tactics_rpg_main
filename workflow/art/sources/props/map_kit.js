@@ -2531,18 +2531,21 @@ Object.assign(PIECES, (() => {
 		for (const d of [-1, 1]) { k.C('bark', x, y + s - 3, z + d * e, s, 3, 3, r, p); k.C('bark', x + d * e, y + s - 3, z, 3, 3, s, r, p); } };
 
 	// a market stall, three tiles by two, ~62 tall at the back: counter, shelves behind, striped awning with a valance
-	P.c_gs_stall = piece(k => {
+	const stallFrame = k => {   // counter, posts, back board and shelves, striped awning with its valance
 		k.B('plank', -22, 0, 0, 44, 17, 14);                                         // counter
 		for (const x of [-23, 19]) k.B('bark', x, 0, 11, 4, 18, 4);                  // its front legs
 		k.B('bark', -24, 17, -1, 48, 3, 17);                                         // counter top
 		for (const x of [-22, 18]) { k.B('bark', x, 0, -14, 4, 62, 4); k.B('bark', x, 20, 11, 4, 30, 4); }   // posts, back and front
 		k.B('plank', -18, 20, -14, 36, 32, 2);                                       // back board
 		for (const y of [30, 42]) k.B('bark', -18, y, -12, 36, 3, 7);                // two shelves
-		k.C('burlap', -12, 33, -9, 7, 7, 5); k.C('hay', -3, 33, -9, 8, 5, 5); k.C('plank', 7, 33, -9, 7, 6, 5); k.C('roof', 7, 39, -9, 5, 2, 4);
-		k.C('hay', -9, 45, -9, 10, 4, 5); k.C('canvas', 5, 45, -9, 10, 5, 5);
 		k.B('stripe', -26, 55, -17, 52, 3, 34, [22.5, 0, 0], [0, 56.5, 0]);          // awning, low at the front
 		k.B('stripe', -26, 47, 14, 52, 3, 3);                                        // valance
 		for (let x = -24; x < 24; x += 10) k.B('roof', x, 43, 14.5, 6, 4, 2);        // its scallops
+	};
+	P.c_gs_stall = piece(k => {
+		stallFrame(k);
+		k.C('burlap', -12, 33, -9, 7, 7, 5); k.C('hay', -3, 33, -9, 8, 5, 5); k.C('plank', 7, 33, -9, 7, 6, 5); k.C('roof', 7, 39, -9, 5, 2, 4);
+		k.C('hay', -9, 45, -9, 10, 4, 5); k.C('canvas', 5, 45, -9, 10, 5, 5);
 		for (const [x, m] of [[-15, 'roof'], [-5, 'hay'], [5, 'burlap']]) { k.C('plank', x, 20, 6, 8, 4, 8); k.C(m, x, 24, 6, 6, 2, 6); }   // baskets of goods
 		k.C('hay', 15, 20, 6, 7, 3, 5); k.C('hay', 15, 23, 6, 5, 3, 4);              // loaves
 		cask(k, 29, 8, 5, 14);                                                       // a cask beside
@@ -2615,6 +2618,331 @@ Object.assign(PIECES, (() => {
 		cask(k, 14, hd + 6, 5, 14);                                                  // a cask by the door
 		k.B('bark', -hw - 7, 0, -20, 6, 22, 30); for (let i = 0; i < 3; i++) k.B('plank', -hw - 8, 22 + i * 2, -21 + i * 2, 8, 2, 32 - i * 4);   // woodpile under a lean-to
 	});
+	const xround = (k, m, x, y, z, r, len) => { const [a, b] = ab(r); k.C(m, x, y - a, z, len, a * 2, r * 2); k.C(m, x, y - r, z, len, r * 2, a * 2); k.C(m, x, y - b, z, len, b * 2, b * 2); };   // lying along x
+	// the cloth seller's stall: the same frame, bolts on the counter, folded cloth on the shelves, a length hung by the post
+	P.c_gs_stall_cloth = piece(k => {
+		stallFrame(k);
+		for (const [x, m] of [[-13, 'banner'], [1, 'canvas'], [14, 'hay']]) xround(k, m, x, 24, 6, 4, 11);
+		for (const [x, ms] of [[-10, ['banner', 'canvas', 'banner']], [7, ['hay', 'stripe']]]) ms.forEach((m, i) => k.C(m, x, 33 + i * 3, -9, 11, 3, 6));
+		k.C('canvas', -9, 45, -9, 12, 4, 6); k.C('banner', 6, 45, -9, 10, 5, 6);
+		k.B('banner', -20, 26, 12, 9, 18, 2); k.B('canvas', 11, 30, 12, 8, 14, 2);
+	});
+	// a washing line three tiles long, along x: two posts with crosspieces, the line, cloths of different lengths, a basket
+	P.c_gs_washing = piece(k => {
+		for (const x of [-24, 20]) { k.B('bark', x, 0, -2, 4, 44, 4); k.B('bark', x, 40, -5, 4, 3, 10); }
+		k.B('burlap', -20, 40, -1, 40, 2, 2);
+		for (const [x, h, w, m] of [[-17, 16, 10, 'canvas'], [-5, 12, 9, 'banner'], [6, 19, 12, 'canvas'], [16, 10, 6, 'hay']]) k.C(m, x, 40 - h, 0, w, h, 3);
+		oct(k, 'plank', -9, 0, 9, 6, 7); k.C('canvas', -9, 7, 9, 8, 3, 9);
+	});
+	// a bee shelter: three straw skeps on a bench, a short thatch on two back posts (the skeps stay seen)
+	P.c_gs_hives = piece(k => {
+		k.B('plank', -24, 10, -7, 48, 3, 14); for (const x of [-22, 18]) k.B('bark', x, 0, -6, 4, 10, 12);
+		for (const x of [-14, 0, 14]) { [[7, 6], [6, 5], [4, 4], [2, 3]].reduce((y, [r, h]) => { oct(k, 'hay', x, y, 0, r, h); return y + h; }, 13); k.B('soot', x - 2, 13, 6.5, 4, 3, 1.5); }
+		for (const x of [-26, 22]) k.B('bark', x, 0, -12, 4, 46, 4);
+		k.B('bark', -27, 42, -12, 54, 4, 4); k.B('hay', -29, 42, -17, 58, 4, 16, [22.5, 0, 0], [0, 44, -9]);
+	});
+	// a vine arbour: four posts, lintels, slats over the top, leaf climbing the posts and spread over the slats, a bench under
+	P.c_gs_arbour = piece(k => {
+		for (const x of [-22, 18]) for (const z of [-14, 10]) k.B('bark', x, 0, z, 4, 40, 4);
+		for (const z of [-14, 10]) k.B('bark', -25, 38, z, 50, 4, 4);
+		for (let x = -20; x <= 20; x += 8) k.B('bark', x - 1.5, 42, -17, 3, 3, 34);
+		for (const [x, z, y] of [[-16, -8, 44], [-4, 5, 45], [8, -7, 44], [18, 6, 45], [-11, 11, 43], [13, 13, 43], [2, -15, 43]]) k.C('leaf', x, y, z, 11, 6, 10);
+		for (const [x, z] of [[-20, -12], [20, 12], [-20, 12]]) for (let i = 0; i < 4; i++) k.C('leaf', x + (i % 2 ? 2 : -2), 6 + i * 8, z, 7, 7, 7);
+		k.B('plank', -14, 10, -5, 28, 3, 10); k.B('plank', -14, 13, -6, 28, 10, 3); for (const x of [-14, 11]) k.B('bark', x, 0, -4, 3, 10, 8);
+	});
+	// a log pile three tiles long: six logs in three rows with their cut ends showing, stakes at the sides, a chopping block
+	P.c_gs_logs = piece(k => {
+		for (const [z, y] of [[-12, 6], [0, 6], [12, 6], [-6, 16], [6, 16], [0, 26]]) { xround(k, 'bark', -2, y, z, 6, 40); xround(k, 'burlap', -2, y, z, 5, 42); }
+		for (const x of [-19, 13]) for (const z of [-20, 17]) k.B('bark', x, 0, z, 4, 26, 4);
+		oct(k, 'bark', 30, 0, 10, 6, 10); oct(k, 'plank', 30, 10, 10, 5, 1);
+		k.C('bark', 29, 11, 10, 3, 13, 3, [0, 0, 22.5], [29, 11, 10]); k.C('iron', 26, 21, 10, 6, 5, 3, [0, 0, 22.5], [29, 11, 10]);
+	});
+	// a thatched corn rick, about three units tall: stepped rounds narrowing to a finial, a rope band, a ladder against it
+	P.c_gs_rick = piece(k => {
+		[[18, 20], [16, 8], [13, 7], [10, 7], [6, 6], [3, 5]].reduce((y, [r, h]) => { oct(k, 'hay', 0, y, 0, r, h); return y + h; }, 0);
+		oct(k, 'burlap', 0, 8, 0, 18.5, 2); k.C('bark', 0, 53, 0, 3, 8, 3);
+		for (const z of [-6, 4]) k.B('bark', 22, 0, z, 3, 46, 3, [0, 0, 20], [23.5, 0, z + 1.5]);
+		for (let y = 6; y < 42; y += 8) k.B('bark', 22 - Math.round(y * 0.36), y, -6, 3, 3, 13);
+	});
+	// a stack of square hay bales, each with two bands, and a pitchfork leant on it
+	P.c_gs_bales = piece(k => {
+		const bale = (x, y, z, w, d) => { k.C('hay', x, y, z, w, 11, d); for (const s of [-1, 1]) w > d ? k.C('burlap', x + s * 5, y, z, 2, 12, d + 1) : k.C('burlap', x, y, z + s * 5, w + 1, 12, 2); };
+		for (const x of [-11, 11]) for (const z of [-7, 7]) bale(x, 0, z, 21, 13);
+		for (const x of [-7, 7]) bale(x, 11, 0, 13, 21); bale(0, 22, 1, 21, 13);
+		k.B('bark', 22, 0, 10, 3, 36, 3, [0, 0, 15], [23.5, 0, 11.5]); k.C('iron', 14, 33, 11.5, 8, 3, 3, [0, 0, 15], [23.5, 0, 11.5]);
+	});
+	// a wash tub with its water, two buckets with handles, a stool
+	P.c_gs_tub = piece(k => {
+		oct(k, 'plank', 0, 0, 0, 11, 10); for (const y of [2, 7]) oct(k, 'iron', 0, y, 0, 11.5, 2); oct(k, 'water', 0, 10, 0, 9, 1);
+		for (const [x, z] of [[16, 9], [-15, 11]]) { oct(k, 'plank', x, 0, z, 4, 8); oct(k, 'iron', x, 5, z, 4.5, 2); k.C('iron', x, 11, z, 9, 2, 2); for (const s of [-1, 1]) k.C('iron', x + s * 3.5, 8, z, 2, 4, 2); }
+		oct(k, 'plank', 14, 10, -12, 5, 3); for (const [dx, dz] of [[-3, -2], [3, -2], [0, 3]]) k.C('bark', 14 + dx, 0, -12 + dz, 3, 10, 3);
+	});
+	// harvest stooks: three bundles of five sheaves standing together, tied, their ears spread at the top
+	P.c_gs_sheaves = piece(k => {   // harvest stooks: tied bundles narrowing up, the ears spread at the top
+		for (const [cx, cz, t] of [[-14, -6, 0], [12, -8, 2], [0, 10, 1]]) {
+			[[7, 10], [6, 6], [4, 5], [5, 3], [2, 2 + t]].reduce((y, [r, h]) => { oct(k, 'hay', cx, y, cz, r, h); return y + h; }, 0);
+			oct(k, 'burlap', cx, 10, cz, 6.5, 2);
+		}
+	});
+	// ---- batch 2: camp and war
+	// a ridge tent three tiles long, its door to the front: sloped canvas over a ridge pole, low walls, stepped gables, open flaps
+	P.c_gs_tent = piece(k => {
+		for (const s of [-1, 1]) { k.C('canvas', s * 11, 20.5, 0, 32, 3, 46, [0, 0, -s * 45], [s * 11, 22, 0]); k.B('canvas', s > 0 ? 20 : -23, 0, -22, 3, 12, 44); }
+		k.C('bark', 0, 32, 0, 5, 5, 54);
+		for (const z of [-21.5, 21.5]) { for (let y = 0; y < 34; y += 4) { const hw = y < 11 ? 22 : Math.max(2, 22 - (y - 11)); k.C('canvas', 0, y, z, hw * 2, 4, 3); } k.C('bark', 0, 0, z + Math.sign(z) * 2, 5, 34, 5); }
+		k.C('soot', 0, 0, 23.5, 14, 20, 1.5); for (const s of [-1, 1]) k.C('canvas', s * 10, 0, 25, 6, 19, 3);
+		for (const [x, z] of [[-27, -24], [27, -24], [-27, 24], [27, 24]]) k.C('bark', x, 0, z, 4, 6, 4);
+		xround(k, 'banner', 16, 4, 30, 4, 14); oct(k, 'stone', -16, 0, 31, 5, 3); oct(k, 'iron', -16, 3, 31, 4, 7);
+	});
+	// a cook fire with a roasting spit: a ring of stones, ash and flames, forked uprights, the spit and its roast, log seats, a pot
+	P.c_gs_spit = piece(k => {
+		for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; k.C('stone', Math.round(Math.cos(a) * 11), 0, Math.round(Math.sin(a) * 11), 6, 5, 6); }
+		oct(k, 'soot', 0, 0, 0, 8, 2); k.C('flame', 0, 2, 0, 12, 7, 9); k.C('flame', 0, 9, 0, 7, 5, 6); k.C('hay', 0, 14, 0, 4, 5, 4);
+		for (const x of [-17, 17]) { k.C('bark', x, 0, 0, 5, 26, 5); for (const s of [-1, 1]) k.C('bark', x, 26, s * 3, 5, 6, 3); }
+		k.C('iron', 0, 22, 0, 42, 3, 3); xround(k, 'burlap', 0, 22, 0, 6, 16); k.C('bark', 22, 18, 0, 3, 8, 3);
+		for (const [x, z] of [[-20, -18], [20, -18]]) xround(k, 'bark', x, 5, z, 5, 18);
+		oct(k, 'iron', -22, 0, 14, 5, 8); oct(k, 'soot', -22, 8, 14, 4, 1);
+	});
+	// a hide-drying rack: two posts and bars, a hide laced into an inner frame, furs heaped at its foot, a scraping stool
+	P.c_gs_hides = piece(k => {
+		for (const x of [-18, 18]) k.C('bark', x, 0, 0, 5, 44, 5); for (const y of [4, 40]) k.C('bark', 0, y, 0, 44, 5, 5);
+		k.C('bark', 0, 9, 1, 30, 3, 3); k.C('bark', 0, 35, 1, 30, 3, 3); for (const x of [-14, 14]) k.C('bark', x, 9, 1, 3, 29, 3);
+		k.C('canvas', 0, 12, 1, 24, 22, 2); k.C('burlap', 0, 17, 2, 16, 10, 1.5);
+		for (const [x, z, w] of [[-8, 9, 14], [4, 11, 12]]) k.C('canvas', x, 0, z, w, 4, 9); k.C('burlap', -2, 4, 10, 12, 3, 8);
+		oct(k, 'bark', 22, 0, 10, 5, 11); k.C('iron', 22, 11, 10, 8, 2, 3);
+	});
+	// a standing brazier two units tall: four splayed iron legs, a bowl with a rim, coals and a tall flame
+	P.c_gs_brazier = piece(k => {
+		for (const [x, z, r] of [[-6, 0, [0, 0, -22.5]], [6, 0, [0, 0, 22.5]], [0, -6, [22.5, 0, 0]], [0, 6, [-22.5, 0, 0]]]) k.C('iron', x, 0, z, 4, 32, 4, r, [x, 0, z]);
+		oct(k, 'iron', 0, 0, 0, 9, 3); oct(k, 'iron', 0, 28, 0, 10, 6); oct(k, 'iron', 0, 33, 0, 11, 2); oct(k, 'soot', 0, 35, 0, 8, 1);
+		k.C('flame', 0, 35, 0, 13, 8, 13); k.C('flame', 0, 43, 0, 8, 6, 8); k.C('hay', 0, 49, 0, 4, 6, 4);
+	});
+	// a mantlet: a wheeled wall of planks to shelter behind, battens on its face, a spy-hole, two props behind
+	P.c_gs_mantlet = piece(k => {
+		k.B('plank', -22, 4, -2, 44, 40, 4); for (const x of [-20, -7, 6, 18]) k.B('bark', x - 1, 4, 2, 5, 40, 2); k.B('bark', -23, 38, 1.5, 46, 5, 3);
+		k.C('soot', 0, 28, 4.5, 6, 6, 1);
+		for (const x of [-14, 14]) k.C('bark', x, 0, -14, 5, 34, 5, [22.5, 0, 0], [x, 0, -14]);
+		for (const s of [-1, 1]) { xround(k, 'plank', s * 25, 7, 0, 7, 4); xround(k, 'iron', s * 27, 7, 0, 3, 3); }
+	});
+	// a row of sharpened stakes, three tiles long: six stakes of different heights, pointed, lashed by two ropes, on a beam
+	P.c_gs_stakes = piece(k => {
+		[36, 42, 34, 40, 38, 44].forEach((h, i) => { const x = -20 + i * 8; k.C('bark', x, 0, 0, 6, h, 6); k.C('bark', x, h, 0, 4, 4, 4); k.C('plank', x, h + 4, 0, 3, 3, 3); });
+		for (const y of [10, 26]) k.B('burlap', -24, y, 3, 48, 3, 3);
+		xround(k, 'bark', 0, 3, -6, 3, 48); k.C('rock', 18, 0, 9, 7, 4, 6);
+	});
+	// a cheval de frise: a log along x with pointed stakes crossing through it, four pairs
+	P.c_gs_chevfrise = piece(k => {
+		xround(k, 'bark', 0, 12, 0, 5, 48);
+		for (let x = -18; x <= 18; x += 12) for (const a of [45, -45]) { k.C('bark', x, -4, 0, 5, 32, 5, [a, 0, 0], [x, 12, 0]); }
+		for (const s of [-1, 1]) xround(k, 'burlap', s * 25, 12, 0, 6, 3);
+	});
+	// a weapon rack: two posts and bars, three spears stood against it, two round shields hung on the front, one at its foot
+	P.c_gs_weaponrack = piece(k => {
+		for (const x of [-18, 18]) k.C('bark', x, 0, 0, 5, 40, 5); for (const y of [14, 34]) k.C('bark', 0, y, 0, 44, 5, 5);
+		for (const x of [-12, -3, 6]) { k.C('bark', x, 0, -4, 4, 46, 4); k.C('iron', x, 46, -4, 5, 7, 4); k.C('iron', x, 53, -4, 3, 3, 3); }
+		for (const x of [-9, 9]) { vround(k, 'banner', x, 22, 4, 8, 3); k.C('iron', x, 19, 6, 6, 6, 2); }
+		vround(k, 'banner', 22, 8, 8, 8, 3); k.C('iron', 22, 5, 10, 6, 6, 2);
+	});
+	// a field forge, three tiles by two: an open shed with a pent roof, a stone hearth with its fire and hood, an anvil on a
+	// stump, a quench tub, bellows, tools hung on the back beam
+	P.c_gs_forge = piece(k => {
+		for (const x of [-22, 18]) { k.B('bark', x, 0, -16, 4, 50, 4); k.B('bark', x, 0, 12, 4, 38, 4); }
+		k.B('bark', -24, 46, -16, 48, 4, 4); k.B('bark', -24, 34, 12, 48, 4, 4);
+		k.B('roof', -27, 40, -20, 54, 4, 38, [17, 0, 0], [0, 42, -1]);
+		k.B('stone', -20, 0, -14, 20, 16, 16); k.C('soot', -10, 16, -6, 14, 1, 10); k.C('flame', -10, 17, -6, 10, 4, 7); k.C('hay', -10, 21, -6, 4, 4, 4);
+		k.B('stone', -17, 16, -15, 14, 22, 6); k.B('stone', -15, 38, -14, 10, 10, 5);
+		k.C('canvas', -24, 8, -2, 6, 8, 12); k.C('plank', -24, 16, -2, 8, 3, 14);
+		oct(k, 'bark', 6, 0, 2, 5, 10); k.C('iron', 6, 10, 2, 12, 5, 6); k.C('iron', 6, 15, 2, 16, 4, 7); k.C('iron', 15, 15, 2, 4, 3, 4);
+		oct(k, 'plank', 22, 0, 4, 6, 9); oct(k, 'water', 22, 9, 4, 5, 1);
+		for (const x of [2, 8, 14]) { k.B('iron', x, 28, -15, 3, 14, 3); k.B('iron', x - 1, 26, -15, 5, 4, 3); }
+	});
+	// ---- batch 3: work and odd props
+	// a winch: a rope drum between two A-frames, a crank, rope wound on it and run out along the ground, a coil beside
+	P.c_gs_winch = piece(k => {
+		for (const x of [-15, 15]) { k.C('bark', x, 0, -7, 5, 28, 5, [22.5, 0, 0], [x, 0, -7]); k.C('bark', x, 0, 7, 5, 28, 5, [-22.5, 0, 0], [x, 0, 7]); k.C('bark', x, 8, 0, 5, 5, 20); }
+		xround(k, 'bark', 0, 24, 0, 6, 34); xround(k, 'burlap', 0, 24, 0, 7, 16);
+		k.C('bark', 20, 22, 0, 5, 5, 5); k.C('bark', 22, 14, 0, 5, 12, 5); k.C('bark', 22, 12, 4, 5, 5, 10);
+		k.C('burlap', 0, 0, 14, 5, 4, 22); oct(k, 'burlap', -22, 0, 12, 6, 4); oct(k, 'soot', -22, 3, 12, 3, 2);
+	});
+	// a mine lamp on a post: a bracket arm, a hanging lantern with its flame, stones round the foot
+	P.c_gs_minelamp = piece(k => {
+		k.C('bark', 0, 0, 0, 6, 46, 6); k.C('bark', 0, 40, 6, 5, 5, 16); k.C('bark', 0, 32, 4, 5, 10, 5, [22.5, 0, 0], [0, 32, 2]);
+		k.C('iron', 0, 34, 12, 4, 6, 4); k.C('iron', 0, 32, 12, 10, 3, 10); k.C('flame', 0, 22, 12, 7, 10, 7);
+		for (const s of [-1, 1]) for (const t of [-1, 1]) k.C('iron', s * 4, 22, 12 + t * 4, 3, 10, 3); k.C('iron', 0, 20, 12, 10, 3, 10);
+		for (const [x, z] of [[-6, -4], [5, -5], [6, 5], [-5, 6]]) k.C('stone', x, 0, z, 7, 5, 7);
+	});
+	// a heap of ore: dark chunks with iron glints, a pick leant on it, a basket of picked ore
+	P.c_gs_ore = piece(k => {
+		for (const [x, y, z, s] of [[-8, 0, -4, 14], [5, 0, -6, 12], [0, 0, 6, 12], [-10, 0, 8, 9], [-2, 9, -2, 11], [6, 8, 2, 8], [-4, 17, 0, 7]]) k.C('soot', x, y, z, s, Math.round(s * 0.8), s, [0, 22.5, 0], [x, y, z]);
+		for (const [x, y, z] of [[-6, 10, 5], [7, 6, -1], [-1, 19, 3], [-12, 6, -3]]) k.C('iron', x, y, z, 4, 3, 4);
+		k.C('bark', 16, 0, 6, 5, 34, 5, [0, 0, 22.5], [16, 0, 6]); k.C('iron', 6, 30, 6, 16, 4, 5, [0, 0, 22.5], [16, 0, 6]);
+		oct(k, 'plank', 18, 0, -10, 6, 9); oct(k, 'soot', 18, 9, -10, 5, 2);
+	});
+	// cut stone blocks: three squared stones, one with wedges driven in, a lever and a mallet
+	P.c_gs_blocks = piece(k => {
+		k.C('stone', -8, 0, -4, 22, 14, 16); k.C('stone', 12, 0, 2, 16, 12, 14, [0, 22.5, 0]); k.C('stone', -6, 14, -4, 16, 11, 12, [0, 11.25, 0]);
+		for (const x of [-12, -6, 0]) k.C('iron', x, 25, -4, 3, 4, 5);
+		k.C('bark', 4, 0, 14, 5, 5, 34, [0, 22.5, 0]); oct(k, 'bark', -16, 0, 12, 4, 8); k.C('bark', -16, 8, 12, 5, 12, 5); k.C('plank', -16, 20, 12, 10, 6, 6);
+	});
+	// a felled stump: a broad stepped trunk with root flares, its cut top, the axe still in it, split logs and chips
+	P.c_gs_stump = piece(k => {
+		oct(k, 'bark', 0, 0, 0, 11, 14); oct(k, 'burlap', 0, 14, 0, 10, 1);
+		for (const [x, z, w, d] of [[-12, 0, 8, 10], [12, 0, 8, 10], [0, -12, 10, 8], [0, 12, 10, 8]]) k.C('bark', x, 0, z, w, 6, d);
+		k.C('soot', 2, 12, 0, 3, 3, 8); k.C('iron', 2, 13, 0, 4, 6, 10, [0, 0, 22.5], [2, 15, 0]); k.C('bark', -5, 15, 0, 18, 5, 5, [0, 0, 22.5], [2, 15, 0]);
+		for (const [x, z, r] of [[18, 10, 22.5], [20, -6, -22.5]]) k.C('plank', x, 0, z, 14, 6, 7, [0, r, 0]);
+		for (const [x, z] of [[-14, 14], [8, 16], [-18, -10], [14, -14]]) k.C('plank', x, 0, z, 5, 3, 4, [0, 30, 0]);
+	});
+	// arms left in the grass: two round shields, two spears, a helm
+	P.c_gs_fallenarms = piece(k => {
+		oct(k, 'banner', -10, 0, -4, 9, 3); oct(k, 'iron', -10, 3, -4, 3, 2);
+		k.C('banner', 10, 0, 6, 16, 4, 16, [22.5, 22.5, 0], [10, 2, 6]); k.C('iron', 10, 4, 6, 5, 3, 5, [22.5, 22.5, 0], [10, 2, 6]);
+		for (const [x, z, r] of [[0, 0, 22.5], [2, -10, -45]]) { k.C('bark', x, 0, z, 44, 5, 5, [0, r, 0]); }
+		k.C('iron', 20, 0, -8, 8, 5, 6, [0, -45, 0]);
+		[[7, 4], [6, 3], [4, 3]].reduce((y, [r, h]) => { oct(k, 'iron', -14, y, 12, r, h); return y + h; }, 0); k.C('soot', -14, 2, 18.5, 8, 3, 2);
+	});
+	// a wayside shrine about three units tall: stepped plinth, a pillar, a gabled niche with a lit lantern, candles and flowers
+	P.c_gs_shrine = piece(k => {
+		k.C('stone', 0, 0, 0, 26, 5, 26); k.C('stone', 0, 5, 0, 20, 5, 20); k.C('stone', 0, 10, 0, 12, 26, 12);
+		k.C('stone', 0, 36, 0, 18, 4, 16); k.C('stone', 0, 40, 0, 14, 14, 12);
+		for (const s of [-1, 1]) k.C('roof', s * 5, 53, 0, 13, 4, 18, [0, 0, -s * 35], [s * 5, 55, 0]);
+		k.C('soot', 0, 42, 5, 8, 10, 3); k.C('iron', 0, 42, 6.5, 6, 2, 2); k.C('flame', 0, 44, 6, 4, 5, 2);
+		for (const x of [-6, 6]) { k.C('plank', x, 10, 9, 3, 6, 3); k.C('flame', x, 16, 9, 3, 3, 3); }
+		for (const [x, z, m] of [[-10, 12, 'petal'], [9, 13, 'leaf'], [12, -10, 'leaf']]) k.C(m, x, 0, z, 6, 4, 5);
+	});
+	// three graves: rounded headstones, a wooden cross, low mounds with flowers
+	P.c_gs_graves = piece(k => {
+		for (const [x, h] of [[-16, 22], [0, 26], [16, 18]]) { k.C('stone', x, 0, -6, 12, h - 4, 5); k.C('stone', x, h - 4, -6, 8, 4, 5); k.C('bark', x, 0, 4, 12, 4, 16); }
+		k.C('bark', 24, 0, -10, 5, 26, 5); k.C('bark', 24, 17, -10, 15, 5, 5);
+		for (const [x, z, m] of [[-16, 6, 'petal'], [0, 9, 'leaf'], [16, 5, 'petal']]) k.C(m, x, 4, z, 6, 3, 5);
+	});
+	// a bell frame: two posts on a plank floor, a beam, the bell in stepped rings with its yoke and clapper, a pull rope
+	P.c_gs_bell = piece(k => {
+		k.C('plank', 0, 0, 0, 40, 4, 22); for (const x of [-16, 16]) { k.C('bark', x, 4, 0, 6, 44, 6); k.C('bark', x, 4, 0, 6, 16, 14); }
+		k.C('bark', 0, 46, 0, 42, 6, 6); k.C('bark', 0, 42, 0, 10, 4, 8);
+		[[10, 3], [9, 4], [8, 5], [6, 5], [4, 3]].reduce((y, [r, h]) => { oct(k, 'iron', 0, y, 0, r, h); return y + h; }, 22);
+		k.C('iron', 0, 18, 0, 4, 6, 4); k.C('burlap', 0, 8, 6, 3, 34, 3);
+	});
+	// a standing lantern about two units tall: a stone foot, a post, the lantern on top with its frame, flame and cap
+	P.c_gs_lantern = piece(k => {
+		k.C('stone', 0, 0, 0, 14, 4, 14); k.C('stone', 0, 4, 0, 10, 4, 10); k.C('bark', 0, 8, 0, 6, 30, 6);
+		k.C('iron', 0, 38, 0, 12, 3, 12); for (const s of [-1, 1]) for (const t of [-1, 1]) k.C('iron', s * 4.5, 41, t * 4.5, 3, 12, 3);
+		k.C('flame', 0, 41, 0, 7, 11, 7); k.C('iron', 0, 53, 0, 14, 3, 14); k.C('iron', 0, 56, 0, 9, 3, 9); k.C('iron', 0, 59, 0, 4, 4, 4);
+	});
+	// a stone coffin: a plinth, the chest with a carved band, a lid with a ridge, a crack and a guttered candle
+	P.c_gs_coffin = piece(k => {
+		k.C('ledge', 0, 0, 0, 34, 4, 18); k.C('stone', 0, 4, 0, 30, 13, 14); k.C('ledge', 0, 9, 0, 31, 3, 15);
+		k.C('ledge', 0, 17, 0, 34, 4, 18); k.C('stone', 0, 21, 0, 26, 3, 10); k.C('soot', 6, 17, 9, 8, 4, 1.5);
+		k.C('plank', -20, 0, 8, 4, 8, 4); k.C('flame', -20, 8, 8, 3, 3, 3);
+	});
+	// two spare cart wheels, one leant upright, one lying flat beside it
+	P.c_gs_wheels = piece(k => {
+		wheel(k, -6, 14, -2, 13, 1); k.C('bark', -6, 0, -8, 6, 4, 8);
+		oct(k, 'iron', 12, 0, 8, 12, 3); oct(k, 'plank', 12, 3, 8, 9, 2); k.C('bark', 12, 5, 8, 20, 2, 4); k.C('bark', 12, 5, 8, 4, 2, 20); oct(k, 'iron', 12, 5, 8, 3, 3);
+	});
+	// a signpost about three units tall: stones round its foot, three arrow boards pointing different ways, a cap
+	P.c_gs_signpost = piece(k => {
+		k.C('bark', 0, 0, 0, 6, 54, 6); k.C('bark', 0, 54, 0, 8, 3, 8);
+		for (const [y, r, m] of [[44, 0, 'plank'], [36, 160, 'plank'], [28, 60, 'burlap']]) { const p = [0, y + 3, 0]; k.B(m, 3, y, -1.5, 22, 7, 3, [0, r, 0], p); k.B(m, 25, y + 1, -1.5, 4, 5, 3, [0, r, 0], p); k.B('soot', 8, y + 2, 1.5, 12, 3, 1, [0, r, 0], p); }
+		for (const [x, z] of [[-6, -3], [5, -5], [6, 4], [-4, 6]]) k.C('stone', x, 0, z, 7, 5, 7);
+	});
+	// a bench three tiles long: thick seat, back rest on two uprights, legs, a cup and a bundle left on it
+	P.c_gs_bench = piece(k => {
+		k.B('plank', -22, 12, -4, 44, 4, 14); for (const x of [-20, 15]) { k.B('bark', x, 0, -3, 5, 12, 12); k.B('bark', x, 16, -5, 5, 16, 4); }
+		k.B('plank', -22, 24, -6, 44, 7, 3); k.C('iron', 8, 16, 2, 5, 6, 5); k.C('burlap', -10, 16, 1, 10, 6, 8);
+	});
+	// casks in a cradle: three lying on two beams, their banded round ends to the front, one stood up beside, a spigot dripping
+	P.c_gs_casks = piece(k => {
+		for (const z of [-10, 8]) k.C('bark', -2, 0, z, 46, 5, 6);
+		for (const x of [-16, -2, 12]) { vround(k, 'plank', x, 12, 0, 7, 26); for (const z of [-11, 11]) vround(k, 'iron', x, 12, z, 7.5, 3); vround(k, 'burlap', x, 12, 0, 5, 28); k.C('soot', x, 11, 14, 3, 3, 1); }
+		k.C('iron', 12, 9, 15, 3, 3, 3); cask(k, 26, -4, 7, 22);
+	});
+	// bunting between two poles four tiles apart: a sagging line in steps, pennants of different colours hanging from it
+	P.c_gs_bunting = piece(k => {
+		for (const x of [-30, 30]) { k.C('bark', x, 0, 0, 6, 50, 6); k.C('stone', x, 0, 0, 10, 4, 10); }
+		for (let x = -26; x <= 26; x += 8) {
+			const y = 44 - Math.round(7 * (1 - (x / 30) * (x / 30))), m = ['banner', 'canvas', 'water', 'hay'][((x + 26) / 8) % 4];
+			k.C('burlap', x, y, 0, 8, 3, 3); k.C(m, x, y - 7, 0, 8, 7, 2); k.C(m, x, y - 12, 0, 5, 5, 2); k.C(m, x, y - 15, 0, 3, 3, 2);
+		}
+	});
+	// a hunter's trophy post: a post, a skull with antlers branching up and out, a hide hung below
+	P.c_gs_antlers = piece(k => {
+		k.C('bark', 0, 0, 0, 6, 34, 6); k.C('canvas', 0, 32, 3, 10, 9, 9); k.C('canvas', 0, 34, 9, 6, 5, 5); for (const s of [-1, 1]) k.C('soot', s * 2.5, 37, 7.5, 2, 2, 2);
+		for (const s of [-1, 1]) { k.C('plank', s * 6, 40, 3, 5, 8, 5, [0, 0, -s * 22.5], [s * 4, 40, 3]); k.C('plank', s * 11, 46, 3, 5, 14, 5, [0, 0, -s * 22.5], [s * 9, 46, 3]); k.C('plank', s * 11, 52, 3, 9, 5, 5); k.C('plank', s * 17, 56, 3, 5, 9, 5, [0, 0, -s * 22.5], [s * 15, 56, 3]); }
+		k.C('burlap', 0, 12, 4, 14, 16, 2);
+	});
+	// ---- batch 4: interior furniture, a step smaller than outdoor props (tall pieces about two units), the same part sizes
+	// a shop counter two tiles wide: a plank body with battens, a thick top, a balance, a purse and a ledger on it
+	P.c_gs_counter = piece(k => {
+		k.B('plank', -20, 0, -6, 40, 18, 14); for (const x of [-20, -7, 6, 15]) k.B('bark', x, 0, 8, 5, 18, 2); k.B('bark', -22, 18, -8, 44, 4, 18);
+		k.C('iron', 10, 22, -1, 5, 14, 5); k.C('iron', 10, 34, -1, 20, 3, 4); for (const s of [-1, 1]) { k.C('iron', 10 + s * 8, 28, -1, 3, 6, 3); oct(k, 'iron', 10 + s * 8, 26, -1, 4, 2); }
+		k.C('burlap', -4, 22, 2, 7, 6, 6); k.C('hay', -4, 28, 2, 4, 2, 4); k.C('canvas', -14, 22, 0, 12, 3, 10); k.C('banner', -14, 25, 0, 11, 1, 9);
+	});
+	// a shelf of bottles about two units tall: posts, a back board, three shelves, stoppered bottles of different colours
+	const shelf = (k, goods) => {
+		for (const x of [-19, 19]) k.C('bark', x, 0, 0, 6, 48, 10); k.B('plank', -16, 0, -5, 32, 48, 3);
+		for (const y of [0, 14, 28, 42]) k.B('bark', -19, y, -5, 38, 4, 10);
+		goods.forEach(([x, i, f]) => f(x, 4 + i * 14));
+	};
+	P.c_gs_shelf_bottles = piece(k => shelf(k, [-11, -3, 5, 12].flatMap((x, n) => [0, 1, 2].map(i => [x, i, (x, y) => {
+		const m = ['water', 'leaf', 'banner', 'hay'][(n + i) % 4], h = 7 + ((n + i) % 3) * 2; k.C(m, x, y, 1, 7, h, 7); k.C(m, x, y + h, 1, 5, 3, 5); k.C('plank', x, y + h + 3, 1, 5, 2, 5);
+	}]))));
+	// a shelf of goods: small crates, sacks, folded cloth, cheeses
+	P.c_gs_shelf_goods = piece(k => shelf(k, [
+		[-9, 0, (x, y) => { k.C('plank', x, y, 0, 14, 10, 9); k.C('bark', x, y + 10, 0, 15, 2, 10); }], [8, 0, (x, y) => { k.C('burlap', x, y, 1, 12, 9, 8); k.C('hay', x, y + 9, 1, 6, 2, 5); }],
+		[-8, 1, (x, y) => ['banner', 'canvas', 'banner'].forEach((m, j) => k.C(m, x, y + j * 3, 1, 14, 3, 8))], [8, 1, (x, y) => { oct(k, 'hay', x, y, 1, 5, 4); oct(k, 'hay', x, y + 4, 1, 4, 4); }],
+		[-6, 2, (x, y) => { k.C('canvas', x, y, 1, 18, 4, 8); k.C('stripe', x, y + 4, 1, 16, 3, 7); }], [10, 2, (x, y) => k.C('burlap', x, y, 1, 9, 8, 8)],
+	]));
+	// a table with benches, two tiles by two: a thick top on trestles, a bench each side, bread, bowls and a candle on it
+	P.c_gs_table = piece(k => {
+		k.B('plank', -20, 16, -12, 40, 4, 24); for (const x of [-16, 12]) { k.B('bark', x, 0, -9, 5, 16, 18); k.B('bark', x - 1, 0, -10, 7, 4, 20); }
+		for (const z of [-22, 14]) { k.B('plank', -20, 9, z, 40, 3, 8); for (const x of [-17, 13]) k.B('bark', x, 0, z + 1, 5, 9, 6); }
+		k.C('hay', -10, 20, -2, 9, 5, 6); for (const [x, z] of [[2, -5], [10, 4]]) { oct(k, 'iron', x, 20, z, 4, 3); oct(k, 'burlap', x, 22, z, 3, 1); }
+		k.C('plank', 0, 20, 6, 4, 6, 4); k.C('flame', 0, 26, 6, 3, 3, 3);
+	});
+	// a bed, two tiles by three: corner posts, head and foot boards, the mattress, a blanket over its lower half, a pillow
+	P.c_gs_bed = piece(k => {
+		k.B('bark', -13, 0, -20, 26, 8, 40); k.B('canvas', -12, 8, -19, 24, 5, 38); k.B('banner', -13, 10, -2, 26, 5, 20); k.B('stripe', -13, 14, -2, 26, 2, 4);
+		k.C('hay', 0, 13, -14, 16, 5, 9);
+		k.B('bark', -13, 0, -22, 26, 24, 5); k.B('bark', -13, 0, 18, 26, 14, 5);
+		for (const x of [-15, 11]) { k.B('bark', x, 0, -23, 6, 30, 6); k.B('bark', x, 0, 17, 6, 18, 6); }
+	});
+	// a chest: a plank body, a domed lid in two steps, iron bands and a lock
+	P.c_gs_chest = piece(k => {
+		k.C('plank', 0, 0, 0, 26, 14, 16); k.C('bark', 0, 14, 0, 28, 4, 18); k.C('bark', 0, 18, 0, 24, 3, 14);
+		for (const x of [-8, 8]) k.C('iron', x, 0, 0, 4, 21, 19); k.C('iron', 0, 10, 9, 6, 7, 3); k.C('soot', 0, 11, 10.5, 2, 3, 1);
+	});
+	// a hearth about two units tall: stone back and cheeks, a mantel shelf with things on it, the hood and chimney, a fire with
+	// logs and a hanging pot, a poker leant beside
+	P.c_gs_hearth = piece(k => {
+		k.B('stone', -22, 0, -12, 44, 40, 8); for (const x of [-22, 14]) k.B('stone', x, 0, -6, 8, 24, 12); k.B('stone', -24, 24, -8, 48, 5, 16);
+		k.B('stone', -18, 29, -10, 36, 14, 10); k.B('stone', -10, 43, -12, 20, 30, 8);
+		k.C('soot', 0, 0, -3.5, 26, 22, 1.5); for (const z of [-1, 3]) xround(k, 'bark', 0, 3, z, 3, 22); k.C('flame', 0, 4, 1, 16, 8, 6); k.C('hay', 0, 12, 1, 6, 6, 4);
+		k.C('iron', 0, 14, 1, 3, 10, 3); oct(k, 'iron', 0, 8, 1, 6, 7);
+		k.C('iron', -10, 29, 2, 6, 6, 5); k.C('plank', 9, 29, 2, 5, 8, 5); k.C('flame', 9, 37, 2, 3, 3, 3);
+		k.C('iron', 26, 0, 2, 4, 26, 4, [0, 0, 11.25], [26, 0, 2]);
+	});
+	// grain sacks: five tied sacks heaped, one split with its grain spilled, a wooden scoop in the grain
+	P.c_gs_sacks = piece(k => {
+		for (const [x, y, z, w, h] of [[-10, 0, -4, 14, 16], [6, 0, -6, 13, 15], [-2, 0, 8, 12, 12], [-4, 16, -4, 12, 11], [8, 15, -5, 10, 9]]) { k.C('burlap', x, y, z, w, h, w - 2); k.C('hay', x, y + h, z, 6, 3, 5); }
+		k.C('burlap', 16, 0, 10, 12, 7, 11); k.C('hay', 20, 0, 14, 14, 4, 12); k.C('hay', 22, 4, 15, 8, 3, 7); k.C('plank', 24, 4, 15, 9, 3, 5, [0, 22.5, 0]);
+	});
+	// a smith's anvil on a stump: the waist, the face and its horn, a hammer and tongs on it, a quench bucket
+	P.c_gs_anvil = piece(k => {
+		oct(k, 'bark', 0, 0, 0, 9, 13); k.C('iron', 0, 13, 0, 10, 8, 8); k.C('iron', 0, 21, 0, 24, 6, 11); k.C('iron', 15, 22, 0, 8, 4, 6); k.C('iron', -14, 21, 0, 4, 5, 8);
+		k.C('bark', 2, 27, -2, 14, 5, 5, [0, 22.5, 0]); k.C('iron', 8, 27, 1, 6, 5, 7, [0, 22.5, 0]); k.C('iron', -6, 27, 3, 12, 3, 5, [0, -22.5, 0]);
+		oct(k, 'plank', 18, 0, 12, 6, 10); oct(k, 'water', 18, 10, 12, 5, 1); for (const y of [2, 7]) oct(k, 'iron', 18, y, 12, 6.5, 2);
+	});
+	// owner 2026-12-31, "the thinnest": no stick under 5 texels either way, no board under 3; grown about its own middle so
+	// the layout and the gaps between parts stay. Water and leaf are surfaces, left alone.
+	const thicken = ([m, f, t, rot, piv]) => {
+		if (m === 'water' || m === 'leaf') return [m, f, t, rot, piv];
+		f = [...f]; t = [...t];
+		const ax = [0, 1, 2].sort((a, b) => (t[a] - f[a]) - (t[b] - f[b])), grow = (i, to) => { const d = to - (t[i] - f[i]); if (d > 0) { f[i] -= d / 2; t[i] += d / 2; } };
+		if (t[ax[1]] - f[ax[1]] < 5) { grow(ax[0], 5); grow(ax[1], 5); }
+		for (const i of ax) grow(i, 3);
+		return [m, f, t, rot, piv];
+	};
+	for (const n in P) P[n] = P[n].map(thicken);
 	return P;
 })());
 return async function mapKit(build, { sheet = false, only = NAMES } = {}) {

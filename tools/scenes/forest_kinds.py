@@ -5,6 +5,8 @@ import sys
 from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed, gs_all, bunting, FR,
                           grove, crops, tufts, free, stair, block_rect, M, Blocks, PLANS)
 
+from river_kinds import water, rails, WET  # noqa: E402
+
 R = "deep_forest"
 WOOD = ("cliff_pine", "c_tree_broad", "c_tree_tall", "c_tree_young", "cliff_pine")
 FLOOR = ("c_fern", "c_wf_ferns", "c_fern", "c_flowers_a")
@@ -54,7 +56,7 @@ def oak_green(H, name, s):
     gs_all(H, [
         ("c_gs_house_shop", 4, 11, 3, 7), ("c_gs_cottage", 21, 13, 1, 7),       # both face the green
         ("c_gs_logs", 17, 18, 0, None), ("c_gs_stump", 11, 10, 0, 6), ("c_gs_cart", 17, 7, 0, None), ("c_gs_well", 9, 21, 0, None),
-        ("c_gs_brazier", 18, 11, 0, 6), ("c_gs_casks", 17, 4, 0, None), ("c_gs_hives", 22, 19, 0, None), ("c_gs_washing", 3, 16, 0, 7),
+        ("c_gs_brazier", 18, 11, 0, 6), ("c_gs_casks", 17, 4, 0, None), ("c_gs_washing", 3, 16, 0, 7),
     ])
     bunting(H, 8, 15, 0)
     woods(H, name, {c for c in H.h if H.h[c] >= 8}, 2)
@@ -101,30 +103,50 @@ FR.SIZES["forest_shop_1"] = (26, 26)
 
 @plan("forest_shop_1", R, "shop", "The Woodcutters' Market", "dusk")
 def woodcutters_market(H, name, s):
-    """Market day in the felling: a clearing cut out of the deep wood, its stumps still standing, where the woodcutters sell what the
-    forest gives; stalls between the stumps, the timber shop facing the road across the stack yard, a woodcutter's cottage on the
-    south bank, the logs stacked for the carts; the giants left standing at the clearing's edge. Tiers: the clearing (5), the stack
-    yard (6), the bank (7), the wood (8)."""
+    """The sawmill (owner 2026-12-31 remake, from Pinterest: a timber water sawmill on a forest stream, its overshot wheel fed
+    by a flume on trestles, a log pond full of floating timber, a timber yard of stacked boards). A stream comes down out of
+    the wood from the north, is caught in the flume and turns the sawmill's wheel, then opens into the log pond where the
+    felled trunks float waiting for the saw, and runs out south-west past a log jam. The road comes up from the south through
+    the timber yard, past the mill's open side and the shop, and out north into the wood. Tiers: the stream and pond (3),
+    the mill floor (4), the yard (5), the banks (6-7), the wood (8)."""
     def rule(x, z):
-        if 4 <= x <= 22 and 4 <= z <= 21:
-            return 5 if x < 14 else 6
-        return 7 if z > 21 or x < 4 else 8
-    zones(H, name, rule, 1.5)
-    path(H, [(13, 25), (13, 21), (16, 19), (16, 8), (13, 6), (13, 0)], [7, 6, 6, 6, 6, 8])
-    giant(H, 3, 3)
-    giant(H, 23, 20)
-    gs_all(H, [
-        ("c_gs_house_shop", 20, 12, 1, 6), ("c_gs_cottage", 8, 23, 3, 7),       # doors to the road
-        ("c_gs_stall", 6, 7, 0, 5), ("c_gs_stall_cloth", 11, 7, 0, 5), ("c_gs_stall", 6, 16, 0, 5), ("c_gs_stall_cloth", 11, 16, 0, 5),
-        ("c_gs_well", 20, 21, 0, 6), ("c_gs_stump", 9, 12, 0, 5), ("c_gs_logs", 20, 7, 0, 6), ("c_gs_logs", 20, 17, 0, 6),
-        ("c_gs_cart", 17, 24, 0, 7), ("c_gs_crates", 6, 11, 0, 5), ("c_gs_stump", 4, 19, 0, 5), ("c_gs_stump", 12, 19, 0, 5),
-    ])
-    bunting(H, 16, 16, 0)
-    s.interact += [("trader", (8, 10)), ("recruiter", (11, 13))]
-    woods(H, name, {c for c in H.h if H.h[c] >= 7}, 2)
+        if x >= 23 or (z >= 22 and x >= 17) or (z <= 1 and x >= 16):
+            return 8
+        if z >= 21 or x <= 0:
+            return 6
+        return 5
+    zones(H, name, rule, 1.2)
+    path(H, [(13, 25), (13, 19), (17, 15), (17, 4), (13, 2), (13, 0)], [6, 5, 5, 5, 6, 7])
+    stream = set(box(5, 0, 7, 11)) | set(box(1, 12, 9, 19)) | set(box(2, 20, 4, 25))
+    stream -= set(box(5, 2, 7, 2)) | set(box(2, 23, 4, 23))                # two plank fords over the stream
+    wet = water(H, name, stream, lilies=0)
+    for c in box(8, 6, 14, 10):
+        H.h[c], H.skin[c] = 4, Blocks.STONE
+    fixed(H, "c_gs_sawmill", 11, 8, 0, lv=4)
+    block_rect(H, 8, 6, 14, 10)
+    for x, z, yaw in ((3, 14, 0), (6, 13, 1), (2, 17, 1), (5, 16, 0), (8, 15, 0), (7, 18, 1)):
+        H.fixed.append(("c_gs_floatlog", x, z, WET + 1, yaw))
+    H.fixed.append(("c_logjam", 3, 21, WET, 1))
+    rails(H, {c for c in H.h if H.h[c] == 5 and c[0] <= 10}, wet)
+    for c in box(5, 2, 7, 2) + box(2, 23, 4, 23):
+        H.h[c], H.skin[c] = 5, Blocks.ROAD
+    stair(H, (21, 12), (24, 12))                                      # up into the wood
+    stair(H, (16, 24), (19, 24))
+    gs_all(H, GS_WOOD)
+    bunting(H, 13, 22, 0)
+    s.interact += [("trader", (15, 12)), ("recruiter", (12, 17))]
+    woods(H, name, {c for c in H.h if H.h[c] >= 8 or (H.h[c] == 6 and c[0] <= 1)}, 1)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
     H.boulders = False
-    H.arena = (9, 11)
+    H.arena = (14, 14)
+
+
+GS_WOOD = [
+    ("c_gs_house_shop", 20, 8, 1, 5), ("c_gs_cottage", 20, 18, 1, 5),                            # doors to the road
+    ("c_gs_logs", 11, 13, 0, 5), ("c_gs_logs", 10, 3, 0, 5),        # the timber yard
+    ("c_gs_stump", 10, 17, 0, 5), ("c_gs_stall", 15, 22, 0, 6), ("c_gs_stall_cloth", 9, 22, 0, 6),
+    ("c_gs_crates", 20, 13, 0, 5), ("c_gs_sacks", 20, 3, 0, 5), ("c_gs_well", 21, 23, 0, 6),
+]
 
 
 FR.SIZES["forest_shop_2"] = (26, 26)

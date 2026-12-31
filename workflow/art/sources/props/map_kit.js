@@ -2937,6 +2937,139 @@ Object.assign(PIECES, (() => {
 		for (const [x, y, z, w, h] of [[-10, 0, -4, 14, 16], [6, 0, -6, 13, 15], [-2, 0, 8, 12, 12], [-4, 16, -4, 12, 11], [8, 15, -5, 10, 9]]) { k.C('burlap', x, y, z, w, h, w - 2); k.C('hay', x, y + h, z, 6, 3, 5); }
 		k.C('burlap', 16, 0, 10, 12, 7, 11); k.C('hay', 20, 0, 14, 14, 4, 12); k.C('hay', 22, 4, 15, 8, 3, 7); k.C('plank', 24, 4, 15, 9, 3, 5, [0, 22.5, 0]);
 	});
+	// a tile of standing wheat, ripe (owner 2026-12-31 town remakes): four drill rows of tufted stalks on bare earth, ears
+	// bowing over the tops; laid edge to edge it reads as a golden field, not a tiled roof (zero = the ground, tile middle)
+	P.c_gs_wheat = piece(k => {
+		k.B('burlap', -8, 0, -8, 16, 1, 16);
+		for (const z of [-7, -3, 1, 5]) { k.B('blade', -8, 1, z, 16, 9, 2); for (let x = -7 + ((z >> 2) & 1) * 2; x < 8; x += 4) { const y = 7 + ((x * 3 + z * 5) & 3); k.B('hay', x - 1, y, z - 0.5, 2, 3, 3); } }
+	});
+	// the water sawmill (owner 2026-12-31 town remakes: hero of the Woodcutters' Market, at game scale): an open timber hall six
+	// tiles long on a stone plinth, its roof on posts, a log on the saw carriage running through the frame saw, sawn boards
+	// stacked at the east end; on the west end an overshot wheel turning in the race, fed by a flume on trestles from the north
+	// (zero = the plot, tile middle; the hall spans x -48..48, z -32..32, the wheel x -60..-48, the flume runs to z -80)
+	P.c_gs_sawmill = piece(k => {
+		k.B('stone', -48, 0, -32, 96, 10, 64); k.B('plank', -48, 10, -32, 96, 2, 64);
+		for (const x of [-46, -22, 2, 26, 46]) for (const z of [-30, 30]) k.C('bark', x, 12, z, 4, 34, 4);
+		for (const z of [-30, 30]) k.B('bark', -48, 44, z - 2, 96, 3, 4);
+		k.B('plank', -48, 12, -32, 96, 14, 3); k.B('plank', 44, 12, -32, 3, 14, 64);
+		for (let i = 0; i < 10; i++) { const w = 76 - i * 8; k.B(i % 2 ? 'bark' : 'soot', -54, 46 + i * 4, -w / 2, 108, 4, w); }
+		k.B('bark', -54, 86, -2, 108, 3, 4);
+		for (let i = 0; i < 9; i++) { const w = 60 - i * 7; for (const x of [-48, 45]) k.B('plank', x, 47 + i * 4, -w / 2, 3, 4, w); }
+		for (const z of [-5, 3]) k.B('iron', -42, 12, z, 84, 2, 2);
+		k.C('bark', -6, 14, 0, 62, 9, 9); k.C('plank', 25, 15, 0, 1, 7, 7); k.C('plank', -37, 15, 0, 1, 7, 7);
+		for (const z of [-12, 12]) k.C('bark', 10, 12, z, 3, 32, 3);
+		k.C('bark', 10, 42, 0, 3, 3, 28); k.C('iron', 10, 23, 0, 1, 19, 2); k.C('bark', 10, 38, 0, 5, 4, 26);
+		for (let i = 0; i < 5; i++) k.B(i % 2 ? 'bark' : 'plank', 28, 12 + i * 3, -26 + (i % 2), 14, 3, 12);
+		for (let i = 0; i < 4; i++) k.B(i % 2 ? 'plank' : 'bark', 28, 12 + i * 3, 12 - (i % 2), 14, 3, 14);
+		const cy = 30, r = 26;
+		for (let a = 0; a < 20; a++) { const t = a * Math.PI / 10; k.C('plank', -54, cy + r * Math.sin(t) - 3, r * Math.cos(t), 10, 6, 6); k.C('bark', -54, cy + (r - 6) * Math.sin(t) - 2, (r - 6) * Math.cos(t), 8, 4, 4); }
+		k.C('bark', -54, cy - r + 3, 0, 4, 2 * r - 6, 4); k.C('bark', -54, cy - 2, 0, 4, 4, 2 * r - 6); k.C('iron', -49, cy - 3, 0, 10, 6, 6);
+		k.B('plank', -61, 57, -80, 14, 3, 76); k.B('plank', -61, 60, -80, 2, 5, 76); k.B('plank', -49, 60, -80, 2, 5, 76); k.B('water', -59, 60, -80, 10, 3, 76);
+		for (const z of [-74, -50, -26]) { k.C('bark', -60, 0, z, 3, 57, 3); k.C('bark', -48, 0, z, 3, 57, 3); k.C('bark', -54, 30, z, 14, 3, 3); }
+		k.C('foam', -54, 52, -4, 10, 8, 6); k.C('foam', -54, 4, 8, 14, 6, 14);
+	});
+	// a felled trunk floating in the log pond, two tiles long: bark round, cut ends pale, a branch stub, ripples at its sides
+	// (zero = the water's surface, tile middle)
+	P.c_gs_floatlog = piece(k => {
+		k.C('soot', 0, -3, 0, 30, 6, 6); k.C('char', 0, -1, 0, 28, 3, 8); k.C('plank', 15, -2, 0, 1, 4, 4); k.C('plank', -15, -2, 0, 1, 4, 4);
+		k.C('bark', 4, 2, 3, 2, 2, 4); k.C('foam', -8, -1, 5, 10, 1, 2); k.C('foam', 6, -1, -5, 12, 1, 2);
+	});
+	// the ledge gate tower (owner 2026-12-31 town remakes: hero of the Gate Ledge, at game scale): a square stone tower four tiles
+	// wide over a two-tile arched passage the road runs through, the portcullis raised in its groove, arrow slits, a string course,
+	// a battlemented top with a red pyramid roof and a banner, and a timber hoarding hung out over the drop on its east face
+	// (zero = the road, tile middle; the passage runs along z)
+	P.c_gs_gatetower = piece(k => {
+		k.B('stone', -32, 0, -24, 16, 64, 48); k.B('stone', 16, 0, -24, 16, 64, 48); k.B('stone', -16, 40, -24, 32, 24, 48);
+		for (const x of [-16, 12]) k.B('stone', x, 34, -24, 4, 6, 48);
+		k.B('stone', -34, 0, -26, 4, 8, 52); k.B('stone', 30, 0, -26, 4, 8, 52);
+		for (let x = -12; x <= 12; x += 6) k.C('iron', x, 30, -21, 2, 10, 2);
+		k.C('iron', 0, 30, -21, 28, 2, 2);
+		k.B('ledge', -33, 44, -25, 66, 3, 50);
+		for (const z of [-25, 24]) for (const x of [-24, 24]) k.C('soot', x, 50, z, 3, 9, 1);
+		for (const z of [-25, 24]) k.C('soot', 0, 52, z, 4, 6, 1);
+		k.B('stone', -34, 64, -26, 68, 4, 52);
+		for (let x = -34; x < 34; x += 9) for (const z of [-26, 23]) k.B('stone', x, 68, z, 5, 6, 3);
+		for (let z = -26; z < 26; z += 9) for (const x of [-34, 31]) k.B('stone', x, 68, z, 3, 6, 5);
+		for (let i = 0; i < 7; i++) { const w = 52 - i * 7; k.C('roof', 0, 68 + i * 5, 0, w, 5, w - 10); }
+		k.C('bark', 0, 103, 0, 2, 14, 2); k.B('banner', 1, 110, -1, 10, 6, 1);
+		k.B('plank', 32, 48, -18, 9, 12, 36); k.B('roof', 31, 60, -20, 11, 3, 40);
+		for (const z of [-16, 0, 16]) k.C('bark', 36, 42, z, 2, 6, 2);
+		for (const x of [-19, 19]) { k.C('iron', x, 30, -27, 2, 4, 2); k.C('flame', x, 34, -27, 2, 2, 2); }
+	});
+	// a flock of four sheep standing in a fold, two tiles square (owner 2026-12-31 town remakes: the Shepherds' Fair had no
+	// sheep): woolly bodies, a darker fleece top so the light does not wash them to paper, black faces and legs, one grazing
+	// (zero = the ground, tile middle)
+	P.c_gs_flock = piece(k => {
+		const sheep = (x, z, dir, graze) => {
+			const [bx, bz] = dir ? [14, 10] : [10, 14], f = dir ? [x + 9, z] : [x, z + 9];
+			for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.C('soot', x + lx * (bx / 2 - 2), 0, z + lz * (bz / 2 - 2), 2, 4, 2);
+			k.C('canvas', x, 5, z, bx - 2, 6, bz - 2); k.C('canvas', x, 4, z, bx - 4, 8, bz); k.C('canvas', x, 4, z, bx, 8, bz - 4);
+			for (const t of [-3, 0, 3]) k.C('burlap', x + (dir ? t : 0), 12, z + (dir ? 0 : t), 4, 2, 4);
+			const g = [x + (f[0] - x) * 1.15, z + (f[1] - z) * 1.15];
+			k.C('soot', g[0], graze ? 1 : 7, g[1], 6, 6, 6); k.C('soot', g[0], graze ? 6 : 12, g[1], dir ? 3 : 9, 2, dir ? 9 : 3); k.C('soot', f[0], graze ? 6 : 11, f[1], dir ? 2 : 7, 1, dir ? 7 : 2);
+		};
+		sheep(-8, -7, 0, false); sheep(7, -6, 1, true); sheep(-6, 8, 1, false); sheep(8, 7, 0, true);
+	});
+	// a ruined curtain wall, four tiles long (owner 2026-12-31 town remakes: the Robbers' Market held inside the old keep's
+	// broken walls): thick stone with one tall arched bay a stall can stand under, the top broken away in steps from a high end
+	// to a low one, ivy down the face, fallen blocks at the foot (zero = the ground, tile middle; the wall runs along x)
+	P.c_gs_ruinwall = piece(k => {
+		const tops = [[-32, 76], [-24, 70], [-16, 62], [-8, 58], [0, 50], [8, 46], [16, 38], [24, 30]];
+		for (const [x, h] of tops) {
+			const inArch = x >= -16 && x < 16;
+			if (inArch) k.B('stone', x, 42, -6, 8, h - 42, 12); else k.B('stone', x, 0, -6, 8, h, 12);
+		}
+		for (const [x, y] of [[-16, 34], [-16, 38], [12, 34], [12, 38], [-12, 40], [8, 40]]) k.B('stone', x, y, -6, 4, 4, 12);
+		k.B('ledge', -34, 0, -8, 18, 4, 16); k.B('ledge', 16, 0, -8, 18, 4, 16);
+		for (const [x, y, h] of [[-27, 30, 40], [-20, 20, 30], [21, 4, 22], [-30, 40, 30]]) k.B('moss', x, y, -7, 3, h, 1);
+		for (const [x, y, h] of [[-22, 26, 36], [26, 6, 20]]) k.B('moss', x, y, 6, 3, h, 1);
+		for (const [x, z, w] of [[30, 10, 8], [36, 4, 6], [-36, -10, 7], [22, 12, 5]]) { k.C('stone', x, 0, z, w, w - 2, w); k.C('moss', x, w - 2, z, w - 2, 1, w - 2); }
+		k.C('stone', 33, 6, 9, 5, 4, 5);
+	});
+	// the abbey church (owner 2026-12-31 town remakes: hero of the Cloister Market, at game scale): a nave eight tiles long and
+	// four wide under a steep red roof, stepped buttresses between tall lancet windows, the west front with its door, a rose
+	// window and a gable cross, a bell-cote on the ridge at the east end (zero = the ground, tile middle; the nave runs along x,
+	// the west front at -x)
+	P.c_gs_abbey = piece(k => {
+		k.B('stone', -64, 0, -30, 128, 4, 60); k.B('stone', -62, 4, -28, 124, 52, 56);
+		k.B('ledge', -63, 30, -29, 126, 2, 58); k.B('ledge', -63, 54, -29, 126, 3, 58);
+		for (let x = -48; x <= 48; x += 24) for (const z of [-30, 26]) { k.B('stone', x - 3, 4, z, 6, 40, 4); k.B('stone', x - 2, 44, z + (z < 0 ? 1 : 0), 4, 8, 3); }
+		for (let x = -36; x <= 36; x += 24) for (const z of [-29, 28]) { k.C('soot', x, 14, z, 6, 32, 1); k.C('soot', x, 46, z, 4, 3, 1); k.C('stone', x, 28, z, 6, 2, 1); }
+		for (let i = 0; i < 11; i++) { const w = 64 - i * 6; k.B('roof', -66, 57 + i * 5, -w / 2, 132, 5, w); }
+		k.B('stone', -66, 112, -2, 132, 3, 4);
+		for (let i = 0; i < 10; i++) { const w = 54 - i * 5.5; k.B('stone', -64, 57 + i * 5, -w / 2, 3, 5, w); k.B('stone', 61, 57 + i * 5, -w / 2, 3, 5, w); }
+		k.C('soot', -64, 4, 0, 1, 22, 12); k.C('plank', -64.5, 4, 0, 1, 20, 10); k.B('stone', -65, 26, -8, 2, 3, 16);
+		k.C('soot', -64, 62, 0, 1, 14, 14); k.C('stone', -64.5, 68, 0, 1, 2, 14); k.C('stone', -64.5, 62, 0, 1, 14, 2);
+		k.C('stone', -66, 113, 0, 2, 10, 2); k.C('stone', -66, 119, 0, 2, 2, 8);
+		k.C('stone', 50, 112, 0, 12, 16, 10); k.C('soot', 50, 116, 0, 13, 7, 4); k.C('iron', 50, 116, 0, 4, 5, 4); k.C('roof', 50, 128, 0, 14, 3, 12); k.C('roof', 50, 131, 0, 8, 3, 6);
+		for (const x of [-64, 61]) for (const z of [-30, 26]) k.B('stone', x, 0, z, 4, 58, 4);
+	});
+	// a cloister bay at game scale (owner 2026-12-31: the Cloister Market's arcade "too small, increase its height and thickness
+	// of column"): one tile wide, a thick square pier with a moulded base and capital on its west side (the next bay's pier closes
+	// the east), a stepped round arch, the wall over it to a string course, a lean-to red roof back over the walk (zero = the garth)
+	P.c_gs_arcade = piece(k => {
+		k.B('soot', -8, 0, -8, 16, 54, 1);
+		k.B('stone', -10, 0, 0, 6, 4, 8); k.B('stone', -9.5, 4, 0.5, 5, 40, 7); k.B('ledge', -10.5, 44, -0.5, 7, 3, 9);
+		for (const [x, y, w] of [[-4.5, 47, 3], [5.5, 47, 2.5], [-4.5, 51, 2], [6, 51, 2]]) k.B('stone', x, y, 0.5, w, 4, 7);
+		k.B('stone', -8, 55, 0.5, 16, 7, 7); k.B('ledge', -8.5, 62, -0.5, 17, 3, 9);
+		for (let i = 0; i < 5; i++) k.B('roof', -8.5, 65 + i * 3, -10 + 0, 17, 3, 19 - i * 3.6);
+	});
+	// the butter cross (owner 2026-12-31 town remakes: hero of the Market Cross, at game scale): three stone steps four tiles
+	// square, eight stone posts carrying a timber ring beam and a hipped red roof with a lantern and its cross; under it the old
+	// market cross on its socket stone, sacks and a bench round the posts (zero = the plot, tile middle)
+	P.c_gs_buttercross = piece(k => {
+		for (const [w, y] of [[62, 0], [54, 4], [46, 8]]) k.B('stone', -w / 2, y, -w / 2, w, 4, w);
+		for (const [x, z] of [[-20, -20], [0, -20], [20, -20], [-20, 0], [20, 0], [-20, 20], [0, 20], [20, 20]]) {
+			k.C('stone', x, 12, z, 6, 3, 6); k.C('stone', x, 15, z, 4, 24, 4); k.C('stone', x, 39, z, 6, 2, 6);
+		}
+		for (const s of [-1, 1]) { k.B('plank', -24, 41, s * 21 - 2, 48, 4, 4); k.B('plank', s * 21 - 2, 41, -24, 4, 4, 48); }
+		for (let i = 0; i < 7; i++) { const w = 60 - i * 8; k.B('roof', -w / 2, 45 + i * 4, -w / 2, w, 4, w); }
+		k.C('plank', 0, 73, 0, 8, 6, 8); k.C('roof', 0, 79, 0, 10, 3, 10); k.C('roof', 0, 82, 0, 6, 2, 6);
+		k.C('stone', 0, 84, 0, 2, 12, 2); k.C('stone', 0, 91, 0, 8, 2, 2);
+		k.C('stone', 0, 12, 0, 12, 5, 12); k.C('stone', 0, 17, 0, 5, 18, 5); k.C('stone', 0, 30, 0, 12, 3, 3); k.C('stone', 0, 35, 0, 4, 4, 4);
+		for (const [x, z, w, h] of [[-14, -12, 7, 8], [-12, -6, 6, 6], [13, 12, 7, 7]]) { k.C('burlap', x, 12, z, w, h, w - 1); k.C('hay', x, 12 + h, z, 4, 2, 3); }
+		k.B('plank', 8, 15, -17, 12, 2, 4); k.B('bark', 9, 12, -16, 2, 3, 2); k.B('bark', 17, 12, -16, 2, 3, 2);
+	});
 	// a smith's anvil on a stump: the waist, the face and its horn, a hammer and tongs on it, a quench bucket
 	P.c_gs_anvil = piece(k => {
 		oct(k, 'bark', 0, 0, 0, 9, 13); k.C('iron', 0, 13, 0, 10, 8, 8); k.C('iron', 0, 21, 0, 24, 6, 11); k.C('iron', 15, 22, 0, 8, 4, 6); k.C('iron', -14, 21, 0, 4, 5, 8);

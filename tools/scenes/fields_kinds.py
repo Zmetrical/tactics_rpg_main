@@ -153,7 +153,7 @@ def _garden(s, name, cells, crop="c_lv_wheat"):
     cells = [c for c in cells if c in s.h and c not in s.taken and c not in s.reserved and c not in s.road]
     edge = [c for c in cells if any((c[0] + dx, c[1] + dz) not in cells for dx, dz in M.DIRS.values())]
     for c in sorted(cells):
-        model = "c_fence" if c in edge and M.hsh(name, "fe", *c) % 3 else ("c_hives" if M.hsh(name, "hv", *c) % 17 == 0 else crop)
+        model = "c_fence" if c in edge and M.hsh(name, "fe", *c) % 3 else crop
         MS._at(s, model, c[0], c[1], s.h[c], M.hsh(name, "gy", *c) % 2)
         s.taken.add(c)
 
@@ -570,8 +570,7 @@ GS_FAIR = [
     ("c_gs_stall", 4, 9, 0, 12), ("c_gs_stall_cloth", 9, 9, 0, 12),            # the market terrace
     ("c_gs_brazier", 11, 17, 0, 6), ("c_gs_sacks", 6, 14, 0, 6),               # the green
     ("c_gs_table", 8, 21, 0, 6),
-    ("c_gs_stall_cloth", 16, 18, 1, None), ("c_gs_crates", 16, 15, 0, None),   # inside the loop
-    ("c_gs_hives", 2, 24, 0, 4), ("c_gs_washing", 23, 25, 0, 4),           # the lane gardens
+    ("c_gs_stall_cloth", 16, 18, 1, None), ("c_gs_crates", 16, 15, 0, None),   # inside the loop ("c_gs_washing", 23, 25, 0, 4),           # the lane gardens
 ]
 
 
@@ -580,63 +579,68 @@ FR.SIZES["fields_shop_2"] = (26, 26)
 
 @FR.plan("fields_shop_2", "shop", "The Tithe Barn Market")
 def tithe_town(H, name, s):
-    """The Tithe Barn Market as a town, at game scale on a village-size map (owner 2026-12-31: two houses, the shop counted,
-    red roofs). Rent day below the abbey's great barn: the road climbs from the south square where the stalls stand round the
-    well, east up the street past the woodpile and the hives, and back west along the terrace to the barn, whose wide doors open
-    on the upper market; the grange shop and a cottage on the east; the orchard on the north-west bank. Tiers: the stall square
-    (5), the east lane (6), the street's bend (8), the north-east block (11), the barn terrace (12), the orchard bank (13)."""
+    """Harvest Hill (owner 2026-12-31 remake, from Pinterest: contour-terraced wheat hills with windmills, a stone farmstead
+    round its yard, a market ring at a village's foot). The wheat hill rises in curved terraces to the post mill on its crown;
+    the road comes up from the harvest market on the round green at the south, climbs east round the hill's flank and runs
+    north through the tithe farm's yard, the great barn on one side, the dovecote and the drying shed on the other. The grange
+    shop stands on the green, the reeve's house on the hill's first terrace. Tiers: the green (6), the terraces (8, 10, 12),
+    the yard (12), the mill crown (14)."""
+    hc = (8, 10)
     for x, z in FR.all_cells(name):
-        xb, zb = x + 1.5 * FR.nz(name, "xb", x, z), z + 1.5 * FR.nz(name, "zb", x, z)
-        if zb >= 15.5 and xb < 11.5:
-            lv = 5                                                     # the stall square
-        elif zb >= 19.5:
-            lv = 6
-        elif xb < 11.5:
-            lv = 13 if xb < 2.5 or zb < 1.5 else 12                    # the barn terrace, the orchard bank behind
-        elif xb > 20.5 or zb < 11.5:
-            lv = 11
-        else:
-            lv = 8
+        r = ((x - hc[0]) ** 2 + (z - hc[1]) ** 2) ** 0.5 + 0.5 * FR.nz(name, "e", x, z)
+        lv = 14 if r < 4.5 else 12 if r < 7.5 else 10 if r < 10.5 else 8 if r < 13.5 else 6
+        if lv == 6 and z < 15:
+            lv = 8                                                     # the hill's back corners stay a terrace
+        if x >= 15 and z <= 12:
+            lv = 12                                                    # the tithe farm's yard
+        if z >= 19 and 8 <= x <= 19:
+            lv = 6                                                     # the round green
         H.h[(x, z)] = lv
-    H.h = FR.merge(H.h, set())
-    FR.path(H, [(13, 25), (13, 21), (19, 21), (19, 12), (13, 12), (13, 0)], [5, 5, 7, 10, 11, 13])
-    for x in range(1, 12):
-        for z in range(16, 25):
+    FR.path(H, [(13, 25), (13, 19), (19, 17), (19, 12), (13, 9), (13, 0)], [6, 6, 8, 11, 12, 12])
+    H.fixed.append(("c_vb_postmill", 8, 10, 14 - 2, 0))               # the post mill on the crown
+    SR.block_rect(H, 5, 7, 11, 13)
+    H.fixed.append(("c_vb_barn", 21, 5, 12 - 2, 3))                   # the great barn, doors west on the yard
+    SR.block_rect(H, 18, 1, 24, 9)
+    for model, (x, z), (x0, z0, x1, z1) in (("c_vb_greatapple", (16, 15), (14, 13, 18, 16)),):  # the great apple over the road's bend
+        lv = H.h[(x, z)]
+        for c in box(x0, z0, x1, z1):
+            if c not in H.way and c not in H.verge:
+                H.h[c] = lv
+                H.block.append(c)
+        FR.fixed(H, model, x, z, 0)
+    for x in range(15, 18):                                            # the yard's beaten earth before the barn doors
+        for z in range(0, 12):
             if FR.free(H, (x, z)):
-                H.h[(x, z)] = 5
-        for z in range(3, 14):
-            if FR.free(H, (x, z)):
-                H.h[(x, z)] = 12
-    H.fixed.append(("c_vb_barn", 7, 7, 12 - 2, 1))                    # the tithe barn, doors to the road
-    SR.block_rect(H, 4, 4, 10, 10)
-    for c in H.h:
-        if 1 <= c[0] <= 11 and 16 <= c[1] <= 24 and c not in H.block:
-            H.skin[c] = Blocks.STONE                                   # the paved square
-    for c in box(21, 19, 25, 20):                                      # the east lane under the cottage bank
-        H.h[c] = 6
+                H.skin[(x, z)] = Blocks.DRY
+    for x in range(9, 19):                                             # the green's trodden middle
+        for z in range(20, 26):
+            if FR.free(H, (x, z)) and (x - 13.5) ** 2 + (z - 22.5) ** 2 < 14:
+                H.skin[(x, z)] = Blocks.DRY
+    SR.stair(H, (6, 24), (6, 20), (2, 17), (2, 12))                    # the farm steps up the terraces' west end
+    SR.stair(H, (7, 18), (7, 14))                                      # the miller's steps to the crown
     for model, x, z, yaw, lv in GS_TITHE:
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):
         H.block.append((px, 24))
-    H.fixed.append(("c_gs_bunting", 13, 24, H.h[(13, 24)], 0))
-    s.interact.append(("trader", (6, 17)))
-    s.interact.append(("recruiter", (15, 18)))
+    H.fixed.append(("c_gs_bunting", 13, 24, 6, 0))
+    s.interact.append(("trader", (11, 21)))
+    s.interact.append(("recruiter", (16, 22)))
     land = {c for c in H.h if FR.free(H, c)}
-    FR.grove(H, name, {c for c in land if H.h[c] == 13 and c[0] <= 11}, 2, ("c_vb_fruittree", "c_vb_fruittree", "c_tree_young"), "orch")
-    FR.grove(H, name, {c for c in land if c[0] >= 14 and H.h[c] in (8, 11) and M.hsh(name, "tg", *c) % 3 == 0}, 3,
-             ("c_tree_broad", "c_tree_young", "c_vb_fruittree"), "tw")
-    FR.crops(H, name, {c for c in land if H.h[c] == 6 and c[0] >= 14})
-    SR.tufts(H, name, {c for c in H.h if FR.free(H, c)}, 3, "garden", ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns"))
-    H.arena = (6, 19)
+    for c in sorted(land):                                             # the terraces sown to the edge, ripe
+        if H.h[c] in (8, 10, 12) and not (c[0] >= 15 and c[1] <= 12) and FR.free(H, c):
+            if not any(H.h.get((c[0] + dx, c[1] + dz), H.h[c]) <= H.h[c] - 2 for dx, dz in FR.NB):
+                FR.fixed(H, "c_gs_wheat", *c, 0)
+    FR.grove(H, name, {c for c in land if H.h[c] == 6 and (c[0] <= 7 or c[0] >= 20) and FR.free(H, c)}, 2,
+             ("c_vb_fruittree", "c_tree_young"), "or")
+    H.arena = (16, 6)
 
 
 GS_TITHE = [
-    ("c_gs_house_shop", 17, 7, 0, 11), ("c_gs_cottage", 23, 16, 1, 11),        # the grange shop on the street, the cottage on the bank
-    ("c_gs_well", 6, 20, 0, 5), ("c_gs_stall", 3, 23, 0, 5), ("c_gs_stall_cloth", 9, 23, 0, 5),   # the stall square
-    ("c_gs_casks", 9, 17, 0, 5), ("c_gs_cart", 2, 19, 0, 5),
-    ("c_gs_stall_cloth", 3, 12, 0, 12), ("c_gs_sacks", 8, 12, 0, 12),         # the upper market at the barn doors
-    ("c_gs_logs", 16, 15, 0, None), ("c_gs_hives", 16, 19, 0, None),          # inside the street's bend
-    ("c_gs_washing", 23, 10, 0, 11), ("c_gs_crates", 23, 22, 0, 6),
+    ("c_gs_cart", 16, 4, 1, 12), ("c_gs_sacks", 16, 8, 0, 12), ("c_gs_bales", 23, 11, 0, 12),       # the tithe come in
+    ("c_gs_logs", 21, 13, 0, 12),
+    ("c_gs_house_shop", 22, 21, 1, 6), ("c_gs_well", 11, 20, 0, 6),                                    # the green
+    ("c_gs_stall", 10, 23, 0, 6), ("c_gs_stall_cloth", 16, 21, 0, 6), ("c_gs_sheaves", 17, 24, 0, 6),
+    ("c_gs_cottage", 2, 22, 3, None),
 ]
 
 
@@ -649,57 +653,72 @@ FR.SIZES["fields_junction_1"] = (26, 26)
 
 @FR.plan("fields_junction_1", "junction", "The Market Cross")
 def cross_town(H, name, s):
-    """The Market Cross as a hill town, at game scale on a village-size map (owner 2026-12-31: two houses, the shop counted,
-    red roofs). The road climbs from the south lane in a dog-leg to the square, where the arcaded market cross stands among the
-    stalls and the well, and leaves north up the hill street; the church tower and the shop stand on the west terrace, the
-    cottage on the east, gardens in the low corners. Tiers: the south lane (4-6), the square (8), the east terrace (10), the
-    west terrace and the hill street (11)."""
+    """Market day at the cross (owner 2026-12-31 remake, from Pinterest: stalls ringing a stone cross on a town square, a
+    street front of houses facing a market court, a village raising a new house). Built as the Fair Field is, in broad
+    terraces each with its own business: the paved square in the middle with the arcaded cross, two pavilions and the
+    players' stage; the street front of the shop and a cottage on the west terrace looking down on it; a new house going up
+    in its timber frame on the east bank, the hoist beside it; the church yard over the north-east, gardens on the north-west.
+    The road comes up from the south lane, swings east under the building site, crosses the square past the cross and climbs
+    north-west through the gardens. Tiers: the south lane (5), the east bank (7), the square (9), the west terrace and the
+    gardens (11), the church yard (13)."""
     for x, z in FR.all_cells(name):
-        if x <= 6 and z >= 18:
-            lv = 5
-        elif z >= 21:
-            lv = 4
-        elif x <= 8 and z <= 15:
-            lv = 11
-        elif 9 <= x <= 18 and 9 <= z <= 16:
-            lv = 8                                                     # the square
-        elif x >= 19 and z <= 13:
-            lv = 10
-        elif x >= 19:
-            lv = 7
-        elif z <= 8:
-            lv = 11
+        xb, zb = x + 1.5 * FR.nz(name, "xb", x, z), z + 1.5 * FR.nz(name, "zb", x, z)
+        if zb >= 21.5:
+            lv = 5                                                     # the south lane
+        elif xb <= 5.5 and zb >= 3.5:
+            lv = 11                                                    # the west terrace, the street front
+        elif xb >= 18.5 and zb >= 7.5:
+            lv = 7                                                     # the east bank, the building site
+        elif zb <= 7.5 and xb >= 13.5:
+            lv = 13                                                    # the church yard
+        elif zb <= 7.5:
+            lv = 11                                                    # the gardens
         else:
-            lv = 6
+            lv = 9                                                     # the square
         H.h[(x, z)] = lv
-    FR.path(H, [(13, 25), (13, 22), (8, 22), (8, 17), (13, 17), (13, 9), (13, 0)], [4, 4, 6, 8, 8, 8, 12])
-    for c in H.h:
-        if 9 <= c[0] <= 18 and 9 <= c[1] <= 16 and c not in H.way:
-            H.h[c], H.skin[c] = 8, Blocks.STONE
+    H.h = FR.merge(H.h, set())
+    FR.path(H, [(13, 25), (13, 22), (20, 22), (20, 16), (15, 14), (10, 10), (10, 4), (13, 2), (13, 0)], [5, 5, 6, 7, 9, 9, 11, 12, 12])
+    for c in box(6, 9, 18, 20):                                        # the square levelled and paved
+        if c not in H.way and c not in H.verge:
+            H.h[c], H.skin[c] = 9, Blocks.STONE
+    for c in box(0, 4, 5, 21):
+        if c not in H.way and c not in H.verge:
+            H.h[c] = 11
+    for c in box(14, 0, 25, 7):
+        if c not in H.way and c not in H.verge:
+            H.h[c] = 13
     for c in H.way:
-        H.skin[c] = Blocks.STONE if 9 <= c[1] <= 17 else Blocks.ROAD
-    FR.fixed(H, "c_mc_cross", 16, 12, 0)
-    SR.block_rect(H, 15, 11, 17, 13)
-    SR.stair(H, (9, 15), (6, 15))
-    SR.stair(H, (18, 9), (18, 7), (19, 7))
+        if 9 <= c[1] <= 20:
+            H.skin[c] = Blocks.STONE
+    for model, x, z in (("c_gs_buttercross", 9, 15), ("c_vb_pavred", 16, 10), ("c_vb_pavblue", 7, 12), ("c_vb_frame", 23, 11), ("c_vb_hoist", 23, 15)):
+        FR.fixed(H, model, x, z, 0)
+        SR.block_rect(H, x - 1, z - 1, x + 1, z + 1)
+    SR.block_rect(H, 7, 13, 11, 17)                                    # the butter cross stands four tiles square
+    SR.block_rect(H, 21, 9, 25, 13)
+    FR.fixed(H, "c_vb_stage", 15, 18, 0)                               # the players' stage at the square's foot
+    SR.block_rect(H, 13, 17, 17, 19)
+    SR.stair(H, (6, 20), (3, 20))                                      # up to the street front
+    SR.stair(H, (17, 9), (17, 5))                                      # up to the church yard
     for model, x, z, yaw, lv in GS_CROSS:
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):
-        H.block.append((px, 7))
-    H.fixed.append(("c_gs_bunting", 13, 7, H.h[(13, 7)], 0))
+        H.block.append((px, 23))
+    H.fixed.append(("c_gs_bunting", 13, 23, H.h[(13, 23)], 0))
     land = {c for c in H.h if FR.free(H, c)}
-    FR.grove(H, name, {c for c in land if H.h[c] >= 10 and M.hsh(name, "tg", *c) % 2 == 0}, 3,
-             ("c_tree_broad", "c_tree_young", "c_vb_fruittree"), "tw")
-    FR.crops(H, name, {c for c in land if H.h[c] in (4, 7) and c[0] >= 15})
-    SR.tufts(H, name, {c for c in H.h if FR.free(H, c)}, 3, "garden", ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns"))
-    H.arena = (11, 12)
+    FR.grove(H, name, {c for c in land if H.h[c] == 11 and c[1] <= 7 and c[0] >= 1 and M.hsh(name, "tg", *c) % 2 == 0}, 3,
+             ("c_vb_fruittree", "c_tree_young"), "or")
+    FR.crops(H, name, {c for c in land if H.h[c] == 5 and (c[0] <= 9 or c[0] >= 17)})
+    H.tidy = True
+    beds(H, name, ("c_flowers_a", "c_flowers_b"), ("c_wf_ferns", "c_fern"))
+    H.arena = (12, 14)
 
 
 GS_CROSS = [
-    ("c_gs_church", 4, 4, 0, 11), ("c_gs_house_shop", 4, 11, 3, 11),         # the west terrace: the tower, the shop facing the square
-    ("c_gs_cottage", 22, 10, 1, 10),                                          # the east terrace, its door to the square
-    ("c_gs_stall", 10, 10, 0, 8), ("c_gs_stall_cloth", 16, 15, 0, 8), ("c_gs_well", 11, 13, 0, 8), ("c_gs_crates", 16, 10, 2, 8),
-    ("c_gs_table", 17, 20, 0, None), ("c_gs_hives", 2, 24, 0, 4), ("c_gs_washing", 22, 24, 0, 4),
+    ("c_gs_house_shop", 3, 16, 3, 11), ("c_gs_cottage", 3, 9, 3, 11),                              # the street front
+    ("c_gs_church", 22, 3, 0, 13), ("c_gs_graves", 17, 3, 0, 13), ("c_gs_lantern", 15, 6, 0, 13),
+    ("c_gs_stall", 12, 9, 0, 9), ("c_gs_stall_cloth", 9, 19, 0, 9), ("c_gs_well", 18, 13, 0, 9),     # the square
+    ("c_gs_cart", 22, 19, 1, 7),                                         # the building site
+    ("c_gs_arbour", 6, 3, 0, 11), ("c_gs_shrine", 3, 1, 0, None),                                     # the gardens
 ]
 
 
@@ -752,7 +771,7 @@ GS_INN = [
     ("c_gs_house_shop", 18, 23, 1, 4), ("c_gs_cottage", 3, 18, 3, 5),         # the shop and the cottage, doors to the lane
     ("c_gs_cart", 17, 18, 0, 6), ("c_gs_well", 22, 18, 0, 6), ("c_gs_casks", 16, 4, 0, 6),   # the inn yard
     ("c_gs_cart", 10, 5, 0, 10), ("c_gs_bales", 9, 11, 0, 10),               # the barn terrace
-    ("c_gs_logs", 10, 18, 0, None), ("c_gs_hives", 3, 24, 0, None), ("c_gs_washing", 9, 24, 0, None),
+    ("c_gs_logs", 10, 18, 0, None), ("c_gs_washing", 9, 24, 0, None),
 ]
 
 

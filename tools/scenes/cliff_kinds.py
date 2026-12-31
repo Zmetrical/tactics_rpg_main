@@ -44,7 +44,7 @@ def terrace_town(H, name, s):
         ("c_gs_church", 6, 5, 0, 16),
         ("c_gs_house_shop", 19, 18, 1, 7), ("c_gs_cottage", 23, 10, 1, 13),     # doors to the street
         ("c_gs_well", 10, 9, 0, 13), ("c_gs_cart", 18, 23, 0, 4), ("c_gs_casks", 9, 17, 0, 7),
-        ("c_gs_washing", 2, 13, 0, 10), ("c_gs_crates", 3, 22, 0, 4), ("c_gs_hives", 23, 22, 0, 4),
+        ("c_gs_washing", 2, 13, 0, 10), ("c_gs_crates", 3, 22, 0, 4),
     ])
     bunting(H, 13, 23, 0)
     H.block += [c for c in H.h if H.h[c] == 24]                       # the sheer rock: a wall, not ground
@@ -59,38 +59,52 @@ FR.SIZES["cliff_junction_2"] = (26, 26)
 
 @plan("cliff_junction_2", R, "junction", "The Gate Ledge")
 def gate_ledge(H, name, s):
-    """The roads meet on a ledge town: the mountain wall rises sheer on the west, the ground drops away east to the river far below;
-    the shop stands with its back to the rock and a cottage over the drop, both facing the street, a parapet runs along the drop,
-    the hoist swings goods up from the river, and the road leaves north through the town's gate. Tiers: the river (3), the east
-    shelf (11), the ledge (12), the rock shelf (13), the rock (26)."""
+    """The switchback gate (owner 2026-12-31 remake, from Pinterest: a road zig-zagging up a cliff face on walled terraces, a
+    gate tower astride the road at the top, houses clinging to the ledge over a gorge). The lower town sits at the cliff foot
+    by the south gate; the road climbs the face in three legs, each on its own walled terrace planted with pines, and passes
+    under the gate tower onto the upper ledge, where the shop and a tall house stand over the gorge and the hoist swings goods
+    up from the river. The mountain wall rises sheer on the west. Tiers: the gorge river (3), the lower town (4), the terraces
+    (7, 10), the upper ledge (13), the rock (22)."""
     def rule(x, z):
-        if x < 6.5:
-            return 26 if x < 4 else 13
-        if x > 19.5:
-            return 3 if x > 21.5 else 11
-        return 12
-    zones(H, name, rule, 0.6)
-    path(H, [(13, 25), (13, 0)], [12, 12])
+        if x <= 2:
+            return 22
+        if x >= 23:
+            return 3
+        return 4 if z >= 20 else 7 if z >= 15 else 10 if z >= 9 else 13
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (6, 19), (6, 16), (19, 13), (19, 10), (13, 8), (13, 0)], [4, 4, 7, 7, 10, 10, 13, 13])
     wet = sorted(c for c in H.h if H.h[c] == 3)
     for c in wet:
         H.skin[c] = Blocks.STONE
     H.water.append((wet, "c_pc_water3"))
-    H.block += [c for c in H.h if H.h[c] == 26]                       # the sheer rock: a wall, not ground
-    fixed(H, "c_cm_gate", 13, 2, 0)
-    gs_all(H, [
-        ("c_gs_house_shop", 9, 10, 3, 12), ("c_gs_cottage", 16, 18, 1, 12),     # doors to the street
-        ("c_gs_cart", 16, 9, 0, 12), ("c_gs_crates", 17, 13, 0, 12), ("c_gs_well", 16, 4, 0, 12), ("c_gs_brazier", 10, 15, 0, 12),
-        ("c_gs_washing", 9, 21, 0, 12), ("c_gs_sacks", 9, 4, 0, 12),
-    ])
+    H.block += [c for c in H.h if H.h[c] == 22]                       # the sheer rock: a wall, not ground
+    for c in box(11, 3, 15, 7):
+        if c not in H.way:
+            H.h[c] = 13
+    fixed(H, "c_gs_gatetower", 13, 5, 0, lv=13)
+    block_rect(H, 11, 3, 11, 7)
+    block_rect(H, 15, 3, 15, 7)
+    gs_all(H, GS_GATE)
     for z in range(0, 26):
-        if free(H, (19, z)) and not 12 <= z <= 14:
-            fixed(H, "c_cm_parapet", 19, z, 3)
-    fixed(H, "c_cm_hoist", 19, 13, 3)
-    bunting(H, 13, 7, 0)
-    bunting(H, 13, 16, 0)
-    finish_town(H, name, PINES, {c for c in H.h if H.h[c] in (11, 13)}, set(), every=4)
+        if free(H, (22, z)) and z not in (5, 6, 7):
+            fixed(H, "c_cm_parapet", 22, z, 3)
+    fixed(H, "c_cm_hoist", 22, 6, 3)
+    stair(H, (4, 7), (4, 10))                                         # down from the ledge to the west terrace
+    lips(H, name, {c for c in H.h if H.h[c] in (7, 10, 13) and 3 <= c[0] <= 21}, 1)
+    bunting(H, 13, 23, 0)
+    s.interact += [("trader", (9, 6)), ("recruiter", (15, 22))]
+    finish_town(H, name, ("cliff_pine", "cliff_pine", "c_tree_young"), {c for c in H.h if H.h[c] in (7, 10) and (c[0] <= 4 or c[0] >= 20 or M.hsh(name, "tp", *c) % 3 == 0)}, set(), every=3)
     H.boulders = False
     H.arena = (13, 12)
+
+
+GS_GATE = [
+    ("c_gs_house_shop", 7, 4, 3, 13), ("c_gs_house_tall", 19, 2, 1, 13),                         # the upper ledge
+    ("c_gs_sacks", 20, 7, 0, 13), ("c_gs_crates", 9, 8, 0, 13),
+    ("c_gs_cottage", 5, 23, 3, 4), ("c_gs_stall", 17, 22, 0, 4), ("c_gs_stall_cloth", 21, 24, 0, 4),   # the lower town
+    ("c_gs_well", 17, 25, 0, 4), ("c_gs_washing", 9, 21, 0, 4), ("c_gs_cart", 9, 18, 0, 7),
+    ("c_gs_brazier", 16, 11, 0, 10), ("c_gs_logs", 9, 11, 0, 10),
+]
 
 
 FR.SIZES["cliff_shop_1"] = (26, 26)
@@ -136,37 +150,50 @@ FR.SIZES["cliff_shop_2"] = (26, 26)
 
 @plan("cliff_shop_2", R, "shop", "The Shepherds' Fair")
 def shepherds_fair(H, name, s):
-    """The shepherds' fair on the high pasture: the dry-stone folds stand empty for the sale, the stalls between them, the domed stone
-    huts round the green, the shop and a cottage facing the road, the watch house on its knoll over it all; the peaks wall the
-    pasture in. Tiers: the pasture (8), the upper green (9), the knoll and the north col (10), the peaks (24)."""
+    """Shearing day at the tarn (owner 2026-12-31 remake, from Pinterest: a mountain bowl round a dark tarn, dry-stone sheep
+    folds spread over the pasture, a stone watch house on its knoll, a summer market of shepherds). Peaks wall the bowl in on
+    three sides; the tarn lies in its upper half under the north col, the watch house on the knoll over it. The road comes up
+    from the south between the folds, full of flocks brought down for the shearing, past the stalls, skirts the tarn's west
+    shore and climbs to the col. Tiers: the tarn (7), the pasture (8), the shore (9), the knoll and the col (10), the peaks (24)."""
     def rule(x, z):
-        if x < 2.5 or x > 22.5 or z < 2:
-            return 10 if abs(x - 13) < 2 and z < 2 else 24
-        if x > 16.5 and z < 9:
+        if x <= 1 or x >= 24 or (z <= 1 and abs(x - 13) > 2):
+            return 24
+        if x >= 19 and z <= 6:
             return 10
-        return 9 if z < 10 else 8
-    zones(H, name, rule, 0.5)
-    path(H, [(13, 25), (13, 11), (13, 0)], [8, 9, 10])
+        return 9 if z <= 12 else 8
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 15), (6, 12), (6, 4), (13, 2), (13, 0)], [8, 8, 9, 9, 10, 10])
     H.block += [c for c in H.h if H.h[c] == 24]                       # the peaks: a wall, not ground
-    piece(H, "c_sw_watchhouse", 20, 5, 1)
-    folds = [(x, z) for x in range(4, 10) for z in (13, 18)] + [(x, z) for x in (4, 9) for z in range(14, 18)]
-    folds += [(x, z) for x in range(16, 22) for z in (12, 16)] + [(x, z) for x in (16, 21) for z in range(13, 16)]
-    for c in folds:
-        if free(H, c) and c not in ((6, 18), (9, 15), (16, 14), (18, 16)):         # the fold gates
-            fixed(H, "c_cm_wall", *c, 0 if c[1] in (13, 18, 12, 16) and c[0] not in (4, 9, 16, 21) else 1)
+    tarn = [c for c in H.h if ((c[0] - 13) / 5.2) ** 2 + ((c[1] - 7) / 3.6) ** 2 <= 1 and c not in H.way and c not in H.verge]
+    for c in tarn:
+        H.h[c], H.skin[c] = 7, Blocks.STONE
+    H.water.append((tarn, "c_pc_water7"))
+    piece(H, "c_sw_watchhouse", 21, 3, 1)
+    stair(H, (18, 7), (21, 7))
+    folds = []
+    for x0, z0, x1, z1 in ((3, 14, 9, 19), (3, 19, 9, 24), (18, 14, 23, 19), (19, 19, 23, 24)):
+        folds += [(x, z) for x in range(x0, x1 + 1) for z in (z0, z1)] + [(x, z) for x in (x0, x1) for z in range(z0 + 1, z1)]
+    gates = {(9, 16), (9, 21), (18, 16), (19, 21)}
+    for c in sorted(set(folds)):
+        if free(H, c) and c not in gates:
+            fixed(H, "c_cm_wall", *c, 0 if c[1] in (14, 19, 24) else 1)
             H.block.append(c)
-    for x, z, yaw in ((9, 4, 0), (4, 22, 1)):
-        piece(H, "c_ct_hut", x, z, 1, yaw)
-    gs_all(H, [
-        ("c_gs_house_shop", 5, 7, 3, 9), ("c_gs_cottage", 19, 21, 1, 8),       # doors to the road
-        ("c_gs_stall", 10, 10, 0, 9), ("c_gs_stall_cloth", 16, 10, 0, 9), ("c_gs_stall", 10, 21, 0, 8),
-        ("c_gs_sacks", 6, 15, 0, 8), ("c_gs_logs", 10, 7, 0, 9),
-    ])
-    bunting(H, 13, 16, 0)
-    s.interact += [("trader", (12, 14)), ("recruiter", (14, 8))]
-    finish_town(H, name, PINES, {c for c in H.h if H.h[c] < 24 and (c[0] in (3, 22) or c[1] == 2)}, set(), every=4)
+    for x, z in ((6, 16), (6, 21), (21, 16), (21, 21)):                 # a flock in every fold
+        H.fixed.append(("c_gs_flock", x, z, H.h[(x, z)], (x + z) % 4))
+        block_rect(H, x - 1, z - 1, x, z)
+    gs_all(H, GS_SHEEP)
+    bunting(H, 13, 13, 0)
+    s.interact += [("trader", (12, 18)), ("recruiter", (14, 9))]
+    finish_town(H, name, PINES, {c for c in H.h if H.h[c] < 24 and (c[0] in (2, 23) or c[1] == 2)}, set(), every=3)
     H.boulders = False
-    H.arena = (13, 15)
+    H.arena = (13, 19)
+
+
+GS_SHEEP = [
+    ("c_gs_house_shop", 21, 11, 1, 9), ("c_gs_cottage", 16, 23, 1, 8),                              # doors to the road
+    ("c_gs_stall", 11, 18, 3, 8), ("c_gs_stall_cloth", 15, 17, 1, 8), ("c_gs_sacks", 11, 21, 0, 8),
+    ("c_gs_brazier", 9, 12, 0, 9), ("c_gs_logs", 16, 12, 0, 9), ("c_gs_cart", 10, 11, 0, 8),
+]
 
 
 @plan("cliff_campfire_1", R, "campfire", "The Hermit Spire")

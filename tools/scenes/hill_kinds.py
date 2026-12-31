@@ -48,7 +48,7 @@ def gate_town(H, name, s):
         ("c_gs_house_shop", 6, 12, 3, 7), ("c_gs_cottage", 17, 21, 1, 4),         # the shop faces the street; the cottage the lane
         ("c_gs_well", 21, 11, 0, 7), ("c_gs_blocks", 15, 10, 0, None), ("c_gs_crates", 10, 13, 0, 7),
         ("c_gs_logs", 23, 4, 0, 9), ("c_gs_washing", 2, 12, 1, 7),
-        ("c_gs_casks", 10, 20, 0, 4), ("c_gs_hives", 6, 24, 0, 4), ("c_gs_sacks", 20, 5, 0, 9),
+        ("c_gs_casks", 10, 20, 0, 4), ("c_gs_sacks", 20, 5, 0, 9),
     ])
     hung(H, [("c_hk_banner", 12, 17, 2), ("c_hk_banner", 14, 17, 2)])
     rubble(H, name, {c for c in curtain if free(H, c)}, 3)
@@ -86,7 +86,7 @@ def bell_nave(H, name, s):
     gs_all(H, [
         ("c_gs_house_shop", 21, 10, 1, 6), ("c_gs_house_tall", 4, 7, 3, 11),     # doors to the nave
         ("c_gs_table", 20, 15, 0, 6), ("c_gs_brazier", 11, 8, 0, 7), ("c_gs_casks", 10, 18, 0, 7), ("c_gs_blocks", 10, 13, 0, 7),
-        ("c_gs_washing", 21, 17, 0, 6), ("c_gs_well", 6, 22, 0, 4), ("c_gs_hives", 23, 14, 0, 6), ("c_gs_logs", 21, 22, 0, 4),
+        ("c_gs_washing", 21, 17, 0, 6), ("c_gs_well", 6, 22, 0, 4), ("c_gs_logs", 21, 22, 0, 4),
     ])
     rubble(H, name, {c for c in H.h if 9 <= c[0] <= 12 and 3 <= c[1] <= 18 and free(H, c)}, 5)
     finish_town(H, name, PINES, {c for c in H.h if c[1] < 4 and H.h[c] in (8, 12)}, {c for c in H.h if H.h[c] == 4 and c[0] >= 17}, every=4)
@@ -99,37 +99,48 @@ FR.SIZES["hill_shop_1"] = (26, 26)
 
 @plan("hill_shop_1", R, "shop", "The Robbers' Market")
 def robbers_market(H, name, s):
-    """Market day in the stone-robbers' town: the old keep stands half-eaten on its crag with a treadwheel crane still at work on it,
-    the cut blocks stacked below; the stalls fill the yard, the robbers' shop and their smithy, built of the keep's own stone, on
-    the west terrace facing the street. Tiers: the south lane (4), the market yard (6), the west terrace (9), the keep crag (11)."""
+    """The black market in the ruined keep (owner 2026-12-31 remake, from Pinterest: a market crowded inside a castle's broken
+    curtain walls, stalls set under the arched bays, braziers lit, the shell of the keep over it). The old castle's courtyard
+    stands on its mound, its walls broken into high and low stretches with arched bays the traders have taken for stalls; the
+    keep's shell still stands on the east side. The road comes up from the south lane through a breach in the walls, crosses
+    the courtyard market and leaves north through the ruined gateway. The robbers' shop is built into the west range; their
+    smithy and a cottage stand on the lane below. Tiers: the south lane (4), the mound (6), the courtyard (8)."""
     def rule(x, z):
-        if z >= 20:
+        if z >= 21:
             return 4
-        if x > 14.5 and z < 13:
-            return 11                                                  # the keep crag
-        if x < 12 and z < 13 or x < 9 and z < 15:
-            return 9
+        if 5 <= x <= 20 and 5 <= z <= 19:
+            return 8
         return 6
-    zones(H, name, rule, 1.0)
-    path(H, [(13, 25), (13, 21), (8, 18), (8, 14), (13, 12), (13, 0)], [4, 4, 6, 6, 6, 11])
-    level(H, box(9, 13, 19, 19), 6, Blocks.STONE)                      # the market yard
-    piece(H, "c_rh_keep", 21, 6, 2)
-    fixed(H, "c_rh_crane", 18, 11, 3, lv=6)
-    block_rect(H, 17, 10, 19, 12)
-    for x, z in ((19, 4), (19, 5)):
-        fixed(H, "c_rh_scaffold", x, z, 3)
-    gs_all(H, [
-        ("c_gs_house_shop", 4, 11, 3, 9), ("c_gs_house_smith", 4, 4, 3, 9),     # doors to the street
-        ("c_gs_stall", 11, 16, 0, 6), ("c_gs_stall_cloth", 17, 16, 0, 6), ("c_gs_well", 15, 19, 0, 6),
-        ("c_gs_blocks", 22, 15, 0, 6), ("c_gs_crates", 21, 18, 0, 6), ("c_gs_anvil", 9, 7, 0, 9),
-        ("c_gs_logs", 22, 22, 0, 4), ("c_gs_cart", 4, 22, 0, 4),
-    ])
-    bunting(H, 8, 16, 0)
-    s.interact += [("trader", (12, 18)), ("recruiter", (18, 15))]
-    rubble(H, name, {c for c in H.h if H.h[c] == 11 and c[0] >= 23 and free(H, c)}, 3)
-    finish_town(H, name, PINES, {c for c in H.h if H.h[c] >= 9 and (c[0] < 2 or c[1] < 2)}, {c for c in H.h if H.h[c] == 4}, every=4)
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 20), (13, 6), (13, 0)], [4, 8, 8, 6])
+    level(H, box(6, 6, 19, 18), 8, Blocks.STONE)                       # the courtyard
+    for x, z, yaw in ((8, 5, 0), (17, 5, 2), (8, 19, 2), (17, 19, 0), (5, 9, 1), (5, 15, 3), (20, 16, 1)):
+        fixed(H, "c_gs_ruinwall", x, z, yaw, lv=8)
+        if yaw in (0, 2):
+            block_rect(H, x - 2, z, x + 1, z)
+        else:
+            block_rect(H, x, z - 2, x, z + 1)
+    piece(H, "c_rh_keep", 21, 8, 2)
+    stair(H, (4, 21), (4, 18))                                        # up from the lane onto the mound
+    stair(H, (22, 21), (22, 18))
+    stair(H, (19, 12), (22, 12))                                      # out through the gaps in the walls
+    stair(H, (6, 11), (3, 11))
+    gs_all(H, GS_ROB)
+    bunting(H, 13, 15, 0)
+    s.interact += [("trader", (11, 12)), ("recruiter", (15, 9))]
+    rubble(H, name, {c for c in H.h if H.h[c] == 6 and free(H, c) and (c[0] <= 3 or c[0] >= 22)}, 6)
+    finish_town(H, name, PINES, {c for c in H.h if H.h[c] == 6 and (c[0] <= 2 or c[0] >= 23 or c[1] <= 2)}, {c for c in H.h if H.h[c] == 4 and c[0] <= 9}, every=3)
     H.boulders = False
-    H.arena = (13, 16)
+    H.arena = (13, 12)
+
+
+GS_ROB = [
+    ("c_gs_house_shop", 9, 12, 3, 8), ("c_gs_house_smith", 17, 23, 1, 4), ("c_gs_cottage", 5, 24, 3, 4),   # doors to the road
+    ("c_gs_stall", 8, 7, 0, 8), ("c_gs_stall_cloth", 17, 7, 0, 8), ("c_gs_stall", 17, 17, 2, 8),             # under the arches
+    ("c_gs_stall_cloth", 8, 17, 2, 8), ("c_gs_brazier", 11, 9, 0, 8), ("c_gs_brazier", 15, 15, 0, 8),
+    ("c_gs_casks", 16, 11, 0, 8), ("c_gs_lantern", 11, 16, 0, 8),
+    ("c_gs_blocks", 23, 15, 0, 6), ("c_gs_cart", 9, 23, 0, 4),
+]
 
 
 FR.SIZES["hill_shop_2"] = (26, 26)
@@ -137,43 +148,59 @@ FR.SIZES["hill_shop_2"] = (26, 26)
 
 @plan("hill_shop_2", R, "shop", "The Cloister Market")
 def cloister_market(H, name, s):
-    """The fair is held in the abbey's roofless cloister: the stalls stand in the garth under the surviving arcade bays round it, the
-    church's ruined tower to the north-west; the shop and a cottage face the street on the south lane outside the ranges. The road
-    comes in through the south range and out through the north. Tiers: the lane (5), the garth and the outer ground (6), the
+    """The fair in the cloister garth (owner 2026-12-31 remake, from Pinterest: an abbey church over its cloister, a market of
+    stalls in the garth round the well, arcaded walks on four sides). The abbey church stands on its rise along the north, the
+    cloister below it; the stalls fill the garth round the old well under the arcade bays. The road comes in from the south
+    lane, runs up the east walk outside the arcade and leaves north past the church's east end and its graveyard; the shop and
+    a cottage face the street on the lane. Tiers: the lane (5), the garth and the outer ground (6), the
     ranges (7), the church hill (8)."""
     def rule(x, z):
         if z >= 20.5:
             return 5
-        if 4.5 <= x <= 21.5 and 5.5 <= z <= 18.5:
-            return 7 if (x < 7 or x > 19 or z < 8 or z > 16) else 6
-        if z < 5.5 and x < 10:
+        if 3.5 <= x <= 22.5 and 4.5 <= z <= 19.5:
+            return 7 if (x < 6 or x > 20 or z < 7 or z > 17) else 6
+        if z < 4.5 and x < 12:
             return 8
         return 6
     zones(H, name, rule, 0.4)
-    path(H, [(13, 25), (13, 0)], [5, 8])
-    garth = box(7, 8, 19, 16)
+    path(H, [(13, 25), (13, 21), (22, 20), (22, 5), (13, 5), (13, 0)], [5, 5, 6, 7, 8, 8])
+    garth = box(6, 7, 20, 17)
     level(H, garth, 6, Blocks.STONE)
-    ranges = [c for c in box(5, 6, 21, 18) if c not in garth]
+    ranges = [c for c in box(4, 5, 22, 19) if c not in garth and c not in H.way and c not in H.verge]
     level(H, ranges, 7, Blocks.STONE)                                  # the walks, a step up from the garth
     H.earth = set(ranges)
-    for x in range(7, 20):
+    for x in range(6, 21):
         if not 12 <= x <= 14:
-            fixed(H, "c_cm_arcade", x, 8, 2, lv=6)                     # the north walk, its bays facing the garth
-            fixed(H, "c_cm_arcade", x, 16, 0, lv=6)
-    for z in range(9, 16):
-        fixed(H, "c_cm_arcade", 7, z, 1, lv=6)
-        fixed(H, "c_cm_arcade", 19, z, 3, lv=6)
-    piece(H, "c_rh_tower", 4, 2, 1)
-    gs_all(H, [
-        ("c_gs_house_shop", 7, 23, 3, 5), ("c_gs_cottage", 19, 23, 1, 5),       # both face the street on the lane
-        ("c_gs_stall", 9, 10, 0, 6), ("c_gs_stall_cloth", 9, 14, 0, 6), ("c_gs_stall", 17, 10, 0, 6), ("c_gs_stall_cloth", 17, 14, 0, 6),
-        ("c_gs_cart", 23, 12, 0, 6), ("c_gs_logs", 23, 3, 0, 6), ("c_gs_hives", 2, 17, 0, 6),
-    ])
-    bunting(H, 13, 12, 0)
+            fixed(H, "c_gs_arcade", x, 7, 2, lv=6)                     # the north walk, its bays facing the garth
+            fixed(H, "c_gs_arcade", x, 17, 0, lv=6)
+    for z in range(8, 17):
+        fixed(H, "c_gs_arcade", 6, z, 1, lv=6)
+        fixed(H, "c_gs_arcade", 20, z, 3, lv=6)
+    for c in box(2, 0, 11, 4):
+        if c not in H.way and c not in H.verge:
+            H.h[c] = 8
+    fixed(H, "c_gs_abbey", 7, 3, 0, lv=8)
+    block_rect(H, 3, 1, 10, 4)
+    stair(H, (13, 16), (13, 18))                                       # down from the south walk into the garth
+    gs_all(H, GS_CLOISTER)
+    bunting(H, 13, 22, 0)
     s.interact += [("trader", (11, 11)), ("recruiter", (15, 13))]
-    finish_town(H, name, PINES, {c for c in H.h if H.h[c] == 8 and c[0] < 10 or c[0] >= 23 and H.h[c] == 6}, {c for c in H.h if H.h[c] == 5 and c[0] >= 22}, every=4)
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if c[0] >= 23 and 2 <= c[1] <= 20 and (c[0] + c[1]) % 2 == 0}, 1, ("c_vb_fruittree", "c_tree_young"), "or")   # the abbey orchard
+    crops(H, name, {c for c in land if c[0] <= 3 and 5 <= c[1] <= 20})                                                                      # the monks' beds
+    finish_town(H, name, PINES, {c for c in H.h if H.h[c] == 8 and c[0] < 12}, {c for c in H.h if H.h[c] == 5 and (c[0] >= 22 or c[0] <= 2)}, every=3)
     H.boulders = False
     H.arena = (13, 13)
+
+
+GS_CLOISTER = [
+    ("c_gs_house_shop", 7, 23, 3, 5), ("c_gs_cottage", 19, 25, 1, 5),                            # both face the street on the lane
+    ("c_gs_well", 13, 12, 0, 6),                                                                  # the garth round its well
+    ("c_gs_stall", 9, 10, 0, 6), ("c_gs_stall_cloth", 9, 14, 0, 6), ("c_gs_stall", 17, 10, 0, 6), ("c_gs_stall_cloth", 17, 14, 0, 6),
+    ("c_gs_table", 11, 17, 0, 6), ("c_gs_sacks", 14, 8, 0, 6), ("c_gs_casks", 15, 16, 0, 6), ("c_gs_crates", 11, 7, 0, 6),
+    ("c_gs_graves", 17, 3, 0, 8), ("c_gs_shrine", 15, 1, 0, 8), ("c_gs_lantern", 11, 6, 0, 7),
+    ("c_gs_cart", 24, 12, 0, 6), ("c_gs_logs", 23, 3, 0, 6),
+]
 
 
 @plan("hill_campfire_1", R, "campfire", "The Broken Towers")

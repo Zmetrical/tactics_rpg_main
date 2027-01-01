@@ -32,6 +32,58 @@ def make(name):
         HM.W, SR.W = old
 
 
+def dress_side(H, s, route, side, k, avoid, first):
+    """A side road that tells something (owner 2027-01-01: "make them more interesting"): a checkpoint at the room's edge
+    (a lantern and a chevaux-de-frise either side of the mouth), a fence run along one side of its middle stretch, and on
+    one of the two roads a wrecked cart's wheel in the ditch. All decoration: nothing blocks, so no way is cut."""
+    taken = set(avoid) | set(H.way) | set(s.reserved) | set(H.block) | set(FR.stair_cells(H))
+    for f in H.fixed:
+        try:
+            taken |= set(gs_cells(f[0], f[1], f[2], f[4], 0.3)) or {(f[1], f[2])}
+        except Exception:
+            taken.add((f[1], f[2]))
+    taken |= {c for c in SR.grow(set(s.reserved), 1)}
+
+    def put(model, x, z, yaw, lv):
+        cells = set(gs_cells(model, x, z, yaw, 0.3)) or {(x, z)}
+        if any(c not in H.h or c in taken or abs(H.h[c] - lv) > 0 for c in cells):
+            return False
+        H.fixed.append((model, x, z, lv, yaw))
+        taken.update(SR.grow(cells, 0) if hasattr(SR, "grow") else cells)
+        H.props = [p for p in H.props if (p[1], p[2]) not in cells]
+        return True
+
+    inward = 1 if side == "W" else -1
+    road = [c for c in route if c in H.way]
+    if len(road) < 4:
+        return
+    ex = road[-1][0]
+    lv = H.h[(ex, k)]
+    # the checkpoint: two tiles in from the edge, either side of the mouth
+    x = ex + inward * 3
+    put("c_gs_lantern", x, k - 2, 0, H.h.get((x, k - 2), lv)) or put("c_gs_lantern", x + inward, k - 2, 0, H.h.get((x + inward, k - 2), lv))
+    for dx in (0, 1, 2):
+        xx = x + inward * dx
+        if put("c_gs_chevfrise", xx, k + 3, 1, H.h.get((xx, k + 3), lv)):
+            break
+    # the fence run: along one side of the road's middle, where the ground beside it is level with the road
+    side_off = -1 if first else 1                                        # W road fenced on its north, E road on its south
+    run = 0
+    for i, c in enumerate(road[2:-4]):
+        nxt = road[min(i + 3, len(road) - 1)]
+        along_x = nxt[1] == c[1]
+        n = (c[0], c[1] + side_off) if along_x else (c[0] + side_off, c[1])
+        if run < 6 and put("c_gs_fence", n[0], n[1], 0 if along_x else 1, H.h[c]):
+            run += 1
+    # the wreck: on the west road only, a broken wheel in the ditch beside the middle of the road
+    if first:
+        mid = road[len(road) // 2]
+        for dz in (2, -2, 3, -3):
+            n = (mid[0], mid[1] + dz)
+            if n in H.h and put("c_wheel_broken", n[0], n[1], 1, H.h[n]):
+                break
+
+
 def side_roads(H, s, name):
     """East and west ways out (explore_test 2027-01-01: the world joins rooms on every side; the game-scale remakes had only N and S).
     From the room's own road, the cheapest way to the middle of each side edge: round the buildings, the water and the stairs,
@@ -134,6 +186,7 @@ def side_roads(H, s, name):
             H.ats = [a for a in H.ats if (a[1], a[2]) not in cleared]
         s.exits[key], s.entries[key] = strip, entry
         s.reserved |= set(strip) | set(entry)
+        dress_side(H, s, route, side, k, wet | stairs, first=(side == "W"))
 
 
 def _make(name, w, d):

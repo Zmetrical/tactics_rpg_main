@@ -46,6 +46,8 @@ def _make(name, w, d):
     f(H, name, s)
     if kind in ("junction", "shop") and name in FR.SIZES:
         war_town(H, name)
+    if kind == "campfire" and name in FR.SIZES:
+        war_camp(H, name)
     if kind in ("junction", "shop", "campfire", "rival_camp") and name in FR.SIZES:   # the game-scale towns and camps: planting with intent
         tidy_town(H, name)
         off_edge(H)
@@ -239,7 +241,7 @@ BURNABLE = {"c_gs_cottage": "c_gs_house_burnt", "c_gs_house_low": "c_gs_house_bu
 SMALL_PLANTS = ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns", "c_lg_lowhedge", "c_lv_wheat", "c_gs_wheat", "grass_a", "grass_b")
 
 
-def war_spot(H, name, model, yaw, pick, salt="", road_gap=True, tol=0):
+def war_spot(H, name, model, yaw, pick, salt="", road_gap=True, tol=0, avoid=()):
     """A flat, free plot for a game-scale piece among the cells pick(c) allows, none on the map's outer two rows; None if no plot."""
     w, d = max(c[0] for c in H.h), max(c[1] for c in H.h)
     stairs = FR.stair_cells(H)
@@ -250,7 +252,7 @@ def war_spot(H, name, model, yaw, pick, salt="", road_gap=True, tol=0):
     for c in sorted((c for c in H.h if pick(c)), key=lambda c: M.hsh(name, "war" + model + salt, *c)):
         cells = gs_cells(model, c[0], c[1], yaw, 0.45)
         if all(q in H.h and 2 <= q[0] <= w - 2 and 2 <= q[1] <= d - 2 and q not in H.way and q not in verge and q not in taken
-               and q not in stairs and abs(H.h[q] - H.h[c]) <= tol and not (road_gap and near(q)) for q in cells):
+               and q not in stairs and q not in avoid and abs(H.h[q] - H.h[c]) <= tol and not (road_gap and near(q)) for q in cells):
             return c
     return None
 
@@ -274,6 +276,100 @@ def scorch(H, name, house):
     trees = TREE_MODELS | {"c_gs_oak", "c_gs_appletree", "c_gs_pine", "c_vb_fruittree"}
     H.props = [("c_tree_dead",) + tuple(p[1:]) if p[0] in trees and ring((p[1], p[2])) <= 4 else p for p in H.props]
     H.fixed = [("c_tree_dead",) + tuple(f[1:]) if f[0] in trees and ring((f[1], f[2])) <= 4 else f for f in H.fixed]
+
+
+def war_camp(H, name):
+    """The war at the campfire (owner 2027-01-01): whoever rests here is on the road because of it. Soldiers' and refugees'
+    tents about the fire, a weapon rack and a war banner standing over it, arms thrown down, and fresh graves toward the rim.
+    Each piece goes only where a flat free plot is found for it."""
+    W = max(c[0] for c in H.h) + 1
+    fire = getattr(H, "arena", (W // 2, W // 2))
+    near = lambda r: (lambda c: max(abs(c[0] - fire[0]), abs(c[1] - fire[1])) <= r)
+    plan = [("c_gs_tent", 1, near(8), "a"), ("c_gs_tent", 3, near(8), "b"), ("c_gs_tent", 0, near(10), "c"),
+            ("c_gs_weaponrack", 0, near(6), ""), ("c_hk_banner", 0, near(4), ""), ("c_gs_fallenarms", 0, near(9), ""),
+            ("c_gs_graves", 0, lambda c: min(c[0], c[1], W - 1 - c[0], W - 1 - c[1]) <= 6, "")]
+    placed = []
+    for model, yaw, pick, salt in plan:
+        c = war_spot(H, name, model, yaw, pick, salt, road_gap=model != "c_gs_graves")
+        if c:
+            gs(H, model, c[0], c[1], yaw, H.h[c], level=False, slack=0.45)
+            under = set(gs_cells(model, c[0], c[1], yaw, 0.45))
+            H.props = [p for p in H.props if (p[1], p[2]) not in under]
+            H.ats = [a for a in H.ats if (a[1], a[2]) not in under]
+            placed.append(model)
+    return placed
+
+
+ROAD_SCENES = {                                                        # each road tells two of these (owner 2027-01-01: a country at war)
+    "farm": [("c_vb_burnt", 0, 4, 1)],                                 # a farm burnt out off the road, ash and dead trees round it
+    "cart": [("c_gs_cart", 0, 2, 0), ("c_wheel_broken", 1, 2, 0), ("c_gs_fallenarms", 0, 3, 0)],   # a supply cart ambushed
+    "graves": [("c_gs_graves", 0, 3, 0), ("c_hk_banner", 0, 2, 0)],    # the fallen buried where they fell, a banner over them
+    "camp": [("c_gs_tent", 1, 4, 0), ("c_gs_weaponrack", 0, 4, 0)],    # deserters camped off the road
+    "block": [("c_gs_chevfrise", 0, 1, 0), ("c_gs_chevfrise", 0, 1, 1)],   # spikes either side of the road
+}
+
+
+def war_road(H, name, exits=()):
+    """Traces of the war along a road (owner 2027-01-01): two of ROAD_SCENES, picked by the name, each piece placed within its
+    reach of the road (tiles) on a flat free plot, or left out."""
+    keys = sorted(ROAD_SCENES, key=lambda k: M.hsh(name, "rs", k))
+    way = set(H.way)
+    def reach(r):
+        return lambda c: 1 <= min((max(abs(c[0] - q[0]), abs(c[1] - q[1])) for q in way), default=99) <= r
+    avoid = {(c[0] + dx, c[1] + dz) for c in exits for dx in range(-2, 3) for dz in range(-2, 3)}   # the ways out stay clear
+    placed = []
+    for k in keys:
+        if len(placed) >= 2:
+            break
+        got = []
+        for model, yaw, r, burn in ROAD_SCENES[k]:
+            c = war_spot(H, name, model, yaw, reach(r), k, road_gap=False, tol=1 if burn else 0, avoid=avoid)
+            if c:
+                gs(H, model, c[0], c[1], yaw, H.h[c], level=bool(burn), slack=0.45)
+                under = set(gs_cells(model, c[0], c[1], yaw, 0.45))
+                H.props = [p for p in H.props if (p[1], p[2]) not in under]
+                H.ats = [a for a in H.ats if (a[1], a[2]) not in under]
+                if burn:
+                    scorch(H, name, H.fixed[-1])
+                got.append(model)
+        if got:
+            placed.append((k, "ok"))
+    return [k for k, _ in placed]
+
+
+def war_road_map(s, name):
+    """war_road for maps built straight onto the scene (the cave mouths): two of ROAD_SCENES beside the road, each piece on a flat
+    free plot within its reach, the exits kept clear, ash round a burnt farm."""
+    W = max(c[0] for c in s.h) + 1
+    avoid = {(c[0] + dx, c[1] + dz) for c in s.reserved for dx in range(-2, 3) for dz in range(-2, 3)}
+    road = set(s.road)
+    def dist(c):
+        return min((max(abs(c[0] - q[0]), abs(c[1] - q[1])) for q in road), default=99)
+    def free(c):
+        return (c in s.h and 2 <= c[0] <= W - 3 and 2 <= c[1] <= W - 3 and c not in s.taken and c not in s.reserved
+                and c not in road and c not in s.blocked and c not in avoid)
+    placed = []
+    for k in sorted(ROAD_SCENES, key=lambda k: M.hsh(name, "rs", k)):
+        if len(placed) >= 2:
+            break
+        got = False
+        for model, yaw, r, burn in ROAD_SCENES[k]:
+            for c in sorted((c for c in s.h if free(c) and 1 <= dist(c) <= r), key=lambda c: M.hsh(name, "wm" + model + k, *c)):
+                cells = gs_cells(model, c[0], c[1], yaw, 0.45)
+                if all(free(q) and s.h[q] == s.h[c] for q in cells):
+                    MS.solid(s, cells)
+                    MS._at(s, model, c[0], c[1], s.h[c], yaw)
+                    if burn:
+                        ring = {(q[0] + dx, q[1] + dz) for q in cells for dx in (-2, -1, 0, 1, 2) for dz in (-2, -1, 0, 1, 2)} - set(cells)
+                        for a in sorted(ring):
+                            if free(a) and M.hsh(name, "ash", *a) % 3:
+                                MS._at(s, "c_bh_ash_" + "abcd"[M.hsh(name, "ak", *a) % 4], a[0], a[1], s.h[a], M.hsh(name, "ay", *a) % 4)
+                                s.taken.add(a)
+                    got = True
+                    break
+        if got:
+            placed.append(k)
+    return placed
 
 
 def war_town(H, name):

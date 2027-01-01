@@ -2706,11 +2706,11 @@ Object.assign(PIECES, (() => {
 		}
 	});
 	// ---- batch 2: camp and war
-	// a ridge tent three tiles long, its door to the front: sloped canvas over a ridge pole, low walls, stepped gables, open flaps
+	// a ridge tent three tiles long in brown waxed canvas (owner 2027-01-01: the pale canvas washed out), its door to the front: sloped canvas over a ridge pole, low walls, stepped gables, open flaps
 	P.c_gs_tent = piece(k => {
-		for (const s of [-1, 1]) { k.C('canvas', s * 11, 20.5, 0, 32, 3, 46, [0, 0, -s * 45], [s * 11, 22, 0]); k.B('canvas', s > 0 ? 20 : -23, 0, -22, 3, 12, 44); }
+		for (const s of [-1, 1]) { k.C('burlap', s * 11, 20.5, 0, 32, 3, 46, [0, 0, -s * 45], [s * 11, 22, 0]); k.B('canvas', s > 0 ? 20 : -23, 0, -22, 3, 12, 44); }
 		k.C('bark', 0, 32, 0, 5, 5, 54);
-		for (const z of [-21.5, 21.5]) { for (let y = 0; y < 34; y += 4) { const hw = y < 11 ? 22 : Math.max(2, 22 - (y - 11)); k.C('canvas', 0, y, z, hw * 2, 4, 3); } k.C('bark', 0, 0, z + Math.sign(z) * 2, 5, 34, 5); }
+		for (const z of [-21.5, 21.5]) { for (let y = 0; y < 34; y += 4) { const hw = y < 11 ? 22 : Math.max(2, 22 - (y - 11)); k.C('burlap', 0, y, z, hw * 2, 4, 3); } k.C('bark', 0, 0, z + Math.sign(z) * 2, 5, 34, 5); }
 		k.C('soot', 0, 0, 23.5, 14, 20, 1.5); for (const s of [-1, 1]) k.C('canvas', s * 10, 0, 25, 6, 19, 3);
 		for (const [x, z] of [[-27, -24], [27, -24], [-27, 24], [27, 24]]) k.C('bark', x, 0, z, 4, 6, 4);
 		xround(k, 'banner', 16, 4, 30, 4, 14); oct(k, 'stone', -16, 0, 31, 5, 3); oct(k, 'iron', -16, 3, 31, 4, 7);

@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_stepstone_at1_1.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_ml_d_at5_4.tscn" id="3_s"]
@@ -34,6 +34,7 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="33_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="34_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="35_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_cw_chevfrise.tscn" id="36_s"]
 [node name="Giant2" type="Node3D"]
 metadata/location_kind = "room"
 metadata/shape = "room"
@@ -655,8 +656,6 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 1.0, 12)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 1.5, 3)
 [node name="Scatter236" parent="." instance=ExtResource("32_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 1.5, 4)
-[node name="Scatter237" parent="." instance=ExtResource("33_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 1.0, 7)
 [node name="Scatter238" parent="." instance=ExtResource("34_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17, 1.5, 5)
 [node name="Scatter239" parent="." instance=ExtResource("34_s")]
@@ -683,3 +682,5 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 2.0, 12)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 2.0, 18)
 [node name="Scatter250" parent="." instance=ExtResource("35_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 2.5, 3)
+[node name="KitCCwChevfrise259" parent="." instance=ExtResource("36_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 1.0, 7)

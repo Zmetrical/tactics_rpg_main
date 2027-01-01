@@ -1,4 +1,4 @@
-[gd_scene load_steps=171 format=3]
+[gd_scene load_steps=172 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_pc_water1_1.tscn" id="3_s"]
@@ -169,6 +169,7 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="168_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="169_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="170_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_cw_chevfrise.tscn" id="171_s"]
 [node name="River1" type="Node3D"]
 metadata/location_kind = "room"
 metadata/shape = "room"
@@ -946,8 +947,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.5, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.5, 0)
 [node name="MapCTgFace1At67328" parent="." instance=ExtResource("9_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 3.5, 7)
-[node name="MapCTgFace1At56329" parent="." instance=ExtResource("26_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 3.0, 8)
 [node name="MapCTgFace1At56330" parent="." instance=ExtResource("26_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.0, 12)
 [node name="MapCTgFace7At627331" parent="." instance=ExtResource("55_s")]
@@ -1866,3 +1865,5 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 2.0, 16)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 3.5, 17)
 [node name="Scatter793" parent="." instance=ExtResource("169_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, 18)
+[node name="KitCCwChevfrise797" parent="." instance=ExtResource("171_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 3.0, 8)

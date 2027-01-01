@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=48 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_mountain_0.tscn" id="3_s"]
@@ -43,6 +43,9 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="42_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="43_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="44_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gq_tent.tscn" id="45_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_weaponrack.tscn" id="46_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_fallenarms.tscn" id="47_s"]
 [node name="Giant1" type="Node3D"]
 metadata/location_kind = "room"
 metadata/shape = "room"
@@ -581,3 +584,9 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 22, 4.0, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 3.0, 6)
 [node name="Scatter194" parent="." instance=ExtResource("41_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.0, 20)
+[node name="KitCGqTent204" parent="." instance=ExtResource("45_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 4.0, 5)
+[node name="KitCGsWeaponrack205" parent="." instance=ExtResource("46_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 3.5, 7)
+[node name="KitCGsFallenarms206" parent="." instance=ExtResource("47_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 4.5, 3)

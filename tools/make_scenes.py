@@ -659,7 +659,7 @@ def pick_cells(cands, n, seed, salt):
 
 def place_markers(s, seed, fight_room):
     reach = reachable_from_exits(s)
-    taken = set(s.reserved) | set(s.blocked) | {c for _, c in s.interact}   # a plan's own trader / shrine: no marker on its tile
+    taken = set(s.reserved) | set(s.blocked) | {c for _, c in s.interact} | set(s.decks)   # a plan's own trader / shrine, and the ground under a deck: no marker there
     cx, cz = s.w // 2, s.d // 2
     # PlayerStarts: fallback party cells near the centre.
     cands = sorted((c for c in reach if c not in taken), key=lambda c: (abs(c[0] - cx) + abs(c[1] - cz), c))

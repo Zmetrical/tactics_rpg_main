@@ -231,7 +231,7 @@ def broken_towers(H, name, s):
         ("c_gs_cart", 19, 22, 0, None),
     ])
     stair(H, (10, 13), (10, 11))
-    s.interact.append(("shrine", (10, 15)))
+    s.interact.append(("shrine", (12, 15)))                          # beside the road (explore_test: the hollow at (10, 15) was cut off)
     land = {c for c in H.h if free(H, c)}
     rubble(H, name, {c for c in land if H.h[c] in (8, 11) and 5 <= c[1] <= 12}, 5)
     grove(H, name, {c for c in land if (c[0] <= 3 or c[0] >= 22) and H.h[c] <= 8}, 3, PINES, "fl")

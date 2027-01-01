@@ -190,7 +190,7 @@ def shepherds_fair(H, name, s):
         block_rect(H, x - 1, z - 1, x, z)
     gs_all(H, GS_SHEEP)
     bunting(H, 13, 13, 0)
-    s.interact += [("trader", (12, 18)), ("recruiter", (14, 9))]
+    s.interact += [("trader", (12, 18)), ("recruiter", (14, 16))]   # beside the street (explore_test: the shelf at (14, 9) was cut off)
     grove(H, name, {c for c in H.h if H.h[c] in (12, 13) and free(H, c)}, 1, PINES, "sh")   # pines on the ledge and shoulders
     finish_town(H, name, PINES, {c for c in H.h if H.h[c] < 12 and (c[0] in (2, 23) or c[1] == 2)}, set(), every=3)
     H.boulders = False

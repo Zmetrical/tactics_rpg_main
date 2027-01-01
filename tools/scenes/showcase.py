@@ -117,13 +117,24 @@ def scatter_cover(s, grass_share=0.16, stone_share=0.05):
 
 def solid(s, cells):
     """A model placed by hand (not Map.put) blocks nothing in the game by itself: an unseen solid prop on each cell it fills."""
-    M.write_prop(os.path.join(PROPS, "map_blocker.tscn"), "res://scripts/explore/synty_prop.gd", "Blocker",
-                 [("kind", SOLID), ("footprint", M.vec_array([(0, 0)]))])
+    if not os.path.exists(os.path.join(PROPS, "map_blocker.tscn")):   # written once: rewriting it on every call races Godot's file watcher on Windows
+        M.write_prop(os.path.join(PROPS, "map_blocker.tscn"), "res://scripts/explore/synty_prop.gd", "Blocker",
+                     [("kind", SOLID), ("footprint", M.vec_array([(0, 0)]))])
     for c in cells:
         s.taken.add(c)
         s.blocked.add(c)
         s.road.discard(c)
         s.props.append(("res://scenes/explore/props/map_blocker.tscn", c, 0, "Blocker%d" % len(s.props)))
+
+
+def usable_top(s, cells, level, ground, entry):
+    """A structure's roof as a floor of its own: a deck of `cells` at `level`, a ladder from the ground tile `ground` to the deck tile `entry`.
+    The structure's model draws the floor; the ladder's model is hung by the caller."""
+    for c in cells:
+        s.decks[c] = level
+        s.bare.add((c[0] + 1000, c[1]))
+    s.ladders.append((ground, (entry[0] + 1000, entry[1])))
+    s.taken.add(ground)
 
 
 def walkable_from_exits(s, jump):
@@ -677,6 +688,721 @@ def river_1():
     m.finish((11, 19), arena_r=4, planting=False)
 
 
+# --- River valley miniboss: "The Mill Weir". A great dam crosses a gorge; the pond held high behind it pours through its arches. ---
+# The pond (level 5) is held by a viaduct-dam at z 5 and 6 whose deck (level 7) is a way across; its spillways fall the whole
+# height to a plunge pool; a water wheel still turns in the last arch; a fortress-mill rises on the east spur (level 8). Ways
+# up: a gully on the west, a ramp on the east. No mirror: the weight is on the east, the west is a lonely lock-keeper's shelf.
+
+def mill_weir(name="aqueduct_2"):
+    m = Map(name, 23, "river_valley", "miniboss", "The Mill Weir", "noon")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    land = Land(23, 21, "g8")                              # the rock of the gorge walls
+    land.rect("s9", 5, 0, 14, 0)
+    land.put("s10", (7, 0), (13, 0), (9, 0), (10, 0), (11, 0))
+    land.put("s9", (10, 0), (11, 0), (9, 0))
+    land.rect("s5", 5, 1, 14, 4)                           # the pond, laid over a riverbed at level 5
+    # the floor of the gorge and its rims
+    land.rect("g2", 3, 13, 21, 20)
+    land.rect("s4", 0, 14, 2, 20)
+    land.rect("s4", 20, 14, 22, 20)
+    land.put("s3", (2, 14), (2, 16), (20, 14), (20, 17), (0, 20), (22, 20))
+    land.put("g2", (1, 13), (2, 13))
+    land.put("s6", (0, 13), (22, 13))
+    # the gully up the west wall, and the lock-keeper's shelf at its head
+    land.put("g3", (1, 12), (2, 12))
+    land.put("g4", (1, 11), (2, 11))
+    land.put("g5", (1, 10), (2, 10))
+    land.rect("g6", 0, 5, 4, 9)
+    land.put("s7", (0, 9), (4, 9))
+    # the ramp up the east wall to the spur, and the spur
+    for z, lv in ((12, 3), (11, 4), (10, 5), (9, 6), (8, 7)):
+        land.rect("g%d" % lv, 19, z, 21, z)
+    land.rect("g8", 16, 0, 22, 7)
+    # the river: the plunge channel below the dam, narrowing, a ford across it, a pool at the foot
+    land.rect("w0", 5, 6, 15, 9)
+    land.rect("w0", 7, 10, 13, 12)
+    land.rect("w0", 8, 13, 12, 14)
+    land.rect("w0", 9, 15, 13, 15)
+    land.rect("s1", 8, 16, 12, 16)
+    land.rect("w0", 8, 17, 12, 19)
+    land.rect("w0", 9, 20, 13, 20)
+    land.put("g2", (8, 17), (12, 19), (9, 20))
+    # the cliff blocks either side of the gorge, uneven ledges instead of one slab
+    land.rect("g7", 14, 9, 18, 10)                  # the east block steps down toward the camera in clean ledges
+    land.rect("g6", 14, 11, 18, 12)
+    land.rect("g7", 3, 12, 6, 12)                   # the west block is a sheer wall with one step at its foot
+    lay_land(m, land)
+    s.exits = {"N1": M.side_cells(s, "N", 20), "S1": M.side_cells(s, "S", 5)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def hang(model, x, z, yaw=0):   # zero is the ground of level 1, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(model, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (model, level), (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def at(model, x, z, level):     # zero is the walking surface of `level`: a deck's piece
+        ground = s.h.get((x, z), 0)
+        stem = "map_%s_at%d_%d" % (model, level, ground)
+        M.write_prop(os.path.join(PROPS, stem + ".tscn"), "res://scripts/explore/synty_prop.gd", stem.title().replace("_", ""),
+                     [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])),
+                      ("pieces", json.dumps([["res://art/kit/props/map/%s.gltf" % model, {}, "", 0.0, (level - ground) * M.STEP / M.KIT_SCALE, 0.0, 0]])),
+                      ("piece_scale", repr(M.KIT_SCALE))])
+        s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), 0, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
+
+    # the pond, water laid over its bed; the rock sill and the cleft the river comes out of
+    pond = [(x, z) for x in range(5, 15) for z in range(1, 5)]
+    solid(s, pond)
+    for c in pond:
+        hang("c_pond_hi", *c)
+    solid(s, [(x, 0) for x in range(5, 15)])
+    hang("c_cleft_hi", 10, 0)
+    # the dam: piers, spillways, the wheel in the last one, and a deck two wide along its top with rails outside
+    for x in (6, 7, 10, 11, 13):
+        solid(s, [(x, 5), (x, 6)])
+        hang("c_dam_wall", x, 5)
+        hang("c_dam_wall", x, 6)
+    for x in (5, 8, 9, 12):
+        hang("c_dam_fall", x, 5)
+    for x in (8, 12):
+        hang("c_dam_rubble", x, 6)
+    for x, kind in ((5, "a"), (7, "b"), (8, "a"), (12, "b"), (14, "a")):
+        if s.h.get((x, 0)) == 9:
+            hang("c_sill_" + kind, x, 0)
+    hang("c_wheel_dam", 14, 5)
+    deck = {(x, z): 7 for x in range(5, 15) for z in (5, 6)}
+    for c, level in sorted(deck.items()):
+        s.decks[c] = level
+        s.bare.add((c[0] + 1000, c[1]))
+        at("c_slab", c[0], c[1], level)
+    for (x, z), level in sorted(deck.items()):
+        for side, dx, dz in (("n", 0, -1), ("s", 0, 1)):
+            if (x + dx, z + dz) not in deck:
+                at("c_rail_" + side, x, z, level)
+    s.ladders.append(((4, 5), (5 + 1000, 5)))
+    s.ladders.append(((15, 5), (14 + 1000, 5)))
+    # the fortress-mill on the spur, its door to the south
+    solid(s, [(x, z) for x in (16, 17, 18) for z in (3, 4, 5)])
+    hang("c_mill_tower", 17, 4)
+    usable_top(s, [(x, z) for x in (16, 17, 18) for z in (3, 4, 5)], 12, (17, 6), (17, 5))
+    hang("c_lad_8_12", 17, 6)
+    m.check_floors([])
+    # the cliff faces over the floor: rock, roots and ivy standing proud of the wall, a heap of scree at its foot
+    for x in (3, 4, 5, 6, 7, 14, 15, 16, 17, 18):
+        c = (x, 13)
+        if c in s.h and c not in s.taken and c not in s.reserved and s.h[c] == 2:
+            solid(s, [c])
+            hang("c_scarp_%s" % "abc"[x % 3], *c)
+    for x in (3, 5, 7, 14, 16, 18):
+        c = (x, 14)
+        if c in s.h and c not in s.taken and c not in s.reserved and s.h[c] == 2:
+            hang("c_scree_%s" % "ab"[x % 2], c[0], c[1], x % 4)
+    # rock standing out of the walls, under the dam and along the gully
+    for x, z, kind in ((3, 11, "a"), (5, 12, "b"), (6, 10, "a"), (4, 10, "b"), (15, 10, "a"), (15, 12, "b"), (17, 9, "a"), (17, 11, "b"),
+                       (16, 7, "b"), (14, 10, "a"), (16, 10, "b"), (18, 11, "a"), (5, 10, "a"), (3, 10, "b"), (6, 12, "a"), (4, 12, "b"), (14, 8, "b"), (22, 9, "a"), (22, 11, "b"), (0, 11, "a"), (0, 8, "b"), (4, 4, "a"), (3, 13, "b"), (14, 13, "a"), (15, 7, "a")):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            solid(s, [(x, z)])
+            hang("c_crag_" + kind, x, z)
+    # what is left of the lower works: a toppled lock wall on the floor, a sunk gate arch, boulders from the failed upper wall
+    for x, z, kind, yaw in ((14, 15, "wall_mid", 1), (14, 16, "wall_low", 1), (6, 17, "wall_high", 1), (6, 18, "wall_low", 1)):
+        m.put(kind, x, z, yaw)
+    for x, z in ((4, 15), (6, 14), (15, 18), (17, 15), (18, 19), (3, 18), (13, 13), (1, 7), (3, 6)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            m.put("boulders", x, z)
+    for x, z in ((1, 1), (3, 2), (0, 3), (2, 4), (22, 1), (22, 5), (21, 6), (0, 16), (1, 19), (21, 15), (22, 18), (21, 19), (4, 7), (20, 2)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            m.put("pine", x, z)
+    for x, z in ((7, 14), (13, 14), (13, 18), (7, 17), (14, 13), (7, 13), (13, 16)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            m.put("reeds_01", x, z)
+    scatter_cover(s)
+    s.arena_c = (20, 4)
+    m.finish((20, 4), arena_r=3, planting=False)
+
+
+# --- Lavender grove miniboss: "The Broken Aqueduct". A long arched aqueduct carries a canal across a terraced valley, cut in the middle. ---
+# The spring cistern (west) feeds a canal along the aqueduct's top (a deck, level 7, two tiles wide: the canal and the walk beside
+# it); the middle bays have fallen and the canal's water spills into a pond; a plank crosses the gap; the abbey bathhouse ruin
+# stands on the east hill. The road runs under the dry arches. Lavender rows and cypresses climb the terraces.
+
+def aqueduct(name="aqueduct_1"):
+    m = Map(name, 23, "lavender_grove", "miniboss", "The Broken Aqueduct", "noon")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    land = Land(23, 21, "g2")
+    # the lavender hillside behind: terraces stepping down to the valley, a rock shoulder at the cistern's side
+    land.rect("g4", 6, 0, 17, 1)
+    land.rect("g3", 6, 2, 17, 3)
+    land.put("g5", (6, 0), (7, 0), (6, 1), (17, 0))
+    # the spring cistern on its raised block, a terrace and a ramp up to it
+    land.rect("g10", 0, 3, 4, 7)
+    land.rect("s9", 1, 4, 3, 7)
+    land.rect("s9", 4, 7, 5, 7)
+    land.rect("g10", 0, 8, 0, 14)
+    land.rect("g10", 4, 9, 4, 14)
+    land.put("g9", (1, 8), (2, 8), (3, 8), (4, 8), (5, 8))
+    for z, lv in ((9, 8), (10, 7), (11, 6), (12, 5), (13, 4), (14, 3)):
+        land.rect("g%d" % lv, 1, z, 3, z)
+    # the abbey hill on the east and the ground stepping down from it
+    land.rect("g4", 18, 0, 22, 12)
+    land.rect("g3", 18, 13, 22, 13)
+    land.rect("s10", 19, 5, 22, 9)                  # the bluff the aqueduct runs into: its top level with the deck
+    # the abbey's platform in the meadow west of the pond: a raised plot with a step around it
+    land.put("g3", (6, 10), (7, 10), (8, 10), (5, 11), (5, 12), (5, 13), (9, 12), (9, 13), (6, 14), (7, 14), (8, 14), (9, 14), (4, 13))
+    land.rect("g4", 6, 11, 8, 13)
+    # terraces of lavender in the south
+    land.rect("g3", 14, 16, 22, 17)
+    land.rect("g4", 17, 18, 22, 20)
+    land.rect("g3", 0, 16, 4, 19)
+    land.rect("g4", 0, 18, 2, 20)
+    land.rect("g5", 20, 19, 22, 20)                 # the lavender terraces climb on into the south-east corner
+    land.put("g4", (19, 19), (19, 20))
+    # the pond under the break, its stream away to the south, and a ford
+    land.rect("w0", 10, 7, 11, 8)
+    land.rect("w0", 9, 9, 12, 11)
+    for z, x0 in ((12, 11), (13, 12), (14, 13), (15, 13), (16, 13), (17, 12), (18, 11), (19, 10), (20, 10)):   # the stream winds away south
+        land.rect("w0", x0, z, x0 + 1, z)
+    land.put("s1", (12, 13), (13, 13))              # the ford: a bar of flat stones, where both banks are low meadow
+    for (x, z), code in list(land.c.items()):       # the valley floor slopes down to the water: a bank a level lower beside it, no deep cut
+        if code == "g2" and z >= 9 and any(land.c.get((x + dx, z + dz)) == "w0" for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            land.c[(x, z)] = "g1"
+    lay_land(m, land)
+    s.exits = {"N1": M.side_cells(s, "N", 12), "S1": M.side_cells(s, "S", 6)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def hang(model, x, z, yaw=0):   # zero is the ground of level 1, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(model, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (model, level), (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def at(model, x, z, level):     # zero is the walking surface of `level`: a deck's piece
+        ground = s.h.get((x, z), 0)
+        stem = "map_%s_at%d_%d" % (model, level, ground)
+        M.write_prop(os.path.join(PROPS, stem + ".tscn"), "res://scripts/explore/synty_prop.gd", stem.title().replace("_", ""),
+                     [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])),
+                      ("pieces", json.dumps([["res://art/kit/props/map/%s.gltf" % model, {}, "", 0.0, (level - ground) * M.STEP / M.KIT_SCALE, 0.0, 0]])),
+                      ("piece_scale", repr(M.KIT_SCALE))])
+        s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), 0, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
+
+    def tryput(fam, x, z, yaw=0):                       # a family where it fits, quietly skipped where it does not
+        refused = m.refused
+        m.put(fam, x, z, yaw)
+        m.refused = refused
+
+    # the cistern's water, laid in its bed
+    basin = [(x, z) for x in (1, 2, 3) for z in (4, 5, 6, 7)] + [(4, 7), (5, 7)]
+    solid(s, basin)
+    for c in basin:
+        hang("c_pond_9", *c)
+    # the aqueduct: piers two deep, flat lintels between them (the road runs under), the deck with its canal
+    for x in (6, 9, 12, 15, 18):
+        solid(s, [(x, 7), (x, 8)])
+        for z in (7, 8):
+            hang("c_aq_pier", x, z)
+    for x in (7, 13, 16):                                  # the round arches, one row of a pair at a time
+        for z in (7, 8):
+            hang("c_aq_span", x, z)
+    for z in (7, 8):                                       # the break: two stubs of arch left standing on their piers
+        hang("c_aq_stub", 10, z)
+        hang("c_aq_stub", 11, z, 2)
+    deck = {(x, z): 10 for x in list(range(6, 10)) + list(range(12, 19)) for z in (7, 8)}
+    deck.update({(10, 7): 9, (11, 7): 9})                      # the plank over the break, a step down, on the back row behind the fall
+    for c, level in sorted(deck.items()):
+        s.decks[c] = level
+        s.bare.add((c[0] + 1000, c[1]))
+        at("c_slab", c[0], c[1], level)
+    for x in (6, 7, 8):                                    # the canal runs on the front row: its fall at the break faces the valley
+        at("c_canal", x, 8, 10)
+    at("c_canal_end", 9, 8, 10)
+    for x in range(12, 19):
+        at("c_canal_dry", x, 8, 10)
+    for (x, z), level in sorted(deck.items()):
+        for side, dx, dz in (("n", 0, -1), ("s", 0, 1)):
+            if (x + dx, z + dz) not in deck:
+                at("c_rail_" + side, x, z, level)
+    s.ladders.append(((5, 8), (6 + 1000, 8)))
+    s.ladders.append(((18, 9), (18 + 1000, 8)))
+    hang("c_ladder6", 18, 9)
+    # the fallen arches in the pond below the break
+    for x, z in ((10, 9), (12, 10)):
+        hang("c_dam_rubble", x, z)
+    # the abbey's bathhouse on its platform west of the pond, its door to the south
+    solid(s, [(x, z) for x in (6, 7, 8) for z in (11, 12, 13)])
+    hang("c_mill_ruin", 7, 12)
+    usable_top(s, [(x, z) for x in (6, 7, 8) for z in (11, 12, 13)], 8, (7, 14), (7, 13))
+    hang("c_lad_3_8", 7, 14)
+    # where the aqueduct runs into the east hill: the dry channel crosses the bluff's top to a tunnel mouth in the rising rock
+    solid(s, [(21, 8), (21, 9), (22, 8), (22, 9)])
+    for x in (19, 20):
+        at("c_canal_dry", x, 8, 10)
+    hang("c_aq_portal", 21, 8)
+    # the spill at the break: fallen blocks under the stubs, the pond foaming where the canal falls
+    hang("c_dam_rubble", 11, 9)
+    m.check_floors([])
+    # rock where the terraces meet, the cistern's face, scree at the break's foot
+    for x, z, kind in ((5, 9, "a"), (5, 10, "b"), (4, 14, "a"), (0, 10, "a"), (19, 10, "a"), (20, 10, "b"), (22, 10, "a")):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and s.h[(x, z)] >= 2:
+            solid(s, [(x, z)])
+            hang("c_crag_" + kind, x, z)
+    # the lavender: rows on the terraces and the valley floor, cypresses at their ends
+    for z in (14, 16, 17, 18):
+        for x in range(14, 22):
+            if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and s.h[(x, z)] <= 4 and M.hsh(s.name, "lav", x, z) % 100 >= 20:
+                tryput("flowers", x, z)
+    for z in (1, 3, 11):
+        for x in range(18, 23):
+            if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and M.hsh(s.name, "lav", x, z) % 100 >= 20:
+                tryput("flowers", x, z)
+    for z in (16, 17, 18):
+        for x in range(0, 5):
+            if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and M.hsh(s.name, "lav", x, z) % 100 >= 20:
+                tryput("wildflowers", x, z)
+    for x, z in ((13, 15), (13, 18), (22, 15), (5, 19), (17, 12), (22, 19), (0, 15), (6, 3), (17, 3), (8, 5), (15, 5)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("cypress", x, z)
+    for x, z in ((12, 5), (16, 14), (20, 12), (18, 15), (15, 12), (4, 16), (14, 18)):   # none in front of the abbey
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("tree_round_01", x, z)
+    for x, z in ((8, 10), (13, 11), (14, 9), (10, 6), (18, 11)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("boulders", x, z)
+    for x, z in ((10, 12), (13, 12), (14, 14), (12, 15), (15, 15), (13, 18), (9, 19), (12, 19)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("reeds_01", x, z)
+    # cover in the south: the bathhouse's old well, and broken garden walls along the terrace edges
+    for x, z, fam, yaw in ((16, 13, "c_well", 0), (15, 15, "wall_low", 0), (16, 15, "wall_mid", 0), (18, 15, "wall_low", 0),
+                           (3, 16, "wall_mid", 0), (4, 17, "wall_low", 1)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            if fam.startswith("c_"):                    # zero is the ground it stands on
+                solid(s, [(x, z)])
+                write_structure_prop(fam, 1)
+                s.props.append(("res://scenes/explore/props/map_%s_1.tscn" % fam, (x, z), yaw, "Well%d" % len(s.props)))
+            else:
+                m.put(fam, x, z, yaw)
+    m.road((7, 14), (7, 15), (9, 15), (10, 14), (11, 13), (12, 13), width=1)   # the path worn from the abbey door to the ford
+    scatter_cover(s)
+    s.arena_c = (8, 17)
+    m.finish((8, 17), arena_r=3, planting=False)
+
+
+# --- Deep forest miniboss: "The Sawmill Flume". A timber trestle flume carries a stream over a ravine, torn in the middle. ---
+# The headpond sits on a rock shoulder (north-east). Its flume runs west along the ravine on log trestles (deck level 10: the
+# water on one side, a plank walk on the other), turns south at the corner and runs on over the pond below; the run over the
+# pond has fallen, its water spilling in a long fall from the broken end, a plank still bridging the gap. The sawmill stands on
+# the plateau beside the ravine's foot; the ravine is the way under.
+
+def sawmill_flume(name="miniboss_4"):
+    m = Map(name, 23, "deep_forest", "miniboss", "The Sawmill Flume", "dusk")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    land = Land(23, 21, "g5")                                  # the forest plateau
+    land.rect("g10", 16, 0, 22, 9)                              # the rock shoulder, the headpond in it
+    land.rect("s9", 17, 3, 20, 8)
+    land.put("s9", (16, 5))
+    land.put("g9", (16, 6), (16, 7), (16, 8))
+    for z, lv in ((10, 9), (11, 8), (12, 7), (13, 6)):          # the way down off the shoulder
+        land.rect("g%d" % lv, 20, z, 22, z)
+    land.rect("g2", 7, 4, 15, 9)                                # the ravine: an arm under the run, an arm down to the south
+    land.rect("g2", 3, 4, 8, 16)
+    land.rect("w0", 3, 8, 7, 12)                                # the pond under the break
+    land.rect("g3", 3, 17, 8, 17)                               # steps up out of its foot
+    land.rect("g4", 3, 18, 8, 18)
+    lay_land(m, land)
+    s.exits = {"N1": M.side_cells(s, "N", 19), "S1": M.side_cells(s, "S", 14)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def hang(model, x, z, yaw=0):   # zero is the ground of level 1, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(model, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (model, level), (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def at(model, x, z, level, yaw=0):     # zero is the walking surface of `level`: a deck's piece
+        ground = s.h.get((x, z), 0)
+        stem = "map_%s_at%d_%d" % (model, level, ground)
+        M.write_prop(os.path.join(PROPS, stem + ".tscn"), "res://scripts/explore/synty_prop.gd", stem.title().replace("_", ""),
+                     [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])),
+                      ("pieces", json.dumps([["res://art/kit/props/map/%s.gltf" % model, {}, "", 0.0, (level - ground) * M.STEP / M.KIT_SCALE, 0.0, 0]])),
+                      ("piece_scale", repr(M.KIT_SCALE))])
+        s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), yaw, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
+
+    def free(x, z):
+        return (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved
+
+    def tryput(fam, x, z, yaw=0):
+        refused = m.refused
+        m.put(fam, x, z, yaw)
+        m.refused = refused
+
+    def stand(model, x, z, yaw=0):                              # a one-tile kit piece standing on its tile's ground
+        if free(x, z):
+            solid(s, [(x, z)])
+            hang(model, x, z, yaw)
+
+    # the headpond: water laid in its bed
+    basin = [(x, z) for x in range(17, 21) for z in range(3, 9)] + [(16, 5)]
+    solid(s, basin)
+    for c in basin:
+        hang("c_pond_9", *c)
+    # the flume: deck cells, legs under them, trough and walk
+    deck = {(x, z): 10 for x in range(5, 16) for z in (5, 6)}
+    deck.update({(5, 7): 10, (6, 7): 10, (5, 12): 10, (5, 13): 10, (6, 12): 10, (6, 13): 10})
+    deck.update({(6, z): 9 for z in (8, 9, 10, 11)})                  # the plank over the break, a step down
+    legs = [(x, z) for x in (8, 11, 14) for z in (5, 6)] + [(5, 5), (5, 6), (6, 5), (6, 6), (5, 7), (6, 7), (5, 13), (6, 13)]
+    solid(s, legs)
+    for c in legs:
+        hang("c_tr_leg", *c)
+    for c, level in sorted(deck.items()):
+        s.decks[c] = level
+        s.bare.add((c[0] + 1000, c[1]))
+    for x in range(5, 16):
+        at("c_tr_flume", x, 5, 10)
+    at("c_tr_flume", 5, 6, 10, 1)
+    at("c_tr_end_s", 5, 7, 10, 0)
+    for z in (12, 13):
+        at("c_tr_flume_dry", 5, z, 10, 1)
+    for c, level in sorted(deck.items()):
+        if c[0] != 5 or c[1] in ():
+            at("c_tr_deck", c[0], c[1], level)
+    for (x, z), level in sorted(deck.items()):
+        for side, dx, dz in (("n", 0, -1), ("s", 0, 1), ("w", -1, 0), ("e", 1, 0)):
+            if (x + dx, z + dz) not in deck and (x, z) not in ((5, 5), (5, 6), (5, 7), (5, 12), (5, 13)) or                ((x, z) in ((5, 5), (5, 6), (5, 7), (5, 12), (5, 13)) and side in ("w",) and (x + dx, z + dz) not in deck):
+                at("c_wrail_" + side, x, z, level)
+    s.ladders.append(((16, 6), (15 + 1000, 6)))
+    s.ladders.append(((7, 13), (6 + 1000, 13)))
+    hang("c_ladder6", 7, 13)
+    # what fell: broken legs and boards in the pond and on the ravine floor
+    for x, z in ((4, 10), (7, 11), (6, 9)):
+        hang("c_tr_fallen", x, z)
+    hang("c_tr_fallen", 10, 7)
+    # the sawmill on the plateau, door to the south, its log stack beside it
+    solid(s, [(x, z) for x in (9, 10, 11) for z in (12, 13, 14)])
+    hang("c_sawmill", 10, 13)
+    m.check_floors([])
+    stand("c_woodstack", 12, 15)
+    stand("c_woodstack", 8, 19)
+    stand("c_cart", 13, 16)
+    # the charcoal burners' clearing on the west
+    for fam, x, z, yaw in (("hut", 1, 10, 1), ("firepit", 3, 13, 0)):
+        tryput(fam, x, z, yaw)
+    # the forest: stands of mixed trees with open ground between, big ones toward the north, only young ones toward the camera
+    for kind, cells in (("c_tree_tall", [(0, 1), (2, 3), (13, 1), (6, 2), (1, 6), (19, 15), (21, 18)]),
+                        ("c_tree_broad", [(3, 0), (9, 1), (15, 2), (0, 4), (17, 13), (1, 19), (20, 17)]),
+                        ("c_tree_dead", [(11, 3), (0, 8), (14, 12), (18, 19)]),
+                        ("c_tree_young", [(2, 16), (5, 20), (16, 17), (20, 14), (13, 19), (0, 13)]),
+                        ("c_tree_willow", [(2, 9), (9, 5)])):
+        for x, z in cells:
+            stand(kind, x, z)
+    for x, z in ((2, 12), (14, 8), (12, 18), (4, 20), (15, 16), (8, 3)):
+        if free(x, z):
+            tryput("boulders", x, z)
+    for x, z in ((9, 8), (10, 9), (14, 6), (12, 6), (8, 12), (8, 9)):
+        if free(x, z):
+            tryput("reeds_01", x, z)
+    for x, z in ((6, 3), (10, 3), (4, 5), (12, 4)):
+        stand("c_fern", x, z)
+    scatter_cover(s)
+    s.arena_c = (11, 17)
+    m.finish((11, 17), arena_r=3, planting=False)
+
+
+# --- Cliff terraces miniboss: "The Open Quarry". A pit dug into the mountain in benches, a treadwheel crane on its rim. --------------
+# The pit opens south to the quarry road: its floor (level 2) lies under a lower bench (4) and an upper bench (6), the rim is level 8
+# and the cut face behind rises to 10, with the block the stonecutters could not free stuck in a niche. Ramps climb the benches on
+# the west and the east; a plank gantry (level 10) crosses the pit from rim to rim on timber trestles.
+
+def quarry(name="quarry_1"):
+    m = Map(name, 23, "cliff_terraces", "miniboss", "The Open Quarry", "noon")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    land = Land(23, 21, "d8")                               # the rim: dust and spoil
+    land.rect("g2", 0, 14, 22, 20)                          # the lowland road in the south
+    land.rect("d4", 0, 14, 2, 20)
+    land.rect("d4", 20, 14, 22, 20)
+    land.put("d3", *[(3, z) for z in range(14, 21)] + [(19, z) for z in range(14, 21)])
+    land.rect("s10", 4, 0, 18, 3)                           # the cut face
+    land.put("d9", (4, 2))                                  # a step from the west rim up onto the top of the face
+    land.rect("d6", 5, 4, 17, 13)                           # the upper bench
+    land.rect("d4", 6, 6, 16, 13)                           # the lower bench
+    land.rect("d2", 8, 8, 14, 13)                           # the pit floor
+    land.rect("d6", 6, 3, 10, 3)                            # the niche the stuck block sits in
+    land.rect("d6", 13, 4, 16, 7)                           # the crane's pad
+    # ramps up the benches: floor to lower bench, lower to upper, upper to the rim (west); and the same on the east
+    land.put("d3", (7, 13))
+    land.put("d5", (6, 10))
+    land.put("d7", (5, 7))
+    land.put("d3", (15, 12))
+    land.put("d5", (16, 8))
+    land.put("d7", (17, 5))
+    # the bites a real quarry has: a ragged edge on the benches, a collapsed corner
+    land.put("d4", (5, 13), (17, 13), (9, 8), (13, 8))
+    land.put("d2", (6, 13), (16, 13))
+    land.put("d8", (17, 4), (5, 4))
+    lay_land(m, land)
+    s.exits = {"N1": M.side_cells(s, "N", 2), "S1": M.side_cells(s, "S", 11)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def hang(model, x, z, yaw=0):   # zero is the ground of level 1, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(model, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (model, level), (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def at(model, x, z, level):     # zero is the walking surface of `level`: a deck's piece
+        ground = s.h.get((x, z), 0)
+        stem = "map_%s_at%d_%d" % (model, level, ground)
+        M.write_prop(os.path.join(PROPS, stem + ".tscn"), "res://scripts/explore/synty_prop.gd", stem.title().replace("_", ""),
+                     [("kind", DECOR), ("footprint", M.vec_array([(0, 0)])),
+                      ("pieces", json.dumps([["res://art/kit/props/map/%s.gltf" % model, {}, "", 0.0, (level - ground) * M.STEP / M.KIT_SCALE, 0.0, 0]])),
+                      ("piece_scale", repr(M.KIT_SCALE))])
+        s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), 0, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
+
+    def tryput(fam, x, z, yaw=0):                       # a family where it fits, quietly skipped where it does not
+        refused = m.refused
+        m.put(fam, x, z, yaw)
+        m.refused = refused
+
+    def stand(model, x, z, yaw=0):                      # a one-tile kit piece on its tile's ground, blocking it
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            solid(s, [(x, z)])
+            write_structure_prop(model, 1)               # zero is this tile's own ground
+            s.props.append(("res://scenes/explore/props/map_%s_1.tscn" % model, (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    # the treadwheel crane on its pad, the stuck block in its niche, the stonecutters' lodge on the west rim
+    solid(s, [(x, z) for x in (14, 15, 16) for z in (4, 5, 6)])
+    hang("c_q_crane", 15, 5)
+    usable_top(s, [(x, z) for x in (14, 15, 16) for z in (4, 5, 6)], 12, (15, 7), (15, 6))
+    hang("c_lad_6_12", 15, 7)
+    solid(s, [(x, 3) for x in (7, 8, 9)])
+    hang("c_q_stuck", 8, 3)
+    solid(s, [(x, z) for x in (1, 2, 3) for z in (6, 7, 8)])
+    hang("c_q_lodge", 2, 7)
+    # the gantry: a plank deck over the pit at level 10 on timber trestles, ladders up from each rim
+    for x in (7, 11, 15):
+        solid(s, [(x, 9)])
+        hang("c_q_trestle", x, 9)
+    deck = {(x, 9): 10 for x in range(5, 18)}
+    for c, level in sorted(deck.items()):
+        s.decks[c] = level
+        s.bare.add((c[0] + 1000, c[1]))
+        at("c_q_deck", c[0], c[1], level)
+    for (x, z), level in sorted(deck.items()):
+        for side, dx, dz in (("n", 0, -1), ("s", 0, 1)):
+            at("c_wrail_" + side, x, z, level)
+    s.ladders.append(((4, 9), (5 + 1000, 9)))
+    s.ladders.append(((18, 9), (17 + 1000, 9)))
+    stand("c_ladder_lean", 4, 8)
+    stand("c_ladder_lean", 18, 8)
+    # the gate on the quarry road
+    solid(s, [(10, 17), (12, 17)])
+    hang("c_q_gate", 11, 17)
+    # the cut face: rock and wedge scars on its foot, scree where it has been breaking
+    for x, kind in ((5, "a"), (11, "b"), (12, "a"), (13, "b"), (10, "a")):
+        stand("c_scarp_" + kind, x, 4)
+    for x, z, kind in ((4, 4, "a"), (4, 12, "b"), (18, 6, "a"), (18, 12, "b"), (19, 8, "a"), (3, 10, "b"), (21, 5, "a"), (20, 11, "b")):
+        stand("c_crag_" + kind, x, z)
+    # heaps of cut blocks where the work was: on the benches, the floor, the spoil
+    for x, z in ((7, 5), (8, 11), (13, 11), (20, 7), (21, 9), (19, 12), (1, 12), (3, 12), (11, 15), (7, 16), (15, 16)):
+        stand("c_q_blocks", x, z, (x + z) % 4)
+    for model, x, z in (("c_cart", 12, 10), ("c_wreck", 10, 12), ("c_ladder_lean", 9, 10), ("c_woodstack", 5, 5), ("c_woodstack", 6, 12), ("c_fence", 17, 11)):
+        stand(model, x, z)
+    for x, z in ((0, 0), (1, 4), (21, 1), (22, 3), (20, 12), (2, 12), (0, 10), (22, 11), (17, 15), (5, 17), (14, 18)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("pine", x, z)
+    m.check_floors([])
+    scatter_cover(s, grass_share=0.1, stone_share=0.04)
+    s.arena_c = (11, 11)
+    m.finish((11, 11), arena_r=3, planting=False)
+
+
+# --- Ruined hill miniboss: "The Pilgrim's Climb". A hill in the north-east corner, a pilgrim road winding up it, a ruined hermitage on top. --
+# No structure in the middle and no mirror: the weight is a cone of rock in one corner, banded into terraces of level 4, 6, 8 and a
+# summit at 10, with an open meadow and a ruined chapel yard in the opposite corner. The road is a spiral: it starts at the south
+# gate, circles the hill once and a half, passes the north exit on its way, and ends at the hermitage. Wayside shrines mark its turns.
+
+def climb(name="waterfall_1"):
+    import math
+    m = Map(name, 23, "ruined_hill", "miniboss", "The Pilgrim's Climb", "noon")
+    s = m.s
+    s.d = 21
+    s.h = {}
+    cx, cz, fz = 15, 7, 0.85
+
+    def hill(x, z):                                          # a smooth massif with a heavier shoulder on the west, a drop on the east
+        d = math.hypot(x - cx, (z - cz) / fz)
+        v = 10.4 - 0.78 * d + 3.2 * math.exp(-((x - 6) ** 2 + (z - 5) ** 2) / 16.0)
+        v += 0.9 * math.sin(x * 0.9 + z * 0.5) + 0.7 * math.cos(x * 0.4 - z * 1.1)
+        v += 3.0 * math.exp(-((x - 19) ** 2 + (z - 15) ** 2) / 10.0) + 2.4 * math.exp(-((x - 11) ** 2 + (z - 18) ** 2) / 9.0)
+        if x >= 20 and z >= 9:
+            v = max(v - 1.5, 2)
+        return int(round(max(2, min(10, v))))
+
+    def surf(x, z, lv):                                      # one surface on the whole hill: grass, the road alone is dirt
+        return "g"
+
+    land = Land(23, 21, "g2")
+    for x in range(23):
+        for z in range(21):
+            lv = hill(x, z)
+            land.c[(x, z)] = "%s%d" % (surf(x, z, lv), lv)
+    feature = set()
+
+    def put(code, cells):
+        for c in cells:
+            land.c[c] = code
+            feature.add(c)
+
+    rect = lambda x0, z0, x1, z1: [(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)]
+    put("g10", rect(16, 2, 20, 6))                             # the hermitage's pad on the summit
+    put("g10", rect(9, 1, 15, 5))                              # the bank round the hilltop pond
+    put("s9", rect(10, 2, 14, 4))                              # the pond's bed
+    put("g10", rect(7, 0, 9, 1))                               # where the road passes the north exit
+    put("s5", rect(11, 5, 13, 6))                              # the middle pond
+    put("s7", [(10, 5), (10, 6), (14, 5), (14, 6), (9, 6), (15, 6)])
+    put("w0", rect(10, 7, 14, 11) + [(9, 9), (9, 10), (15, 9), (15, 10), (10, 12), (11, 12), (12, 12)])   # the lagoon under the falls
+    # the road: from the south gate it climbs the west flank by arc length, cut into the slope, to the north exit and the pond's bank
+    way = [(5, 20), (5, 17), (7, 14), (8, 11), (6, 8), (6, 5), (7, 3), (8, 1)]
+    cells = []
+    for (ax, az), (bx, bz) in zip(way, way[1:]):
+        n = max(abs(bx - ax), abs(bz - az))
+        for k in range(n):
+            c = (round(ax + (bx - ax) * k / n), round(az + (bz - az) * k / n))
+            if cells and c[0] != cells[-1][0] and c[1] != cells[-1][1]:
+                cells.append((c[0], cells[-1][1]))
+            if c not in cells:
+                cells.append(c)
+    cells.append((8, 1))
+    levels = {}
+    for i, c in enumerate(cells):
+        levels[c] = int(round(2 + 8 * i / (len(cells) - 1)))
+    for c, lv in levels.items():                              # a ledge: the road and its shoulders
+        for dx, dz in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c[0] + dx, c[1] + dz)
+            if n in land.c and n not in feature and (n == c or n not in levels):
+                land.c[n] = "%s%d" % ("r" if n == c else surf(n[0], n[1], lv), lv)
+    pad = levels.get((6, 6), 6)
+    put("d%d" % pad, rect(2, 4, 4, 7))
+    for c in rect(4, 19, 6, 20):
+        land.c[c] = "g2"
+    lay_land(m, land)
+    for c, v in (((21, 9), 5), ((21, 10), 4), ((21, 11), 3), ((22, 9), 4), ((22, 10), 3)):   # a ramp from the east meadow to the back pocket
+        s.h[c] = v
+    s.exits = {"N1": M.side_cells(s, "N", 8), "S1": M.side_cells(s, "S", 5)}
+    s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
+    s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
+
+    def hang(model, x, z, yaw=0):   # zero is the ground of level 1, whatever it stands over
+        level = s.h.get((x, z), 0)
+        write_structure_prop(model, level)
+        s.props.append(("res://scenes/explore/props/map_%s_%d.tscn" % (model, level), (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def stand(model, x, z, yaw=0, onroad=False):  # zero is the tile's own ground, the tile blocked
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and (onroad or (x, z) not in levels):
+            solid(s, [(x, z)])
+            write_structure_prop(model, 1)
+            s.props.append(("res://scenes/explore/props/map_%s_1.tscn" % model, (x, z), yaw, "%s%d" % (model.title().replace("_", ""), len(s.props))))
+
+    def tryput(fam, x, z, yaw=0):
+        refused = m.refused
+        m.put(fam, x, z, yaw)
+        m.refused = refused
+
+    # the hermitage on the summit pad, its bell tower the tallest thing for miles
+    solid(s, rect(17, 3, 19, 4))
+    hang("c_hermit_tower", 18, 4)
+    usable_top(s, rect(17, 3, 19, 4), 14, (18, 5), (18, 4))
+    hang("c_lad_10_14", 18, 5)
+    # the waters: the hilltop pond, the middle pond, the upper fall between them, the lower fall into the lagoon
+    solid(s, rect(10, 2, 14, 4))
+    for c in rect(10, 2, 14, 4):
+        hang("c_pond_9", *c)
+    solid(s, rect(11, 5, 13, 6))
+    for c in rect(11, 5, 13, 6):
+        hang("c_pond_hi", *c)
+    for x in (11, 12, 13):
+        hang("c_fall_hi", x, 5)
+        hang("c_dam_fall", x, 7)
+    # ruined gate arches over the road at two of its straights
+    for frac in (0.35, 0.62):
+        i = int(len(cells) * frac)
+        c = cells[i]
+        prev, nxt = cells[i - 1], cells[min(i + 1, len(cells) - 1)]
+        along_z = abs(nxt[1] - prev[1]) >= abs(nxt[0] - prev[0])
+        sides = [(c[0] - 1, c[1]), (c[0] + 1, c[1])] if along_z else [(c[0], c[1] - 1), (c[0], c[1] + 1)]
+        if all(q in s.h and q not in s.taken for q in sides):
+            stand("c_pil_arch", c[0], c[1], 0 if along_z else 1, onroad=True)
+            s.blocked.discard(c)
+            s.taken.discard(c)
+            solid(s, sides)
+    # wayside shrines beside the road
+    for frac in (0.18, 0.5, 0.78):
+        i = int(len(cells) * frac)
+        for dx, dz in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, -1)):
+            c = (cells[i][0] + dx, cells[i][1] + dz)
+            if c in s.h and c not in s.taken and c not in levels and c not in s.reserved and abs(s.h[c] - levels[cells[i]]) <= 1:
+                stand("c_shrine", c[0], c[1], (dx + 2 * dz) % 4)
+                break
+    # rock on the faces: ivy and roots at the foot of south-facing cliffs, crags on their lips
+    for (x, z), lv in sorted(s.h.items()):
+        h = M.hsh(name, "face", x, z) % 100
+        if (x, z) in levels or (x, z) in s.taken or (x, z) in s.reserved or (2 <= x <= 5 and z == 7):   # the watch ruin's ladder foot stays open
+            continue
+        if s.h.get((x, z - 1), 0) >= lv + 2 and h < (42 if x < 6 or x > 19 else 24):
+            stand("c_scarp_" + "abc"[h % 3], x, z)
+        elif s.h.get((x, z + 1), 99) <= lv - 2 and lv >= 5 and h < (22 if x < 6 or x > 19 else 10):
+            stand("c_crag_" + "ab"[h % 2], x, z)
+    # the chapel yard in the south-west meadow: a ruined chapel's footing and its graves
+    for fam, x, z, yaw in (("wall_mid", 1, 11, 0), ("wall_low", 2, 11, 0), ("wall_high", 3, 11, 0), ("wall_low", 1, 12, 1), ("wall_mid", 1, 13, 1)):
+        tryput(fam, x, z, yaw)
+    for x, z in ((2, 15), (3, 16), (1, 14), (9, 18), (12, 17), (17, 16), (19, 14)):
+        stand("c_grave", x, z, (x + z) % 4)
+    # the west flank's watch ruin, the east cloister, the well and cart of the meadow: something to see on every side
+    wl = s.h.get((3, 5), 6)
+    solid(s, rect(2, 4, 4, 6))
+    hang("c_watch_ruin_%d" % wl, 3, 5)
+    usable_top(s, rect(2, 4, 4, 6), wl + 4, (3, 7), (3, 6))
+    hang("c_lad_%d_%d" % (wl, wl + 4), 3, 7)
+    for fam, x, z, yaw in (("arcade", 21, 11, 1), ("arcade", 21, 14, 1), ("wall_mid", 18, 18, 1), ("wall_low", 12, 20, 0), ("wall_mid", 13, 20, 0)):
+        tryput(fam, x, z, yaw)
+    stand("c_well", 8, 17)
+    stand("c_cart", 7, 18)
+    stand("c_woodstack", 5, 15)
+    stand("c_fence", 14, 14)
+    # trees only in the meadow, in two stands with open ground between, willows over the lagoon, a few dead ones on the mounds
+    for model, x, z in (("c_tree_willow", 9, 8), ("c_tree_willow", 15, 11), ("c_tree_willow", 9, 11), ("c_tree_broad", 2, 18), ("c_tree_broad", 3, 19),
+                        ("c_tree_young", 1, 16), ("c_tree_broad", 16, 18), ("c_tree_young", 17, 19), ("c_tree_dead", 19, 15), ("c_tree_dead", 11, 18),
+                        ("c_tree_dead", 2, 12)):
+        stand(model, x, z)
+    for x, z in ((9, 12), (15, 12), (8, 9), (16, 8), (10, 13), (14, 13), (9, 14), (15, 14)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved:
+            tryput("reeds_01", x, z)
+    for x, z in ((6, 16), (8, 14), (13, 14), (18, 15), (4, 17), (16, 13)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and (x, z) not in levels:
+            tryput("boulders", x, z)
+    for fam, x, z, yaw in (("wall_mid", 16, 2, 0), ("wall_low", 17, 2, 0), ("wall_high", 20, 2, 0), ("wall_low", 20, 3, 1), ("wall_mid", 20, 6, 1),
+                           ("wall_low", 16, 6, 0), ("wall_mid", 17, 6, 0), ("wall_low", 19, 6, 0), ("wall_mid", 16, 3, 1)):
+        tryput(fam, x, z, yaw)
+    for x, z in ((19, 2), (18, 2), (17, 6), (20, 5)):
+        stand("c_grave", x, z, (x + z) % 4)
+    for x in range(9, 16):
+        for z in (1, 5):
+            if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and M.hsh(name, "lav", x, z) % 100 >= 25:
+                tryput("wildflowers", x, z)
+    for x, z in ((7, 0), (8, 0), (9, 0), (7, 1), (9, 1), (16, 0), (17, 0), (18, 1), (19, 0), (20, 1), (21, 3), (14, 6), (15, 5)):
+        if (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and (x, z) not in levels:
+            tryput("wildflowers" if (x + z) % 2 else "flowers", x, z)
+    m.check_floors([])
+    scatter_cover(s)
+    s.arena_c = (10, 15)
+    m.finish((10, 15), arena_r=3, planting=False)
+
+
 # --- Cliff crossroads: "The Old Crossroads". Four ways meet in the air, on a rock in a gorge, under its gate fortress. ------
 
 def junction_1():
@@ -961,7 +1687,7 @@ def forest_1():
 # --- Village basin: "Market Day at the Great Mill". A mill race splits a stepped village; the mill still turns. -------------
 
 def village_1():
-    m = Map("village_1", 26, "village_basin", "shop", "Market Day at the Great Mill", "noon")   # village maps are 26 x 26 (owner)
+    m = Map("village_1", 26, "village_basin", "shop", "The Great Mill", "noon")   # owner 2027-01-01: a country at war, no market day   # village maps are 26 x 26 (owner)
     s = m.s
     s.streets = True                                 # every road here is a street: painted whichever exits are open
     s.h = {}
@@ -993,6 +1719,12 @@ def village_1():
     land.rect("r3", 5, 7, 7, 7)
     land.rect("r5", 8, 0, 8, 5)
     land.rect("r5", 5, 5, 7, 5)
+    # the other eight ways out (the hub can be asked for any of the twelve exits): a lane to each
+    for r, x0, z0, x1, z1 in (("r5", 1, 0, 1, 4), ("r5", 2, 4, 7, 4), ("r5", 15, 0, 15, 4), ("r5", 9, 4, 14, 4),
+                              ("r5", 0, 3, 1, 3), ("r3", 1, 15, 1, 20), ("r2", 0, 21, 2, 21), ("r2", 2, 22, 2, 25),
+                              ("r3", 18, 20, 18, 20), ("r2", 18, 21, 18, 25), ("r2", 19, 23, 25, 23),
+                              ("r3", 24, 7, 25, 7), ("r3", 24, 8, 24, 13), ("r3", 21, 13, 23, 13)):
+        land.rect(r, x0, z0, x1, z1)
     lay_land(m, land)
 
     stairs = {(19, 15): 4, (19, 14): 5, (19, 13): 6, (19, 12): 7,     # up to the gallery by the tall house
@@ -1008,6 +1740,8 @@ def village_1():
     s.road.add((5, 6))                               # not painted (a stair block covers it): it only joins the lane
 
     s.exits = {"N1": M.side_cells(s, "N", 8), "S1": M.side_cells(s, "S", 8), "W1": M.side_cells(s, "W", 14), "E1": M.side_cells(s, "E", 19)}
+    for name, k in (("N0", 1), ("N2", 15), ("S0", 18), ("S2", 2), ("W0", 21), ("W2", 3), ("E0", 7), ("E2", 23)):
+        s.exits[name] = M.side_cells(s, name[0], k)
     s.entries = {k: M.entry_cells(v, k[0]) for k, v in s.exits.items()}
     s.reserved = {c for k in s.exits for c in s.exits[k] + s.entries[k]}
 
@@ -1026,6 +1760,8 @@ def village_1():
         s.props.append(("res://scenes/explore/props/%s.tscn" % stem, (x, z), 0, "%s%d" % (stem.title().replace("_", ""), len(s.props))))
 
     def stand(name, x, z, yaw=0, blocks=True):   # a thing standing on its own tile's ground
+        if (x, z) in s.reserved:                 # a way out stays clear
+            return
         write_structure_prop(name, 1)
         if blocks:
             solid(s, [(x, z)])
@@ -1043,7 +1779,7 @@ def village_1():
     for name, x0, z0, x1, z1 in (("c_church", 3, 1, 5, 3), ("c_house_shop", 3, 16, 5, 18), ("c_house_smith", 20, 8, 22, 12)):
         solid(s, [(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)])
         hang(name, (x0 + x1) // 2, (z0 + z1) // 2)
-    for name, x0, z0 in (("c_house_thatch_e", 2, 8), ("c_house_thatch_w", 20, 1)):
+    for name, x0, z0 in (("c_house_thatch_e", 2, 8), ("c_house_burnt", 20, 1)):   # the west thatch burnt out in the war
         solid(s, [(x, z) for x in range(x0, x0 + 4) for z in range(z0, z0 + 4)])
         hang(name, x0 + 1, z0 + 1)
     for name, x, z, door in (("c_sign_tavern", 13, 6, (11, 8)), ("c_sign_shop", 4, 17, (4, 18)), ("c_sign_smithy", 21, 10, (21, 12))):
@@ -1070,9 +1806,17 @@ def village_1():
         at("c_footbridge", 13, z, 3)
 
     # market day, round the edges of the square so the middle and the streets stay open
-    for name, x, z in (("c_stall_bread", 7, 12), ("c_stall_cloth", 15, 17), ("c_stall_bread", 17, 12), ("c_well", 9, 13), ("c_cart", 6, 16),
-                       ("c_stall_cloth", 11, 17)):
+    # the war (owner 2027-01-01): bread still sold, the cloth stalls gone to the tents of those who fled here, stakes at the road
+    for name, x, z in (("c_stall_bread", 7, 12), ("c_gq_tent", 15, 17), ("c_stall_bread", 17, 12), ("c_well", 9, 13), ("c_cart", 6, 16),
+                       ("c_gq_tent", 11, 17), ("c_gq_tent", 5, 14), ("c_cw_chevfrise", 10, 24), ("c_cw_chevfrise", 11, 24),
+                       ("c_cw_chevfrise", 15, 24), ("c_cw_chevfrise", 16, 24)):
         stand(name, x, z)
+    for x in (12, 14):                                   # the banners: decoration, the square stays open (explore_test: marker (13, 14))
+        stand("c_hk_banner", x, 12, blocks=False)
+    for x in range(19, 25):                              # ash round the burnt house
+        for z in range(0, 6):
+            if not (20 <= x <= 23 and 1 <= z <= 4) and (x, z) in s.h and (x, z) not in s.taken and (x, z) not in s.reserved and M.hsh(s.name, "ash", x, z) % 3:
+                stand("c_bh_ash_" + "abcd"[M.hsh(s.name, "ak", x, z) % 4], x, z, M.hsh(s.name, "ay", x, z) % 4, blocks=False)
     for x, z in ((24, 8), (24, 10)):
         stand("c_washing", x, z, 0, blocks=False)
     for x, z in ((6, 1), (6, 3), (12, 2), (13, 3), (14, 1)):
@@ -1083,9 +1827,10 @@ def village_1():
                         ("c_tree_young", [(0, 23), (2, 22), (23, 23), (25, 23), (25, 16), (0, 12), (0, 18), (13, 23)])):
         for c in cells:
             if c in s.h and c not in s.taken and c not in s.reserved:
-                write_structure_prop(name, 1)
+                name_c = "c_tree_dead" if 16 <= c[0] and c[1] <= 8 else name   # the trees by the burnt house stand dead
+                write_structure_prop(name_c, 1)
                 solid(s, [c])
-                s.props.append(("res://scenes/explore/props/map_%s_1.tscn" % name, c, M.hsh(s.name, name, *c) % 4, "Tree%d" % len(s.props)))
+                s.props.append(("res://scenes/explore/props/map_%s_1.tscn" % name_c, c, M.hsh(s.name, name, *c) % 4, "Tree%d" % len(s.props)))
     for name, cells in (("crate_stack", [(15, 11), (5, 13), (23, 12), (23, 17)]),
                         ("pine", [(3, 0), (5, 0), (10, 0), (13, 0), (21, 0), (23, 0), (24, 5), (0, 5), (2, 5)]),
                         ("reeds_01", [(10, 18), (16, 18), (16, 21), (10, 20), (12, 22)])):

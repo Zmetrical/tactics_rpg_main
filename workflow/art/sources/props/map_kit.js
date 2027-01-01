@@ -2516,6 +2516,46 @@ PIECES.c_hg_cage = piece(k => {
 });
 // <<< hay keep floors
 
+// the Great Gate (owner 2027-01-01, castle remake; zero = the forecourt floor at the passage's south mouth, tile (13, 5) of
+// castle_gate_great): two drum towers four tiles either side of the passage, battered at the foot, slit windows, a corbelled
+// parapet and a slate cone with a red pennant; between them the gatehouse front round a rounded arch, the two empty Sigil sockets over
+// it, a red banner on each tower; the sealed double door at the far end of the passage, flush with the map's north edge. The
+// passage stays open overhead behind the arch, so a unit in it is seen
+PIECES.c_cg_gate = piece(k => {
+	const round = (m, x, y, z, r, h) => { const a = Math.round(r * 0.55), b = Math.round(r * 0.85); k.C(m, x, y, z, r * 2, h, a * 2); k.C(m, x, y + 0.5, z, a * 2, h - 1, r * 2); k.C(m, x, y + 0.25, z, b * 2, h - 0.5, b * 2); };
+	for (const s of [-1, 1]) {
+		const x = s * 64, z = 0;
+		round('stone', x, 0, z, 38, 14);                                               // the batter
+		round('stone', x, 14, z, 34, 90);                                              // the drum
+		round('stone', x, 62, z, 35, 3);                                               // a string course
+		round('stone', x, 100, z, 37, 6);                                              // the corbelled parapet
+		for (let i = 0; i < 12; i++) {                                                 // merlons round the top
+			const a = i * Math.PI / 6;
+			k.C('stone', x + 33 * Math.cos(a), 106, z + 33 * Math.sin(a), 8, 9, 8, [0, -i * 30, 0]);
+		}
+		for (const [dx, y] of [[-14, 30], [12, 52], [-4, 78]]) { k.C('soot', x + dx, y, z + 33.5, 3, 11, 1.5); k.C('stone', x + dx, y + 11, z + 33.8, 6, 2, 2); }
+		for (let y = 106, w = 64; w > 6; y += 7, w -= 7) k.C('slate', x, y, z, w, 7, w);   // the cone
+		k.C('iron', x, 162, z, 2, 16, 2); k.B('banner', x + 1, 170, z - 1, 14, 6, 2);
+		k.C('iron', x - s * 20, 86, z + 35, 18, 2, 3); k.C('banner', x - s * 20, 46, z + 35.5, 14, 40, 1.5); k.C('hem', x - s * 20, 44, z + 35.5, 14, 3, 1.5);   // the hung banner
+	}
+	// the gatehouse front, one tile deep, between the towers: jambs, the arch, the wall over it, its battlements
+	for (const x of [-32, 24]) k.B('stone', x, 0, -8, 8, 88, 16);
+	k.arc(0, 26, 22, 6, 16);
+	k.spandrel(0, 26, 22, -24, 24, 16, () => 88);
+	k.B('stone', -34, 86, -10, 68, 3, 20);
+	for (const x of [-32, -20, -8, 4, 16, 28]) k.B('stone', x, 89, 6, 6, 8, 4);
+	for (const x of [-12, 12]) {                                                       // the Sigil sockets, empty
+		k.C('gilt', x, 52, 8.5, 14, 14, 2); k.C('soot', x, 54, 9.2, 9, 10, 1.5); k.C('gilt', x, 66, 8.5, 4, 3, 2);
+	}
+	k.C('gilt', 0, 50, 8.5, 6, 2, 2); k.C('stone', 0, 48, 8.5, 34, 2, 3);
+	// the sealed door at the passage's far end (5.5 tiles north): jambs, lintel, two iron-banded leaves
+	for (const x of [-28, 24]) k.B('stone', x, 0, -92, 4, 44, 8);
+	k.B('stone', -28, 40, -92, 56, 8, 8);
+	k.B('plank', -24, 0, -89, 24, 40, 3); k.B('plank', 0.5, 0, -89, 23.5, 40, 3);
+	for (const y of [6, 20, 32]) k.B('iron', -24, y, -86.5, 48, 2, 1);
+	k.B('iron', -1, 0, -86.8, 2, 40, 1);
+	for (const x of [-6, 4]) k.C('gilt', x, 18, -86, 3, 3, 1.5);
+});
 // Game-scale pieces (owner 2026-12-31, style_direction.md "Game scale for props and buildings"): props about three units
 // tall, a cottage five tiles by four, designed at that size with fixed part sizes so bigger objects get more parts, never
 // scaled up. Not yet used by scenes: they take these as their layouts are redone around the bigger footprints.

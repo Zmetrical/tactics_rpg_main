@@ -32,110 +32,6 @@ def make(name):
         HM.W, SR.W = old
 
 
-def side_roads(H, s, name):
-    """East and west ways out (explore_test 2027-01-01: the world joins rooms on every side; the game-scale remakes had only N and S).
-    From the room's own road, the cheapest way to the middle of each side edge: round the buildings, the water and the stairs,
-    preferring ground near its own level and open ground over terraces; graded a level a tile, the last tiles level with the edge."""
-    import heapq
-    w = max(c[0] for c in H.h) + 1
-    mid = max(c[1] for c in H.h) // 2 + 1 if w > 0 else 0
-    mid = s.d // 2
-    built, soft = set(), {}                                            # soft: small pieces and wall runs the road may open a gap in
-    for i, f in enumerate(H.fixed):
-        try:
-            cells = set(gs_cells(f[0], f[1], f[2], f[4], 0.45)) or {(f[1], f[2])}
-        except Exception:
-            cells = {(f[1], f[2])}
-        if len(cells) <= 4 or any(k in f[0] for k in ("wall", "stake", "palis", "fence", "hedge", "chevfrise", "mantlet", "gate")):
-            for c in cells:
-                soft.setdefault(c, []).append(i)
-        else:
-            built |= cells
-    wet = {c for cells, _m in getattr(H, "water", []) for c in cells}
-    stairs = FR.stair_cells(H)
-    near_exits = {c for c in H.verge if any(max(abs(c[0] - r[0]), abs(c[1] - r[1])) <= 1 for r in s.reserved)} | set(s.reserved)
-    for side, ex in (("W", 0), ("E", w - 1)):
-        key = side + "1"
-        inward = 1 if side == "W" else -1
-        bad = (built | wet | stairs) - set(H.way)
-        spots = sorted(range(-(mid - 3), mid - 2), key=lambda o: (abs(o), o))
-        hard = (built | stairs | near_exits) - set(H.way)
-        cands = []                                                     # free spots on the edge, nearest its middle first, dry before wet
-        for ok in (lambda c: c not in bad and c not in hard, lambda c: c not in hard):
-            for off in spots:
-                k = mid + off
-                goal = {(ex + inward * i, z) for z in range(k - 1, k + 2) for i in range(3)}
-                if k not in cands and all(c in H.h and c not in H.way and ok(c) for c in goal):
-                    cands.append(k)
-        assert cands, "%s: no free spot on the %s edge" % (name, side)
-        for k in cands:                                                # the first spot a road can reach
-            goal = {(ex + inward * i, z) for z in range(k - 1, k + 2) for i in range(3)}
-            mid_k = k
-            strip = M.side_cells(s, side, k)
-            entry = M.entry_cells(strip, side)
-            start = {c for c in H.way if c not in goal}
-            bad = (built | stairs | set(s.reserved)) - set(H.way) - goal   # water may be crossed, dearly; other exits' ground stays
-            dist, prev, heap = {c: 0 for c in start}, {}, [(0, c) for c in sorted(start)]
-            heapq.heapify(heap)
-            end = None
-            while heap:
-                d0, c = heapq.heappop(heap)
-                if d0 > dist.get(c, 1e9):
-                    continue
-                if c in goal:
-                    end = c
-                    break
-                for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    n = (c[0] + dx, c[1] + dz)
-                    if n not in H.h or n in bad or n in start or (n not in goal and (n[0] in (0, w - 1) or n[1] in (0, s.d - 1))):   # never along the border                # off the old road for good: it keeps its own grade
-                        continue
-                    step = 1 + 0.7 * abs(H.h[n] - H.h[c]) + (6 if n in H.block else 0) + (8 if n in soft else 0) + (0 if n in H.way else 0.5) + (25 if n in wet else 0) + (15 if n in near_exits else 0)
-                    if d0 + step < dist.get(n, 1e9):
-                        dist[n], prev[n] = d0 + step, c
-                        heapq.heappush(heap, (d0 + step, n))
-            if end:
-                break
-        assert end, "%s: no way to the %s edge" % (name, side)
-        route = [end]
-        while route[-1] in prev:
-            route.append(prev[route[-1]])
-        route.reverse()                                                # from the road to the edge
-        lv = H.h[route[0]]
-        for c in route[1:]:
-            if c in near_exits:                                        # beside another exit: its ground keeps its level
-                lv = H.h[c]
-                continue
-            lv += max(-1, min(1, H.h[c] - lv))
-            H.h[c] = lv
-            H.way.add(c)
-            H.skin[c] = Blocks.ROAD
-        while route[-1][0] != ex:                                      # on to the very edge, level
-            c = (route[-1][0] - inward, route[-1][1])
-            route.append(c)
-        for c in goal | set(strip) | set(entry):                        # the exit pad, level with where the road arrived
-            if c in H.h:
-                H.h[c] = lv
-                H.way.add(c) if c in route or c in strip or c[1] == mid_k else H.verge.add(c)
-                H.skin[c] = Blocks.ROAD if c in H.way else H.skin.get(c, Blocks.GRASS)
-        cleared = set(route) | goal | set(strip) | set(entry)
-        gone = {i for c in cleared for i in soft.get(c, [])}           # the small pieces in the way go, a wall gets its gap
-        if gone:
-            H.fixed = [f for i, f in enumerate(H.fixed) if i not in gone]
-            soft = {c: [j - sum(1 for g in gone if g < j) for j in v if j not in gone] for c, v in soft.items()}
-            soft = {c: v for c, v in soft.items() if v}
-        if cleared & wet:                                              # the causeway: the water gives way to a stone road across it
-            H.water = [([c for c in cells if c not in cleared], m) for cells, m in H.water]
-            wet -= cleared
-            for c in cleared & set(route):
-                H.skin[c] = Blocks.STONE
-        H.block = [b for b in H.block if b not in cleared]
-        H.props = [p for p in H.props if (p[1], p[2]) not in cleared]
-        if hasattr(H, "ats"):
-            H.ats = [a for a in H.ats if (a[1], a[2]) not in cleared]
-        s.exits[key], s.entries[key] = strip, entry
-        s.reserved |= set(strip) | set(entry)
-
-
 def _make(name, w, d):
     f, region, kind, title, mood = PLANS[name]
     m = S.Map(name, w, region, kind, title, mood)
@@ -148,8 +44,6 @@ def _make(name, w, d):
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
-    if name in FR.SIZES:
-        side_roads(H, s, name)
     if kind in ("junction", "shop", "campfire") and name in FR.SIZES:
         H.war_avoid = war_keep(H, s)
     if kind in ("junction", "shop") and name in FR.SIZES:

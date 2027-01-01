@@ -190,8 +190,6 @@ def side_roads(H, s, name):
 
 
 def _make(name, w, d):
-    # after a rebuild, mark the room's lanes again (the world joins rooms on up to 3 exits a side; explore_test world fails without them):
-    #   ROOMS=room/<region>/<kind>.tscn WRITE=1 godot --headless --path . -s res://scripts/tools/mark_lanes.gd
     f, region, kind, title, mood = PLANS[name]
     m = S.Map(name, w, region, kind, title, mood)
     s = m.s

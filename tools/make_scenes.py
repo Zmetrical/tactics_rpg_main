@@ -2199,6 +2199,30 @@ def big_trees(s):
     s.props = out
 
 
+def mark_lanes(path):
+    """A room's lane marks (where its edge may open, docs/decisions/exploration/2026-12-22-room-lanes.md) are worked out by
+    Godot from the built ground, so a rewrite drops them: mark them again at once, or the world finds no scene for a room with
+    two or three neighbours on one side (explore_test world, 2027-01-01). NO_LANES=1 skips it; no Godot found: a warning."""
+    rel = os.path.relpath(path, os.path.join(ROOT, "scenes", "explore")).replace(os.sep, "/")
+    if not rel.startswith("room/") or os.environ.get("NO_LANES") == "1":
+        return
+    import glob, shutil, subprocess
+    exe = next((g for g in (os.environ.get("GODOT"), shutil.which("godot"), *glob.glob("D:/Programs/Godot/Godot_*_console.exe"))
+                if g and os.path.exists(g)), None)
+    if not exe:
+        print("lanes NOT marked (no Godot; set GODOT): %s" % rel)
+        return
+    env = dict(os.environ, ROOMS=rel, WRITE="1")
+    for _ in range(3):                                   # shortcut: the first save after a rewrite can leave the marks out (cause not found); retry until they are in
+        out = subprocess.run([exe, "--headless", "--path", ROOT, "-s", "res://scripts/tools/mark_lanes.gd"], env=env,
+                             capture_output=True, text=True, timeout=300).stdout
+        with open(path, encoding="utf-8") as f:
+            if "metadata/lanes = " in f.read():
+                print(next((l for l in out.splitlines() if l.startswith("LANES ")), "lanes marked: " + rel))
+                return
+    print("lanes NOT marked: %s" % rel)
+
+
 def write_scene(s, path):
     if is_hand_edited(path):
         print("skip (hand edited): %s" % os.path.relpath(path, ROOT))
@@ -2301,6 +2325,7 @@ def write_scene(s, path):
             if attempt == 5:
                 raise
             time.sleep(1.0)
+    mark_lanes(path)
     return True
 
 

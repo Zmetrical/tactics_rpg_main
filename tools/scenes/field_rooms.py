@@ -157,6 +157,9 @@ def _make(name):
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
+    if kind in ("junction", "shop") and name in SIZES:
+        import kinds_common
+        kinds_common.war_town(H, name)
     if kind in ("junction", "shop", "campfire", "rival_camp") and name in SIZES:  # the game-scale towns and camps: planting with intent
         import kinds_common
         kinds_common.tidy_town(H, name)

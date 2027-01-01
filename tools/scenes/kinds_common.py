@@ -44,6 +44,8 @@ def _make(name, w, d):
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
+    if kind in ("junction", "shop") and name in FR.SIZES:
+        war_town(H, name)
     if kind in ("junction", "shop", "campfire", "rival_camp") and name in FR.SIZES:   # the game-scale towns and camps: planting with intent
         tidy_town(H, name)
         off_edge(H)
@@ -208,7 +210,7 @@ def gs(H, model, x, z, yaw=0, lv=None, level=True, slack=0.3):
     cells = [c for c in gs_cells(model, x, z, yaw, slack) if c in H.h]
     bad = [c for c in cells if c in H.way or c in H.block or c in FR.stair_cells(H)]
     assert not bad, "%s at %s lands on %s" % (model, (x, z), bad)
-    for c in (c for c in cells if c not in H.verge):                  # eaves may hang over the verge, as the village houses do
+    for c in (c for c in cells if c not in getattr(H, "verge", ())):  # eaves may hang over the verge, as the village houses do
         if level:
             H.h[c] = lv
         H.block.append(c)
@@ -222,10 +224,100 @@ def gs_all(H, items):
 
 
 def bunting(H, x, z, yaw=0):
-    """The game-scale bunting across a street: its two poles block the tiles two either side of (x, z)."""
+    """Where a street once had festival bunting (owner 2027-01-01: a country at war holds no fairs), a war banner now stands either
+    side of it on the same two tiles, facing down the street."""
     dx, dz = (2, 0) if yaw % 2 == 0 else (0, 2)
-    H.block += [(x - dx, z - dz), (x + dx, z + dz)]
-    H.fixed.append(("c_gs_bunting", x, z, H.h[(x, z)], yaw))
+    for c in ((x - dx, z - dz), (x + dx, z + dz)):
+        if c in H.h:
+            H.block.append(c)
+            H.fixed.append(("c_hk_banner", c[0], c[1], H.h[c], yaw + 1))
+
+
+BURNABLE = {"c_gs_cottage": "c_gs_house_burnt", "c_gs_house_low": "c_gs_house_burnt", "c_gs_house_back": "c_gs_house_burnt",
+            "c_gs_house_tall": "c_gs_house_burnt", "c_house_cot": "c_house_burnt", "c_house_low": "c_house_burnt",
+            "c_house_thatch": "c_house_burnt", "c_house_tall": "c_house_burnt"}
+SMALL_PLANTS = ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns", "c_lg_lowhedge", "c_lv_wheat", "c_gs_wheat", "grass_a", "grass_b")
+
+
+def war_spot(H, name, model, yaw, pick, salt="", road_gap=True, tol=0):
+    """A flat, free plot for a game-scale piece among the cells pick(c) allows, none on the map's outer two rows; None if no plot."""
+    w, d = max(c[0] for c in H.h), max(c[1] for c in H.h)
+    stairs = FR.stair_cells(H)
+    verge = getattr(H, "verge", set())
+    taken = (set(H.block) | {(p[1], p[2]) for p in H.props if p[0] not in SMALL_PLANTS} | {(f[1], f[2]) for f in H.fixed}
+             | {(a[1], a[2]) for a in getattr(H, "ats", []) if a[0] not in SMALL_PLANTS})
+    near = lambda c: any((c[0] + dx, c[1] + dz) in H.way for dx in (-1, 0, 1) for dz in (-1, 0, 1))
+    for c in sorted((c for c in H.h if pick(c)), key=lambda c: M.hsh(name, "war" + model + salt, *c)):
+        cells = gs_cells(model, c[0], c[1], yaw, 0.45)
+        if all(q in H.h and 2 <= q[0] <= w - 2 and 2 <= q[1] <= d - 2 and q not in H.way and q not in verge and q not in taken
+               and q not in stairs and abs(H.h[q] - H.h[c]) <= tol and not (road_gap and near(q)) for q in cells):
+            return c
+    return None
+
+
+from straight_roads import TREE_MODELS  # noqa: E402
+
+
+def scorch(H, name, house):
+    """The fire spread from a burnt house (owner 2027-01-01: one shell alone did not say war): ash on the ground for two tiles
+    round it, thinning out at the edge, and every tree within four tiles stands dead."""
+    model, x, z, lv, yaw = house
+    foot = set(gs_cells(model, x, z, yaw, 0.45))
+    ring = lambda c: min(max(abs(c[0] - q[0]), abs(c[1] - q[1])) for q in foot)
+    stairs = FR.stair_cells(H)
+    held = set(H.block) | {(f[1], f[2]) for f in H.fixed}
+    near = {c for c in H.h if c not in foot and ring(c) <= 2 and c not in H.way and c not in stairs and c not in held}
+    near = {c for c in near if ring(c) == 1 or M.hsh(name, "ash", *c) % 3 != 0}
+    H.ats = [a for a in H.ats if (a[1], a[2]) not in near]
+    H.props = [p for p in H.props if not ((p[1], p[2]) in near and p[0] in SMALL_PLANTS)]
+    H.ats += [("c_bh_ash_" + "abcd"[M.hsh(name, "ashk", *c) % 4], c[0], c[1], H.h[c]) for c in sorted(near)]
+    trees = TREE_MODELS | {"c_gs_oak", "c_gs_appletree", "c_gs_pine", "c_vb_fruittree"}
+    H.props = [("c_tree_dead",) + tuple(p[1:]) if p[0] in trees and ring((p[1], p[2])) <= 4 else p for p in H.props]
+    H.fixed = [("c_tree_dead",) + tuple(f[1:]) if f[0] in trees and ring((f[1], f[2])) <= 4 else f for f in H.fixed]
+
+
+def war_town(H, name):
+    """The war reaches the town (owner 2027-01-01: every scene a country at war in the Middle Ages): spiked barriers either side of
+    the road where it comes in, a militia watch tower on the high ground, the tents of those who fled here, fresh graves toward the
+    rim, a militia weapon rack and arms thrown down. Each piece goes only where a flat free plot is found for it."""
+    top = max(H.h[c] for c in H.h if c not in H.way)
+    W = max(c[0] for c in H.h) + 1
+    mid = W // 2
+    plan = [
+        ("c_vb_burnt", 0, lambda c: True, ""),                        # a second fire: a burnt-out shed on its own plot
+        ("c_gs_chevfrise", 0, lambda c: c[1] >= W - 7 and 2 <= abs(c[0] - mid) <= 6, "s"),
+        ("c_gs_chevfrise", 0, lambda c: c[1] <= 6 and 2 <= abs(c[0] - mid) <= 6, "n"),
+        ("c_lv_watchtower", 0, lambda c: H.h[c] >= top - 4, ""),
+        ("c_gs_tent", 1, lambda c: True, "a"),
+        ("c_gs_tent", 0, lambda c: True, "b"),
+        ("c_gs_graves", 0, lambda c: min(c[0], c[1], W - 1 - c[0], W - 1 - c[1]) <= 5, ""),
+        ("c_gs_weaponrack", 0, lambda c: abs(c[0] - mid) <= 7, ""),
+        ("c_gs_fallenarms", 0, lambda c: True, ""),
+    ]
+    placed = []
+    homes = sorted((i for i, f in enumerate(H.fixed) if f[0] in BURNABLE), key=lambda i: M.hsh(name, "burnt", H.fixed[i][1], H.fixed[i][2]))
+    for i in homes[:1 if len(homes) < 3 else 2]:                      # houses burnt out among the lived-in ones (two where there are
+        H.fixed[i] = (BURNABLE[H.fixed[i][0]],) + tuple(H.fixed[i][1:])   # three or more); the shop stands
+        placed.append(H.fixed[i][0])
+        scorch(H, name, H.fixed[i])
+    laid = [f for f in H.fixed if f[0] == "c_gs_house_burnt" and f not in [H.fixed[i] for i in homes[:2]]]
+    for f in laid:                                                     # a plan's own burnt house gets its scorch too
+        scorch(H, name, f)
+    if not homes and not laid:                                         # only the shop stands: the burnt house gets a plot of its own
+        plan.insert(0, ("c_gs_house_burnt", 0, lambda c: True, ""))
+    for model, yaw, pick, salt in plan:
+        burnt = model in ("c_gs_house_burnt", "c_vb_burnt")                           # its plot levelled like any house's: one step either way is fine
+        c = war_spot(H, name, model, yaw, pick, salt, road_gap=model not in ("c_gs_tent", "c_lv_watchtower") and not burnt, tol=1 if burnt else 0)
+        if c:
+            gs(H, model, c[0], c[1], yaw, H.h[c], level=burnt, slack=0.45)
+            if burnt:
+                scorch(H, name, H.fixed[-1])
+            under = set(gs_cells(model, c[0], c[1], yaw, 0.45))
+            H.props = [p for p in H.props if (p[1], p[2]) not in under]
+            if hasattr(H, "ats"):
+                H.ats = [a for a in H.ats if (a[1], a[2]) not in under]
+            placed.append(model)
+    return placed
 
 
 def beds(H, name, kinds=("c_flowers_a", "c_flowers_b"), edge=("c_wf_ferns", "c_fern")):

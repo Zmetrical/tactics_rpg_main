@@ -473,7 +473,7 @@ BUILDERS = {"fields_junction_1": build_market_cross, "fields_junction_2": build_
 
 # ------------------------------------------------------------------ the shops as towns (owner 2026-12-31: "its a town", like the village scenes)
 import field_rooms as FR   # noqa: E402
-from kinds_common import gs, box, beds, orchard   # noqa: E402
+from kinds_common import gs, box, beds, orchard, bunting   # noqa: E402
 import straight_roads as SR   # noqa: E402
 
 
@@ -496,7 +496,7 @@ def _wares(H, name, items):
 FR.SIZES["fields_shop_1"] = (26, 26)   # owner 2026-12-31: "bigger map", two houses
 
 
-@FR.plan("fields_shop_1", "shop", "The Fair Field")
+@FR.plan("fields_shop_1", "shop", "The Muster Field")
 def fair_town(H, name, s):
     """The Fair Field as a town (owner: "shop does not need wall its a town"), rebuilt with the game-scale houses and props
     on a village-size map (owner 2026-12-31: bigger map, two houses, the shop counted, red roofs only). Fair day in a hill town: the road comes in under the
@@ -530,7 +530,7 @@ def fair_town(H, name, s):
                 H.h[(x, z)] = 12
     FR.fixed(H, "c_vb_market", 6, 4, 0)                                # the market hall, 9 x 7
     SR.block_rect(H, 2, 1, 10, 7)
-    for model, x, z in (("c_vb_maypole", 6, 18), ("c_vb_pavred", 2, 15), ("c_vb_pavblue", 10, 15), ("c_vb_pavgold", 2, 21)):
+    for model, x, z in (("c_lv_watchtower", 6, 18), ("c_gs_tent", 2, 15), ("c_gs_tent", 10, 15), ("c_gs_tent", 2, 21)):   # owner 2027-01-01: no fairs in a war
         FR.fixed(H, model, x, z, 0)
         SR.block_rect(H, x - 1, z - 1, x + 1, z + 1)
     for c in H.h:
@@ -546,7 +546,7 @@ def fair_town(H, name, s):
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):                                                # the bunting over the way in, its poles in the lane
         H.block.append((px, 23))
-    H.fixed.append(("c_gs_bunting", 13, 23, H.h[(13, 23)], 0))
+    bunting(H, 13, 23, 0)
     s.interact.append(("trader", (6, 11)))
     s.interact.append(("recruiter", (15, 20)))
     land = {c for c in H.h if FR.free(H, c)}
@@ -622,7 +622,7 @@ def tithe_town(H, name, s):
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):
         H.block.append((px, 24))
-    H.fixed.append(("c_gs_bunting", 13, 24, 6, 0))
+    bunting(H, 13, 24, 0)
     s.interact.append(("trader", (11, 21)))
     s.interact.append(("recruiter", (16, 22)))
     land = {c for c in H.h if FR.free(H, c)}
@@ -689,11 +689,11 @@ def cross_town(H, name, s):
     for c in H.way:
         if 9 <= c[1] <= 20:
             H.skin[c] = Blocks.STONE
-    for model, x, z in (("c_gs_buttercross", 9, 15), ("c_vb_pavred", 16, 10)):   # owner 2027-01-01: the cross leads, fewer set pieces
+    for model, x, z in (("c_gs_buttercross", 9, 15), ("c_gs_tent", 16, 10)):   # owner 2027-01-01: the cross leads, fewer set pieces
         FR.fixed(H, model, x, z, 0)
         SR.block_rect(H, x - 1, z - 1, x + 1, z + 1)
     SR.block_rect(H, 7, 13, 11, 17)                                    # the butter cross stands four tiles square
-    FR.fixed(H, "c_vb_stage", 15, 18, 0)                               # the players' stage at the square's foot
+    FR.fixed(H, "c_gs_weaponrack", 15, 18, 0)                          # the militia's racks at the square's foot (was the players' stage)
     SR.block_rect(H, 13, 17, 17, 19)
     SR.stair(H, (6, 20), (3, 20))                                      # up to the street front
     SR.stair(H, (17, 9), (17, 5))                                      # up to the church yard
@@ -701,7 +701,7 @@ def cross_town(H, name, s):
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):
         H.block.append((px, 23))
-    H.fixed.append(("c_gs_bunting", 13, 23, H.h[(13, 23)], 0))
+    bunting(H, 13, 23, 0)
     land = {c for c in H.h if FR.free(H, c)}
     orchard(H, name, {c for c in land if H.h[c] == 11 and c[1] <= 7 and c[0] >= 1})
     FR.crops(H, name, {c for c in land if H.h[c] == 5 and (c[0] <= 9 or c[0] >= 17)})
@@ -760,7 +760,7 @@ def inn_town(H, name, s):
         gs(H, model, x, z, yaw, lv, slack=0.3 if model in ("c_gs_stall", "c_gs_stall_cloth", "c_gs_well") else 0.45)
     for px in (11, 15):
         H.block.append((px, 4))
-    H.fixed.append(("c_gs_bunting", 13, 4, H.h[(13, 4)], 0))
+    bunting(H, 13, 4, 0)
     land = {c for c in H.h if FR.free(H, c)}
     orchard(H, name, {c for c in land if H.h[c] == 9})
     FR.grove(H, name, {c for c in land if H.h[c] == 10 and M.hsh(name, "tg", *c) % 2 == 0}, 3, ("c_tree_broad", "c_tree_young"), "tw")

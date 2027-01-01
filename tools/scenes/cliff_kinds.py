@@ -134,7 +134,7 @@ def quarry_market(H, name, s):
     fixed(H, "c_rh_crane", 19, 9, 2, lv=9)
     block_rect(H, 18, 8, 20, 10)
     gs_all(H, [
-        ("c_gs_house_shop", 21, 15, 1, 9), ("c_gs_house_smith", 4, 17, 3, 9),   # doors to the floor
+        ("c_gs_house_shop", 21, 15, 1, 9), ("c_gs_house_burnt", 4, 17, 3, 9),   # the shop faces the floor; the smithy burnt out in the war
         ("c_gs_stall", 10, 18, 0, 5), ("c_gs_stall_cloth", 16, 18, 0, 5), ("c_gs_stall", 16, 12, 0, 5),
         ("c_gs_blocks", 10, 22, 0, 5), ("c_gs_blocks", 17, 22, 0, 5), ("c_gs_well", 16, 15, 0, 5),
         ("c_gs_anvil", 7, 21, 0, 5), ("c_gs_crates", 11, 11, 0, None), ("c_gs_cart", 20, 23, 0, 5),
@@ -150,7 +150,7 @@ def quarry_market(H, name, s):
 FR.SIZES["cliff_shop_2"] = (26, 26)
 
 
-@plan("cliff_shop_2", R, "shop", "The Shepherds' Fair")
+@plan("cliff_shop_2", R, "shop", "The Shepherds' Refuge")
 def shepherds_fair(H, name, s):
     """Shearing day at the tarn (owner 2026-12-31 remake, from Pinterest: a mountain bowl round a dark tarn, dry-stone sheep
     folds spread over the pasture, a stone watch house on its knoll, a summer market of shepherds). Peaks wall the bowl in on

@@ -3126,6 +3126,43 @@ Object.assign(PIECES, (() => {
 		k.C('plank', 0, 44, -20, 12, 6, 12); k.C('rock', 0, 50, -20, 7, 5, 7);
 		xround(k, 'bark', 0, 14, 20, 3, 26); for (const s of [-1, 1]) k.C('bark', s * 14, 8, 20, 3, 14, 3);
 	});
+	// a burnt house at game scale (owner 2027-01-01: a country at war): the stone footing and the broken, smoke-black walls of a house
+	// the size of the low house, its back gable still standing to the peak, the chimney stack whole, a few charred rafters still
+	// leaning from the gable to the front wall, the ridge beam fallen across, the roof burnt through onto the floor in char and
+	// fallen tiles, the door gone, scorch streaks over every window, rubble spilled outside
+	const burntHouse = k => {
+		const hw = 32, hd = 28, t = 5;
+		k.B('soot', -hw, -2, -hd, 64, 3, 56);                                                // the burnt floor
+		k.B('stone', -hw, -2, -hd, 64, 14, t); k.B('stone', -hw, -2, hd - t, 22, 14, t); k.B('stone', -hw + 38, -2, hd - t, 26, 14, t);
+		k.B('stone', -hw, -2, -hd, t, 14, 56); k.B('stone', hw - t, -2, -hd, t, 14, 56);
+		k.B('plaster', -hw, 12, -hd, 64, 38, t);                                             // the back wall, whole, and its gable
+		for (let i = 0; i < 6; i++) k.B('plaster', -hw + 4 + i * 5, 50 + i * 5, -hd, 56 - i * 10, 5, t);
+		for (const x of [-20, 4]) { k.C('char', x, 16, -hd - 0.5, 10, 14, 1.5); k.C('soot', x, 30, -hd - 0.6, 12, 16, 1.5); }
+		k.B('plaster', -hw, 12, hd - t, 22, 30, t); k.B('plaster', -hw, 42, hd - t, 12, 8, t);   // the front wall, broken, the door gone
+		k.B('plaster', -hw + 38, 12, hd - t, 26, 18, t); k.B('plaster', hw - 10, 30, hd - t, 10, 10, t);
+		k.C('soot', -hw + 11, 22, hd + 0.5, 12, 20, 1.5); k.C('char', 8, 12, hd - 2, 10, 4, 4);
+		k.B('plaster', -hw, 12, -hd, t, 34, 30); k.B('plaster', -hw, 12, -hd + 30, t, 14, 26);  // the sides, fallen in steps
+		k.B('plaster', hw - t, 12, -hd, t, 26, 20); k.B('plaster', hw - t, 12, -hd + 20, t, 8, 36);
+		k.C('soot', -hw - 0.5, 28, -8, 1.5, 18, 12); k.C('soot', hw + 0.5, 18, -10, 1.5, 12, 14);
+		k.B('stone', hw - 14, -2, -hd - 4, 12, 96, 12); k.B('soot', hw - 13, 94, -hd - 3, 10, 3, 10);   // the chimney stack
+		for (const [x, L] of [[-18, 38], [-4, 26], [14, 34]]) k.C('soot', x, 70, -hd + L / 2, 5, 5, L, [28, 0, 0], [x, 72, -hd]);   // charred rafters still sloping from the gable, broken short
+		k.C('soot', 2, 1, 2, 6, 6, 50, [0, 35, 0], [2, 1, 2]);                                   // the ridge beam, fallen across the floor
+		for (const [x, z, w, d, r] of [[-14, 8, 22, 14, 10], [12, -8, 18, 18, -15], [-2, -14, 26, 10, 5], [16, 14, 14, 12, 30]]) {
+			k.C('char', x, 1, z, w, 4, d, [0, r, 0], [x, 1, z]);                                 // the roof, burnt through onto the floor
+		}
+		k.C('roof', -16, 4, -10, 16, 3, 12, [0, 20, 8], [-16, 4, -10]); k.C('roof', 10, 4, 10, 12, 3, 10, [0, -15, -6], [10, 4, 10]);
+		for (const [x, z, r] of [[-34, 22, 5], [-28, 32, 4], [30, 30, 5], [36, 20, 4], [24, 34, 3], [-36, -10, 4]]) k.C('rock', x, -2, z, r * 2, r + 2, r * 2);
+		k.C('plank', -24, 0, 34, 20, 3, 6, [0, 25, 0], [-24, 0, 34]);                            // the door, thrown down outside
+	};
+	P.c_gs_house_burnt = piece(burntHouse);
+	// the same burnt house at the old village houses' size (3.4 tiles): built at 0.7 of the size, no part under 4 texels thick
+	P.c_house_burnt = piece(k => {
+		const f = 0.7, t = v => Math.max(4, v * f);
+		burntHouse({
+			B: (m, x, y, z, w, h, d) => k.B(m, x * f, y * f, z * f, t(w), t(h), t(d)),
+			C: (m, x, y, z, w, h, d, r, pv) => k.C(m, x * f, y * f, z * f, w < 3 ? w : t(w), h < 3 ? h : t(h), d < 3 ? d : t(d), r, pv && pv.map(v => v * f)),
+		});
+	});
 	// the butter cross (owner 2026-12-31 town remakes: hero of the Market Cross, at game scale): three stone steps four tiles
 	// square, eight stone posts carrying a timber ring beam and a hipped red roof with a lantern and its cross; under it the old
 	// market cross on its socket stone, sacks and a bench round the posts (zero = the plot, tile middle)

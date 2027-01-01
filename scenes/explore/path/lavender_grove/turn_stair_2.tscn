@@ -1,11 +1,10 @@
-[gd_scene load_steps=68 format=3]
+[gd_scene load_steps=67 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_f_rack_1.tscn" id="3_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_cart_1.tscn" id="4_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_f_casks_1.tscn" id="5_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_f_sacks_1.tscn" id="6_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_hives_1.tscn" id="7_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_well_1.tscn" id="8_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_f_table_1.tscn" id="9_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_woodstack_1.tscn" id="10_s"]
@@ -15,7 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_cypress_1.tscn" id="14_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_1.tscn" id="15_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_scree_a_1.tscn" id="16_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_cliff_pine_1.tscn" id="17_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_pine_1.tscn" id="17_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_a_at5_5.tscn" id="18_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_b_at5_5.tscn" id="19_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_a_at7_7.tscn" id="20_s"]
@@ -196,11 +195,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3.5, 13)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3.5, 13)
 [node name="Blocker12" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.5, 17)
-[node name="CHives13" parent="." instance=ExtResource("7_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.5, 17)
 [node name="Blocker14" parent="." instance=ExtResource("2_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.5, 14)
-[node name="CHives15" parent="." instance=ExtResource("7_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.5, 14)
 [node name="Blocker16" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 3.5, 19)

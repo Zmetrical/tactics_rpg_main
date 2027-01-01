@@ -473,7 +473,7 @@ BUILDERS = {"fields_junction_1": build_market_cross, "fields_junction_2": build_
 
 # ------------------------------------------------------------------ the shops as towns (owner 2026-12-31: "its a town", like the village scenes)
 import field_rooms as FR   # noqa: E402
-from kinds_common import gs, box, beds   # noqa: E402
+from kinds_common import gs, box, beds, orchard   # noqa: E402
 import straight_roads as SR   # noqa: E402
 
 
@@ -630,8 +630,7 @@ def tithe_town(H, name, s):
         if H.h[c] in (8, 10, 12) and not (c[0] >= 15 and c[1] <= 12) and FR.free(H, c):
             if not any(H.h.get((c[0] + dx, c[1] + dz), H.h[c]) <= H.h[c] - 2 for dx, dz in FR.NB):
                 FR.fixed(H, "c_gs_wheat", *c, 0)
-    FR.grove(H, name, {c for c in land if H.h[c] == 6 and (c[0] <= 7 or c[0] >= 20) and FR.free(H, c)}, 2,
-             ("c_vb_fruittree", "c_tree_young"), "or")
+    orchard(H, name, {c for c in land if H.h[c] == 6 and (c[0] <= 7 or c[0] >= 20) and FR.free(H, c)})
     H.arena = (16, 6)
 
 
@@ -690,11 +689,10 @@ def cross_town(H, name, s):
     for c in H.way:
         if 9 <= c[1] <= 20:
             H.skin[c] = Blocks.STONE
-    for model, x, z in (("c_gs_buttercross", 9, 15), ("c_vb_pavred", 16, 10), ("c_vb_pavblue", 7, 12), ("c_vb_frame", 23, 11), ("c_vb_hoist", 23, 15)):
+    for model, x, z in (("c_gs_buttercross", 9, 15), ("c_vb_pavred", 16, 10)):   # owner 2027-01-01: the cross leads, fewer set pieces
         FR.fixed(H, model, x, z, 0)
         SR.block_rect(H, x - 1, z - 1, x + 1, z + 1)
     SR.block_rect(H, 7, 13, 11, 17)                                    # the butter cross stands four tiles square
-    SR.block_rect(H, 21, 9, 25, 13)
     FR.fixed(H, "c_vb_stage", 15, 18, 0)                               # the players' stage at the square's foot
     SR.block_rect(H, 13, 17, 17, 19)
     SR.stair(H, (6, 20), (3, 20))                                      # up to the street front
@@ -705,9 +703,13 @@ def cross_town(H, name, s):
         H.block.append((px, 23))
     H.fixed.append(("c_gs_bunting", 13, 23, H.h[(13, 23)], 0))
     land = {c for c in H.h if FR.free(H, c)}
-    FR.grove(H, name, {c for c in land if H.h[c] == 11 and c[1] <= 7 and c[0] >= 1 and M.hsh(name, "tg", *c) % 2 == 0}, 3,
-             ("c_vb_fruittree", "c_tree_young"), "or")
+    orchard(H, name, {c for c in land if H.h[c] == 11 and c[1] <= 7 and c[0] >= 1})
     FR.crops(H, name, {c for c in land if H.h[c] == 5 and (c[0] <= 9 or c[0] >= 17)})
+    for x, z, yaw in ((21, 9, 0), (24, 12, 1), (21, 15, 2)):          # the east bank orchard: three old apples, not a filler grid
+        if FR.free(H, (x, z)):
+            FR.fixed(H, "c_gs_appletree", x, z, yaw)
+            H.block.append((x, z))
+    FR.grove(H, name, {c for c in land if c[0] >= 19 and 7 <= c[1] <= 17 and FR.free(H, c)}, 2, ("c_flowers_a", "c_flowers_b"), "om")   # wildflowers under the crowns
     H.tidy = True
     beds(H, name, ("c_flowers_a", "c_flowers_b"), ("c_wf_ferns", "c_fern"))
     H.arena = (12, 14)
@@ -760,7 +762,7 @@ def inn_town(H, name, s):
         H.block.append((px, 4))
     H.fixed.append(("c_gs_bunting", 13, 4, H.h[(13, 4)], 0))
     land = {c for c in H.h if FR.free(H, c)}
-    FR.grove(H, name, {c for c in land if H.h[c] == 9}, 2, ("c_vb_fruittree", "c_tree_young", "c_tree_broad"), "orch")
+    orchard(H, name, {c for c in land if H.h[c] == 9})
     FR.grove(H, name, {c for c in land if H.h[c] == 10 and M.hsh(name, "tg", *c) % 2 == 0}, 3, ("c_tree_broad", "c_tree_young"), "tw")
     FR.crops(H, name, {c for c in land if H.h[c] in (4, 5)})
     SR.tufts(H, name, {c for c in H.h if FR.free(H, c)}, 3, "garden", ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns"))
@@ -777,6 +779,193 @@ GS_INN = [
 
 BUILDERS["fields_junction_1"] = FR.make
 BUILDERS["fields_junction_2"] = FR.make
+
+
+# ------------------------------------------------------------------ the campfires at game scale (owner 2027-01-01: "looks bad compared to my other scenes")
+from kinds_common import gs_all, piece, zones   # noqa: E402
+from river_kinds import water   # noqa: E402
+
+
+FR.SIZES["fields_campfire_1"] = (26, 26)
+
+
+@FR.plan("fields_campfire_1", "campfire", "The Threshing Barn")
+def barn_camp(H, name, s):
+    """Harvest home at the great barn. Travellers sleep in the threshing barn on its raised yard, the big doors open on the fire;
+    below it the rickyard's ricks stand in a row with the last sheaves, and a wagon waits to be unloaded; the farm's old orchard
+    rises behind on the north bank, tents pitched under its apple trees; a duck pond lies in the south-west corner by the lane.
+    The road climbs from the south lane through the rickyard, past the barn door and out north through the orchard.
+    Tiers: the pond (3), the south lane (4), the rickyard (6), the barn yard (8), the orchard bank (10)."""
+    def rule(x, z):
+        if z >= 22.5:
+            return 4
+        if z <= 3.5 or (x >= 19.5 and z <= 11.5):
+            return 10
+        if x <= 11.5 and z <= 14.5:
+            return 8
+        return 6
+    zones(H, name, rule, 1.2)
+    FR.path(H, [(13, 25), (13, 21), (15, 19), (15, 14), (13, 11), (13, 0)], [4, 4, 6, 6, 8, 10])
+    water(H, name, set(box(1, 22, 7, 25)) - set(box(1, 22, 2, 22)), lilies=5)
+    piece(H, "c_lv_drybarn", 6, 8, 0)
+    SR.block_rect(H, 3, 4, 9, 12)
+    gs_all(H, [
+        ("c_gs_spit", 6, 14, 0, 8), ("c_gs_bench", 3, 16, 0, 8), ("c_gs_bench", 9, 16, 0, 8),        # the fire before the barn doors
+        ("c_gs_sheaves", 11, 14, 0, 8), ("c_gs_bales", 2, 13, 1, 8),
+        ("c_gs_rick", 18, 15, 0, 6), ("c_gs_rick", 21, 15, 0, 6), ("c_gs_rick", 24, 15, 0, 6),       # the rickyard
+        ("c_gs_cart", 20, 19, 0, 6), ("c_gs_sheaves", 24, 19, 0, 6), ("c_gs_sacks", 9, 20, 0, 6),
+        ("c_gs_tent", 17, 7, 3, None), ("c_gs_tent", 23, 7, 3, None),                                   # tents under the orchard
+        ("c_gs_well", 10, 24, 0, 4),
+    ])
+    SR.stair(H, (8, 18), (8, 16))                                      # the rickyard up onto the barn yard
+    s.interact.append(("shrine", (9, 14)))
+    land = {c for c in H.h if FR.free(H, c)}
+    orchard(H, name, {c for c in land if H.h[c] == 10 and 1 <= c[0] <= 24 and c[1] >= 1}, step=4)
+    FR.crops(H, name, {c for c in land if H.h[c] == 4 and c[0] >= 16})
+    H.tidy = True
+    beds(H, name)
+    H.arena = (12, 17)
+
+
+FR.SIZES["fields_campfire_2"] = (26, 26)
+
+
+@FR.plan("fields_campfire_2", "campfire", "The Rickyard")
+def rick_camp(H, name, s):
+    """The drovers' camp at the upland rickyard. The post mill turns on its knoll to the north-east, over everything; below it the
+    ricks stand round the yard on their staddles, and the drovers' fire burns in the middle with the harvest table beside it;
+    wheat terraces step down the west side and the south lane runs past the stubble. The road comes up from the lane, skirts the
+    yard and climbs north past the foot of the knoll. Tiers: the lane (4), the yard and stubble (6), the west terrace (8),
+    the north bank (8), the mill knoll (11)."""
+    def rule(x, z):
+        if (x - 19.5) ** 2 + (z - 6) ** 2 < 32:
+            return 11
+        if z >= 21.5:
+            return 4
+        if z <= 2.5:
+            return 8
+        if x <= 3.5:
+            return 8
+        return 6
+    zones(H, name, rule, 1.0)
+    FR.path(H, [(13, 25), (13, 22), (16, 19), (16, 14), (13, 11), (13, 0)], [4, 4, 6, 6, 6, 8])
+    piece(H, "c_vb_postmill", 20, 6, 0)
+    SR.block_rect(H, 17, 3, 23, 9)
+    gs_all(H, [
+        ("c_gs_rick", 6, 9, 0, 6), ("c_gs_rick", 10, 9, 0, 6), ("c_gs_rick", 6, 20, 0, 6),           # the ricks round the yard
+        ("c_gs_rick", 10, 20, 0, 6), ("c_gs_rick", 22, 18, 1, 6),
+        ("c_gs_spit", 8, 14, 0, 6), ("c_gs_table", 11, 15, 0, 6), ("c_gs_bench", 8, 17, 0, 6),       # the drovers' fire
+        ("c_gs_tent", 20, 14, 3, 6), ("c_gs_cart", 23, 22, 0, None), ("c_gs_bales", 5, 12, 1, 6), ("c_gs_sacks", 18, 11, 0, 6),
+        ("c_gs_flock", 20, 23, 0, None),
+    ])
+    SR.stair(H, (15, 9), (17, 10))                                     # up onto the knoll
+    s.interact.append(("shrine", (10, 13)))
+    land = {c for c in H.h if FR.free(H, c)}
+    FR.crops(H, name, {c for c in land if (H.h[c] == 8 and c[0] <= 3) or (H.h[c] == 4 and c[0] <= 10)})
+    orchard(H, name, {c for c in land if H.h[c] == 8 and c[1] <= 2 and c[0] <= 12}, step=4, salt="nb")
+    H.tidy = True
+    beds(H, name)
+    H.arena = (12, 16)
+
+
+BUILDERS["fields_campfire_1"] = FR.make
+BUILDERS["fields_campfire_2"] = FR.make
+
+
+# ------------------------------------------------------------- the rival camps at landmark size (owner 2027-01-01: "remake the rival camps")
+from kinds_common import palisade, hung, wall_ring, piece as _piece, gs_all as _gs_all, zones as _zones   # noqa: E402
+
+FR.SIZES["fields_rival_1"] = (26, 26)
+
+
+@FR.plan("fields_rival_1", "rival_camp", "The Taken Manor")
+def taken_manor(H, name, s):
+    """The rival has seized the manor. The great hall stands on its raised platform along the west of the walled yard; the yard
+    is the rival's camp, tents and fire and racks under their banners; the road comes in from the south fields through the
+    gate tower in the manor wall, crosses the yard and climbs out past the orchard on the north bank. The east garden terrace
+    is walled too. Tiers: the south fields (4), the yard (6), the wall walk (9), the hall platform and east garden (8), the
+    north orchard (9)."""
+    def rule(x, z):
+        if z >= 21.5:
+            return 4
+        if z <= 3.5:
+            return 9
+        if x <= 9.5 and z <= 17.5:
+            return 8                                                      # the hall platform
+        if x >= 20.5 and z <= 12.5:
+            return 8                                                      # the east garden
+        return 6
+    _zones(H, name, rule, 0.0)
+    FR.path(H, [(13, 25), (13, 22), (13, 19), (13, 4), (13, 0)], [4, 4, 6, 6, 9])
+    wall_ring(H, [(x, 20) for x in range(0, 26) if not 11 <= x <= 15], 9)
+    gate = H.h[(13, 20)]
+    FR.fixed(H, "c_gs_gatetower", 13, 20, 0, lv=gate)
+    SR.block_rect(H, 10, 19, 11, 21)
+    SR.block_rect(H, 15, 19, 16, 21)
+    _piece(H, "c_vb_greathall", 5, 10, 4, 0, rz=6)
+    SR.stair(H, (11, 17), (9, 17))
+    SR.stair(H, (18, 9), (20, 9))
+    SR.stair(H, (3, 19), (3, 21))
+    _gs_all(H, [
+        ("c_gs_tent", 17, 15, 0, 6), ("c_gs_tent", 23, 16, 3, 6), ("c_gs_tent", 23, 5, 3, 8),           # the rival's camp in the yard
+        ("c_gs_spit", 17, 11, 0, 6), ("c_gs_bench", 17, 6, 0, 6), ("c_gs_weaponrack", 20, 18, 0, 6),
+        ("c_gs_fallenarms", 7, 19, 0, 6), ("c_gs_brazier", 11, 15, 0, 6), ("c_gs_brazier", 15, 18, 0, 6),
+        ("c_gs_casks", 22, 11, 0, 8), ("c_gs_crates", 17, 2, 0, None), ("c_gs_cart", 7, 23, 0, 4),
+        ("c_gs_sheaves", 20, 24, 0, 4), ("c_gs_chevfrise", 18, 22, 0, 4),
+    ])
+    hung(H, [("c_hk_banner", 11, 18, 2), ("c_hk_banner", 15, 17, 2), ("c_hk_banner", 10, 7, 1)])
+    land = {c for c in H.h if FR.free(H, c)}
+    FR.crops(H, name, {c for c in land if H.h[c] == 4 and (c[0] <= 10 or c[0] >= 16)})
+    orchard(H, name, {c for c in land if H.h[c] == 9 and c[1] <= 3}, step=4, salt="mo")
+    H.tidy = True
+    beds(H, name)
+    H.arena = (16, 9)
+
+
+FR.SIZES["fields_rival_2"] = (26, 26)
+
+
+@FR.plan("fields_rival_2", "rival_camp", "The Trebuchet Field")
+def trebuchet_field(H, name, s):
+    """The rival's siege park in the fields. On the knoll in the north-east the great trebuchet stands ready, its stone shot piled
+    by it; two catapults and a row of mantlets hold the earth rampart along the north; the camp, tents and fire and racks,
+    fills the stubble below, a line of chevaux-de-frise across the south; the wheat still stands in the west field. The road
+    comes up from the south through the stakes and climbs the rampart north. Tiers: the south lane (4), the west field (5), the
+    camp (6), the rampart (8), the knoll (10)."""
+    def rule(x, z):
+        if z >= 21.5:
+            return 4
+        if x >= 16.5 and z <= 11.5:
+            return 10                                                     # the knoll
+        if z <= 2.5:
+            return 8                                                      # the rampart
+        if x <= 9.5 and z >= 12.5:
+            return 5                                                      # the west field
+        return 6
+    _zones(H, name, rule, 0.0)
+    FR.path(H, [(13, 25), (13, 22), (13, 20), (13, 5), (13, 0)], [4, 4, 6, 6, 8])
+    _piece(H, "c_gs_trebuchet", 21, 6, 2, 0, rz=4)
+    SR.stair(H, (20, 15), (20, 11))
+    SR.stair(H, (6, 5), (6, 3))
+    SR.stair(H, (11, 12), (9, 12))
+    _gs_all(H, [
+        ("c_gs_blocks", 17, 9, 0, 10), ("c_gs_blocks", 17, 5, 0, 10), ("c_gs_catapult", 3, 5, 0, 6), ("c_gs_catapult", 9, 6, 0, 6),                                  # the trebuchet's shot
+        ("c_gs_mantlet", 4, 1, 0, 8), ("c_gs_mantlet", 9, 1, 0, 8),
+        ("c_gs_tent", 17, 17, 0, 6), ("c_gs_tent", 23, 17, 3, 6), ("c_gs_spit", 8, 9, 0, 6), ("c_gs_bench", 3, 9, 0, 6),
+        ("c_gs_weaponrack", 17, 14, 0, 6), ("c_gs_fallenarms", 24, 14, 0, 6),
+        ("c_gs_chevfrise", 4, 20, 0, 6), ("c_gs_chevfrise", 8, 20, 0, 6), ("c_gs_chevfrise", 18, 20, 0, 6), ("c_gs_chevfrise", 22, 20, 0, 6),
+        ("c_gs_cart", 20, 24, 0, 4),
+    ])
+    hung(H, [("c_hk_banner", 16, 4, 1), ("c_hk_banner", 12, 19, 2), ("c_hk_banner", 14, 19, 2)])
+    land = {c for c in H.h if FR.free(H, c)}
+    FR.crops(H, name, {c for c in land if H.h[c] == 5 or (H.h[c] == 4 and c[0] <= 10)})
+    H.tidy = True
+    beds(H, name)
+    H.arena = (14, 12)
+
+
+BUILDERS["fields_rival_1"] = FR.make
+BUILDERS["fields_rival_2"] = FR.make
 
 
 if __name__ == "__main__":

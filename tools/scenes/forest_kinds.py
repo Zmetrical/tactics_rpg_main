@@ -110,8 +110,8 @@ def woodcutters_market(H, name, s):
     the timber yard, past the mill's open side and the shop, and out north into the wood. Tiers: the stream and pond (3),
     the mill floor (4), the yard (5), the banks (6-7), the wood (8)."""
     def rule(x, z):
-        if x >= 23 or (z >= 22 and x >= 17) or (z <= 1 and x >= 16):
-            return 8
+        if x >= 22 or (z >= 22 and x >= 17) or z <= 1 or (x <= 3 and z <= 10):
+            return 8                                                   # the clearing ringed by the wood
         if z >= 21 or x <= 0:
             return 6
         return 5
@@ -135,7 +135,12 @@ def woodcutters_market(H, name, s):
     gs_all(H, GS_WOOD)
     bunting(H, 13, 22, 0)
     s.interact += [("trader", (15, 12)), ("recruiter", (12, 17))]
-    woods(H, name, {c for c in H.h if H.h[c] >= 8 or (H.h[c] == 6 and c[0] <= 1)}, 1)
+    for x, z in ((9, 3), (12, 4), (15, 3), (20, 3)):                   # the felling: stumps left at the wood's edge
+        if free(H, (x, z)):
+            piece(H, "c_gs_stump", x, z, 0, 0)
+    wood = {c for c in H.h if H.h[c] >= 8 or (H.h[c] == 6 and c[0] <= 1)}
+    grove(H, name, {c for c in wood if free(H, c)}, 2, WOOD, "wd")      # a close wood, the clearing cut out of it
+    grove(H, name, {c for c in wood if free(H, c)}, 1, ("c_fern", "c_wf_ferns", "c_fern", "c_tree_young"), "ug")   # undergrowth, no bare lawn
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
     H.boulders = False
     H.arena = (14, 14)
@@ -144,8 +149,10 @@ def woodcutters_market(H, name, s):
 GS_WOOD = [
     ("c_gs_house_shop", 20, 8, 1, 5), ("c_gs_cottage", 20, 18, 1, 5),                            # doors to the road
     ("c_gs_logs", 11, 13, 0, 5), ("c_gs_logs", 10, 3, 0, 5),        # the timber yard
-    ("c_gs_stump", 10, 17, 0, 5), ("c_gs_stall", 15, 22, 0, 6), ("c_gs_stall_cloth", 9, 22, 0, 6),
-    ("c_gs_crates", 20, 13, 0, 5), ("c_gs_sacks", 20, 3, 0, 5), ("c_gs_well", 21, 23, 0, 6),
+    ("c_gs_boards", 14, 15, 0, 5), ("c_gs_boards", 12, 18, 0, 5), ("c_gs_boards", 11, 19, 0, 5), ("c_gs_boards", 3, 11, 1, 6),
+    ("c_gs_logs", 21, 3, 1, 5), 
+    ("c_gs_stump", 9, 17, 0, 5), ("c_gs_stall", 15, 22, 0, 6), ("c_gs_stall_cloth", 9, 22, 0, 6),
+    ("c_gs_crates", 20, 13, 0, 5), ("c_gs_well", 21, 23, 0, 6),
 ]
 
 
@@ -182,60 +189,75 @@ def three_giants(H, name, s):
     H.arena = (12, 9)
 
 
+FR.SIZES["forest_campfire_1"] = (26, 26)   # owner 2027-01-01: the campfires at game scale, as the towns
+
+
 @plan("forest_campfire_1", R, "campfire", "The Hunters' Lodge", "dusk")
 def hunters_lodge(H, name, s):
-    """Travellers share the fire at the hunters' lodge: the timbered lodge on its low mound in a clearing by a stream, the drying
-    racks of hides and the antler-hung posts, the fire before the door, bedrolls and a lean-to; the stream crosses under the road and
-    the wood closes in. Tiers: the stream (3), the clearing (5), the lodge mound (7), the wood (9-11)."""
+    """The hunters' lodge under the giant. A giant tree stands on its root mound in the east of the clearing and the hunters' tall
+    lodge is built into its roots, antlers over the door; before it the fire with the deer on the spit, hides drying on their
+    racks, the hunters' tents and their woodpile; a stream runs down the west side under the ferns and the wood closes in all
+    round. The road comes up out of the wood from the south, through the clearing past the fire and out north.
+    Tiers: the stream (3), the clearing (5), the lodge mound (7), the wood (9)."""
     def rule(x, z):
-        if 14.5 <= x <= 16.5:
+        if 2 <= x <= 3:
             return 3
-        if 3 <= x <= 14 and 4 <= z <= 16:
-            return 7 if (x < 8 and z < 9) else 5
-        return 9 if x < 14 else 10
+        r = ((x - 12.5) ** 2 + (z - 12.5) ** 2) ** 0.5
+        if r > 12:
+            return 11
+        if r > 10.5:
+            return 9
+        if (x - 19) ** 2 + (z - 13) ** 2 < 22 or (x - 7) ** 2 + (z - 6) ** 2 < 16:
+            return 7
+        return 5
     zones(H, name, rule, 1.0)
-    path(H, [(11, 20), (11, 17), (11, 3), (11, 0)], [7, 5, 5, 8])
-    wet = sorted(c for c in H.h if H.h[c] == 3 and c not in H.way and c not in H.verge)
-    for c in wet:
-        H.skin[c] = Blocks.STONE
-    H.water.append((wet, "c_pc_water3"))
-    H.reeds = [c for c in H.h if H.h[c] in (4, 5) and free(H, c) and any((c[0] + d, c[1]) in set(wet) for d in (1, -1))]
-    piece(H, "c_hf_hall", 5, 6, 1)
-    wares(H, [("c_wt_ashes", 8, 11, 0), ("c_f_rack", 5, 11, 1), ("c_f_rack", 6, 14, 1), ("c_t_hidetent", 9, 14, 0), ("c_gq_tent", 13, 8, 3),
-              ("c_woodstack", 9, 7, 0), ("c_f_sacks", 13, 12, 0), ("c_wt_axestump", 4, 15, 0), ("c_vb_logs", 13, 15, 1)])
-    s.interact.append(("shrine", (8, 12)))
-    woods(H, name, {c for c in H.h if H.h[c] >= 9}, 2)
-    tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
-    H.arena = (8, 10)
+    path(H, [(13, 25), (13, 21), (11, 16), (11, 6), (13, 3), (13, 0)], [9, 5, 5, 5, 7, 9])
+    wet = water(H, name, [c for c in H.h if H.h[c] == 3], lilies=0)
+    giant(H, 19, 13)
+    gs_all(H, [
+        ("c_gs_house_tall", 6, 6, 0, 7), ("c_gs_antlers", 9, 10, 0, None),                           # the lodge on its mound
+        ("c_gs_spit", 7, 13, 0, 5), ("c_gs_bench", 7, 16, 0, 5),                                      # the fire
+        ("c_gs_hides", 17, 19, 0, 5), ("c_gs_hides", 21, 19, 0, 5), ("c_gs_tent", 18, 6, 3, None),    # under the giant
+        ("c_gs_logs", 16, 22, 0, None), ("c_gs_weaponrack", 6, 20, 0, None),
+    ])
+    for x in (2, 3):                                                   # a plank over the stream
+        H.h[(x, 13)], H.skin[(x, 13)] = 5, Blocks.WOOD
+    s.interact.append(("shrine", (9, 14)))
+    woods(H, name, {c for c in H.h if H.h[c] >= 9}, 3)
+    H.pine_keep = 10 ** 6
+    H.arena = (9, 17)
+
+
+FR.SIZES["forest_campfire_2"] = (26, 26)
 
 
 @plan("forest_campfire_2", R, "campfire", "The Charcoal Burners", "dusk")
 def charcoal_burners(H, name, s):
-    """The charcoal burners' clearing: their turf-clad mounds smoke in a ring on the trodden black floor, the stacked billets beside
-    them, their bark huts at the edge; travellers sit at the burners' fire among them; the giants stand round the clearing. Tiers:
-    the floor (5), the mounds' rings (6), the wood (9-12)."""
+    """The charcoal burners' hollow. Four turf clamps smoulder round a sunken black floor cut into the wood, each with its ladder
+    and rake and the billets leant round its foot; the burners' fire and tents are in the middle where they sit out the burn, the
+    stacks of cut billets and a wagon of sacked charcoal by the road; the wood stands close on the banks, two giants over the
+    hollow. The road drops into the hollow from the south and climbs out north. Tiers: the floor (5), the clamps' rings (5),
+    the banks (7), the wood (9)."""
     def rule(x, z):
-        r = ((x - 11) ** 2 + (z - 10) ** 2) ** 0.5
-        return 5 if r < 7.5 else 9 if r < 9.5 else 12
-    zones(H, name, rule, 1.4)
-    path(H, [(11, 20), (11, 15), (11, 4), (11, 0)], [9, 5, 5, 9])
+        r = ((x - 12.5) ** 2 + (z - 12.5) ** 2) ** 0.5
+        return 5 if r < 9 else 7 if r < 10.5 else 9
+    zones(H, name, rule, 1.3)
+    path(H, [(13, 25), (13, 21), (13, 4), (13, 0)], [9, 5, 5, 9])
     for c in H.h:
         if H.h[c] == 5 and M.hsh(name, "blk", c[0] // 2, c[1] // 2) % 3:
             H.skin[c] = Blocks.DRY
-    for i, (x, z) in enumerate(((7, 7), (15, 7), (6, 13), (16, 13), (14, 16))):
-        wares(H, [("c_bh_ash_" + "abcd"[i % 4], x, z, i % 4)])
-        H.block.append((x, z))
-    for x, z, yaw in ((3, 8, 1), (19, 11, 3), (5, 17, 2)):
-        if free(H, (x, z)):
-            fixed(H, "c_fo_hut%d" % (x % 3), x, z, yaw)
-    giant(H, 3, 3)
-    giant(H, 19, 3)
-    wares(H, [("c_wt_ashes", 9, 10, 0), ("c_woodstack", 8, 9, 0), ("c_woodstack", 13, 12, 1), ("c_vb_logs", 13, 5, 1), ("c_cart", 9, 15, 0),
-              ("c_f_sacks", 14, 10, 0), ("c_gq_tent", 8, 13, 1)])
-    s.interact.append(("shrine", (10, 12)))
-    woods(H, name, {c for c in H.h if H.h[c] >= 9}, 2)
-    tufts(H, name, {c for c in H.h if free(H, c) and H.h[c] >= 9}, 3, "garden", FLOOR)
-    H.arena = (10, 11)
+    gs_all(H, [
+        ("c_gs_clamp", 8, 7, 0, 5), ("c_gs_clamp", 18, 7, 1, 5), ("c_gs_clamp", 7, 17, 3, 5), ("c_gs_clamp", 18, 18, 2, 5),
+        ("c_gs_spit", 9, 12, 0, 5), ("c_gs_bench", 9, 14, 0, 5),                                     # the burners' fire
+        ("c_gs_tent", 18, 13, 3, 5), ("c_gs_logs", 4, 12, 1, None), ("c_gs_logs", 22, 11, 1, None),
+        ("c_gs_cart", 16, 23, 0, None), ("c_gs_sacks", 10, 22, 0, None),
+    ])
+    giant(H, 4, 22)
+    giant(H, 21, 3)
+    s.interact.append(("shrine", (11, 12)))
+    woods(H, name, {c for c in H.h if H.h[c] >= 7}, 2)
+    H.pine_keep = 10 ** 6
+    H.arena = (12, 16)
 
 
 @plan("forest_rival_1", R, "rival_camp", "The Outlaw Stockade", "dusk")
@@ -281,6 +303,84 @@ def sunken_hollow(H, name, s):
     woods(H, name, {c for c in H.h if H.h[c] == 11}, 2)
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", FLOOR)
     H.arena = (11, 10)
+
+
+# ------------------------------------------------------------- the rival camps at landmark size (owner 2027-01-01: "remake the rival camps")
+import math   # noqa: E402
+
+FR.SIZES["forest_rival_1"] = (26, 26)
+
+
+@plan("forest_rival_1", R, "rival_camp", "The Outlaw Stockade", "dusk")
+def outlaw_stockade(H, name, s):
+    """The outlaws' ring stockade in a clearing of the deep wood. A round palisade of sharpened stakes rings the yard, the road
+    coming in and out through timber gates; inside, the outlaw chief's timber hall on its mound, the watch tower over the south
+    gate, tents, hides drying, antlers and the fire. The wood stands close and high all round outside. Tiers: the yard (7), the
+    hall mound (9), the wood (9), the north-east rise (11)."""
+    r = lambda x, z: math.hypot(x - 12.5, z - 12.5)
+    def rule(x, z):
+        if r(x, z) <= 9.5:
+            return 9 if math.hypot(x - 7.5, z - 8) <= 3 else 7
+        return 11 if x >= 19 and z <= 5 else 9
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 22), (13, 19), (13, 6), (13, 3), (13, 0)], [9, 9, 7, 7, 9, 9])
+    ring = sorted((c for c in H.h if 8.6 <= r(*c) <= 9.6 and c not in H.way and c not in H.verge),
+                  key=lambda c: math.atan2(c[1] - 12.5, c[0] - 12.5))
+    for i, c in enumerate(ring):
+        H.h[c] = 7
+        H.block.append(c)
+        if True:                                                          # a stake length on every tile: no gaps in the ring
+            fixed(H, "c_gs_stakes", *c, 0 if abs(c[1] - 12.5) > abs(c[0] - 12.5) else 1, lv=7)
+    for z in (4, 21):
+        fixed(H, "c_t_gate", 13, z, 0, lv=H.h[(13, z)])
+    piece(H, "c_sh_hall", 7, 8, 2, 1)
+    piece(H, "c_lv_watchtower", 18, 17, 1, 0)
+    stair(H, (7, 13), (7, 11))
+    gs_all(H, [
+        ("c_gs_tent", 17, 10, 3, 7), ("c_gs_tent", 8, 17, 1, 7), ("c_gs_spit", 10, 13, 0, 7), ("c_gs_bench", 10, 11, 0, 7),
+        ("c_gs_hides", 17, 6, 0, 7), ("c_gs_antlers", 20, 13, 1, 7), ("c_gs_weaponrack", 16, 19, 0, 7),
+        ("c_gs_brazier", 11, 19, 0, 7), ("c_gs_brazier", 15, 6, 0, 7),
+    ])
+    hung(H, [("c_hk_banner", 11, 5, 0), ("c_hk_banner", 15, 20, 2)])
+    land = {c for c in H.h if free(H, c)}
+    woods(H, name, {c for c in land if r(*c) > 9.6}, 3)
+    H.pine_keep = 10 ** 6
+    H.arena = (14, 12)
+
+
+FR.SIZES["forest_rival_2"] = (26, 26)
+
+
+@plan("forest_rival_2", R, "rival_camp", "The Ruined Chapel", "dusk")
+def ruined_chapel(H, name, s):
+    """The rival camps in a forest chapel gone to ruin. Its roofless nave runs beside the road, the side walls standing in broken
+    lengths, and out of the apse a great tree has grown that now roofs the north end; the rival's tents and fire are in the nave.
+    East of the road the old churchyard on its terrace, graves and a wayside shrine; the wood closes in on the north and east.
+    Tiers: the south meadow (5), the nave and the road (7), the churchyard (8), the wood bank (10)."""
+    def rule(x, z):
+        if z >= 21.5:
+            return 5
+        if z <= 2.5 or x >= 22.5:
+            return 10
+        if x >= 16.5 and z <= 15.5:
+            return 8
+        return 7
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (13, 4), (13, 0)], [5, 7, 7, 10])
+    giant(H, 7, 5)
+    gs_all(H, [
+        ("c_gs_ruinwall", 3, 10, 1, 7), ("c_gs_ruinwall", 3, 16, 1, 7), ("c_gs_ruinwall", 11, 13, 1, 7),   # the nave's broken walls
+        ("c_gs_ruinwall", 7, 20, 0, 7),
+        ("c_gs_tent", 6, 15, 0, 7), ("c_gs_spit", 7, 10, 0, 7), ("c_gs_bench", 7, 12, 0, 7), ("c_gs_weaponrack", 17, 19, 0, 7),
+        ("c_gs_graves", 19, 7, 0, 8), ("c_gs_graves", 19, 10, 0, 8), ("c_gs_graves", 19, 13, 0, 8), ("c_gs_shrine", 17, 5, 0, 8),
+        ("c_gs_tent", 21, 19, 3, 7), ("c_gs_fallenarms", 9, 17, 0, 7), ("c_gs_logs", 18, 23, 0, 5),
+    ])
+    stair(H, (20, 4), (22, 4))
+    hung(H, [("c_hk_banner", 11, 9, 3), ("c_hk_banner", 11, 17, 3)])
+    land = {c for c in H.h if free(H, c)}
+    woods(H, name, {c for c in land if H.h[c] == 10 or c[0] <= 1}, 3)
+    H.pine_keep = 10 ** 6
+    H.arena = (14, 12)
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ def mill_bridge(H, name, s):
         return 4 if z <= 15 else 5 if z <= 19 else 6
     zones(H, name, rule, 0.0)
     path(H, [(13, 25), (13, 18), (6, 16), (6, 9), (13, 9), (13, 0)], [6, 5, 4, 8, 8, 9])
-    pond = [c for c in box(0, 2, 18, 8) if not 11 <= c[0] <= 15 and c not in H.way and c not in H.verge]
+    pond = [c for c in box(0, 2, 18, 5) if not 11 <= c[0] <= 15 and c not in H.way and c not in H.verge]
     for c in pond:
         H.h[c], H.skin[c] = 7, Blocks.STONE
     H.water.append((pond, "c_pc_water7"))
@@ -150,7 +150,7 @@ def quay_market(H, name, s):
     and the smithy face the quay from the terrace above, the warehouse barn on the bluff over the north-east, the fish market
     on the south lane. Tiers: the river and basin (3), the quay and jetty (4), the market lane (5), the terrace (7), the bluff (10)."""
     def rule(x, z):
-        if x <= 2 or (x <= 11 and 3 <= z <= 17):
+        if x <= 2 or (x <= 8 and 4 <= z <= 16):                           # owner 2027-01-01: a small basin, not a lake
             return WET
         if z >= 19:
             return 5
@@ -158,7 +158,7 @@ def quay_market(H, name, s):
             return 4
         return 10 if x >= 20 and z <= 8 else 7
     zones(H, name, rule, 0.0)
-    jetty = set(box(3, 9, 11, 11))
+    jetty = set(box(3, 9, 8, 11))
     path(H, [(13, 25), (13, 19), (13, 6), (13, 0)], [5, 5, 4, 8])
     for c in jetty:
         H.h[c] = 4
@@ -173,7 +173,7 @@ def quay_market(H, name, s):
     stair(H, (14, 13), (17, 13))                                      # up from the quay to the terrace
     stair(H, (19, 7), (22, 7))                                        # and on up to the bluff
     gs_all(H, GS_QUAY)
-    boats(H, [(7, 7, 1), (10, 7, 1), (6, 13, 1), (9, 13, 1), (1, 21, 0), (1, 4, 0)])
+    boats(H, [(6, 7, 1), (6, 13, 1), (1, 21, 0), (1, 4, 0)])
     bunting(H, 13, 15, 0)
     s.interact += [("trader", (12, 13)), ("recruiter", (14, 21))]
     finish_town(H, name, TREES, {c for c in H.h if H.h[c] == 10 or (H.h[c] == 7 and c[0] >= 24)}, {c for c in H.h if H.h[c] == 5 and c[0] <= 10}, every=4)
@@ -200,7 +200,7 @@ def fish_market(H, name, s):
     poles, the market's stalls along the boardwalk quay where the boats come in; the shop and a cottage face the street from the
     west bank, gardens behind. Tiers: the lagoon (3), the boardwalk quay (5), the town (6), the north-west rise (7)."""
     def rule(x, z):
-        if x > 17.5 and 3 < z < 21:
+        if x > 19.5 and 3 < z < 21:
             return WET
         if x > 14.5:
             return 5
@@ -233,62 +233,95 @@ def fish_market(H, name, s):
     H.arena = (11, 19)
 
 
+FR.SIZES["river_campfire_1"] = (26, 26)   # owner 2027-01-01: the campfires at game scale, as the towns
+
+
 @plan("river_campfire_1", R, "campfire", "The Ferry Landing")
 def ferry_landing(H, name, s):
-    """Travellers wait out the night at the ferry landing: the broad river cuts across the room, the road runs down a slipway to it
-    and the ferry hauls across on its rope; the camp is round the fire on the south bank under the great willows, the ferryman's hut
-    by the posts, the north bank rising wooded. Tiers: the river (3), the slipways (4), the banks (6), the north wood (9)."""
+    """Travellers wait out the night for the ferry. The broad river fills the east of the room; the road comes up the west bank and
+    bends down to the landing, where a plank stage runs out into the stream and the ferry lies moored on its rope, loaded for the
+    morning crossing; the goods waiting for it are stacked on the shore. The camp is on the terrace above the landing round the
+    fire, the ferryman's tall house over it on the north bank, the wooded bank behind; reeds and a far shore beyond the water.
+    Tiers: the river (3), the far shore (4), the landing (5), the camp terrace (7), the ferryman's bank (9), the west wood (10)."""
     def rule(x, z):
-        if 7.5 <= z <= 12.5:
+        if x >= 21.5:
+            return 5                                                   # the far shore (owner 2027-01-01: a narrow river, land you can walk)
+        if x >= 17.5:
             return WET
-        if z > 12.5:
-            return 4 if z < 14.5 else 6
-        return 4 if z > 5.5 else 6 if z > 2.5 else 9
-    zones(H, name, rule, 1.4)
-    path(H, [(11, 20), (11, 13), (11, 7), (11, 0)], [6, 4, 4, 8])
-    level(H, box(10, 7, 12, 13), 4, Blocks.WOOD)                       # the ferry's plank way across
-    wet = water(H, name, [c for c in box(0, 8, 22, 12) if not 10 <= c[0] <= 12])
-    rails(H, set(box(10, 8, 12, 12)), wet)
-    fixed(H, "c_ferry", 15, 10, 1, lv=WET + 1)
-    for x, z in ((13, 7), (13, 13)):
+        if x >= 13.5:
+            return 5
+        if x <= 3.5:
+            return 10
+        return 9 if z <= 6.5 else 7
+    zones(H, name, rule, 1.0)
+    path(H, [(13, 25), (13, 19), (14, 13), (13, 7), (13, 0)], [7, 6, 5, 7, 9])
+    for c in box(15, 11, 18, 15):                                      # the plank stage out into the stream
+        H.h[c], H.skin[c] = 5, Blocks.WOOD
+    wet = water(H, name, [c for c in H.h if 18 <= c[0] <= 21 and c not in set(box(15, 11, 18, 15))], lilies=7)
+    rails(H, set(box(15, 11, 18, 15)), wet)
+    H.fixed.append(("c_gs_ferry", 20, 13, WET + 1, 0))
+    for x, z in ((17, 10), (17, 16), (22, 11), (22, 15)):
         fixed(H, "c_ferrypost", x, z, 0)
-    for x in range(13, 18):
-        H.fixed.append(("c_rope_x", x, 10, WET + 1, 0))
-    piece(H, "c_mw_hut", 16, 16, 1, 2)
-    wares(H, [("c_wt_ashes", 7, 16, 0), ("c_t_hidetent", 5, 18, 0), ("c_gq_tent", 8, 18, 0), ("c_cart", 13, 17, 1), ("c_woodstack", 4, 15, 0),
-              ("c_f_sacks", 9, 15, 0), ("c_f_casks", 14, 14, 0)])
-    boats(H, [(4, 10, 1), (19, 9, 1)])
-    s.interact.append(("shrine", (8, 16)))
-    grove(H, name, {c for c in H.h if free(H, c) and (H.h[c] == 9 or (H.h[c] == 6 and (c[0] < 3 or c[0] > 19)))}, 3, TREES, "wd")
-    tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", ("c_fern", "c_flowers_a", "c_wf_ferns"))
-    H.arena = (9, 16)
+    boats(H, [(20, 21, 1)])
+    gs_all(H, [
+        ("c_gs_house_tall", 8, 4, 0, 9),                                                             # the ferryman's house
+        ("c_gs_spit", 8, 13, 0, 7), ("c_gs_bench", 8, 16, 0, 7), ("c_gs_bench", 5, 11, 1, 7),        # the camp round the fire
+        ("c_gs_tent", 5, 20, 0, 7), ("c_gs_tent", 10, 20, 0, 7),
+        ("c_gs_crates", 16, 18, 0, 5), ("c_gs_casks", 16, 8, 0, 5), ("c_gs_cart", 15, 22, 1, None),  # goods for the crossing
+        ("c_gs_lantern", 11, 9, 0, 7),
+    ])
+    stair(H, (12, 14), (10, 14))
+    s.interact.append(("shrine", (10, 13)))
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] >= 9 and (c[0] <= 3 or c[0] >= 12)}, 3, TREES, "wd")
+    H.pine_keep = 10 ** 6                                          # no rock pines: the banks carry the big trees
+    H.arena = (11, 16)
+
+
+FR.SIZES["river_campfire_2"] = (26, 26)
 
 
 @plan("river_campfire_2", R, "campfire", "The Weir Mill")
 def weir_mill(H, name, s):
-    """An old mill on the weir: the river comes over the weir across the north in a broad step and runs on south past the mill, whose
-    wheel stands in the race; travellers camp in the mill yard by the fire, the sacks and stones of the mill about them, the miller's
-    garden behind. Tiers: the upper pool (6), the weir, the lower river (3), the mill yard (5), the garden bank (8)."""
+    """Camp in the mill yard (owner 2027-01-01: no big sheets of water, the land must be walkable). A narrow mill stream comes
+    down the west side in its stone channel, steps over a small weir by the mill and runs on south under a plank bridge; the
+    great mill stands beside it with its wheel on the stream, sacks at the loft door. The land is terraces: the upper meadow
+    behind the mill, the yard and the camp round the fire below it, the south meadow, the oak bank to the east. The road comes
+    up from the south, bends east round the yard and climbs out north. Tiers: the stream (3, above the weir 7), the south
+    meadow (5), the yard (7), the upper meadow (9), the west and east banks (8, 10)."""
     def rule(x, z):
-        if x > 14.5:
-            return WET                                                 # the mill race
-        if x < 5.5:
-            return 8
-        return 5
-    zones(H, name, rule, 0.7)
-    path(H, [(11, 20), (11, 0)], [5, 5])
-    wet = water(H, name, [c for c in H.h if c[0] >= 15])
-    rails(H, {c for c in H.h if H.h[c] == 5}, wet)
-    piece(H, "c_mw_hut", 13, 12, 1, 3)
-    fixed(H, "c_mw_wheel", 15, 12, 1, lv=WET)
-    wares(H, [("c_wt_ashes", 8, 12, 0), ("c_t_hidetent", 7, 15, 1), ("c_gq_tent", 8, 9, 0), ("c_f_sacks", 13, 9, 0), ("c_q_blocks", 13, 15, 0),
-              ("c_cart", 9, 17, 0), ("c_woodstack", 7, 6, 0), ("c_f_casks", 13, 16, 0)])
-    boats(H, [(18, 15, 0), (20, 10, 1)])
-    s.interact.append(("shrine", (9, 13)))
-    crops(H, name, {c for c in H.h if free(H, c) and H.h[c] == 8 and 6 <= c[1] <= 16})
-    grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 8}, 3, TREES, "bk")
-    tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", ("c_fern", "c_flowers_a", "c_wf_ferns"))
-    H.arena = (9, 14)
+        if 3 <= x <= 5:
+            return 7 if z <= 9 else WET
+        if x <= 2:
+            return 9 if z <= 9 else 6
+        if x >= 20.5:
+            return 10
+        if z <= 8.5:
+            return 9
+        return 5 if z >= 20.5 else 7
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (17, 17), (17, 9), (13, 5), (13, 0)], [5, 6, 7, 8, 9, 10])
+    pond = [c for c in H.h if 3 <= c[0] <= 5 and c[1] <= 9]
+    for c in pond:
+        H.h[c], H.skin[c] = 7, Blocks.STONE
+    H.water.append((pond, "c_pc_water7"))
+    wet = water(H, name, [c for c in H.h if 3 <= c[0] <= 5 and c[1] >= 10 and c[1] != 17], lilies=0)
+    for x in (3, 4, 5):
+        H.fixed.append(("c_lv_fall4", x, 10, WET + 1, 0))             # the weir
+        H.h[(x, 17)], H.skin[(x, 17)] = 6, Blocks.WOOD                # the plank bridge
+    gs_all(H, [
+        ("c_mill", 10, 12, 2, 7),                                                                        # the mill on the stream
+        ("c_gs_sacks", 14, 14, 0, 7), ("c_gs_spit", 9, 18, 0, 7), ("c_gs_bench", 9, 20, 0, 7),            # the yard and the fire
+        ("c_gs_tent", 22, 14, 3, None), ("c_gs_tent", 22, 21, 3, None), ("c_gs_cart", 17, 23, 0, None),
+        ("c_gs_logs", 21, 5, 0, None), ("c_gs_crates", 13, 16, 0, 7),
+    ])
+    rails(H, {c for c in H.h if c[0] in (2, 6) and H.h[c] >= 6}, set(wet))
+    stair(H, (10, 22), (10, 20))
+    s.interact.append(("shrine", (12, 18)))
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] >= 9 and (c[0] >= 20 or c[1] <= 3 or c[0] <= 2)}, 3, ("c_tree_broad", "c_tree_tall", "c_tree_young"), "bk")
+    H.pine_keep = 10 ** 6
+    H.arena = (13, 17)
 
 
 @plan("river_rival_1", R, "rival_camp", "The Moat Fort")
@@ -354,6 +387,111 @@ def mill_island(H, name, s):
     grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 7}, 3, TREES, "bk")
     tufts(H, name, {c for c in H.h if free(H, c)}, 4, "garden", ("c_fern", "c_wf_ferns", "c_flowers_a"))
     H.arena = (10, 11)
+
+
+# ------------------------------------------------------------- the rival camps at landmark size (owner 2027-01-01: "remake the rival camps")
+from kinds_common import palisade   # noqa: E402
+
+FR.SIZES["river_rival_1"] = (26, 26)
+
+
+@plan("river_rival_1", R, "rival_camp", "The Moat Fort")
+def motte_fort(H, name, s):
+    """The rival's motte and bailey. A narrow moat runs across the south of the map; the road crosses it on planks and goes in
+    under the stone gate tower in the palisade. Inside, the bailey: the rival's tents, fire and weapon racks round the yard, and
+    in the north-west the motte, a steep round mound with the keep on top, a stair cut up its face. The bank behind is wooded.
+    Tiers: the moat (3), the south meadow (5), the bailey (7), the north bank (10), the motte (12)."""
+    motte = lambda x, z: (x - 7) ** 2 + (z - 8) ** 2 <= 12
+    def rule(x, z):
+        if z >= 21.5:
+            return 5
+        if z >= 19.5:
+            return WET
+        if z <= 2.5:
+            return 10
+        return 9 if x >= 17.5 and z <= 15.5 else 7                   # the raised east shelf of the bailey
+    zones(H, name, rule, 0.0)
+    for c in H.h:
+        if motte(*c):
+            H.h[c] = 12
+    path(H, [(13, 25), (13, 22), (13, 19), (13, 3), (13, 0)], [5, 5, 7, 7, 10])
+    for z in (20, 21):
+        for x in (12, 13, 14):
+            if (x, z) in H.way or (x, z) in H.verge:
+                H.h[(x, z)], H.skin[(x, z)] = 6, Blocks.WOOD
+    wet = water(H, name, [c for c in H.h if H.h[c] == WET], lilies=6)
+    rails(H, {c for c in H.h if c[1] in (20, 21) and H.skin.get(c) == Blocks.WOOD}, wet)
+    piece(H, "c_hy_keep", 7, 8, 2, 2)
+    fixed(H, "c_gs_gatetower", 13, 18, 0, lv=7)
+    block_rect(H, 10, 17, 11, 19)
+    block_rect(H, 15, 17, 16, 19)
+    palisade(H, [(x, 18) for x in range(0, 10)], 0)
+    palisade(H, [(x, 18) for x in range(17, 26)], 0)
+    stair(H, (7, 16), (7, 11))
+    stair(H, (16, 9), (18, 9))
+    gs_all(H, [
+        ("c_gs_tent", 21, 5, 3, 9), ("c_gs_tent", 22, 11, 3, 9), ("c_gs_tent", 4, 15, 1, 7),                 # the rival's tents
+        ("c_gs_spit", 10, 12, 0, 7), ("c_gs_bench", 10, 14, 0, 7), ("c_gs_weaponrack", 20, 14, 0, 9),
+        ("c_gs_fallenarms", 9, 15, 0, 7), ("c_gs_crates", 18, 2, 0, None), ("c_gs_casks", 10, 4, 0, 7),
+        ("c_gs_brazier", 11, 16, 0, 7), ("c_gs_brazier", 15, 16, 0, 7),
+        ("c_gs_chevfrise", 8, 23, 0, 5), ("c_gs_chevfrise", 19, 23, 0, 5), ("c_gs_cart", 22, 24, 0, 5),
+    ])
+    hung(H, [("c_hk_banner", 12, 16, 2), ("c_hk_banner", 14, 16, 2), ("c_hk_banner", 9, 8, 1)])
+    boats(H, [(5, 20, 1)])
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] == 10}, 3, ("c_tree_broad", "c_tree_tall"), "nb")
+    H.pine_keep = 10 ** 6
+    H.boulders = False
+    H.arena = (11, 9)
+
+
+FR.SIZES["river_rival_2"] = (26, 26)
+
+
+@plan("river_rival_2", R, "rival_camp", "The Sawmill Camp")
+def sawmill_camp(H, name, s):
+    """The rival has taken the sawmill. A mill stream comes in from the west, narrow in its stone channel, passes under the road
+    on planks and turns the great sawmill's wheel on the east bank; the log yard south of it is the rival's camp, the logs they
+    cut stacked into breastworks, their tents among the stacks, a timber gate on the road where it enters the yard. The wooded
+    bank rises to the north. Tiers: the stream (3), the south meadow (5), the log yard (6), the mill bank (7), the north wood (10)."""
+    def rule(x, z):
+        if 10 <= z <= 11 and x <= 15:
+            return WET
+        if z <= 3.5:
+            return 10
+        if z <= 9.5:
+            return 9 if x <= 8.5 else 7                                   # the stump knoll
+        if x >= 17.5 and 13.5 <= z <= 19:
+            return 8                                                      # the upper yard
+        return 5 if z >= 21.5 else 6
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (13, 12), (13, 9), (13, 4), (13, 0)], [5, 6, 6, 7, 7, 10])
+    for x in (12, 13, 14):
+        for z in (10, 11):
+            if (x, z) in H.way or (x, z) in H.verge:
+                H.h[(x, z)], H.skin[(x, z)] = 6, Blocks.WOOD
+    wet = water(H, name, [c for c in H.h if H.h[c] == WET], lilies=0)
+    rails(H, {c for c in H.h if c[1] in (9, 12) and c[0] <= 15 and H.h[c] >= 6}, wet)
+    piece(H, "c_gs_sawmill", 20, 8, 3, 3)
+    fixed(H, "c_t_gate", 13, 20, 0, lv=6)
+    palisade(H, [(x, 20) for x in range(0, 12)], 0)
+    palisade(H, [(x, 20) for x in range(15, 26)], 0)
+    gs_all(H, [
+        ("c_gs_logs", 5, 14, 0, 6), ("c_gs_logs", 9, 17, 0, 6), ("c_gs_logs", 20, 17, 1, 8), ("c_gs_boards", 23, 14, 0, 8),
+        ("c_gs_tent", 4, 17, 1, 6), ("c_gs_tent", 23, 23, 3, None), ("c_gs_spit", 16, 13, 0, 6), ("c_gs_weaponrack", 9, 14, 0, 6),
+        ("c_gs_stump", 5, 6, 0, 9), ("c_gs_cart", 10, 6, 1, 7), ("c_gs_crates", 3, 8, 0, 9),
+        ("c_gs_chevfrise", 7, 23, 0, 5), ("c_gs_chevfrise", 19, 23, 0, 5),
+    ])
+    hung(H, [("c_hk_banner", 11, 19, 2), ("c_hk_banner", 15, 19, 2)])
+    stair(H, (16, 17), (18, 17))
+    stair(H, (10, 4), (8, 4))
+    for x in (3, 8):
+        H.fixed.append(("c_gs_floatlog", x, 10, WET, 1))
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] == 10}, 3, ("cliff_pine", "c_tree_tall", "c_tree_broad"), "nw")
+    H.pine_keep = 10 ** 6
+    H.boulders = False
+    H.arena = (15, 15)
 
 
 if __name__ == "__main__":

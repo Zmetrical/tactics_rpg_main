@@ -1670,7 +1670,8 @@ Object.assign(PIECES, {
 		k.C('stone', 0, 102, 0, 2, 16, 2); k.C('stone', 0, 111, 0, 9, 2, 2);
 		k.C('moss', -14, 3, 12, 7, 1, 4); k.C('moss', 15, 0, -10, 6, 1, 5); k.C('moss', 6, 41, 12, 6, 1, 2); k.C('leaf', 14.5, 8, 7, 1, 18, 2);
 		k.C('burlap', 8, 6, -6, 4, 4, 4); k.C('burlap', -7, 6, 8, 5, 5, 4); k.C('hay', -9, 6, -7, 4, 3, 4);
-	}),	c_brazier: piece(k => { for (const s of [-1, 1]) k.C('iron', s * 3, 0, 0, 1.5, 10, 1.5, [0, 0, s * 22.5]); k.C('iron', 0, 9, 0, 9, 4, 9); k.C('flame', 0, 13, 0, 7, 5, 7); k.C('hay', 0, 14, 0, 3, 7, 3, [0, 45, 0]); }),
+	}),
+	c_brazier: piece(k => { for (const s of [-1, 1]) k.C('iron', s * 3, 0, 0, 1.5, 10, 1.5, [0, 0, s * 22.5]); k.C('iron', 0, 9, 0, 9, 4, 9); k.C('flame', 0, 13, 0, 7, 5, 7); k.C('hay', 0, 14, 0, 3, 7, 3, [0, 45, 0]); }),
 });
 
 const NAMES = Object.keys(PIECES);
@@ -2668,12 +2669,21 @@ Object.assign(PIECES, (() => {
 		oct(k, 'bark', 30, 0, 10, 6, 10); oct(k, 'plank', 30, 10, 10, 5, 1);
 		k.C('bark', 29, 11, 10, 3, 13, 3, [0, 0, 22.5], [29, 11, 10]); k.C('iron', 26, 21, 10, 6, 5, 3, [0, 0, 22.5], [29, 11, 10]);
 	});
-	// a thatched corn rick, about three units tall: stepped rounds narrowing to a finial, a rope band, a ladder against it
+	// a hay rick (owner 2027-01-01: the round stepped rick read as a beehive): a long square stack on a plank floor raised on
+	// mushroom staddle stones, a steep thatched ridge roof with straw finials, pegged rope bands over it, a ladder against the
+	// end and loose hay at the foot; about the same size as before, two and a half tiles by two (zero = the plot, tile middle)
 	P.c_gs_rick = piece(k => {
-		[[18, 20], [16, 8], [13, 7], [10, 7], [6, 6], [3, 5]].reduce((y, [r, h]) => { oct(k, 'hay', 0, y, 0, r, h); return y + h; }, 0);
-		oct(k, 'burlap', 0, 8, 0, 18.5, 2); k.C('bark', 0, 53, 0, 3, 8, 3);
+		for (const x of [-14, 0, 14]) for (const z of [-11, 11]) { oct(k, 'stone', x, 0, z, 2, 5); k.C('stone', x, 5, z, 7, 2, 7); }
+		k.C('plank', 0, 7, 0, 40, 2, 32);
+		k.C('hay', 0, 9, 0, 36, 26, 28); k.C('hay', 0, 14, 0, 38, 14, 30);
+		for (const x of [-12, 0, 12]) for (const z of [-15.5, 15.5]) k.C('burlap', x, 11, z, 2, 23, 1);
+		k.C('hay', 0, 35, 0, 42, 3, 34);
+		for (let i = 0; i < 7; i++) { const d = 34 - i * 5, y = 38 + i * 3; k.C(i % 2 ? 'wheat' : 'hay', 0, y, 0, 42 - i, 3, d);
+			for (const x of [-12, 0, 12]) for (const z of [-1, 1]) k.C('burlap', x, y, z * (d / 2 - 0.5), 2, 3, 1.5); }
+		k.C('hay', 0, 59, 0, 38, 3, 5); for (const x of [-19, 19]) { k.C('bark', x, 57, 0, 3, 9, 3); k.C('hay', x, 66, 0, 4, 3, 4); }
 		for (const z of [-6, 4]) k.B('bark', 22, 0, z, 3, 46, 3, [0, 0, 20], [23.5, 0, z + 1.5]);
 		for (let y = 6; y < 42; y += 8) k.B('bark', 22 - Math.round(y * 0.36), y, -6, 3, 3, 13);
+		k.C('hay', -10, 0, 19, 12, 3, 6); k.C('hay', 9, 0, -19, 9, 2, 6); k.C('hay', -16, 0, -18, 6, 2, 5);
 	});
 	// a stack of square hay bales, each with two bands, and a pitchfork leant on it
 	P.c_gs_bales = piece(k => {
@@ -3053,6 +3063,68 @@ Object.assign(PIECES, (() => {
 		for (const [x, y, w] of [[-4.5, 47, 3], [5.5, 47, 2.5], [-4.5, 51, 2], [6, 51, 2]]) k.B('stone', x, y, 0.5, w, 4, 7);
 		k.B('stone', -8, 55, 0.5, 16, 7, 7); k.B('ledge', -8.5, 62, -0.5, 17, 3, 9);
 		for (let i = 0; i < 5; i++) k.B('roof', -8.5, 65 + i * 3, -10 + 0, 17, 3, 19 - i * 3.6);
+	});
+	// a charcoal clamp (owner 2027-01-01 campfire remakes, hero of the Charcoal Burners): a domed stack of billets under turf and earth,
+	// four tiles across, a smoking vent at the crown, one side opened where the burner draws the charcoal, a ladder and rake
+	// against it, billets leant round the foot (zero = the plot, tile middle)
+	P.c_gs_clamp = piece(k => {
+		for (let i = 0; i < 8; i++) { const w = 60 - i * 7 - (i > 4 ? (i - 4) * 3 : 0); k.C(i % 3 == 1 ? 'moss' : 'earth', 0, i * 4, 0, w, 4, w - 4); }
+		for (const [x, z, w] of [[-14, -10, 12], [12, 8, 14], [6, -16, 10], [-18, 10, 9]]) k.C('grasscap', x, 14 + (w % 3), z, w, 2, w - 2);
+		k.C('char', 0, 32, 0, 8, 3, 8); k.C('soot', 0, 35, 0, 5, 6, 5); k.C('char', 0, 41, 0, 3, 3, 3);
+		k.C('char', 0, 0, 27, 22, 12, 6); for (let x = -9; x <= 9; x += 4) k.C('bark', x, 12, 28, 3, 6, 4);
+		for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7 + 0.3; if (Math.abs(Math.sin(a) - 1) < 0.25) continue;
+			k.C('bark', Math.round(Math.cos(a) * 31), 0, Math.round(Math.sin(a) * 29), 4, 10 + (i % 3) * 3, 4, [0, 0, (i % 2 ? 10 : -10)]); }
+		k.C('plank', -26, 0, -6, 3, 34, 3, [0, 0, 24]); k.C('plank', -20, 0, -6, 3, 34, 3, [0, 0, 24]);
+		for (let y = 4; y < 30; y += 6) k.C('plank', -23 + y * 0.44, y, -6, 8, 2, 2);
+		k.C('bark', 30, 0, 14, 2, 30, 2, [0, 0, -16]); k.C('iron', 34, 28, 14, 8, 2, 5);
+		for (const [x, z] of [[-30, 22], [26, 24]]) { k.C('char', x, 0, z, 8, 3, 7); k.C('burlap', x, 3, z, 6, 5, 5); }
+	});
+	// a river ferry (owner 2027-01-01 campfire remakes, hero of the Ferry Landing): a plank raft on two log pontoons, four tiles by
+	// three, side rails, a windlass on the deck working the ferry rope that runs out fore and aft, a cart's load of crates and a
+	// lantern post (zero = the water's surface, tile middle)
+	P.c_gs_ferry = piece(k => {
+		for (const z of [-16, 16]) { k.C('bark', 0, -6, z, 68, 7, 9); k.C('bark', 35, -5, z, 4, 5, 7); k.C('bark', -35, -5, z, 4, 5, 7); }
+		for (let x = -30; x < 32; x += 6) k.C('plank', x + 2.5, 1, 0, 5.5, 3, 46);
+		for (const z of [-22, 22]) { k.C('plank', 0, 11, z, 64, 2, 2); for (const x of [-30, -15, 0, 15, 30]) k.C('bark', x, 4, z, 3, 9, 3); }
+		for (const x of [-6, 6]) k.C('bark', x, 4, -12, 3, 14, 3); k.C('iron', 0, 14, -12, 16, 3, 3); xround(k, 'burlap', 0, 14, -12, 6, 10);
+		k.C('plank', 8, 12, -12, 2, 8, 2, [45, 0, 0]);
+		k.C('burlap', 0, 15, -12, 130, 1, 1);
+		for (const [x, z, w] of [[-18, 6, 9], [-9, 9, 8], [-14, 12, 7]]) k.C('plank', x, 4 + (w == 7 ? 8 : 0), z, w, w == 7 ? 7 : 8, w);
+		k.C('burlap', 14, 4, 8, 9, 6, 7); k.C('burlap', 21, 4, 10, 7, 5, 6);
+		k.C('bark', 28, 4, -18, 3, 26, 3); k.C('bark', 25, 28, -18, 8, 2, 2); k.C('iron', 22, 22, -18, 4, 6, 4); k.C('flame', 22, 23, -18, 2, 3, 2);
+	});
+	// a trebuchet at game scale (owner 2027-01-01: the old one read as a pole): a long base frame on staddle stones, an A-frame each
+	// side meeting at the axle, a long throwing arm cocked up at the back, the iron-banded counterweight box hanging at the short end,
+	// the sling hanging from the long end to its pouch and stone, the windlass at the rear, shot piled by the base
+	P.c_gs_trebuchet = piece(k => {
+		for (const x of [-18, 18]) { k.C('bark', x, 4, 0, 7, 7, 100); for (const z of [-44, 0, 44]) k.C('rock', x, 0, z, 10, 4, 10); }
+		for (const z of [-44, -16, 16, 44]) k.C('bark', 0, 4, z, 44, 6, 7);
+		for (const x of [-18, 18]) {
+			k.C('bark', x, 10, -28, 7, 92, 7, [17, 0, 0], [x, 10, -28]); k.C('bark', x, 10, 28, 7, 92, 7, [-17, 0, 0], [x, 10, 28]);
+			k.C('bark', x, 44, 0, 6, 6, 38);
+		}
+		xround(k, 'iron', 0, 96, 0, 4, 48); xround(k, 'bark', 0, 96, 0, 6, 10);
+		k.C('plank', 0, 93, -20, 8, 8, 128, [26, 0, 0], [0, 97, 0]);
+		for (const z of [-60, -30]) k.C('iron', 0, 93, z, 9, 9, 3, [26, 0, 0], [0, 97, 0]);
+		k.C('plank', 0, 46, 38, 30, 28, 26); for (const y of [50, 66]) k.C('iron', 0, y, 38, 31, 3, 27);
+		k.C('rock', 0, 74, 38, 22, 4, 18); for (const x of [-9, 9]) k.C('iron', x, 74, 38, 2, 14, 2);
+		k.C('burlap', 0, 20, -74, 2, 108, 2); k.C('burlap', 0, 12, -74, 10, 8, 10); k.C('rock', 0, 18, -74, 7, 6, 7);
+		xround(k, 'bark', 0, 20, 52, 5, 40); for (const x of [-22, 22]) { xround(k, 'plank', x, 20, 52, 12, 4); xround(k, 'iron', x, 20, 52, 4, 5); }
+		for (const [x, z] of [[-30, -30], [-34, -20], [-28, -22], [-31, -25]]) k.C('rock', x, 0, z, 8, 7, 8);
+		k.C('rock', -31, 7, -25, 7, 6, 7);
+	});
+	// a catapult at game scale: a wheeled base frame, the twisted-rope bundle across it, a throwing arm with its bucket resting
+	// against the padded crossbar of the upright frame, the windlass at the back
+	P.c_gs_catapult = piece(k => {
+		for (const x of [-12, 12]) k.C('bark', x, 8, 0, 5, 6, 46);
+		for (const z of [-20, 20]) k.C('bark', 0, 8, z, 30, 5, 5);
+		for (const s of [-1, 1]) for (const z of [-15, 15]) { xround(k, 'plank', s * 17, 9, z, 9, 4); xround(k, 'iron', s * 18, 9, z, 3, 4); }
+		for (const x of [-10, 10]) k.C('bark', x, 13, -6, 5, 30, 5);
+		k.C('bark', 0, 40, -6, 26, 5, 6); k.C('burlap', 0, 39, -8.5, 14, 7, 3);
+		xround(k, 'burlap', 0, 17, 10, 6, 22);
+		k.C('bark', 0, 14, -10, 5, 5, 44, [48, 0, 0], [0, 17, 10]);
+		k.C('plank', 0, 44, -20, 12, 6, 12); k.C('rock', 0, 50, -20, 7, 5, 7);
+		xround(k, 'bark', 0, 14, 20, 3, 26); for (const s of [-1, 1]) k.C('bark', s * 14, 8, 20, 3, 14, 3);
 	});
 	// the butter cross (owner 2026-12-31 town remakes: hero of the Market Cross, at game scale): three stone steps four tiles
 	// square, eight stone posts carrying a timber ring beam and a hipped red roof with a lantern and its cross; under it the old

@@ -44,8 +44,10 @@ def _make(name, w, d):
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
-    if kind in ("junction", "shop") and name in FR.SIZES:          # the game-scale towns: planting with intent
+    if kind in ("junction", "shop", "campfire", "rival_camp") and name in FR.SIZES:   # the game-scale towns and camps: planting with intent
         tidy_town(H, name)
+        off_edge(H)
+        big_pines(H, name)
     for c in s.reserved:
         assert c in H.way or c in H.verge, "%s: exit cell %s off the road" % (name, c)
     H.props = [p for p in H.props if FR.keep_edge(name, p)]
@@ -145,6 +147,15 @@ def stakes(H, cells, inside):
             if (c[0] + dx, c[1] + dz) not in inside:
                 fixed(H, "c_cw_stakes", *c, yaw)
                 break
+
+
+def palisade(H, cells, yaw, step=3):
+    """A rival's timber palisade (c_gs_stakes, 3 tiles a length) along a straight run of cells; every cell of the run blocks."""
+    cells = [c for c in cells if c in H.h and c not in H.way and c not in H.verge]
+    for i, c in enumerate(cells):
+        H.block.append(c)
+        if i % step == step // 2:
+            H.fixed.append(("c_gs_stakes", c[0], c[1], H.h[c], yaw))
 
 
 def finish_town(H, name, trees, hills=(), crop_cells=(), tuft=("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns"), every=3):
@@ -272,3 +283,46 @@ def tidy_town(H, name):
     H.ats = [a for a in H.ats if a[0] not in ("c_flowers_a", "c_flowers_b", "c_fern", "c_wf_ferns")]
     H.tidy = True
     beds(H, name)
+
+
+def orchard(H, name, cells, step=4, salt="ot"):
+    """A few big old apple trees (owner 2027-01-01: c_gs_appletree is the tree scale; small-tree grids read as filler): one
+    per step x step block of the given cells, its trunk tile blocked, wildflowers under the crowns so no lawn is bare."""
+    cells = {c for c in cells if free(H, c)}
+    for bx, bz in sorted({(c[0] // step, c[1] // step) for c in cells}):
+        block = sorted(c for c in cells if (c[0] // step, c[1] // step) == (bx, bz))
+        inner = [c for c in block if all((c[0] + dx, c[1] + dz) in cells for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        if len(block) < step * step // 3 or not inner:
+            continue
+        c = inner[M.hsh(name, salt, bx, bz) % len(inner)]
+        fixed(H, "c_gs_appletree", c[0], c[1], M.hsh(name, salt + "y", bx, bz) % 4)
+        H.block.append(c)
+    grove(H, name, {c for c in cells if free(H, c) and c not in H.block}, 2, ("c_flowers_a", "c_flowers_b"), salt + "f")
+
+
+def big_pines(H, name, step=5):
+    """The towns' small pines redone at the apple tree's scale (owner 2027-01-01): one c_gs_pine per step x step block where
+    pines stood, the rest of them turned to ferns under it, so the stand stays full but reads as a few big trees."""
+    pines = [p for p in H.props if p[0] == "cliff_pine"]
+    if not pines:
+        return
+    keep = {}
+    for p in sorted(pines, key=lambda p: M.hsh(name, "bp", p[1], p[2])):
+        keep.setdefault((p[1] // step, p[2] // step), p)
+    kept = set(keep.values())
+    H.props = [("c_gs_pine",) + p[1:] if p in kept else (("c_fern", "c_wf_ferns")[M.hsh(name, "bf", p[1], p[2]) % 2],) + p[1:] if p[0] == "cliff_pine" else p
+               for p in H.props]
+
+
+TREE_MARKS = ("pine", "c_tree_", "fruittree", "appletree", "greatapple", "c_oak", "c_elder", "cypress")
+
+
+def off_edge(H):
+    """No tree on the map's outermost row (owner 2027-01-01: "don't place trees at the literal edge of the map"); a fern
+    takes the spot so the rim is not left bare."""
+    w, d = max(c[0] for c in H.h), max(c[1] for c in H.h)
+    edge = lambda x, z: x in (0, w) or z in (0, d)
+    tree = lambda m: any(t in m for t in TREE_MARKS)
+    H.props = [("c_fern",) + p[1:] if tree(p[0]) and edge(p[1], p[2]) else p for p in H.props]
+    H.fixed = [f for f in H.fixed if not (tree(f[0]) and edge(f[1], f[2]))]
+

@@ -157,7 +157,7 @@ def _make(name):
     H = SR.new_plan(4)
     H.walk, H.fixed, H.verge = set(), [], set()
     f(H, name, s)
-    if kind in ("junction", "shop") and name in SIZES:             # the game-scale towns: planting with intent
+    if kind in ("junction", "shop", "campfire", "rival_camp") and name in SIZES:  # the game-scale towns and camps: planting with intent
         import kinds_common
         kinds_common.tidy_town(H, name)
     for c in s.reserved:                                       # the exits at the road's own level where it meets the edge

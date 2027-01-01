@@ -23,6 +23,7 @@ Every scene is checked before it is written (exits connected for jump 1, entries
 reported and skipped. Region dressing lives in REGIONS below; runtime keys in data/run/explore_regions.gd (keep in step).
 """
 import os
+import re
 import time
 import sys
 from collections import deque
@@ -2147,10 +2148,63 @@ def is_hand_edited(path):
         return "metadata/hand_edited = true" in f.read()
 
 
+# Trees at the big scale (owner 2027-01-01: c_gs_appletree is the tree scale, small trees packed together read as filler, and
+# no tree on the map's outermost row): small pines become one big pine per 5 x 5 block, small broadleaf trees one big oak per
+# 4 x 4, the rest of each stand ferns, so a wood stays full but reads as a few big trees.
+BIG_TREES = {"cliff_pine": ("c_gs_pine", 5), "c_tree_young": ("c_gs_oak", 4), "c_tree_broad": ("c_gs_oak", 4),
+             "c_tree_tall": ("c_gs_oak", 4), "c_vb_fruittree": ("c_gs_appletree", 4),
+             "c_tree_broad_top20": ("c_gs_oak", 4), "c_tree_tall_top22": ("c_gs_oak", 4)}
+TREE_RES = re.compile(r"res://scenes/explore/props/map_(%s|c_gs_pine|c_gs_oak|c_gs_appletree|cypress|c_tree_dead|c_tree_willow)_"
+                      r"(\d+|at\d+_\d+|top\d+)\.tscn$" % "|".join(BIG_TREES))
+
+
+def _prop_like(model, small, level):
+    """The prop scene of `model` at the small tree's level, written beside it from the small one if missing."""
+    name = "map_%s_%s" % (model, level)
+    path = os.path.join(ROOT, "scenes", "explore", "props", name + ".tscn")
+    if not os.path.exists(path):
+        with open(os.path.join(ROOT, "scenes", "explore", "props", "map_%s_%s.tscn" % (small, level)), encoding="utf-8") as f:
+            text = f.read()
+        text = text.replace("/%s.gltf" % small, "/%s.gltf" % model)
+        text = re.sub(r'\[node name="[^"]+"', '[node name="%s"' % "".join(w.capitalize() for w in name.split("_")), text, 1)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return "res://scenes/explore/props/%s.tscn" % name
+
+
+HIVES = re.compile(r"map_c_(gs_|vb_)?hives_")
+
+
+def big_trees(s):
+    w = getattr(s, "w", 0) - 1
+    d = getattr(s, "d", getattr(s, "w", 0)) - 1
+    edge = lambda c: c[0] <= 0 or c[1] <= 0 or c[0] >= w or c[1] >= d
+    keep = {}
+    for i, (res, c, yaw, name) in enumerate(s.props):
+        m = TREE_RES.match(res)
+        if m and m.group(1) in BIG_TREES and not edge(c):
+            big, step = BIG_TREES[m.group(1)]
+            keep.setdefault((big, c[0] // step, c[1] // step), i)
+    kept = set(keep.values())
+    out = []
+    for i, (res, c, yaw, name) in enumerate(s.props):
+        m = TREE_RES.match(res)
+        if m and (edge(c) or m.group(1) in BIG_TREES):
+            small, level = m.group(1), m.group(2)
+            if i in kept:
+                res = _prop_like(BIG_TREES[small][0], small, level)
+            else:
+                res = _prop_like("c_fern", small, level)
+        out.append((res, c, yaw, name))
+    s.props = out
+
+
 def write_scene(s, path):
     if is_hand_edited(path):
         print("skip (hand edited): %s" % os.path.relpath(path, ROOT))
         return False
+    s.props = [p for p in s.props if not HIVES.search(p[0])]          # owner: beehives read as non-medieval, never placed
+    big_trees(s)
     ext = {"res://data/maps/tile_library.tres": ("MeshLibrary", "1_lib")}
     def ext_id(res):
         if res not in ext:

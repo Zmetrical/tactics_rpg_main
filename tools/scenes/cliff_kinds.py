@@ -6,6 +6,8 @@ import sys
 from kinds_common import (plan, make, zones, level, box, house, piece, wares, hung, wall_ring, stakes, finish_town, path, fixed, gs_all, bunting, FR,
                           grove, crops, tufts, free, stair, block_rect, M, Blocks, PLANS)
 
+import straight_roads as SR  # noqa: E402
+
 R = "cliff_terraces"
 PINES = ("cliff_pine", "cliff_pine", "c_tree_young", "c_tree_broad")
 HIGH = ("c_fern", "c_wf_ferns", "c_flowers_a", "c_flowers_b")
@@ -155,15 +157,20 @@ def shepherds_fair(H, name, s):
     three sides; the tarn lies in its upper half under the north col, the watch house on the knoll over it. The road comes up
     from the south between the folds, full of flocks brought down for the shearing, past the stalls, skirts the tarn's west
     shore and climbs to the col. Tiers: the tarn (7), the pasture (8), the shore (9), the knoll and the col (10), the peaks (24)."""
+    RIM = (19, 17, 21, 18, 20)                                          # owner 2027-01-01: a stepped mountain wall, not one slab
     def rule(x, z):
+        x, z = int(x), int(z)
         if x <= 1 or x >= 24 or (z <= 1 and abs(x - 13) > 2):
-            return 24
+            outer = x in (0, 25) or z == 0
+            return RIM[((z if x in (0, 1, 24, 25) else x) // 6 + (x >= 24) * 2) % 5] if outer else 13
+        if (x <= 4 and z <= 3) or (x <= 2 and z >= 23) or (x >= 22 and z <= 2):
+            return 12                                                  # rock shoulders stepping down into the bowl
         if x >= 19 and z <= 6:
             return 10
         return 9 if z <= 12 else 8
     zones(H, name, rule, 0.0)
     path(H, [(13, 25), (13, 15), (6, 12), (6, 4), (13, 2), (13, 0)], [8, 8, 9, 9, 10, 10])
-    H.block += [c for c in H.h if H.h[c] == 24]                       # the peaks: a wall, not ground
+    H.block += [c for c in H.h if H.h[c] >= 17]                       # the peaks: a wall, not ground
     tarn = [c for c in H.h if ((c[0] - 13) / 5.2) ** 2 + ((c[1] - 7) / 3.6) ** 2 <= 1 and c not in H.way and c not in H.verge]
     for c in tarn:
         H.h[c], H.skin[c] = 7, Blocks.STONE
@@ -184,7 +191,8 @@ def shepherds_fair(H, name, s):
     gs_all(H, GS_SHEEP)
     bunting(H, 13, 13, 0)
     s.interact += [("trader", (12, 18)), ("recruiter", (14, 9))]
-    finish_town(H, name, PINES, {c for c in H.h if H.h[c] < 24 and (c[0] in (2, 23) or c[1] == 2)}, set(), every=3)
+    grove(H, name, {c for c in H.h if H.h[c] in (12, 13) and free(H, c)}, 1, PINES, "sh")   # pines on the ledge and shoulders
+    finish_town(H, name, PINES, {c for c in H.h if H.h[c] < 12 and (c[0] in (2, 23) or c[1] == 2)}, set(), every=3)
     H.boulders = False
     H.arena = (13, 19)
 
@@ -196,54 +204,84 @@ GS_SHEEP = [
 ]
 
 
+FR.SIZES["cliff_campfire_1"] = (26, 26)   # owner 2027-01-01: the campfires at game scale, as the towns
+
+
 @plan("cliff_campfire_1", R, "campfire", "The Hermit Spire")
 def hermit_spire(H, name, s):
-    """Travellers camp at the foot of the hermit's spire: a needle of rock stands out from the cliff with the hermits' chapel on its
-    top, a flight of timber stairs winding up its side; the fire is in the lee at its foot among the boulders, the cliff behind,
-    the scree slopes falling away in front. Tiers: the scree (5), the foot (8), the spire (20), the cliff (26)."""
+    """Pilgrims' camp under the hermit's spire. A needle of rock stands clear of the mountain wall with the hermit's tower on its
+    top, high over everything; at its foot a ledge with the pilgrims' shrine, and below that the camp terrace round the fire,
+    tents in the lee of the rock; pines crowd the shoulders either side and scree falls away to the south. The road climbs
+    from the scree past the camp and the spire's foot and out north through a cleft in the wall. Tiers: the scree (7), the camp
+    terrace (10), the spire's foot (12), the shoulders (16-18), the mountain wall (22), the spire (30)."""
     def rule(x, z):
-        if ((x - 7) ** 2 + (z - 8) ** 2) < 7:
-            return 20                                                  # the spire
-        if z < 3.5:
-            return 26
-        return 8 if z < 13 else 5
-    zones(H, name, rule, 0.5)
-    path(H, [(11, 20), (11, 14), (11, 6), (11, 0)], [5, 8, 8, 12])
-    fixed(H, "c_cm_chapel", 7, 8, 0)
-    wares(H, [("c_wt_ashes", 12, 10, 0), ("c_t_hidetent", 15, 9, 3), ("c_gq_tent", 15, 13, 0), ("c_woodstack", 9, 12, 0), ("c_f_sacks", 13, 8, 0),
-              ("c_cart", 17, 11, 1), ("c_boulder_a", 4, 13, 0), ("c_boulder_b", 18, 7, 1)])
-    s.interact.append(("shrine", (12, 12)))
-    grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 5}, 4, ("c_scree_a", "c_scree_b", "c_boulder_a", "cliff_pine"), "sc")
-    grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 26}, 4, PINES, "tp")
-    tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", HIGH)
-    H.arena = (12, 12)
+        if (x - 8) ** 2 + (z - 10) ** 2 < 7:
+            return 30                                                  # the needle, the highest thing in the room
+        if z <= 4.5:
+            return 22
+        if x <= 3.5 and z <= 15:
+            return 16
+        if x >= 20.5 and z <= 13:
+            return 18
+        if z >= 21.5:
+            return 7
+        return 12 if z <= 13.5 else 10
+    zones(H, name, rule, 0.8)
+    path(H, [(13, 25), (13, 21), (15, 17), (15, 10), (13, 6), (13, 0)], [7, 9, 11, 13, 15, 18])
+    SR.block_rect(H, 6, 8, 10, 12)
+    fixed(H, "c_hermit_tower", 8, 10, 0, lv=30)
+    gs_all(H, [
+        ("c_gs_shrine", 11, 12, 0, 12), ("c_gs_lantern", 5, 13, 0, 12),                               # the spire's foot
+        ("c_gs_spit", 8, 17, 0, 10), ("c_gs_bench", 8, 19, 0, 10),                                    # the pilgrims' fire
+        ("c_gs_tent", 4, 18, 1, 10), ("c_gs_tent", 19, 17, 3, 10), ("c_gs_sacks", 11, 20, 0, 10),
+        ("c_gs_cart", 19, 22, 0, None),
+    ])
+    stair(H, (10, 15), (10, 13))
+    s.interact.append(("shrine", (10, 17)))
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] in (16, 18) or (H.h[c] == 22 and c[1] >= 2)}, 3, PINES, "tp")
+    grove(H, name, {c for c in land if H.h[c] == 7}, 5, ("c_scree_a", "c_scree_b", "c_boulder_a"), "sc")
+    H.arena = (12, 18)
+
+
+FR.SIZES["cliff_campfire_2"] = (26, 26)
 
 
 @plan("cliff_campfire_2", R, "campfire", "The Old Mine")
 def old_mine(H, name, s):
-    """Travellers camp in the yard of the old mine: the mine's timber head-frames stand against the cliff where the shafts went in,
-    the spoil heaps and ore piles about, the lamp posts and the miners' sheds; the fire burns by the cart track; the mountain rises
-    behind. Tiers: the yard (6), the spoil benches (9), the cliff (24)."""
+    """Camp in the old mine's yard. The mountain wall rises at the back with the timbered adits driven into its foot; the pit's
+    headframe stands over the shaft on the spoil bench to the east, its winch and the ore carts beside it; the miners' long
+    bunkhouse sits against the west spoil heap; travellers camp round the fire in the yard between, the lamps lit. The road comes
+    up the scree from the south, crosses the yard and climbs out north through a cutting. Tiers: the scree (8), the yard (10),
+    the shaft bench (12), the west spoil heap (14), the mountain (24)."""
     def rule(x, z):
-        if z < 5.5:
+        if z <= 6.5:
             return 24
-        return 9 if (x < 5 or x > 17) else 6
+        if x >= 16.5 and z <= 16:
+            return 12
+        if x <= 3.5:
+            return 14
+        if z >= 21.5:
+            return 8
+        return 10
     zones(H, name, rule, 0.8)
-    path(H, [(11, 20), (11, 7), (11, 0)], [6, 6, 12])
-    for x in (6, 9, 14, 17):
-        fixed(H, "c_mn_beam", x, 6, 0, lv=H.h[(x, 6)])
-    for x, z in ((4, 10), (18, 9), (5, 16), (17, 16)):
-        fixed(H, "c_mn_ore", x, z, (x + z) % 4)
-    for x, z in ((8, 9), (14, 9), (8, 15)):
-        fixed(H, "c_mn_lamp", x, z, 0)
-    piece(H, "c_mw_hut", 19, 13, 1, 3)
-    wares(H, [("c_wt_ashes", 9, 12, 0), ("c_t_hidetent", 7, 13, 1), ("c_gq_tent", 14, 13, 3), ("c_cart", 13, 10, 1), ("c_woodstack", 15, 16, 0),
-              ("c_f_crates", 9, 17, 0), ("c_q_blocks", 4, 13, 0)])
-    s.interact.append(("shrine", (10, 13)))
-    grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 9}, 4, ("c_scree_a", "c_scree_b", "c_boulder_a"), "sp")
-    grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 24}, 4, PINES, "tp")
-    tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", HIGH)
-    H.arena = (10, 15)
+    path(H, [(13, 25), (13, 21), (13, 10), (13, 6), (13, 0)], [8, 10, 10, 13, 18])
+    gs_all(H, [
+        ("c_fq_headframe", 20, 11, 0, 12), ("c_gs_winch", 20, 15, 0, 12), ("c_gs_ore", 17, 8, 0, 12),   # the shaft
+        ("c_gs_house_low", 7, 17, 0, 10),                                                                # the bunkhouse
+        ("c_gs_spit", 9, 12, 0, 10), ("c_gs_bench", 9, 14, 0, 10), ("c_gs_tent", 20, 21, 3, None),        # the camp
+        ("c_gs_minelamp", 11, 9, 0, 10), ("c_gs_minelamp", 15, 18, 0, 10), ("c_gs_ore", 5, 9, 1, 10),
+        ("c_gs_cart", 9, 22, 0, None),
+    ])
+    for x in (6, 9, 17):                                               # the adits in the mountain's foot
+        fixed(H, "c_mn_beam", x, 7, 0, lv=H.h[(x, 7)])
+    stair(H, (15, 13), (17, 13))
+    s.interact.append(("shrine", (11, 13)))
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] == 14}, 3, ("c_scree_a", "c_scree_b", "c_boulder_a", "c_scree_a"), "sp")
+    grove(H, name, {c for c in land if H.h[c] == 24 and c[1] >= 2}, 3, PINES, "tp")
+    grove(H, name, {c for c in land if H.h[c] == 8}, 4, ("c_scree_a", "c_boulder_b", "cliff_pine"), "sc")
+    H.arena = (12, 16)
 
 
 @plan("cliff_rival_1", R, "rival_camp", "The Eyrie Tower")
@@ -306,6 +344,87 @@ def gorge_bridge(H, name, s):
     grove(H, name, {c for c in H.h if free(H, c) and H.h[c] == 24}, 3, PINES, "tp")
     tufts(H, name, {c for c in H.h if free(H, c)}, 3, "garden", HIGH)
     H.arena = (11, 16)
+
+
+# ------------------------------------------------------------- the rival camps at landmark size (owner 2027-01-01: "remake the rival camps")
+from kinds_common import palisade as gs_palisade   # noqa: E402
+
+FR.SIZES["cliff_rival_1"] = (26, 26)
+
+
+@plan("cliff_rival_1", R, "rival_camp", "The Barred Pass")
+def barred_pass(H, name, s):
+    """The rival has barred the pass. Two cliff walls close in from east and west with ledges on their faces; across the gap
+    between them stands the stone gate fort, its gate the only way through, stakes closing the last yards to the rock on either
+    side. Behind it, on the higher floor of the pass, the rival's tents and fire, and a ramp up to the west ledge where their
+    lookouts stand; in front, the lower pass is a killing ground of chevaux-de-frise. Tiers: the south foot (7), the outer pass
+    (9), the inner pass (11), the ledges (15, 16), the cliff tops (22, 24)."""
+    def rule(x, z):
+        if x <= 3.5:
+            return 24
+        if x <= 6.5:
+            return 16
+        if x >= 21.5:
+            return 22
+        if x >= 19.5:
+            return 15
+        if z <= 9.5:
+            return 11
+        return 7 if z >= 20.5 else 9
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (13, 11), (13, 9), (13, 0)], [7, 9, 9, 11, 13])
+    fixed(H, "c_gatefort", 13, 10, 0, lv=H.h[(13, 10)])
+    SR.block_rect(H, 10, 9, 11, 11)
+    SR.block_rect(H, 15, 9, 16, 11)
+    gs_palisade(H, [(x, 10) for x in range(7, 10)], 0)
+    gs_palisade(H, [(x, 10) for x in range(17, 20)], 0)
+    stair(H, (11, 4), (6, 4))
+    gs_all(H, [
+        ("c_gs_tent", 9, 7, 1, 11), ("c_gs_tent", 18, 6, 3, 11), ("c_gs_spit", 16, 2, 0, 11), ("c_gs_weaponrack", 9, 1, 0, 11),
+        ("c_gs_brazier", 11, 13, 0, 9), ("c_gs_brazier", 15, 13, 0, 9),
+        ("c_gs_chevfrise", 9, 16, 0, 9), ("c_gs_chevfrise", 17, 16, 0, 9), ("c_gs_fallenarms", 17, 19, 0, 9),
+        ("c_gs_crates", 5, 2, 0, 16), ("c_gs_cart", 9, 23, 0, 7),
+    ])
+    hung(H, [("c_hk_banner", 12, 12, 2), ("c_hk_banner", 14, 12, 2), ("c_hk_banner", 6, 6, 1)])
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] >= 15}, 4, PINES, "cl")
+    H.pine_keep = 10 ** 6
+    H.arena = (13, 15)
+
+
+FR.SIZES["cliff_rival_2"] = (26, 26)
+
+
+@plan("cliff_rival_2", R, "rival_camp", "The Cliff Barracks")
+def cliff_barracks(H, name, s):
+    """The rival's barracks under the cliff. The barracks, a tall house and its low mess hall, stand on their own terrace against the foot of the north wall, its
+    yard beside it where the road climbs through; below, the drill shelf with its racks and the practice ground, and the road
+    comes up from the south foot. The road leaves north through a notch cut in the wall; an eastern crag stands over it all.
+    Tiers: the south foot (6), the drill shelf (8), the yard (11), the hall terrace (13), the crag (18), the wall (24)."""
+    def rule(x, z):
+        if z <= 3.5:
+            return 24
+        if x >= 21.5 and z <= 14.5:
+            return 18
+        if x <= 11.5 and z <= 12.5:
+            return 13
+        if z <= 14.5:
+            return 11
+        return 8 if z <= 20.5 else 6
+    zones(H, name, rule, 0.0)
+    path(H, [(13, 25), (13, 21), (13, 15), (13, 11), (13, 4), (13, 0)], [6, 6, 8, 11, 11, 15])
+    stair(H, (8, 17), (8, 12))
+    gs_all(H, [
+        ("c_gs_house_back", 3, 8, 1, 13), ("c_gs_house_low", 9, 8, 0, 13),                               # the barracks and the mess
+        ("c_gs_tent", 16, 6, 3, 11), ("c_gs_tent", 20, 10, 3, None), ("c_gs_spit", 16, 10, 0, 11), ("c_gs_weaponrack", 4, 14, 0, 11),
+        ("c_gs_weaponrack", 17, 17, 0, 8), ("c_gs_weaponrack", 17, 19, 0, 8), ("c_gs_fallenarms", 4, 18, 0, 8),
+        ("c_gs_mantlet", 21, 18, 1, 8), ("c_gs_brazier", 11, 17, 0, 8), ("c_gs_cart", 20, 23, 0, 6), ("c_gs_crates", 5, 23, 0, 6),
+    ])
+    hung(H, [("c_hk_banner", 11, 9, 1), ("c_hk_banner", 15, 14, 2)])
+    land = {c for c in H.h if free(H, c)}
+    grove(H, name, {c for c in land if H.h[c] >= 18 or (H.h[c] == 6 and (c[0] <= 8 or c[0] >= 18))}, 4, PINES, "cb")
+    H.pine_keep = 10 ** 6
+    H.arena = (14, 17)
 
 
 if __name__ == "__main__":

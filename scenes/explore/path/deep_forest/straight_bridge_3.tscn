@@ -1,4 +1,4 @@
-[gd_scene load_steps=95 format=3]
+[gd_scene load_steps=92 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_pc_water3_3.tscn" id="3_s"]
@@ -10,9 +10,9 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_stump_1.tscn" id="9_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_f_sacks_1.tscn" id="10_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_brazier_1.tscn" id="11_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_cliff_pine_1.tscn" id="12_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_broad_1.tscn" id="13_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_1.tscn" id="14_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_pine_1.tscn" id="12_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_fern_1.tscn" id="13_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_oak_1.tscn" id="14_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at27_27.tscn" id="15_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_a_at27_27.tscn" id="16_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_a_at19_19.tscn" id="17_s"]
@@ -56,43 +56,40 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_b_at15_15.tscn" id="55_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_fern_at9_9.tscn" id="56_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_flowers_a_at9_9.tscn" id="57_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at27_27.tscn" id="58_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at19_19.tscn" id="59_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at18_18.tscn" id="60_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at23_23.tscn" id="61_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at26_26.tscn" id="62_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at16_16.tscn" id="63_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_tree_tall_at20_20.tscn" id="64_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at17_17.tscn" id="65_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_cliff_pine_at27_27.tscn" id="66_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at20_20.tscn" id="67_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_1.tscn" id="68_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at9_9.tscn" id="69_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_df_hump_at3_3.tscn" id="70_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_df_hump_at10_10.tscn" id="71_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_mw_wheel_at10_10.tscn" id="72_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall5_at4_3.tscn" id="73_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall5_at11_10.tscn" id="74_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall8_at18_17.tscn" id="75_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_vb_rail_at19_19.tscn" id="76_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_sawmill_at9_12.tscn" id="77_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_house_cot_at1_3.tscn" id="78_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_house_low_at17_19.tscn" id="79_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_at17_17.tscn" id="80_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_at10_10.tscn" id="81_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at19_19.tscn" id="82_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at27_27.tscn" id="83_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at23_23.tscn" id="84_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at27_19.tscn" id="85_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at18_10.tscn" id="86_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at27_17.tscn" id="87_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at11_3.tscn" id="88_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_reeds_01.tscn" id="89_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="90_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="91_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_a.tscn" id="92_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="93_s"]
-[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="94_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_oak_at19_19.tscn" id="58_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_oak_at18_18.tscn" id="59_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_gs_oak_at23_23.tscn" id="60_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_fern_at16_16.tscn" id="61_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_fern_at20_20.tscn" id="62_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at17_17.tscn" id="63_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at20_20.tscn" id="64_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_1.tscn" id="65_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_ferns_at9_9.tscn" id="66_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_df_hump_at3_3.tscn" id="67_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_df_hump_at10_10.tscn" id="68_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_mw_wheel_at10_10.tscn" id="69_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall5_at4_3.tscn" id="70_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall5_at11_10.tscn" id="71_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_fall8_at18_17.tscn" id="72_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_vb_rail_at19_19.tscn" id="73_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_sawmill_at9_12.tscn" id="74_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_house_cot_at1_3.tscn" id="75_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_house_low_at17_19.tscn" id="76_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_at17_17.tscn" id="77_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_boulder_a_at10_10.tscn" id="78_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at19_19.tscn" id="79_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at27_27.tscn" id="80_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_greattree_at23_23.tscn" id="81_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at27_19.tscn" id="82_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at18_10.tscn" id="83_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at27_17.tscn" id="84_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_wf_wallmoss_at11_3.tscn" id="85_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/syn_reeds_01.tscn" id="86_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="87_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="88_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_a.tscn" id="89_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="90_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="91_s"]
 [node name="BridgeDeepForest3" type="Node3D"]
 metadata/location_kind = "path"
 metadata/shape = "straight"
@@ -479,7 +476,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 9.5, 10)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 9.5, 10)
 [node name="Blocker140" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 8.5, 12)
-[node name="CliffPine141" parent="." instance=ExtResource("12_s")]
+[node name="CliffPine141" parent="." instance=ExtResource("13_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 8.5, 12)
 [node name="Blocker142" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 11.5, 3)
@@ -487,7 +484,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 11.5, 3)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 11.5, 3)
 [node name="Blocker144" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 9.0, 7)
-[node name="CTreeBroad145" parent="." instance=ExtResource("13_s")]
+[node name="CTreeBroad145" parent="." instance=ExtResource("14_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 9.0, 7)
 [node name="Blocker146" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 9.0, 11)
@@ -495,11 +492,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 9.0, 11)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17, 9.0, 11)
 [node name="Blocker148" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 7.5, 12)
-[node name="CliffPine149" parent="." instance=ExtResource("12_s")]
+[node name="CliffPine149" parent="." instance=ExtResource("13_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 7.5, 12)
 [node name="Blocker150" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 11.5, 7)
-[node name="CTreeTall151" parent="." instance=ExtResource("14_s")]
+[node name="CTreeTall151" parent="." instance=ExtResource("13_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 11.5, 7)
 [node name="Blocker152" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 9.0, 8)
@@ -755,119 +752,119 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 11.5, 4)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 9.0, 11)
 [node name="MapCFernAt99278" parent="." instance=ExtResource("56_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 4.5, 20)
-[node name="MapCTreeTallAt2727279" parent="." instance=ExtResource("58_s")]
+[node name="MapCTreeTallAt2727279" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 13.5, 2)
 [node name="Blocker280" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.5, 2)
-[node name="MapCTreeTallAt1919281" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919281" parent="." instance=ExtResource("22_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 9.5, 4)
 [node name="Blocker282" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.5, 4)
-[node name="MapCTreeTallAt1919283" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919283" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 9.5, 7)
 [node name="Blocker284" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 9.5, 7)
-[node name="MapCTreeTallAt2727285" parent="." instance=ExtResource("58_s")]
+[node name="MapCTreeTallAt2727285" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 13.5, 0)
 [node name="Blocker286" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 13.5, 0)
-[node name="MapCTreeTallAt1919287" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919287" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 9.5, 2)
 [node name="Blocker288" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 9.5, 2)
-[node name="MapCTreeTallAt2727289" parent="." instance=ExtResource("58_s")]
+[node name="MapCTreeTallAt2727289" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 13.5, 0)
 [node name="Blocker290" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 13.5, 0)
-[node name="MapCTreeTallAt1919291" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919291" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 9.5, 8)
 [node name="Blocker292" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 9.5, 8)
-[node name="MapCTreeTallAt1919293" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919293" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 9.5, 2)
 [node name="Blocker294" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 9.5, 2)
-[node name="MapCTreeTallAt1919295" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919295" parent="." instance=ExtResource("22_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 9.5, 3)
 [node name="Blocker296" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 9.5, 3)
-[node name="MapCTreeTallAt2727297" parent="." instance=ExtResource("58_s")]
+[node name="MapCTreeTallAt2727297" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 13.5, 0)
 [node name="Blocker298" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 13.5, 0)
-[node name="MapCTreeTallAt1919299" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919299" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 9.5, 5)
 [node name="Blocker300" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 9.5, 5)
-[node name="MapCTreeTallAt1919301" parent="." instance=ExtResource("59_s")]
+[node name="MapCTreeTallAt1919301" parent="." instance=ExtResource("58_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 9.5, 2)
 [node name="Blocker302" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 9.5, 2)
-[node name="MapCTreeTallAt1818303" parent="." instance=ExtResource("60_s")]
+[node name="MapCTreeTallAt1818303" parent="." instance=ExtResource("59_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 9.0, 8)
 [node name="Blocker304" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 9.0, 8)
-[node name="MapCTreeTallAt1818305" parent="." instance=ExtResource("60_s")]
+[node name="MapCTreeTallAt1818305" parent="." instance=ExtResource("29_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 9.0, 10)
 [node name="Blocker306" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 9.0, 10)
-[node name="MapCTreeTallAt1818307" parent="." instance=ExtResource("60_s")]
+[node name="MapCTreeTallAt1818307" parent="." instance=ExtResource("59_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 9.0, 6)
 [node name="Blocker308" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 9.0, 6)
-[node name="MapCTreeTallAt2323309" parent="." instance=ExtResource("61_s")]
+[node name="MapCTreeTallAt2323309" parent="." instance=ExtResource("60_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 11.5, 1)
 [node name="Blocker310" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 11.5, 1)
-[node name="MapCTreeTallAt1818311" parent="." instance=ExtResource("60_s")]
+[node name="MapCTreeTallAt1818311" parent="." instance=ExtResource("29_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 9.0, 7)
 [node name="Blocker312" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 9.0, 7)
-[node name="MapCTreeTallAt2323313" parent="." instance=ExtResource("61_s")]
+[node name="MapCTreeTallAt2323313" parent="." instance=ExtResource("46_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18, 11.5, 1)
 [node name="Blocker314" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 11.5, 1)
-[node name="MapCTreeTallAt2626315" parent="." instance=ExtResource("62_s")]
+[node name="MapCTreeTallAt2626315" parent="." instance=ExtResource("54_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 13.0, 2)
 [node name="Blocker316" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 13.0, 2)
-[node name="MapCTreeTallAt2323317" parent="." instance=ExtResource("61_s")]
+[node name="MapCTreeTallAt2323317" parent="." instance=ExtResource("46_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 11.5, 4)
 [node name="Blocker318" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 11.5, 4)
-[node name="MapCTreeTallAt2323319" parent="." instance=ExtResource("61_s")]
+[node name="MapCTreeTallAt2323319" parent="." instance=ExtResource("46_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 11.5, 5)
 [node name="Blocker320" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 11.5, 5)
-[node name="MapCTreeTallAt2323321" parent="." instance=ExtResource("61_s")]
+[node name="MapCTreeTallAt2323321" parent="." instance=ExtResource("46_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19, 11.5, 6)
 [node name="Blocker322" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 11.5, 6)
-[node name="MapCTreeTallAt1616323" parent="." instance=ExtResource("63_s")]
+[node name="MapCTreeTallAt1616323" parent="." instance=ExtResource("61_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 8.0, 11)
 [node name="Blocker324" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 8.0, 11)
-[node name="MapCTreeTallAt2626325" parent="." instance=ExtResource("62_s")]
+[node name="MapCTreeTallAt2626325" parent="." instance=ExtResource("54_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 13.0, 2)
 [node name="Blocker326" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 13.0, 2)
-[node name="MapCTreeTallAt2020327" parent="." instance=ExtResource("64_s")]
+[node name="MapCTreeTallAt2020327" parent="." instance=ExtResource("62_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 10.0, 9)
 [node name="Blocker328" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 10.0, 9)
-[node name="MapCTreeTallAt2020329" parent="." instance=ExtResource("64_s")]
+[node name="MapCTreeTallAt2020329" parent="." instance=ExtResource("62_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 10.0, 10)
 [node name="Blocker330" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 10.0, 10)
-[node name="MapCTreeTallAt2020331" parent="." instance=ExtResource("64_s")]
+[node name="MapCTreeTallAt2020331" parent="." instance=ExtResource("62_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 10.0, 12)
 [node name="Blocker332" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 10.0, 12)
 [node name="MapCWfFernsAt1919333" parent="." instance=ExtResource("23_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 9.5, 8)
-[node name="MapCWfFernsAt1717334" parent="." instance=ExtResource("65_s")]
+[node name="MapCWfFernsAt1717334" parent="." instance=ExtResource("63_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 8.5, 12)
-[node name="MapCWfFernsAt1717335" parent="." instance=ExtResource("65_s")]
+[node name="MapCWfFernsAt1717335" parent="." instance=ExtResource("63_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, 13)
 [node name="MapCWfFernsAt2727336" parent="." instance=ExtResource("15_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 13.5, 1)
@@ -875,7 +872,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 13.5, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 9.5, 6)
 [node name="MapCWfFernsAt1919338" parent="." instance=ExtResource("23_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 1, 9.5, 8)
-[node name="MapCWfFernsAt1717339" parent="." instance=ExtResource("65_s")]
+[node name="MapCWfFernsAt1717339" parent="." instance=ExtResource("63_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 8.5, 13)
 [node name="MapCWfFernsAt1919340" parent="." instance=ExtResource("23_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 9.5, 4)
@@ -889,7 +886,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 9.5, 2)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 9.5, 6)
 [node name="MapCWfFernsAt1818345" parent="." instance=ExtResource("44_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 9.0, 9)
-[node name="MapCliffPineAt2727346" parent="." instance=ExtResource("66_s")]
+[node name="MapCliffPineAt2727346" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 13.5, 0)
 [node name="Blocker347" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 13.5, 0)
@@ -929,7 +926,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 9.5, 5)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15, 9.0, 10)
 [node name="MapCWfFernsAt1818365" parent="." instance=ExtResource("44_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 9.0, 11)
-[node name="MapCWfFernsAt2020366" parent="." instance=ExtResource("67_s")]
+[node name="MapCWfFernsAt2020366" parent="." instance=ExtResource("64_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 10.0, 6)
 [node name="MapCWfFernsAt2222367" parent="." instance=ExtResource("45_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 11.0, 0)
@@ -941,7 +938,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 11.5, 8)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 5.0, 18)
 [node name="Blocker371" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 7.0, 14)
-[node name="CBoulderA372" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA372" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 7.0, 14)
 [node name="MapCWfFernsAt1010373" parent="." instance=ExtResource("24_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 5.0, 19)
@@ -949,21 +946,21 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 5.0, 19)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 5.5, 14)
 [node name="Blocker375" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 5.5, 15)
-[node name="CBoulderA376" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA376" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 5.5, 15)
-[node name="MapCWfFernsAt99377" parent="." instance=ExtResource("69_s")]
+[node name="MapCWfFernsAt99377" parent="." instance=ExtResource("66_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 4.5, 18)
 [node name="MapCWfFernsAt1212378" parent="." instance=ExtResource("51_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 6.0, 11)
 [node name="Blocker379" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4.0, 18)
-[node name="CBoulderA380" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA380" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 4.0, 18)
 [node name="MapCWfFernsAt1111381" parent="." instance=ExtResource("32_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 5.5, 13)
 [node name="Blocker382" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 5.5, 14)
-[node name="CBoulderA383" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA383" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 5.5, 14)
 [node name="MapCWfFernsAt77384" parent="." instance=ExtResource("40_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 3.5, 20)
@@ -971,7 +968,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 3.5, 20)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 5.5, 13)
 [node name="Blocker386" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.5, 16)
-[node name="CBoulderA387" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA387" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.5, 16)
 [node name="MapCWfFernsAt77388" parent="." instance=ExtResource("40_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 3.5, 18)
@@ -987,27 +984,27 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 5.5, 11)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 5.5, 14)
 [node name="Blocker394" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 1.5, 20)
-[node name="CBoulderA395" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA395" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 13, 1.5, 20)
 [node name="Blocker396" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, 14)
-[node name="CBoulderA397" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA397" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 5.5, 14)
 [node name="Blocker398" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 5.5, 14)
-[node name="CBoulderA399" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA399" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 5.5, 14)
 [node name="Blocker400" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 5.5, 16)
-[node name="CBoulderA401" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA401" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 5.5, 16)
 [node name="Blocker402" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 6.5, 12)
-[node name="CBoulderA403" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA403" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 6.5, 12)
 [node name="Blocker404" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 5.5, 16)
-[node name="CBoulderA405" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA405" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 5.5, 16)
 [node name="MapCWfFernsAt1212406" parent="." instance=ExtResource("51_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 6.0, 14)
@@ -1015,7 +1012,7 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 6.0, 14)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 3.5, 17)
 [node name="Blocker408" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 3.5, 18)
-[node name="CBoulderA409" parent="." instance=ExtResource("68_s")]
+[node name="CBoulderA409" parent="." instance=ExtResource("65_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 3.5, 18)
 [node name="MapCWfFernsAt77410" parent="." instance=ExtResource("40_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 19)
@@ -1023,73 +1020,73 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 18, 3.5, 19)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 6.0, 15)
 [node name="MapCWfFernsAt1212412" parent="." instance=ExtResource("51_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 6.0, 16)
-[node name="MapCDfHumpAt33413" parent="." instance=ExtResource("70_s")]
+[node name="MapCDfHumpAt33413" parent="." instance=ExtResource("67_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 17)
-[node name="MapCDfHumpAt1010414" parent="." instance=ExtResource("71_s")]
+[node name="MapCDfHumpAt1010414" parent="." instance=ExtResource("68_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 5.0, 11)
-[node name="MapCMwWheelAt1010415" parent="." instance=ExtResource("72_s")]
+[node name="MapCMwWheelAt1010415" parent="." instance=ExtResource("69_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.0, 11)
-[node name="MapCLvFall5At43416" parent="." instance=ExtResource("73_s")]
+[node name="MapCLvFall5At43416" parent="." instance=ExtResource("70_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.5, 17)
-[node name="MapCLvFall5At43417" parent="." instance=ExtResource("73_s")]
+[node name="MapCLvFall5At43417" parent="." instance=ExtResource("70_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 17)
-[node name="MapCLvFall5At43418" parent="." instance=ExtResource("73_s")]
+[node name="MapCLvFall5At43418" parent="." instance=ExtResource("70_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 1.5, 17)
-[node name="MapCLvFall5At1110419" parent="." instance=ExtResource("74_s")]
+[node name="MapCLvFall5At1110419" parent="." instance=ExtResource("71_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 5.0, 11)
-[node name="MapCLvFall5At1110420" parent="." instance=ExtResource("74_s")]
+[node name="MapCLvFall5At1110420" parent="." instance=ExtResource("71_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 5.0, 11)
-[node name="MapCLvFall5At1110421" parent="." instance=ExtResource("74_s")]
+[node name="MapCLvFall5At1110421" parent="." instance=ExtResource("71_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 5.0, 11)
-[node name="MapCLvFall8At1817422" parent="." instance=ExtResource("75_s")]
+[node name="MapCLvFall8At1817422" parent="." instance=ExtResource("72_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 8.5, 1)
-[node name="MapCLvFall8At1817423" parent="." instance=ExtResource("75_s")]
+[node name="MapCLvFall8At1817423" parent="." instance=ExtResource("72_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8.5, 1)
-[node name="MapCLvFall8At1817424" parent="." instance=ExtResource("75_s")]
+[node name="MapCLvFall8At1817424" parent="." instance=ExtResource("72_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 8.5, 1)
-[node name="MapCVbRailAt1919425" parent="." instance=ExtResource("76_s")]
+[node name="MapCVbRailAt1919425" parent="." instance=ExtResource("73_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 9.5, 5)
-[node name="MapCVbRailAt1919426" parent="." instance=ExtResource("76_s")]
+[node name="MapCVbRailAt1919426" parent="." instance=ExtResource("73_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 9.5, 5)
-[node name="MapCVbRailAt1919427" parent="." instance=ExtResource("76_s")]
+[node name="MapCVbRailAt1919427" parent="." instance=ExtResource("73_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 9.5, 5)
-[node name="MapCVbRailAt1919428" parent="." instance=ExtResource("76_s")]
+[node name="MapCVbRailAt1919428" parent="." instance=ExtResource("73_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 9.5, 5)
-[node name="MapCVbRailAt1919429" parent="." instance=ExtResource("76_s")]
+[node name="MapCVbRailAt1919429" parent="." instance=ExtResource("73_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 9.5, 5)
-[node name="MapCSawmillAt912430" parent="." instance=ExtResource("77_s")]
+[node name="MapCSawmillAt912430" parent="." instance=ExtResource("74_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 6.0, 12)
-[node name="MapCHouseCotAt13431" parent="." instance=ExtResource("78_s")]
+[node name="MapCHouseCotAt13431" parent="." instance=ExtResource("75_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, 18)
-[node name="MapCHouseLowAt1719432" parent="." instance=ExtResource("79_s")]
+[node name="MapCHouseLowAt1719432" parent="." instance=ExtResource("76_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 9.5, 2)
-[node name="MapCBoulderAAt1717433" parent="." instance=ExtResource("80_s")]
+[node name="MapCBoulderAAt1717433" parent="." instance=ExtResource("77_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 8.5, 2)
-[node name="MapCBoulderAAt1717434" parent="." instance=ExtResource("80_s")]
+[node name="MapCBoulderAAt1717434" parent="." instance=ExtResource("77_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 8.5, 7)
-[node name="MapCBoulderAAt1010435" parent="." instance=ExtResource("81_s")]
+[node name="MapCBoulderAAt1010435" parent="." instance=ExtResource("78_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 5.0, 13)
-[node name="MapCBoulderAAt1010436" parent="." instance=ExtResource("81_s")]
+[node name="MapCBoulderAAt1010436" parent="." instance=ExtResource("78_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 5.0, 13)
-[node name="MapCLvGreattreeAt1919437" parent="." instance=ExtResource("82_s")]
+[node name="MapCLvGreattreeAt1919437" parent="." instance=ExtResource("79_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 9.5, 6)
-[node name="MapCLvGreattreeAt2727438" parent="." instance=ExtResource("83_s")]
+[node name="MapCLvGreattreeAt2727438" parent="." instance=ExtResource("80_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 13.5, 1)
-[node name="MapCLvGreattreeAt2323439" parent="." instance=ExtResource("84_s")]
+[node name="MapCLvGreattreeAt2323439" parent="." instance=ExtResource("81_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 11.5, 4)
-[node name="MapCLvGreattreeAt2323440" parent="." instance=ExtResource("84_s")]
+[node name="MapCLvGreattreeAt2323440" parent="." instance=ExtResource("81_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 11.5, 1)
-[node name="MapCWfWallmossAt2719441" parent="." instance=ExtResource("85_s")]
+[node name="MapCWfWallmossAt2719441" parent="." instance=ExtResource("82_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 9.5, 3)
-[node name="MapCWfWallmossAt2719442" parent="." instance=ExtResource("85_s")]
+[node name="MapCWfWallmossAt2719442" parent="." instance=ExtResource("82_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 9.5, 2)
-[node name="MapCWfWallmossAt1810443" parent="." instance=ExtResource("86_s")]
+[node name="MapCWfWallmossAt1810443" parent="." instance=ExtResource("83_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.0, 11)
-[node name="MapCWfWallmossAt2717444" parent="." instance=ExtResource("87_s")]
+[node name="MapCWfWallmossAt2717444" parent="." instance=ExtResource("84_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 8.5, 1)
-[node name="MapCWfWallmossAt113445" parent="." instance=ExtResource("88_s")]
+[node name="MapCWfWallmossAt113445" parent="." instance=ExtResource("85_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.5, 17)
-[node name="MapCWfWallmossAt1810446" parent="." instance=ExtResource("86_s")]
+[node name="MapCWfWallmossAt1810446" parent="." instance=ExtResource("83_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 5.0, 11)
 [node name="Blocker447" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 6.0, 11)
@@ -1147,109 +1144,109 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 13.5, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 11.5, 4)
 [node name="Blocker474" parent="." instance=ExtResource("2_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 11.5, 1)
-[node name="Reeds01475" parent="." instance=ExtResource("89_s")]
+[node name="Reeds01475" parent="." instance=ExtResource("86_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 19)
-[node name="Reeds01476" parent="." instance=ExtResource("89_s")]
+[node name="Reeds01476" parent="." instance=ExtResource("86_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.5, 20)
-[node name="Scatter477" parent="." instance=ExtResource("90_s")]
+[node name="Scatter477" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.5, 0)
-[node name="Scatter478" parent="." instance=ExtResource("91_s")]
+[node name="Scatter478" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.5, 12)
-[node name="Scatter479" parent="." instance=ExtResource("92_s")]
+[node name="Scatter479" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.0, 15)
-[node name="Scatter480" parent="." instance=ExtResource("91_s")]
+[node name="Scatter480" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 9.5, 4)
-[node name="Scatter481" parent="." instance=ExtResource("91_s")]
+[node name="Scatter481" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 9.5, 5)
-[node name="Scatter482" parent="." instance=ExtResource("91_s")]
+[node name="Scatter482" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 5.0, 17)
-[node name="Scatter483" parent="." instance=ExtResource("92_s")]
+[node name="Scatter483" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2, 4.5, 20)
-[node name="Scatter484" parent="." instance=ExtResource("92_s")]
+[node name="Scatter484" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 9.5, 5)
-[node name="Scatter485" parent="." instance=ExtResource("93_s")]
+[node name="Scatter485" parent="." instance=ExtResource("90_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 9.0, 10)
-[node name="Scatter486" parent="." instance=ExtResource("90_s")]
+[node name="Scatter486" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 4.5, 18)
-[node name="Scatter487" parent="." instance=ExtResource("90_s")]
+[node name="Scatter487" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 9.5, 3)
-[node name="Scatter488" parent="." instance=ExtResource("94_s")]
+[node name="Scatter488" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6.0, 12)
-[node name="Scatter489" parent="." instance=ExtResource("92_s")]
+[node name="Scatter489" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5, 5.5, 16)
-[node name="Scatter490" parent="." instance=ExtResource("91_s")]
+[node name="Scatter490" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 9.5, 5)
-[node name="Scatter491" parent="." instance=ExtResource("94_s")]
+[node name="Scatter491" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 5.5, 13)
-[node name="Scatter492" parent="." instance=ExtResource("94_s")]
+[node name="Scatter492" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 5.5, 16)
-[node name="Scatter493" parent="." instance=ExtResource("92_s")]
+[node name="Scatter493" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 9.5, 5)
-[node name="Scatter494" parent="." instance=ExtResource("90_s")]
+[node name="Scatter494" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7, 5.5, 14)
-[node name="Scatter495" parent="." instance=ExtResource("90_s")]
+[node name="Scatter495" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 3.5, 20)
-[node name="Scatter496" parent="." instance=ExtResource("94_s")]
+[node name="Scatter496" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 9.5, 3)
-[node name="Scatter497" parent="." instance=ExtResource("94_s")]
+[node name="Scatter497" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 9.5, 5)
-[node name="Scatter498" parent="." instance=ExtResource("91_s")]
+[node name="Scatter498" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 9.0, 8)
-[node name="Scatter499" parent="." instance=ExtResource("90_s")]
+[node name="Scatter499" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 9.0, 8)
-[node name="Scatter500" parent="." instance=ExtResource("93_s")]
+[node name="Scatter500" parent="." instance=ExtResource("90_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 9.0, 10)
-[node name="Scatter501" parent="." instance=ExtResource("91_s")]
+[node name="Scatter501" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11, 9.5, 5)
-[node name="Scatter502" parent="." instance=ExtResource("92_s")]
+[node name="Scatter502" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 5.5, 14)
-[node name="Scatter503" parent="." instance=ExtResource("93_s")]
+[node name="Scatter503" parent="." instance=ExtResource("90_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 5.5, 16)
-[node name="Scatter504" parent="." instance=ExtResource("91_s")]
+[node name="Scatter504" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 9.5, 5)
-[node name="Scatter505" parent="." instance=ExtResource("94_s")]
+[node name="Scatter505" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 9.5, 6)
-[node name="Scatter506" parent="." instance=ExtResource("91_s")]
+[node name="Scatter506" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 9.5, 0)
-[node name="Scatter507" parent="." instance=ExtResource("90_s")]
+[node name="Scatter507" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 9.0, 6)
-[node name="Scatter508" parent="." instance=ExtResource("91_s")]
+[node name="Scatter508" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 9.5, 2)
-[node name="Scatter509" parent="." instance=ExtResource("91_s")]
+[node name="Scatter509" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 15, 9.0, 7)
-[node name="Scatter510" parent="." instance=ExtResource("90_s")]
+[node name="Scatter510" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 5.5, 14)
-[node name="Scatter511" parent="." instance=ExtResource("92_s")]
+[node name="Scatter511" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 11.0, 0)
-[node name="Scatter512" parent="." instance=ExtResource("92_s")]
+[node name="Scatter512" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 11.5, 4)
-[node name="Scatter513" parent="." instance=ExtResource("90_s")]
+[node name="Scatter513" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17, 11.5, 5)
-[node name="Scatter514" parent="." instance=ExtResource("94_s")]
+[node name="Scatter514" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17, 9.0, 8)
-[node name="Scatter515" parent="." instance=ExtResource("91_s")]
+[node name="Scatter515" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 7.0, 13)
-[node name="Scatter516" parent="." instance=ExtResource("94_s")]
+[node name="Scatter516" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17, 6.0, 14)
-[node name="Scatter517" parent="." instance=ExtResource("92_s")]
+[node name="Scatter517" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 11.0, 0)
-[node name="Scatter518" parent="." instance=ExtResource("91_s")]
+[node name="Scatter518" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18, 11.5, 5)
-[node name="Scatter519" parent="." instance=ExtResource("91_s")]
+[node name="Scatter519" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 11.5, 6)
-[node name="Scatter520" parent="." instance=ExtResource("90_s")]
+[node name="Scatter520" parent="." instance=ExtResource("87_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18, 8.5, 9)
-[node name="Scatter521" parent="." instance=ExtResource("91_s")]
+[node name="Scatter521" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19, 11.5, 7)
-[node name="Scatter522" parent="." instance=ExtResource("94_s")]
+[node name="Scatter522" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19, 8.5, 10)
-[node name="Scatter523" parent="." instance=ExtResource("92_s")]
+[node name="Scatter523" parent="." instance=ExtResource("89_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 19, 7.5, 12)
-[node name="Scatter524" parent="." instance=ExtResource("93_s")]
+[node name="Scatter524" parent="." instance=ExtResource("90_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 6.0, 16)
-[node name="Scatter525" parent="." instance=ExtResource("94_s")]
+[node name="Scatter525" parent="." instance=ExtResource("91_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 11.5, 5)
-[node name="Scatter526" parent="." instance=ExtResource("91_s")]
+[node name="Scatter526" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 11.5, 6)
-[node name="Scatter527" parent="." instance=ExtResource("91_s")]
+[node name="Scatter527" parent="." instance=ExtResource("88_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 7.5, 14)

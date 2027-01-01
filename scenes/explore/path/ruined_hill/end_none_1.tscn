@@ -1,4 +1,4 @@
-[gd_scene load_steps=71 format=3]
+[gd_scene load_steps=75 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_brazier_1.tscn" id="3_s"]
@@ -69,6 +69,10 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_e.tscn" id="68_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_c.tscn" id="69_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="70_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gq_tent.tscn" id="71_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_weaponrack.tscn" id="72_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_fallenarms.tscn" id="73_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_grave.tscn" id="74_s"]
 [node name="EndRuinedHill1" type="Node3D"]
 metadata/location_kind = "path"
 metadata/shape = "end"
@@ -583,8 +587,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 10.0, 6)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 10.0, 6)
 [node name="MapCFernAt2020213" parent="." instance=ExtResource("14_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5, 10.0, 3)
-[node name="MapCFernAt2020214" parent="." instance=ExtResource("14_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 10.0, 6)
 [node name="MapCWfFernsAt1515215" parent="." instance=ExtResource("28_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 7.5, 4)
 [node name="MapCWfFernsAt1515216" parent="." instance=ExtResource("28_s")]
@@ -623,16 +625,12 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 4.0, 17)
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 10.0, 0)
 [node name="MapCWfFernsAt2020233" parent="." instance=ExtResource("11_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 10.0, 1)
-[node name="MapCWfFernsAt2020234" parent="." instance=ExtResource("11_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 10.0, 6)
 [node name="MapCWfFernsAt88235" parent="." instance=ExtResource("12_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 4.0, 16)
 [node name="MapCWfFernsAt88236" parent="." instance=ExtResource("12_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 4.0, 17)
 [node name="MapCWfFernsAt2020237" parent="." instance=ExtResource("11_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 10.0, 2)
-[node name="MapCWfFernsAt2020238" parent="." instance=ExtResource("11_s")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 10.0, 4)
 [node name="MapCWfFernsAt88239" parent="." instance=ExtResource("12_s")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4, 4.0, 14)
 [node name="MapCWfFernsAt88240" parent="." instance=ExtResource("12_s")]
@@ -979,3 +977,11 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 4.0, 15)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 4.0, 17)
 [node name="Scatter411" parent="." instance=ExtResource("69_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 4.0, 18)
+[node name="KitCGqTent418" parent="." instance=ExtResource("71_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 10.0, 4)
+[node name="KitCGsWeaponrack419" parent="." instance=ExtResource("72_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 10.0, 6)
+[node name="KitCGsFallenarms420" parent="." instance=ExtResource("73_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 10.0, 6)
+[node name="KitCGrave421" parent="." instance=ExtResource("74_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 6.5, 8)

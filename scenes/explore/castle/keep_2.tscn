@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3]
+[gd_scene load_steps=31 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/syn_wall_tower_02.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/syn_wall_tower_01.tscn" id="3_s"]
@@ -26,6 +26,9 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_pile_03.tscn" id="25_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/syn_pebbles_04.tscn" id="26_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/syn_stone_pile_01.tscn" id="27_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_weaponrack.tscn" id="28_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_fallenarms.tscn" id="29_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_hk_banner.tscn" id="30_s"]
 [node name="Keep2" type="Node3D"]
 metadata/location_kind = "room"
 metadata/shape = "room"
@@ -574,3 +577,11 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 32, 0.5, 13)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 0.5, 4)
 [node name="Pebbles04130" parent="." instance=ExtResource("26_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.5, 12)
+[node name="KitCGsWeaponrack140" parent="." instance=ExtResource("28_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 0.5, 24)
+[node name="KitCGsFallenarms141" parent="." instance=ExtResource("29_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 23)
+[node name="KitCHkBanner142" parent="." instance=ExtResource("30_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.5, 24)
+[node name="KitCHkBanner143" parent="." instance=ExtResource("30_s")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 0.5, 26)

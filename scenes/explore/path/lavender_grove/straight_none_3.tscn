@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=44 format=3]
 [ext_resource type="MeshLibrary" path="res://data/maps/tile_library.tres" id="1_lib"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_blocker.tscn" id="2_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_c_lv_sheaf_1.tscn" id="3_s"]
@@ -38,6 +38,10 @@
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_d.tscn" id="37_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_a.tscn" id="38_s"]
 [ext_resource type="PackedScene" path="res://scenes/explore/props/map_scatter_b.tscn" id="39_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gq_tent.tscn" id="40_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_weaponrack.tscn" id="41_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_gs_fallenarms.tscn" id="42_s"]
+[ext_resource type="PackedScene" path="res://scenes/explore/props/kit_c_grave.tscn" id="43_s"]
 [node name="StraightLavenderGrove3" type="Node3D"]
 metadata/location_kind = "path"
 metadata/shape = "straight"
@@ -843,16 +847,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 6.5, 9)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 6.5, 10)
 [node name="MapCFlowersBAt1313351" parent="." instance=ExtResource("30_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 6.5, 10)
-[node name="MapCLvWheatAt1111352" parent="." instance=ExtResource("22_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 5.5, 12)
 [node name="MapCFlowersAAt99353" parent="." instance=ExtResource("20_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 13)
 [node name="MapCFlowersBAt99354" parent="." instance=ExtResource("21_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 13)
-[node name="MapCFlowersAAt99355" parent="." instance=ExtResource("20_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 14)
-[node name="MapCFlowersBAt99356" parent="." instance=ExtResource("21_s")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 14)
 [node name="MapCFlowersAAt99357" parent="." instance=ExtResource("20_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 15)
 [node name="MapCFlowersBAt99358" parent="." instance=ExtResource("21_s")]
@@ -1197,8 +1195,6 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 5.5, 8)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 2.5, 19)
 [node name="Scatter528" parent="." instance=ExtResource("37_s")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 2.5, 20)
-[node name="Scatter529" parent="." instance=ExtResource("36_s")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13, 3.0, 13)
 [node name="Scatter530" parent="." instance=ExtResource("37_s")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 3.0, 15)
 [node name="Scatter531" parent="." instance=ExtResource("36_s")]
@@ -1251,3 +1247,11 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 3.5, 13)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 3.5, 15)
 [node name="Scatter555" parent="." instance=ExtResource("36_s")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 4.5, 18)
+[node name="KitCGqTent560" parent="." instance=ExtResource("40_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 4.5, 14)
+[node name="KitCGsWeaponrack561" parent="." instance=ExtResource("41_s")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 3.0, 13)
+[node name="KitCGsFallenarms562" parent="." instance=ExtResource("42_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 5.5, 12)
+[node name="KitCGrave563" parent="." instance=ExtResource("43_s")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 3.0, 14)
